@@ -4,7 +4,15 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { ChevronDownIcon, PlayIcon, XIcon } from 'lucide-react';
-import { splitFullToolName, type CallSummary, type StoredBody } from '@mcpier/shared';
+import {
+  splitFullToolName,
+  type CallDetail,
+  type CallSummary,
+  type ExecuteStructured,
+  type StoredBody,
+} from '@mcpier/shared';
+import { CodeEditor } from '@/components/code-editor';
+import { InfoTip } from '@/components/kit';
 import { formatMs, prettyBody, useCallDetail } from '@/lib/call-log';
 import { cn } from '@/lib/utils';
 import { CopyButton, ErrorMessage, formatTime, LoadingRows } from '@/components/common';
@@ -60,7 +68,119 @@ function Body({ title, body }: { title: string; body: StoredBody | undefined }) 
   );
 }
 
-export function CallDetailPanel({ id, onClose }: { id: number; onClose: () => void }) {
+/** A stored body as JSON, when it was stored whole. */
+function parsedBody(body: StoredBody | undefined): unknown {
+  if (!body || body.truncated) return undefined;
+  try {
+    return JSON.parse(body.text) as unknown;
+  } catch {
+    return undefined;
+  }
+}
+
+/** A script's own parts: the code, what it returned, its logs and the tool calls it made. */
+function ScriptParts({ call, onOpen }: { call: CallDetail; onOpen?: (id: number) => void }) {
+  const code = (parsedBody(call.arguments) as { code?: unknown } | undefined)?.code;
+  const structured = (parsedBody(call.result) as { structuredContent?: ExecuteStructured } | undefined)
+    ?.structuredContent;
+  return (
+    <div className="space-y-3" data-testid="script-detail">
+      <div className="space-y-1.5">
+        <div className="flex items-center justify-between gap-2">
+          <h3 className="m-0 text-sm font-semibold">Script</h3>
+          {typeof code === 'string' ? <CopyButton text={code} label="Copy the script" /> : null}
+        </div>
+        {typeof code === 'string' ? (
+          <CodeEditor
+            id={`script-${call.id}`}
+            label="Script"
+            value={code}
+            onChange={() => {}}
+            readOnly
+            size="short"
+          />
+        ) : (
+          <p className="text-muted-foreground m-0 text-sm">
+            {call.bodiesStored
+              ? 'The script was cut when it was stored.'
+              : 'Not stored (Store call bodies was off).'}
+          </p>
+        )}
+      </div>
+      {structured ? (
+        <>
+          <div className="space-y-1.5">
+            <h3 className="m-0 text-sm font-semibold">Returned</h3>
+            <pre
+              aria-label="Returned value"
+              className="wrap-anywhere bg-panel-2 max-h-64 overflow-y-auto rounded-lg border p-3 font-mono text-xs whitespace-pre-wrap"
+            >
+              {structured.error
+                ? `${structured.error.name}: ${structured.error.message}${structured.error.line !== undefined ? ` (line ${structured.error.line}, column ${structured.error.column})` : ''}`
+                : structured.truncated
+                  ? 'Cut at the result size limit.'
+                  : JSON.stringify(structured.result, null, 2)}
+            </pre>
+          </div>
+          <div className="space-y-1.5">
+            <h3 className="m-0 text-sm font-semibold">Logs</h3>
+            {structured.logs.length === 0 ? (
+              <p className="text-muted-foreground m-0 text-sm">None.</p>
+            ) : (
+              <pre
+                aria-label="Logs"
+                className="wrap-anywhere bg-panel-2 max-h-48 overflow-y-auto rounded-lg border p-3 font-mono text-xs whitespace-pre-wrap"
+              >
+                {structured.logs.join('\n')}
+              </pre>
+            )}
+          </div>
+        </>
+      ) : null}
+      <div className="space-y-1.5">
+        <h3 className="m-0 text-sm font-semibold">
+          Tool calls <span className="text-faint font-normal">({call.calls?.length ?? 0})</span>
+        </h3>
+        {call.calls && call.calls.length > 0 ? (
+          <ul className="m-0 list-none space-y-1 p-0">
+            {call.calls.map((inner) => (
+              <li key={inner.id} className="flex min-w-0 items-center gap-2 text-sm">
+                <OutcomeBadge outcome={inner.outcome} />
+                <button
+                  type="button"
+                  className="min-w-0 truncate font-mono text-xs hover:underline"
+                  onClick={() => onOpen?.(inner.id)}
+                  disabled={!onOpen}
+                >
+                  {inner.tool}
+                </button>
+                <span className="text-faint ml-auto shrink-0 text-xs tabular-nums">
+                  {inner.estimatedTokens !== undefined
+                    ? `${inner.estimatedTokens.toLocaleString()} tok · `
+                    : ''}
+                  {formatMs(inner.durationMs)}
+                </span>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="text-muted-foreground m-0 text-sm">None.</p>
+        )}
+      </div>
+    </div>
+  );
+}
+
+export function CallDetailPanel({
+  id,
+  onClose,
+  onOpen,
+}: {
+  id: number;
+  onClose: () => void;
+  /** Opens another call (a script's tool call, or the script a call was made by). */
+  onOpen?: (id: number) => void;
+}) {
   const detail = useCallDetail(id);
   const navigate = useNavigate();
   const call = detail.data;
@@ -78,7 +198,7 @@ export function CallDetailPanel({ id, onClose }: { id: number; onClose: () => vo
   return (
     <Panel aria-label="Call detail" className="xl:sticky xl:top-[68px] xl:self-start">
       <PanelHeader
-        title={`Call ${id}`}
+        title={call?.script ? `Script ${id}` : `Call ${id}`}
         actions={
           <>
             {call ? <OutcomeBadge outcome={call.outcome} /> : null}
@@ -129,6 +249,35 @@ export function CallDetailPanel({ id, onClose }: { id: number; onClose: () => vo
                     {clientLabel(call.client)} <span className="text-faint">({call.era})</span>
                   </>,
                 ],
+                ...(call.profile ? ([['Profile', call.profile]] as [string, string][]) : []),
+                ...(call.parentId !== undefined
+                  ? ([
+                      [
+                        'Made by',
+                        <button
+                          type="button"
+                          className="hover:underline"
+                          onClick={() => onOpen?.(call.parentId!)}
+                        >
+                          script {call.parentId}
+                        </button>,
+                      ],
+                    ] as [string, React.ReactNode][])
+                  : []),
+                ...(call.script
+                  ? ([
+                      [
+                        'Kept out',
+                        <span className="inline-flex items-center gap-1">
+                          ~{(call.keptOutTokens ?? 0).toLocaleString()} tokens
+                          <InfoTip label="About tokens kept out">
+                            An estimate of what the model would have read had it made the script's tool calls
+                            itself: their result tokens minus the script's own result.
+                          </InfoTip>
+                        </span>,
+                      ],
+                    ] as [string, React.ReactNode][])
+                  : []),
                 ['Time', formatTime(call.at)],
                 ['Duration', formatMs(call.durationMs)],
                 [
@@ -151,7 +300,9 @@ export function CallDetailPanel({ id, onClose }: { id: number; onClose: () => vo
                 code={call.errorCode}
               />
             ) : null}
-            {call.bodiesStored ? (
+            {call.script ? (
+              <ScriptParts call={call} {...(onOpen ? { onOpen } : {})} />
+            ) : call.bodiesStored ? (
               <div className="space-y-3">
                 <Body title="Arguments" body={call.arguments} />
                 <Body title="Result" body={call.result} />
@@ -166,7 +317,7 @@ export function CallDetailPanel({ id, onClose }: { id: number; onClose: () => vo
                 for new calls.
               </p>
             )}
-            {testerArguments ? (
+            {testerArguments && !call.script ? (
               <Button
                 type="button"
                 variant="outline"

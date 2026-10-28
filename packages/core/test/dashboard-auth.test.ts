@@ -1,10 +1,16 @@
-// Sprint 4: the sign-in hand-off (single-use 60-second codes swapped for the admin cookie),
-// sign-out, and the security headers on every dashboard response.
+// Sprint 4: the sign-in hand-off (single-use 60-second codes), sign-out, and the security headers
+// on every dashboard response. Since Sprint 9 the hand-off sets a browser session cookie
+// (mcpier_session), never the admin token.
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { ADMIN_COOKIE_NAME, AUTH_PATHS, DASHBOARD_API_PATHS, type SessionCodeResponse } from '@mcpier/shared';
+import {
+  AUTH_PATHS,
+  DASHBOARD_API_PATHS,
+  SESSION_COOKIE_NAME,
+  type SessionCodeResponse,
+} from '@mcpier/shared';
 import { HandoffCodes, safeNextPath } from '../src/index.js';
 import { DASHBOARD_SECURITY_HEADERS } from '../src/gateway/app.js';
 import { startTestGateway, type TestGateway } from '../../../test/helpers/gateway.js';
@@ -50,7 +56,7 @@ async function newCode(): Promise<string> {
 const handoff = (query: string) => fetch(url(`${AUTH_PATHS.handoff}${query}`), { redirect: 'manual' });
 
 function adminCookie(response: Response): string | undefined {
-  return response.headers.getSetCookie().find((cookie) => cookie.startsWith(`${ADMIN_COOKIE_NAME}=`));
+  return response.headers.getSetCookie().find((cookie) => cookie.startsWith(`${SESSION_COOKIE_NAME}=`));
 }
 
 describe('hand-off codes', () => {
@@ -70,8 +76,12 @@ describe('hand-off codes', () => {
     const cookie = adminCookie(response)!;
     expect(cookie).toBeDefined();
     const attributes = cookie.split(';').map((part) => part.trim().toLowerCase());
-    expect(attributes).toEqual(expect.arrayContaining(['httponly', 'samesite=strict', 'path=/']));
+    expect(attributes).toEqual(
+      expect.arrayContaining(['httponly', 'samesite=strict', 'path=/', `max-age=${30 * 86_400}`]),
+    );
     expect(attributes).not.toContain('secure');
+    // The admin token is never in the cookie.
+    expect(cookie).not.toContain(t.token);
 
     // The cookie alone authorizes the admin API.
     const value = cookie.split(';')[0]!;
@@ -137,7 +147,7 @@ describe('hand-off codes', () => {
     expect(response.headers.get('referrer-policy')).toBe('no-referrer');
     const cookie = adminCookie(response)!;
     expect(cookie).toMatch(/max-age=0/i);
-    expect(cookie.split(';')[0]).toBe(`${ADMIN_COOKIE_NAME}=`);
+    expect(cookie.split(';')[0]).toBe(`${SESSION_COOKIE_NAME}=`);
   });
 
   it('the hand-off routes still enforce Host and Origin', async () => {

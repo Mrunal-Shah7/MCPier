@@ -74,6 +74,11 @@ export class FakeEvents implements LiveEvents {
     this.setState('open');
     for (const listener of this.reconnectListeners) listener();
   }
+  /** The stream answered 401 (this browser was signed out). */
+  unauthorized(): void {
+    this.setState('stopped');
+    for (const listener of this.unauthorizedListeners) listener();
+  }
   setState(state: StreamState): void {
     this.state = state;
     for (const listener of this.stateListeners) listener(state);

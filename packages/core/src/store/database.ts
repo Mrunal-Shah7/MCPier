@@ -80,6 +80,29 @@ const MIGRATIONS: ((db: Db) => void)[] = [
     `);
     backfillResultBytes(db);
   },
+  // 3 (Sprint 8): the profile each call and search came through. Every row recorded before
+  // 1.2.0 came through /mcp, the CLI or the dashboard: the default profile.
+  (db) => {
+    db.exec(`
+      ALTER TABLE calls ADD COLUMN profile TEXT NOT NULL DEFAULT 'default';
+      ALTER TABLE searches ADD COLUMN profile TEXT NOT NULL DEFAULT 'default';
+      UPDATE calls SET profile = 'default' WHERE profile IS NULL OR profile = '';
+      UPDATE searches SET profile = 'default' WHERE profile IS NULL OR profile = '';
+      CREATE INDEX calls_profile_at ON calls (profile, at);
+      CREATE INDEX searches_profile_at ON searches (profile, at);
+    `);
+  },
+  // 4 (Sprint 9): code mode. A tool call or search made inside a script points at its `execute`
+  // row (`parent_id`); `execute` rows are marked as scripts. Earlier rows are neither.
+  (db) => {
+    db.exec(`
+      ALTER TABLE calls ADD COLUMN parent_id INTEGER;
+      ALTER TABLE calls ADD COLUMN script INTEGER NOT NULL DEFAULT 0;
+      ALTER TABLE searches ADD COLUMN parent_id INTEGER;
+      CREATE INDEX calls_parent ON calls (parent_id);
+      CREATE INDEX searches_parent ON searches (parent_id);
+    `);
+  },
 ];
 
 /**

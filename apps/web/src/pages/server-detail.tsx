@@ -29,6 +29,8 @@ import { useDeleteServer, useServerAction } from '@/lib/server-actions';
 import { useToolToggle } from '@/lib/tool-toggle';
 import { useRecentCalls, useUsage } from '@/lib/usage';
 import { cn } from '@/lib/utils';
+import { RegistryProvenanceLine, UpdateBadge } from '@/components/registry';
+import type { RegistryProvenance } from '@mcpier/shared';
 import { ConfirmDialog, CopyButton, ErrorMessage, formatDuration, LoadingRows } from '@/components/common';
 import { ActivityTab } from '@/components/activity';
 import { AuthorizationSection } from '@/components/authorization';
@@ -37,6 +39,7 @@ import { ErrorBlock } from '@/components/error-block';
 import {
   Delta,
   EmptyLine,
+  InfoTip,
   KeyValues,
   KpiCard,
   PageTitle,
@@ -48,6 +51,7 @@ import {
 } from '@/components/kit';
 import { ServerActionsMenu } from '@/components/server-actions-menu';
 import { ServerTile } from '@/components/server-tile';
+import { ServerProfiles } from '@/components/server-profiles';
 import { OutcomeBadge, SecretChip, StatusBadge, ToneBadge, TransportChip } from '@/components/status-badge';
 import { useToast } from '@/components/toaster';
 import { Button } from '@/components/ui/button';
@@ -231,6 +235,7 @@ function ConnectionPanel({ detail }: { detail: ServerDetailResponse }) {
           ['Headers', valueList],
         ];
   rows.push(
+    ['Profiles', <ServerProfiles server={server} />],
     [
       'Protocol',
       <>
@@ -522,6 +527,21 @@ function ToolsTab({
             </p>
           ) : null}
           {selected.flag ? <p className="text-tone-warn-text m-0 text-xs">{selected.flag}</p> : null}
+          {selected.signature ? (
+            <div className="space-y-1.5" data-testid="tool-signature">
+              <div className="flex items-center gap-2">
+                <h3 className="text-xs font-semibold">Signature</h3>
+                <InfoTip label="About the signature">
+                  How a script given to execute calls this tool, with its input and output as TypeScript.
+                </InfoTip>
+                <span className="flex-1" />
+                <CopyButton text={selected.signature} label="Copy the signature" />
+              </div>
+              <pre className="wrap-anywhere bg-panel-2 max-h-72 overflow-y-auto rounded-lg border p-3 font-mono text-xs whitespace-pre-wrap">
+                {selected.signature}
+              </pre>
+            </div>
+          ) : null}
           <SchemaBlock title="Input schema" schema={selected.inputSchema} />
           <SchemaBlock title="Output schema" schema={selected.outputSchema} />
         </PanelBody>
@@ -586,6 +606,7 @@ export function ServerDetailPage() {
             {server.protocolVersion ? (
               <span className="text-faint font-mono text-xs">{server.protocolVersion}</span>
             ) : null}
+            {detail.data.config.registry ? <UpdateBadge server={server.name} /> : null}
           </>
         }
         actions={
@@ -610,6 +631,14 @@ export function ServerDetailPage() {
           </>
         }
       />
+      {detail.data.config.registry ? (
+        <div className="-mt-2 mb-4">
+          <RegistryProvenanceLine
+            server={server.name}
+            registry={detail.data.config.registry as RegistryProvenance}
+          />
+        </div>
+      ) : null}
       {server.status.detail && server.status.state !== 'ready' ? (
         failing ? (
           <ErrorBlock

@@ -1,7 +1,7 @@
 import { EventEmitter } from 'node:events';
 import { promises as fs, watch, type FSWatcher } from 'node:fs';
 import { basename, dirname } from 'node:path';
-import { validateConfig, type McpierConfig } from '@mcpier/shared';
+import { resolveProfiles, validateConfig, type McpierConfig, type ProfileEntry } from '@mcpier/shared';
 import { ConfigError, parseConfigText, saveConfig, serializeConfig } from './config-store.js';
 import type { Logger } from './logger.js';
 import { ConflictError, InvalidRequestError } from './manager/errors.js';
@@ -14,9 +14,16 @@ export interface ConfigProblem {
   since: string;
 }
 
+/**
+ * Parts of the config in use that MCPier ignores (a bad profile, a profile naming a server that
+ * does not exist). Unlike a `ConfigProblem`, the config still applies and nothing is refused.
+ */
+export type ConfigWarnings = ConfigProblem;
+
 export interface ConfigServiceEvents {
   applied: [config: McpierConfig];
   problem: [problem: ConfigProblem | undefined];
+  warnings: [warnings: ConfigWarnings | undefined];
 }
 
 /**
@@ -35,6 +42,11 @@ export class ConfigService extends EventEmitter<ConfigServiceEvents> {
   private watcher: FSWatcher | undefined;
   private debounceTimer: NodeJS.Timeout | undefined;
   private currentProblem: ConfigProblem | undefined;
+  private currentWarnings: ConfigWarnings | undefined;
+  private resolved: { profiles: ProfileEntry[]; byName: Map<string, ProfileEntry> } = {
+    profiles: [],
+    byName: new Map(),
+  };
 
   private constructor(
     readonly file: string,
@@ -44,6 +56,7 @@ export class ConfigService extends EventEmitter<ConfigServiceEvents> {
     private readonly debounceMs: number,
   ) {
     super();
+    this.resolve(current);
   }
 
   /** Loads the file; throws `ConfigError` if it is invalid (the gateway then refuses to start). */
@@ -63,6 +76,38 @@ export class ConfigService extends EventEmitter<ConfigServiceEvents> {
 
   get problem(): ConfigProblem | undefined {
     return this.currentProblem;
+  }
+
+  get warnings(): ConfigWarnings | undefined {
+    return this.currentWarnings;
+  }
+
+  /** The named profiles in use: valid ones only, each listing only servers that exist. */
+  get profiles(): readonly ProfileEntry[] {
+    return this.resolved.profiles;
+  }
+
+  /** One named profile in use (never `default`, which is not stored). */
+  profile(name: string): ProfileEntry | undefined {
+    return this.resolved.byName.get(name);
+  }
+
+  /** Reads the profiles of the config being applied, and updates the warnings when they change. */
+  private resolve(config: McpierConfig): void {
+    const { profiles, problems } = resolveProfiles(
+      config.profiles,
+      config.servers.map((server) => server.name),
+    );
+    this.resolved = { profiles, byName: new Map(profiles.map((profile) => [profile.name, profile])) };
+    const before = this.currentWarnings?.problems ?? [];
+    if (JSON.stringify(before) === JSON.stringify(problems)) return;
+    if (problems.length > 0) {
+      this.logger.warn({ file: this.file, problems }, 'Config file has parts MCPier ignores');
+      this.currentWarnings = { file: this.file, problems, since: new Date().toISOString() };
+    } else {
+      this.currentWarnings = undefined;
+    }
+    this.emit('warnings', this.currentWarnings);
   }
 
   /** Starts watching the folder (watching the file itself breaks on atomic replaces). */
@@ -131,6 +176,7 @@ export class ConfigService extends EventEmitter<ConfigServiceEvents> {
     }
     this.lastText = text;
     this.current = config;
+    this.resolve(config);
     if (this.currentProblem) this.setProblem(undefined);
     this.logger.info({ file: this.file }, 'Config file changed; applying it');
     this.emit('applied', config);
@@ -176,6 +222,7 @@ export class ConfigService extends EventEmitter<ConfigServiceEvents> {
         throw error;
       }
       this.current = result.config;
+      this.resolve(result.config);
       this.emit('applied', result.config);
       return result.config;
     });

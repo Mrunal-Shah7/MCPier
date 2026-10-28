@@ -15,11 +15,13 @@ import { ServerDetailPage } from '@/pages/server-detail';
 import { AddServerPage, EditServerPage } from '@/pages/add-server';
 import { ToolsPage } from '@/pages/tools';
 import { SecretsPage } from '@/pages/secrets';
-import { ConnectPage } from '@/pages/connect';
+import { ClientsPage, ConnectRedirect } from '@/pages/clients';
+import { ClientImportPage } from '@/pages/client-import';
 import { SettingsPage } from '@/pages/settings';
 import { CallLogPage } from '@/pages/call-log';
 import { TesterPage } from '@/pages/tester';
 import { UsagePage } from '@/pages/usage';
+import { ProfileEditPage, ProfilesPage } from '@/pages/profiles';
 
 /** Everything below the auth check: live updates, the layout and the pages. */
 function SignedIn({ onSignedOut }: { onSignedOut: () => void }) {
@@ -34,12 +36,17 @@ function SignedIn({ onSignedOut }: { onSignedOut: () => void }) {
         <Route path="/servers/new" element={<AddServerPage />} />
         <Route path="/servers/:name" element={<ServerDetailPage />} />
         <Route path="/servers/:name/edit" element={<EditServerPage />} />
+        <Route path="/profiles" element={<ProfilesPage />} />
+        <Route path="/profiles/new" element={<ProfileEditPage />} />
+        <Route path="/profiles/:name/edit" element={<ProfileEditPage />} />
         <Route path="/tools" element={<ToolsPage />} />
         <Route path="/calls" element={<CallLogPage />} />
         <Route path="/usage" element={<UsagePage />} />
         <Route path="/tester" element={<TesterPage />} />
         <Route path="/secrets" element={<SecretsPage />} />
-        <Route path="/connect" element={<ConnectPage />} />
+        <Route path="/clients" element={<ClientsPage />} />
+        <Route path="/clients/:client/import" element={<ClientImportPage />} />
+        <Route path="/connect" element={<ConnectRedirect />} />
         <Route path="/settings" element={<SettingsPage />} />
         <Route path="*" element={<p className="text-muted-foreground">There is no page here.</p>} />
       </Routes>

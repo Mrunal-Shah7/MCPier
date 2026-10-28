@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { CheckIcon, RefreshCwIcon } from 'lucide-react';
 import {
@@ -48,6 +48,10 @@ import { Switch } from '@/components/ui/switch';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Textarea } from '@/components/ui/textarea';
 import { MoveToSecretDialog } from '@/pages/server-detail';
+import { ProfileChecks } from '@/components/server-profiles';
+import { useHasNamedProfiles } from '@/lib/profiles';
+import { formFromPrefill, missingRequired, registryNotice, type RegistryDraft } from '@/lib/registry';
+import { RegistryBrowser } from '@/components/registry';
 
 /** Stores the values marked as secrets first, one by one; only then is the entry saved. */
 export async function storeSecretsThen<T>(secrets: SecretToStore[], save: () => Promise<T>): Promise<T> {
@@ -305,13 +309,17 @@ export function ServerForm({
   editing,
   onSubmit,
   formId = 'server-form',
+  profiles,
 }: {
   form: EntryForm;
   setForm: (update: (current: EntryForm) => EntryForm) => void;
   editing: boolean;
   onSubmit: (form: EntryForm) => void;
   formId?: string;
+  /** Add server only: the named profiles to add the new server to (shown when any exist). */
+  profiles?: { value: string[]; onChange: (next: string[]) => void };
 }) {
+  const hasProfiles = useHasNamedProfiles();
   const [showProblems, setShowProblems] = useState(false);
   const servers = useServers();
   const secrets = useSecrets();
@@ -375,6 +383,17 @@ export function ServerForm({
               />
             </Field>
           </div>
+          {profiles && hasProfiles ? (
+            <div className="flex flex-wrap items-start gap-3" role="group" aria-label="Profiles">
+              <span className="text-muted-foreground w-[90px] pt-2 text-xs font-semibold">Profiles</span>
+              <div className="min-w-0 flex-1 space-y-1">
+                <ProfileChecks value={profiles.value} onChange={profiles.onChange} idPrefix="add-profile" />
+                <p className="text-faint m-0 text-xs">
+                  Optional. Every server is always in the default profile.
+                </p>
+              </div>
+            </div>
+          ) : null}
           <div className="flex flex-wrap items-center gap-3">
             <span className="text-muted-foreground w-[90px] text-xs font-semibold">Transport</span>
             <Segmented<EntryForm['transport']>
@@ -802,16 +821,36 @@ export function AddServerPage() {
   const navigate = useNavigate();
   const client = useQueryClient();
   const { notify } = useToast();
-  const [tab, setTab] = useState('form');
+  const [search, setSearch] = useSearchParams();
+  const tab = ['form', 'paste', 'registry'].includes(search.get('tab') ?? '') ? search.get('tab')! : 'form';
+  const setTab = (next: string) => {
+    const params = new URLSearchParams(search);
+    if (next === 'form') params.delete('tab');
+    else params.set('tab', next);
+    setSearch(params, { replace: true });
+  };
   const [form, setForm] = useState<EntryForm>(() => emptyForm());
+  const [profiles, setProfiles] = useState<string[]>([]);
+  // From the registry (Sprint 10): provenance, the notice and the required variables.
+  const [registry, setRegistry] = useState<RegistryDraft | undefined>();
   const save = useMutation({
     mutationFn: (current: EntryForm) => {
+      if (registry) {
+        const missing = missingRequired(current, registry);
+        if (missing.length > 0) {
+          throw new Error(`Required by this server: ${missing.join(', ')}.`);
+        }
+      }
       const built = buildEntry(current, 'save');
-      return storeSecretsThen(built.secrets, () => api.post<ServerResponse>(API_PATHS.servers, built.entry));
+      const entry = registry ? { ...built.entry, registry: registry.prefill.registry } : built.entry;
+      // The profiles go with the entry: one write adds the server and puts it in them.
+      const body = profiles.length > 0 ? { ...entry, profiles } : entry;
+      return storeSecretsThen(built.secrets, () => api.post<ServerResponse>(API_PATHS.servers, body));
     },
     onSuccess: (response) => {
       void client.invalidateQueries({ queryKey: queryKeys.servers });
       void client.invalidateQueries({ queryKey: queryKeys.secrets });
+      void client.invalidateQueries({ queryKey: queryKeys.profiles });
       notify('success', `Added ${response.server.name}.`);
       void navigate(`/servers/${encodeURIComponent(response.server.name)}`);
     },
@@ -847,16 +886,27 @@ export function AddServerPage() {
         <TabsList className="mb-4">
           <TabsTrigger value="form">Form</TabsTrigger>
           <TabsTrigger value="paste">Paste JSON</TabsTrigger>
+          <TabsTrigger value="registry">From registry</TabsTrigger>
         </TabsList>
         <TabsContent value="form">
           <RailGrid>
             <Stack>
               {save.error ? <ErrorMessage error={save.error} title="Could not save the server" /> : null}
+              {registry ? (
+                <p
+                  role="note"
+                  aria-label="Registry notice"
+                  className="border-tone-warn/35 bg-tone-warn-soft text-tone-warn-text wrap-anywhere m-0 rounded-[10px] border px-3.5 py-2.5 text-sm"
+                >
+                  {registryNotice(form, registry.prefill.notice)}
+                </p>
+              ) : null}
               <ServerForm
                 form={form}
                 setForm={setForm}
                 editing={false}
                 onSubmit={(current) => save.mutate(current)}
+                profiles={{ value: profiles, onChange: setProfiles }}
               />
             </Stack>
             <Stack>
@@ -870,6 +920,16 @@ export function AddServerPage() {
         </TabsContent>
         <TabsContent value="paste">
           <PasteJson />
+        </TabsContent>
+        <TabsContent value="registry">
+          <RegistryBrowser
+            onAdd={(prefill) => {
+              const filled = formFromPrefill(prefill);
+              setForm(filled.form);
+              setRegistry(filled.draft);
+              setTab('form');
+            }}
+          />
         </TabsContent>
       </Tabs>
     </>

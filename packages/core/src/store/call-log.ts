@@ -1,5 +1,6 @@
 import { EventEmitter } from 'node:events';
 import {
+  DEFAULT_PROFILE,
   CALL_BODY_LIMIT_BYTES,
   CALL_PAGE_SIZE_MAX,
   CALL_OUTCOME_NAMES,
@@ -9,6 +10,7 @@ import {
   SEARCH_FOLLOWUP_WINDOW_MS,
   SEARCH_FOLLOWUPS,
   type CallDetail,
+  type CallKind,
   type CallListItem,
   type CallOutcomeName,
   type CallStatsResponse,
@@ -84,6 +86,14 @@ export interface CallFilter {
   outcome?: CallOutcomeName;
   /** A part of the full tool name. */
   tool?: string;
+  /** Only calls through this profile (`default` for /mcp). */
+  profile?: string;
+  /**
+   * `all` (default): top-level rows (tool calls and scripts; the calls inside a script are listed
+   * too when a server or tool filter is given); `direct`: tool calls not made by a script;
+   * `script`: scripts only.
+   */
+  kind?: CallKind;
   cursor?: string;
   limit?: number;
 }
@@ -93,6 +103,7 @@ export interface SearchFilter {
   to?: number;
   client?: string;
   outcome?: SearchFollowup;
+  profile?: string;
   cursor?: string;
   limit?: number;
 }
@@ -117,6 +128,9 @@ interface CallRow {
   result_bytes: number | null;
   error_message: string | null;
   error_code: number | null;
+  profile?: string;
+  parent_id?: number | null;
+  script?: number;
 }
 
 interface SearchRow {
@@ -136,6 +150,8 @@ interface SearchRow {
   hit_rank: number | null;
   called_tool: string | null;
   result_bytes: number | null;
+  profile: string;
+  parent_id: number | null;
 }
 
 type Queued =
@@ -187,6 +203,8 @@ export class CallLog extends EventEmitter<{ recorded: [CallSummary] }> implement
   private readonly latestOpenSearch;
   private readonly linkSearch;
   private readonly closeOlderSearches;
+  private readonly innerSizes;
+  private nextId: number | undefined;
 
   constructor(
     readonly db: Db,
@@ -196,19 +214,20 @@ export class CallLog extends EventEmitter<{ recorded: [CallSummary] }> implement
     this.setMaxListeners(100);
     this.now = options.now ?? Date.now;
     this.insertCall = db.prepare(
-      `INSERT INTO calls (at, client_name, client_version, era, tool, server, duration_ms, outcome, trace_id,
+      `INSERT INTO calls (id, at, client_name, client_version, era, tool, server, duration_ms, outcome, trace_id,
          bodies_stored, arguments, arguments_truncated, result, result_truncated, error_text, result_bytes,
-         error_message, error_code)
-       VALUES (@at, @client_name, @client_version, @era, @tool, @server, @duration_ms, @outcome, @trace_id,
+         error_message, error_code, profile, parent_id, script)
+       VALUES (@id, @at, @client_name, @client_version, @era, @tool, @server, @duration_ms, @outcome, @trace_id,
          @bodies_stored, @arguments, @arguments_truncated, @result, @result_truncated, @error_text, @result_bytes,
-         @error_message, @error_code)`,
+         @error_message, @error_code, @profile, @parent_id, @script)`,
     );
     this.insertSearch = db.prepare(
       `INSERT INTO searches (at, client_name, client_version, era, query, server, limit_n, result_count, results,
-         duration_ms, result_bytes)
+         duration_ms, result_bytes, profile, parent_id)
        VALUES (@at, @client_name, @client_version, @era, @query, @server, @limit_n, @result_count, @results,
-         @duration_ms, @result_bytes)`,
+         @duration_ms, @result_bytes, @profile, @parent_id)`,
     );
+    this.innerSizes = db.prepare('SELECT result_bytes FROM calls WHERE parent_id = ?');
     this.previousCallAt = db.prepare(
       `SELECT MAX(at) AS at FROM calls
        WHERE client_name IS @client_name AND client_version IS @client_version AND era = @era AND id < @id`,
@@ -230,6 +249,24 @@ export class CallLog extends EventEmitter<{ recorded: [CallSummary] }> implement
   }
 
   // ---- Recorder
+
+  /**
+   * The next call id. The call log assigns every id itself (it is the only writer), so an id
+   * reserved for an `execute` call before it runs is never taken by another call meanwhile.
+   * It starts above every id the table has ever used (AUTOINCREMENT's sequence), so no id is reused.
+   */
+  reserveCallId(): number {
+    if (this.nextId === undefined) {
+      const max = (this.db.prepare('SELECT MAX(id) AS id FROM calls').get() as { id: number | null }).id ?? 0;
+      const sequence =
+        (
+          this.db.prepare("SELECT seq FROM sqlite_sequence WHERE name = 'calls'").get() as
+            { seq: number } | undefined
+        )?.seq ?? 0;
+      this.nextId = Math.max(max, sequence) + 1;
+    }
+    return this.nextId++;
+  }
 
   searchPerformed(event: SearchEvent): void {
     if (this.closed) return;
@@ -289,6 +326,8 @@ export class CallLog extends EventEmitter<{ recorded: [CallSummary] }> implement
       results: JSON.stringify(event.results),
       duration_ms: Math.round(event.durationMs),
       result_bytes: event.resultBytes ?? null,
+      profile: event.profile ?? DEFAULT_PROFILE,
+      parent_id: event.parentId ?? null,
     });
   }
 
@@ -303,7 +342,9 @@ export class CallLog extends EventEmitter<{ recorded: [CallSummary] }> implement
     // short is no longer JSON, and its sentence could not be found afterwards.
     const clean = event.errorText ? cleanErrorMessage(event.errorText) : undefined;
     const client = { client_name: event.client.name ?? null, client_version: event.client.version ?? null };
-    const info = this.insertCall.run({
+    const id = event.id ?? this.reserveCallId();
+    this.insertCall.run({
+      id,
       at,
       ...client,
       era: event.era,
@@ -321,9 +362,12 @@ export class CallLog extends EventEmitter<{ recorded: [CallSummary] }> implement
       result_bytes: event.resultBytes ?? null,
       error_message: clean ? clean.message.slice(0, ERROR_TEXT_MAX) : null,
       error_code: clean?.code ?? null,
+      profile: event.profile ?? DEFAULT_PROFILE,
+      parent_id: event.parentId ?? null,
+      script: event.script ? 1 : 0,
     });
-    const id = Number(info.lastInsertRowid);
-    this.link(id, at, event.tool, { ...client, era: event.era });
+    // A script is not a tool a search led to; the tool calls inside it are, and they link.
+    if (!event.script) this.link(id, at, event.tool, { ...client, era: event.era });
     const tokens = estimateTokens(event.resultBytes);
     return {
       id,
@@ -338,6 +382,22 @@ export class CallLog extends EventEmitter<{ recorded: [CallSummary] }> implement
       bodiesStored: Boolean(bodies),
       ...(event.resultBytes !== undefined ? { resultBytes: event.resultBytes } : {}),
       ...(tokens !== undefined ? { estimatedTokens: tokens } : {}),
+      ...(event.profile && event.profile !== DEFAULT_PROFILE ? { profile: event.profile } : {}),
+      ...(event.parentId !== undefined ? { parentId: event.parentId } : {}),
+      ...(event.script ? { script: true, ...this.scriptFigures(id, event.resultBytes ?? null) } : {}),
+    };
+  }
+
+  /** A script's tool calls and the tokens it kept out of the model's context. */
+  private scriptFigures(
+    id: number,
+    resultBytes: number | null,
+  ): { innerCalls: number; keptOutTokens: number } {
+    const inner = this.innerSizes.all(id) as { result_bytes: number | null }[];
+    const innerTokens = inner.reduce((sum, row) => sum + (estimateTokens(row.result_bytes) ?? 0), 0);
+    return {
+      innerCalls: inner.length,
+      keptOutTokens: Math.max(0, innerTokens - (estimateTokens(resultBytes) ?? 0)),
     };
   }
 
@@ -395,6 +455,9 @@ export class CallLog extends EventEmitter<{ recorded: [CallSummary] }> implement
       ...(row.error_text !== null ? { errorText: row.error_text } : {}),
       ...(clean ? { errorMessage: clean.message } : {}),
       ...(clean?.code !== undefined ? { errorCode: clean.code } : {}),
+      ...(row.profile && row.profile !== DEFAULT_PROFILE ? { profile: row.profile } : {}),
+      ...(row.parent_id !== null && row.parent_id !== undefined ? { parentId: row.parent_id } : {}),
+      ...(row.script === 1 ? { script: true, ...this.scriptFigures(row.id, row.result_bytes) } : {}),
     };
   }
 
@@ -416,10 +479,16 @@ export class CallLog extends EventEmitter<{ recorded: [CallSummary] }> implement
     if (filter.client) add('client_name = @client', 'client', filter.client);
     if (filter.outcome) add('outcome = @outcome', 'outcome', filter.outcome);
     if (filter.tool) add("tool LIKE @tool ESCAPE '\\'", 'tool', likeContains(filter.tool));
+    if (filter.profile) add('profile = @profile', 'profile', filter.profile);
+    const kind = filter.kind ?? 'all';
+    if (kind === 'script') where.push('script = 1');
+    else if (kind === 'direct') where.push('script = 0 AND parent_id IS NULL');
+    // A script's own calls are nested under it, except when looking for a server's or a tool's calls.
+    else if (!filter.server && !filter.tool) where.push('parent_id IS NULL');
     const rows = this.db
       .prepare(
         `SELECT id, at, client_name, client_version, era, tool, server, duration_ms, outcome, trace_id,
-           bodies_stored, error_text, result_bytes, error_message, error_code
+           bodies_stored, error_text, result_bytes, error_message, error_code, profile, parent_id, script
          FROM calls ${where.length ? `WHERE ${where.join(' AND ')}` : ''}
          ORDER BY id DESC LIMIT @limit`,
       )
@@ -438,6 +507,19 @@ export class CallLog extends EventEmitter<{ recorded: [CallSummary] }> implement
       if (row.arguments != null)
         detail.arguments = { text: row.arguments, truncated: row.arguments_truncated === 1 };
       if (row.result != null) detail.result = { text: row.result, truncated: row.result_truncated === 1 };
+    }
+    if (row.script === 1) {
+      const inner = this.db
+        .prepare(
+          `SELECT id, at, client_name, client_version, era, tool, server, duration_ms, outcome, trace_id,
+             bodies_stored, error_text, result_bytes, error_message, error_code, profile, parent_id, script
+           FROM calls WHERE parent_id = ? ORDER BY id`,
+        )
+        .all(id) as CallRow[];
+      detail.calls = inner.map((call) => this.toSummary(call));
+      detail.searches = (
+        this.db.prepare('SELECT COUNT(*) AS n FROM searches WHERE parent_id = ?').get(id) as { n: number }
+      ).n;
     }
     return detail;
   }
@@ -465,11 +547,12 @@ export class CallLog extends EventEmitter<{ recorded: [CallSummary] }> implement
     if (filter.to !== undefined) add('s.at <= @to', 'to', filter.to);
     if (filter.client) add('s.client_name = @client', 'client', filter.client);
     if (filter.outcome) add(`${this.followupSql()} = @outcome`, 'outcome', filter.outcome);
+    if (filter.profile) add('s.profile = @profile', 'profile', filter.profile);
     const rows = this.db
       .prepare(
         `SELECT s.id, s.at, s.client_name, s.client_version, s.era, s.query, s.server, s.limit_n, s.result_count,
            s.results, s.duration_ms, ${this.followupSql()} AS followup, s.followup_call_id, s.hit_rank,
-           c.tool AS called_tool, s.result_bytes
+           c.tool AS called_tool, s.result_bytes, s.profile, s.parent_id
          FROM searches s LEFT JOIN calls c ON c.id = s.followup_call_id
          ${where.length ? `WHERE ${where.join(' AND ')}` : ''}
          ORDER BY s.id DESC LIMIT @limit`,
@@ -496,6 +579,8 @@ export class CallLog extends EventEmitter<{ recorded: [CallSummary] }> implement
       ...(row.result_bytes !== null
         ? { resultBytes: row.result_bytes, estimatedTokens: estimateTokens(row.result_bytes)! }
         : {}),
+      ...(row.profile !== DEFAULT_PROFILE ? { profile: row.profile } : {}),
+      ...(row.parent_id !== null ? { parentId: row.parent_id } : {}),
     }));
     return rows.length > limit
       ? { searches: page, nextCursor: encodeCursor(page.at(-1)!.id) }
@@ -503,15 +588,18 @@ export class CallLog extends EventEmitter<{ recorded: [CallSummary] }> implement
   }
 
   /** Calls per server and outcome, error rate, durations, searches and hit rate, recent misses. */
-  stats(range: { from?: number; to?: number } = {}): CallStatsResponse {
+  stats(range: { from?: number; to?: number; profile?: string } = {}): CallStatsResponse {
     this.flush();
     const params = {
       from: range.from ?? 0,
       to: range.to ?? Number.MAX_SAFE_INTEGER,
       stale: this.now() - SEARCH_FOLLOWUP_WINDOW_MS,
+      profile: range.profile ?? null,
     };
     const calls = this.db
-      .prepare('SELECT server, outcome, duration_ms, result_bytes FROM calls WHERE at >= @from AND at <= @to')
+      .prepare(
+        'SELECT server, outcome, duration_ms, result_bytes FROM calls WHERE at >= @from AND at <= @to AND (@profile IS NULL OR profile = @profile)',
+      )
       .all(params) as {
       server: string | null;
       outcome: CallOutcomeName;
@@ -557,7 +645,7 @@ export class CallLog extends EventEmitter<{ recorded: [CallSummary] }> implement
     const followups = this.db
       .prepare(
         `SELECT ${this.followupSql()} AS followup, COUNT(*) AS n FROM searches s
-         WHERE s.at >= @from AND s.at <= @to GROUP BY 1`,
+         WHERE s.at >= @from AND s.at <= @to AND (@profile IS NULL OR s.profile = @profile) GROUP BY 1`,
       )
       .all(params) as { followup: SearchFollowup; n: number }[];
     const count = (kind: SearchFollowup) => followups.find((row) => row.followup === kind)?.n ?? 0;
@@ -566,7 +654,7 @@ export class CallLog extends EventEmitter<{ recorded: [CallSummary] }> implement
     const misses20 = this.db
       .prepare(
         `SELECT s.id, s.at, s.query, s.results, c.tool FROM searches s JOIN calls c ON c.id = s.followup_call_id
-         WHERE s.followup = 'miss' AND s.at >= @from AND s.at <= @to ORDER BY s.at DESC, s.id DESC LIMIT 20`,
+         WHERE s.followup = 'miss' AND s.at >= @from AND s.at <= @to AND (@profile IS NULL OR s.profile = @profile) ORDER BY s.at DESC, s.id DESC LIMIT 20`,
       )
       .all(params) as { id: number; at: number; query: string; results: string; tool: string }[];
 
@@ -600,6 +688,16 @@ export class CallLog extends EventEmitter<{ recorded: [CallSummary] }> implement
         calledTool: row.tool,
       })),
     };
+  }
+
+  /** The time of the last call through each profile (ms since the epoch). */
+  lastCallByProfile(): Map<string, number> {
+    this.flush();
+    const rows = this.db.prepare('SELECT profile, MAX(at) AS at FROM calls GROUP BY profile').all() as {
+      profile: string;
+      at: number;
+    }[];
+    return new Map(rows.map((row) => [row.profile, row.at]));
   }
 
   /** The time the log works with (injectable in tests). */

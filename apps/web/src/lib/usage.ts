@@ -13,19 +13,23 @@ import { api } from './api';
 export interface UsageQuery {
   range: UsageRangeName;
   server?: string;
+  /** Only calls through this profile. */
+  profile?: string;
   /** Every tool, not only the 20 heaviest (the Tools catalog's sparklines). */
   allTools?: boolean;
 }
 
 export const usageKeys = {
   all: ['usage'] as const,
-  one: (query: UsageQuery) => ['usage', query.range, query.server ?? '', query.allTools === true] as const,
+  one: (query: UsageQuery) =>
+    ['usage', query.range, query.server ?? '', query.allTools === true, query.profile ?? ''] as const,
   recent: (server?: string) => ['usage', 'recent-calls', server ?? ''] as const,
 };
 
 export function usagePath(query: UsageQuery): string {
   const params = new URLSearchParams({ range: query.range });
   if (query.server) params.set('server', query.server);
+  if (query.profile) params.set('profile', query.profile);
   if (query.allTools) params.set('tools', 'all');
   return `${USAGE_PATH}?${params}`;
 }

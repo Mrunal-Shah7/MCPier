@@ -8,6 +8,8 @@ import { basename, dirname, join } from 'node:path';
 import {
   AdminAuthError,
   buildChildEnv,
+  clientFolders,
+  clientLocations,
   ConfigError,
   effectivePort,
   FORBIDDEN_HOME_ENV,
@@ -17,6 +19,9 @@ import {
   readAdminToken,
   readAutostartStatus,
   readPidFile,
+  readUpdateState,
+  splitWindowsArgs,
+  updateStatus,
   type AutostartControl,
   type DataPaths,
   type FileSecurity,
@@ -25,7 +30,10 @@ import {
 } from '@mcpier/core';
 import {
   AUTH_API_PATHS,
+  connectSnippet,
+  DEFAULT_PROFILE,
   defaultConfig,
+  mcpierCommand,
   referencedSecretNames,
   type AuthListResponse,
   type DoctorCheck,
@@ -33,8 +41,15 @@ import {
   type McpierConfig,
   type ServerListResponse,
   type StatusResponse,
+  INSTALL_MODE_LABELS,
+  PACKAGE_NAME,
+  resolveProfiles,
+  type InstallInfo,
+  UPDATE_PATHS,
+  type UpdateStatus,
 } from '@mcpier/shared';
-import { checkClient, clientTargets } from './clients.js';
+import { updateLine } from '../format.js';
+import { checkClient } from './clients.js';
 import { findCommand } from './find-command.js';
 
 export interface DoctorDeps {
@@ -52,7 +67,21 @@ export interface DoctorDeps {
   probe: (port: number) => Promise<HealthProbe>;
   /** A GET on the running gateway's admin API; throws `AdminAuthError` on a token mismatch. */
   adminGet: <T>(port: number, token: string, path: string) => Promise<T>;
+  /** How this MCPier is installed (Sprint 8); the install checks run only with it. */
+  install?: InstallInfo;
+  /** Every `mcpier` command on the PATH, in the order Windows looks (Sprint 8). */
+  mcpierOnPath?: () => string[];
+  /**
+   * The text of a command shim on the PATH (a `.cmd` file), to tell which package it runs
+   * (Sprint 9: an old global install of the 1.2.0 package `mcpier`). Undefined when unreadable.
+   */
+  readShim?: (path: string) => string | undefined;
 }
+
+/** What a shim of the 1.2.0 package, named `mcpier` before the rename, runs. */
+const OLD_PACKAGE_SHIM = /node_modules[\\/]mcpier[\\/]lib[\\/]mcpier\.js/i;
+/** The package name before 1.3.0 (on npm, `mcpier` is another project). */
+export const OLD_PACKAGE_NAME = 'mcpier';
 
 const REQUIRED_NODE_MAJOR = 24;
 
@@ -184,6 +213,79 @@ export async function runDoctor(deps: DoctorDeps): Promise<DoctorReport> {
     );
   }
 
+  // ---- How MCPier is installed (Sprint 8)
+
+  if (deps.install) {
+    const install = deps.install;
+    add(
+      install.mode === 'npx'
+        ? {
+            area: 'environment',
+            id: 'install-mode',
+            status: 'warn',
+            message: `MCPier runs ${INSTALL_MODE_LABELS.npx}: ${install.root}.`,
+            fix: `Install it for a stable command (client snippets and autostart need one): npm install -g ${PACKAGE_NAME}`,
+          }
+        : {
+            area: 'environment',
+            id: 'install-mode',
+            status: 'pass',
+            message: `MCPier runs ${INSTALL_MODE_LABELS[install.mode]} (${install.mode}): ${install.root}.`,
+          },
+    );
+  }
+  if (deps.mcpierOnPath) {
+    const found = deps.mcpierOnPath();
+    if (found.length === 0) {
+      add({
+        area: 'environment',
+        id: 'mcpier-on-path',
+        status: 'warn',
+        message: 'There is no "mcpier" command on the PATH of this terminal.',
+        fix: `Install it with: npm install -g ${PACKAGE_NAME} (npm's global folder must be on PATH: see "npm prefix -g").`,
+      });
+    } else if (found.length > 1) {
+      add({
+        area: 'environment',
+        id: 'mcpier-on-path',
+        status: 'warn',
+        message: `More than one "mcpier" is on the PATH: ${found.join(', ')}. The first one runs.`,
+        fix: `Remove the one you no longer use (an old link to the repository: pnpm remove -g @mcpier/cli; an npm install: npm uninstall -g ${PACKAGE_NAME}, or npm uninstall -g ${OLD_PACKAGE_NAME} for the 1.2.0 package), then regenerate bridge snippets with "mcpier connect <client>" and run "mcpier autostart enable" again.`,
+      });
+    } else {
+      add({
+        area: 'environment',
+        id: 'mcpier-on-path',
+        status: 'pass',
+        message: `"mcpier" on the PATH is ${found[0]}.`,
+      });
+    }
+    // The 1.2.0 package was named "mcpier" (a Sprint 8 tarball); its shim runs
+    // node_modules\mcpier\lib\mcpier.js. The MCPier running this check is never that package, so
+    // such a shim is an install left over from before the rename. (The other project named
+    // "mcpier" on npm installs a command named "pier", not "mcpier".)
+    const readShim = deps.readShim;
+    if (readShim) {
+      const old = found.filter((path) => OLD_PACKAGE_SHIM.test(readShim(path) ?? ''));
+      add(
+        old.length > 0
+          ? {
+              area: 'environment',
+              id: 'old-package',
+              status: 'warn',
+              message: `An old install of the package "${OLD_PACKAGE_NAME}" (MCPier 1.2.0, before the rename to ${PACKAGE_NAME}) is on the PATH: ${old.join(', ')}.`,
+              fix: `Remove it with: npm uninstall -g ${OLD_PACKAGE_NAME}. Then regenerate bridge snippets with "mcpier connect <client>" and run "mcpier autostart enable" again.`,
+            }
+          : {
+              area: 'environment',
+              id: 'old-package',
+              status: 'pass',
+              message: `No old install of the package "${OLD_PACKAGE_NAME}" is on the PATH.`,
+            },
+      );
+    }
+  }
+
   // ---- Data directory
 
   if (!existsSync(paths.dir)) {
@@ -275,6 +377,30 @@ export async function runDoctor(deps: DoctorDeps): Promise<DoctorReport> {
       status: 'pass',
       message: `config.json is valid (${config!.servers.length} ${config!.servers.length === 1 ? 'server' : 'servers'}).`,
     });
+    // Profiles never make the config invalid; the parts MCPier ignores are warnings (D-084).
+    const profiles = resolveProfiles(
+      config!.profiles,
+      config!.servers.map((server) => server.name),
+    );
+    add(
+      profiles.problems.length === 0
+        ? {
+            area: 'data',
+            id: 'profiles',
+            status: 'pass',
+            message:
+              profiles.profiles.length === 0
+                ? 'No profiles (every client sees every enabled server).'
+                : `Profiles are valid (${profiles.profiles.length}): ${profiles.profiles.map((profile) => profile.name).join(', ')}.`,
+          }
+        : {
+            area: 'data',
+            id: 'profiles',
+            status: 'warn',
+            message: `config.json has profile entries MCPier ignores: ${profiles.problems.join('; ')}.`,
+            fix: `Fix or remove them on the Profiles page, with "mcpier profile", or in ${paths.config}.`,
+          },
+    );
   }
 
   // ---- Gateway (its status also feeds the database, OAuth and server checks)
@@ -366,23 +492,76 @@ export async function runDoctor(deps: DoctorDeps): Promise<DoctorReport> {
       });
     } else {
       const missing = (autostart.paths ?? []).filter((path) => !path.exists);
+      const taskEntry = autostart.paths?.find((path) => path.role === 'cli')?.path;
+      const elsewhere =
+        missing.length === 0 &&
+        deps.install !== undefined &&
+        deps.install.mode !== 'npx' &&
+        taskEntry !== undefined &&
+        taskEntry.toLowerCase() !== deps.install.entry.toLowerCase();
       add(
-        missing.length === 0
+        elsewhere
           ? {
               area: 'gateway',
               id: 'autostart',
-              status: 'pass',
-              message: 'Autostart is on; the task points at an existing node.exe and MCPier.',
+              status: 'warn',
+              message: `Autostart is on, but the task starts another MCPier (${taskEntry}) than this one (${deps.install!.entry}).`,
+              fix: 'Run "mcpier autostart enable" with the MCPier you use, so the task points at it.',
             }
-          : {
-              area: 'gateway',
-              id: 'autostart',
-              status: 'fail',
-              message: `Autostart is on, but the task points at paths that no longer exist: ${missing.map((path) => path.path).join(', ')}.`,
-              fix: 'Run: mcpier autostart enable',
-            },
+          : missing.length === 0
+            ? {
+                area: 'gateway',
+                id: 'autostart',
+                status: 'pass',
+                message: 'Autostart is on; the task points at an existing node.exe and MCPier.',
+              }
+            : {
+                area: 'gateway',
+                id: 'autostart',
+                status: 'fail',
+                message: `Autostart is on, but the task points at paths that no longer exist: ${missing.map((path) => path.path).join(', ')}.`,
+                fix: 'Run: mcpier autostart enable',
+              },
       );
+      // Since 1.3.0 a start from a terminal opens the dashboard. A task written by 1.2.0 runs
+      // "start" without "--no-open", and the headless console host may count as a terminal.
+      const args = splitWindowsArgs(autostart.arguments ?? '');
+      if (args.includes('start') && !args.includes('--no-open')) {
+        add({
+          area: 'gateway',
+          id: 'autostart-open',
+          status: 'warn',
+          message:
+            'The logon task runs "mcpier start" without "--no-open", so it may open a browser when you sign in to Windows.',
+          fix: 'Run: mcpier autostart enable',
+        });
+      }
     }
+  }
+
+  // ---- The update notice (Sprint 8): from the running gateway, else from the stored check.
+
+  if (deps.install) {
+    let update: UpdateStatus | undefined;
+    if (status && token) {
+      update = await deps.adminGet<UpdateStatus>(port, token, UPDATE_PATHS.status).catch(() => undefined);
+    }
+    update ??= updateStatus(readUpdateState(paths.updateFile), {
+      version: deps.cliVersion,
+      mode: deps.install.mode,
+      enabled: settings.updateCheck !== false,
+    });
+    add(
+      update.available
+        ? {
+            area: 'gateway',
+            id: 'update',
+            status: 'warn',
+            message: `MCPier ${update.latest} is available (this is ${update.current}).`,
+            fix: update.command,
+          }
+        : { area: 'gateway', id: 'update', status: 'pass', message: updateLine(update) },
+    );
   }
 
   // ---- mcpier.db (read-only: a damaged file is never moved here)
@@ -684,13 +863,13 @@ export async function runDoctor(deps: DoctorDeps): Promise<DoctorReport> {
   // ---- Clients (read-only)
 
   const real = realUserFolders(env);
-  const folders = [env.APPDATA, env.LOCALAPPDATA, env.USERPROFILE].map((dir) =>
-    dir
-      ?.trim()
-      .replace(/[\\/]+$/, '')
-      .toLowerCase(),
-  );
-  if (real.length > 0 && folders.some((dir) => dir && real.includes(dir))) {
+  const found = clientFolders(env);
+  const folders = found
+    ? [found.appData, found.localAppData, found.profile].map((dir) =>
+        dir.replace(/[\\/]+$/, '').toLowerCase(),
+      )
+    : [];
+  if (real.length > 0 && folders.some((dir) => real.includes(dir))) {
     add({
       area: 'clients',
       id: 'clients',
@@ -699,8 +878,34 @@ export async function runDoctor(deps: DoctorDeps): Promise<DoctorReport> {
         'Client config files were not checked: under the test guard, APPDATA, LOCALAPPDATA and USERPROFILE must point at temporary folders.',
       fix: 'Set APPDATA, LOCALAPPDATA and USERPROFILE to temporary folders, or run without the test guard.',
     });
-  } else {
-    for (const target of clientTargets(env)) add(checkClient(target, port, env));
+  } else if (found) {
+    // What Apply would write now: the snippet generator with this CLI's install and the port.
+    const install = deps.install;
+    const named = config
+      ? resolveProfiles(
+          config.profiles,
+          config.servers.map((server) => server.name),
+        ).profiles.map((profile) => profile.name)
+      : [];
+    const expected = (client: Parameters<typeof connectSnippet>[0], profile: string) => {
+      const snippet = connectSnippet(client, {
+        nodePath: install?.nodePath ?? process.execPath,
+        cliEntry: install?.entry ?? '',
+        port,
+        profile,
+        ...(install?.mode === 'npx' ? { launcher: mcpierCommand(install) } : {}),
+      });
+      return snippet.transport === 'stdio' && !install ? undefined : snippet.entry;
+    };
+    for (const location of clientLocations(found)) {
+      add(
+        checkClient(location, {
+          expected,
+          profileExists: (profile) => profile === DEFAULT_PROFILE || named.includes(profile),
+          env,
+        }),
+      );
+    }
   }
 
   const summary = { pass: 0, warn: 0, fail: 0 };

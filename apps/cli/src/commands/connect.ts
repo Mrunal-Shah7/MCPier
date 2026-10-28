@@ -1,5 +1,8 @@
+import { installInfo } from '@mcpier/core';
 import {
   CONNECT_CLIENTS,
+  mcpierCommand,
+  PACKAGE_NAME,
   connectSnippet,
   connectSnippets,
   isConnectClient,
@@ -8,6 +11,7 @@ import {
   type ConnectInputs,
 } from '@mcpier/shared';
 import { cliContext, resolvePort } from '../context.js';
+import { checkProfileName, refuseUnknownProfile } from '../profile-check.js';
 import { CliError } from '../errors.js';
 import { printJson } from '../format.js';
 
@@ -31,18 +35,33 @@ function printSnippet(snippet: ClientSnippet): void {
 /** `mcpier connect [client]`: setup snippets with this machine's real paths and port. */
 export async function connectCommand(
   client: string | undefined,
-  options: { json?: boolean; cliEntry: string },
+  options: { json?: boolean; cliEntry: string; profile?: string },
 ): Promise<number> {
   const { paths } = cliContext();
+  const profile = checkProfileName(options.profile);
+  // The bridge command depends on how MCPier runs (decision record D-090): node.exe and the
+  // entry script, or npx when MCPier runs from npx's temporary cache.
+  const install = installInfo(options.cliEntry);
   const inputs: ConnectInputs = {
-    nodePath: process.execPath,
-    cliEntry: options.cliEntry,
+    nodePath: install.nodePath,
+    cliEntry: install.entry,
     port: await resolvePort(paths),
+    ...(profile ? { profile } : {}),
+    ...(install.mode === 'npx' ? { launcher: mcpierCommand(install) } : {}),
   };
+  const npxHint = () => {
+    if (install.mode !== 'npx') return;
+    console.log('');
+    console.log(
+      `MCPier is running through npx. For a stable command, install it: npm install -g ${PACKAGE_NAME}`,
+    );
+  };
+  // Snippets work without a running gateway; when one runs, an unknown profile is caught here.
+  if (profile) await refuseUnknownProfile(profile);
 
   if (client === undefined) {
     if (options.json) {
-      printJson({ url: mcpEndpointUrl(inputs.port), clients: connectSnippets(inputs) });
+      printJson({ url: mcpEndpointUrl(inputs.port, profile), clients: connectSnippets(inputs) });
       return 0;
     }
     console.log('Clients MCPier has setup instructions for:');
@@ -50,8 +69,13 @@ export async function connectCommand(
       console.log(`  ${snippet.client.padEnd(16)}${snippet.title}`);
     }
     console.log('');
-    console.log(`MCPier's endpoint: ${mcpEndpointUrl(inputs.port)}`);
-    console.log('Run "mcpier connect <client>" for the snippet, for example: mcpier connect claude-desktop');
+    console.log(
+      `MCPier's endpoint${profile ? ` for the profile "${profile}"` : ''}: ${mcpEndpointUrl(inputs.port, profile)}`,
+    );
+    console.log(
+      `Run "mcpier connect <client>${profile ? ` --profile ${profile}` : ''}" for the snippet, for example: mcpier connect claude-desktop${profile ? ` --profile ${profile}` : ''}`,
+    );
+    npxHint();
     return 0;
   }
 
@@ -62,6 +86,9 @@ export async function connectCommand(
   }
   const snippet = connectSnippet(client, inputs);
   if (options.json) printJson(snippet);
-  else printSnippet(snippet);
+  else {
+    printSnippet(snippet);
+    npxHint();
+  }
   return 0;
 }

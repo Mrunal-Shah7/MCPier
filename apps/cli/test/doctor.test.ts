@@ -521,12 +521,13 @@ describe('doctor: clients (read-only)', () => {
       status: 'warn',
       message: expect.stringContaining('not valid JSON'),
     });
+    // Sprint 10, decision 11: an outdated entry is a warning (it failed before).
     expect(check(report, 'client-claude-desktop-store')).toMatchObject({
-      status: 'fail',
+      status: 'warn',
       message: expect.stringContaining('C:\\old\\repo\\apps\\cli\\dist\\mcpier.js'),
     });
     expect(check(report, 'client-vscode')).toMatchObject({
-      status: 'fail',
+      status: 'warn',
       message: expect.stringContaining('port 1234'),
     });
     const text = JSON.stringify(report) + formatReport(report);

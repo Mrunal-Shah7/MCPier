@@ -1,4 +1,4 @@
-import type { ServerSummary } from '@mcpier/shared';
+import type { ServerSummary, UpdateStatus } from '@mcpier/shared';
 
 /** A plain-text table with a header row; columns padded to their widest cell. */
 export function table(headers: readonly string[], rows: readonly (readonly string[])[]): string {
@@ -28,4 +28,18 @@ export function statusLine(server: ServerSummary): string {
 /** Prints a JSON value for `--json`. */
 export function printJson(value: unknown): void {
   console.log(JSON.stringify(value, null, 2));
+}
+
+/** The update line of `mcpier status` and `mcpier doctor`, with the command for the install mode. */
+export function updateLine(update: UpdateStatus): string {
+  if (!update.enabled) {
+    return update.note ?? 'Update checks are off (turn them on in Settings, or set "updateCheck": true).';
+  }
+  if (update.available && update.latest) {
+    return `MCPier ${update.latest} is available (this is ${update.current}). To update: ${update.command}`;
+  }
+  if (update.checkedAt) {
+    return `MCPier ${update.current} is up to date (checked ${new Date(update.checkedAt).toLocaleString()}).`;
+  }
+  return 'MCPier has not checked for updates yet.';
 }

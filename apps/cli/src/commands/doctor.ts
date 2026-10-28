@@ -1,4 +1,13 @@
-import { AdminAuthError, FORBIDDEN_HOME_ENV, gatewayUrl, probeHealth, projectVersion } from '@mcpier/core';
+import {
+  AdminAuthError,
+  FORBIDDEN_HOME_ENV,
+  gatewayUrl,
+  installInfo,
+  probeHealth,
+  projectVersion,
+} from '@mcpier/core';
+import { readFileSync, statSync } from 'node:fs';
+import { findAllCommands } from '../doctor/find-command.js';
 import {
   AUTOSTART_TASK_NAME,
   CLIENT_NAME_HEADER,
@@ -20,7 +29,7 @@ async function adminGet<T>(port: number, token: string, path: string): Promise<T
   return (await response.json()) as T;
 }
 
-export function doctorDeps(): DoctorDeps {
+export function doctorDeps(cliEntry?: string): DoctorDeps {
   const { platform, paths } = cliContext();
   // Under the test guard Credential Manager and the real logon task are off limits (they
   // would refuse anyway); say so instead of failing.
@@ -37,7 +46,19 @@ export function doctorDeps(): DoctorDeps {
     autostartTaskName: AUTOSTART_TASK_NAME,
     probe: (port) => probeHealth(port),
     adminGet,
+    ...(cliEntry ? { install: installInfo(cliEntry) } : {}),
+    mcpierOnPath: () => findAllCommands('mcpier', process.env),
+    readShim: readShimText,
   };
+}
+
+/** A command shim's text (npm's `.cmd` files are a few hundred bytes); nothing for anything large. */
+function readShimText(path: string): string | undefined {
+  try {
+    return statSync(path).size <= 64 * 1024 ? readFileSync(path, 'utf8') : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 const MARKS = { pass: 'ok  ', warn: 'WARN', fail: 'FAIL' } as const;
@@ -68,7 +89,7 @@ export function formatReport(report: DoctorReport): string {
 
 export async function doctorCommand(
   options: { json?: boolean; cliEntry: string },
-  deps: DoctorDeps = doctorDeps(),
+  deps: DoctorDeps = doctorDeps(options.cliEntry),
 ): Promise<number> {
   const report = await runDoctor(deps);
   console.log(options.json ? JSON.stringify(report, null, 2) : formatReport(report));

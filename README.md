@@ -6,7 +6,7 @@
 
 Add your MCP servers once. Point every client at MCPier. Done.
 
-[![Version 1.1.0](https://img.shields.io/badge/version-1.1.0-10b981)](#install)
+[![Version 2.0.0](https://img.shields.io/badge/version-2.0.0-10b981)](#install)
 [![Platform: Windows](https://img.shields.io/badge/platform-Windows-0078d4)](#requirements)
 [![Node.js 24](https://img.shields.io/badge/node-24-339933)](https://nodejs.org/)
 [![MCP 2026-07-28](https://img.shields.io/badge/MCP-2026--07--28%20stateless-8b5cf6)](https://modelcontextprotocol.io/)
@@ -14,7 +14,7 @@ Add your MCP servers once. Point every client at MCPier. Done.
 
 [Features](#features) · [Install](#install) · [Quick start](#quick-start) · [Connect your clients](#connect-your-clients) · [Commands](#commands) · [Security](#security)
 
-![The MCPier dashboard: the Servers page with every server's logo, status, transport, tool count and 7-day call chart](assets/screenshots/servers.png)
+![The MCPier dashboard: the Servers page with every server's logo, status, transport, tool count and 7-day call chart](https://raw.githubusercontent.com/Mrunal-Shah7/mcpier/main/assets/screenshots/servers.png)
 
 </div>
 
@@ -26,19 +26,28 @@ MCPier sits in the middle. Your clients connect to **one** local endpoint, MCPie
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/architecture-dark.svg">
-    <source media="(prefers-color-scheme: light)" srcset="assets/architecture-light.svg">
-    <img alt="MCPier architecture: Claude Code, Claude Desktop, Codex, Cursor, VS Code and any MCP client connect to one MCPier endpoint. MCPier connects to local stdio servers and remote Streamable HTTP servers that use OAuth or header authentication." src="assets/architecture-dark.svg" width="100%">
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/Mrunal-Shah7/mcpier/main/assets/architecture-dark.svg?sanitize=true">
+    <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/Mrunal-Shah7/mcpier/main/assets/architecture-light.svg?sanitize=true">
+    <img alt="MCPier architecture: Claude Code, Claude Desktop, Codex, Cursor, VS Code and any MCP client connect to one MCPier endpoint. MCPier connects to local stdio servers and remote Streamable HTTP servers that use OAuth or header authentication." src="https://raw.githubusercontent.com/Mrunal-Shah7/mcpier/main/assets/architecture-dark.svg?sanitize=true" width="100%">
   </picture>
 </p>
 
 ## Features
 
-###  Unified Endpoint
+### Unified Endpoint
 
-Clients add MCPier once, at `http://127.0.0.1:47800/mcp` or through the stdio bridge. Add, remove or reconfigure servers in MCPier and every client sees the change. No client config file is ever touched again.
+Clients add MCPier once, at `http://127.0.0.1:47800/mcp` or through the stdio bridge. Add, remove or reconfigure servers in MCPier and every client sees the change, without touching the client's config again.
 
-###  Supports stdio and Streamable HTTP servers
+### Apply to client, Import and the MCP registry
+
+- **Apply to client and Import:** `mcpier apply <client>` (or **Apply** on the Clients page) adds MCPier to Claude Desktop, Cursor, VS Code, Codex or Claude Code after a preview and a backup, and Undo puts it back; `mcpier import-client <client>` brings a client's own servers into MCPier, secrets into Credential Manager.
+- **The MCP registry:** search the official MCP registry and add a server from it (npm, PyPI or remote), pinned to its version, with a notice when a newer one is published.
+
+### Profiles
+
+- **Profiles:** give each client only the servers it needs. A profile is a named list of servers; a client connected to `http://127.0.0.1:47800/mcp/p/<name>` (or the stdio bridge with `--profile <name>`) sees only that profile's servers and tools, while `/mcp` still sees everything.
+
+### Supports stdio and Streamable HTTP servers
 
 - **Local stdio servers:** paste the command (`npx`, `uvx`, an `.exe`, anything). MCPier starts them hidden, watches them and restarts them when they crash.
 - **Remote Streamable HTTP servers:** paste the URL. MCPier connects with the stateless `2026-07-28` protocol or falls back to legacy sessions automatically.
@@ -48,75 +57,85 @@ Clients add MCPier once, at `http://127.0.0.1:47800/mcp` or through the stdio br
 - **OAuth:** MCPier handles the whole sign-in: discovery, dynamic client registration or your own client ID, the browser flow, scopes, step-up and automatic token refresh. Tested with Notion, Atlassian and Canva.
 - **Headers and environment variables:** `Authorization: Bearer secret:github-token`. The `secret:` reference is resolved from Windows Credential Manager at run time, so the value never sits in a config file.
 
-<p align="center"><img alt="A server's Authorization card: sign-in method, granted scopes, scopes for the next sign-in, and token expiry" src="assets/screenshots/server-auth.png" width="85%"></p>
+<p align="center"><img alt="A server's Authorization card: sign-in method, granted scopes, scopes for the next sign-in, and token expiry" src="https://raw.githubusercontent.com/Mrunal-Shah7/mcpier/main/assets/screenshots/server-auth.png" width="85%"></p>
 
-###  Built for the stateless MCP spec
+### Built for the stateless MCP spec
 
 MCPier speaks the [`2026-07-28` MCP specification](https://blog.modelcontextprotocol.io/posts/2026-07-28/), where requests are stateless and no session handshake is needed. Older clients and servers on `2025-11-25` sessions keep working: MCPier serves both on the same endpoint and negotiates per server (`--protocol auto | modern | legacy`).
 
-###  Small context, any number of servers
+### Small context, any number of servers
 
 Clients don't load hundreds of tool definitions up front. MCPier exposes three meta-tools:
 
-| Meta-tool      | What it does                                         |
-| -------------- | ---------------------------------------------------- |
-| `list_servers` | What is connected and whether it's ready             |
+| Meta-tool      | What it does                                              |
+| -------------- | --------------------------------------------------------- |
+| `list_servers` | What is connected and whether it's ready                  |
 | `search_tools` | Finds the right tools by what they do, across all servers |
-| `call_tool`    | Runs a tool on the server that owns it               |
+| `call_tool`    | Runs a tool on the server that owns it                    |
 
 Only the tools the model searches for reach its context, whether you run 3 servers or 30.
 
-###  Dashboard and CLI
+- **Code mode:** a fourth meta-tool, `execute`, lets the model write one short script that calls several tools and returns only what it needs, so large results never reach its context.
 
-Everything works both ways. The **web dashboard** has servers with their real logos and live status, a tool catalog with per-tool toggles, a tool tester, a JSON editor for server entries, a secrets page and copy-paste client setup. The **`mcpier` CLI** does the same from a terminal, and is scriptable with `--json`.
+### Code mode
 
-<p align="center"><img alt="Adding a stdio server and connecting a client from the terminal" src="assets/screenshots/server-edit.png" width="85%"></p>
+`execute` runs a short JavaScript or TypeScript script in a sandbox (QuickJS, in its own thread). Inside, each tool of the client's profile is a function: `await tools.github__list_issues({ … })`, plus `mcp.search`, `mcp.call`, `mcp.listServers` and `console.log`. The script returns only what it chooses; the Call log shows the script with the calls it made, and Usage shows the tokens it kept out of the model's context.
 
-###  Works with all the clients
+- **What clients see** (Settings → Code mode, or `mcpier settings set codeMode.exposure <mode>`): `classic` (`list_servers`, `search_tools`, `call_tool`), `code` (`execute` instead of `call_tool`) or `both` (the default). Clients may need to reconnect to see a change.
+- **Limits:** 30 seconds and 64 MB per script, 25 tool calls per script by default (`codeMode.maxToolCalls`, up to 500), 5 calls at once, 4 scripts at once. No network, files or modules inside the sandbox.
+- **Try one:** `mcpier exec script.ts`, or the Tester's **Script** mode.
 
-Claude Code, Claude Desktop, Codex, Cursor and VS Code have ready-made setup snippets, and any other MCP client works through the HTTP URL or the stdio command. See [Connect your clients](#connect-your-clients).
+### Dashboard and CLI
 
-###  Usage tracking and tool-call logging
+Everything works both ways. The **web dashboard** has servers with their real logos and live status, a tool catalog with per-tool toggles, a tool tester, a JSON editor for server entries, a secrets page Apply to client and copy-paste setup, and the MCP registry. The **`mcpier` CLI** does the same from a terminal, and is scriptable with `--json`.
+
+<p align="center"><img alt="Adding a stdio server and connecting a client from the terminal" src="https://raw.githubusercontent.com/Mrunal-Shah7/mcpier/main/assets/screenshots/server-edit.png" width="85%"></p>
+
+### Works with all the clients
+
+Claude Code, Claude Desktop, Codex, Cursor and VS Code can be set up with one command, and any other MCP client works through the HTTP URL or the stdio command. See [Connect your clients](#connect-your-clients).
+
+### Usage tracking and tool-call logging
 
 - **Call log:** every tool call and search, with arguments, result, duration, outcome and the client that made it. Errors are shown as a clean message, with the raw response one click away. Secrets are redacted before anything is stored.
 - **Usage:** calls over time, estimated tokens returned, the heaviest tools, and usage by server and by client, over 24 hours, 7 days or 30 days.
 - **Activity per server:** that server's calls and its own output, live.
 
-<p align="center"><img alt="The Usage page: KPI cards, calls per day by server, tokens by server and the heaviest tools" src="assets/screenshots/usage.png" width="85%"></p>
-<p align="center"><img alt="The Call log with a call's detail panel open: clean error message, arguments, result and estimated tokens" src="assets/screenshots/call-log.png" width="85%"></p>
+<p align="center"><img alt="The Usage page: KPI cards, calls per day by server, tokens by server and the heaviest tools" src="https://raw.githubusercontent.com/Mrunal-Shah7/mcpier/main/assets/screenshots/usage.png" width="85%"></p>
+<p align="center"><img alt="The Call log with a call's detail panel open: clean error message, arguments, result and estimated tokens" src="https://raw.githubusercontent.com/Mrunal-Shah7/mcpier/main/assets/screenshots/call-log.png" width="85%"></p>
 
 ### 📥 Import your existing config
 
-Already have servers in Claude Desktop or VS Code? `mcpier server import` reads any `mcpServers` (or VS Code `servers`) block. Credential-looking values and OAuth client secrets move into Credential Manager on the way in.
+Already have servers in a client? `mcpier import-client <client>` reads them from the client's own config, and `mcpier server import` reads any `mcpServers` (or VS Code `servers`) block. Credential-looking values and OAuth client secrets move into Credential Manager on the way in.
 
 ## Requirements
 
-- Windows 10 or later
+- Windows 10 or 11
 - [Node.js 24](https://nodejs.org/)
-- [pnpm](https://pnpm.io/)
 
 ## Install
 
-From the repository root (Git Bash, PowerShell, or Command Prompt):
-
 ```bash
-git clone https://github.com/Mrunal-Shah7/mcpier.git
-cd mcpier
-pnpm install
-pnpm build
-cd apps/cli
-pnpm add -g .
+npm install -g mcpier-gateway
 mcpier --version
 ```
 
-The last command prints `1.1.0`. If `mcpier` is not found, run `pnpm setup` once and open a new terminal so pnpm's global bin directory is on your `PATH`.
+The package is `mcpier-gateway`; the command it installs is `mcpier`. The last command prints `2.0.0`. No build tools are needed: the native parts install from prebuilt binaries.
 
-Commands work in Git Bash, PowerShell and Command Prompt.
+To try it without installing:
+
+```bash
+npx mcpier-gateway start
+```
+
+MCPier keeps its data in `%LOCALAPPDATA%\MCPier\` whichever way it runs, so moving from `npx` to a global install keeps every server, secret, sign-in and profile. Commands work in Git Bash, PowerShell and Command Prompt.
+
+**From source** (for development): clone the repository, then run `pnpm install` and `pnpm build`. The CLI is `apps/cli/dist/mcpier.js` (run it with `node`), and `pnpm package:pack` builds the npm package into `dist/`.
 
 ## Quick start
 
 ```bash
-# 1. Start the gateway
+# 1. Start the gateway (it opens the dashboard, signed in)
 mcpier start
 
 # 2. Add a local stdio server
@@ -130,35 +149,36 @@ mcpier server add github --url https://api.githubcopilot.com/mcp/ --header "Auth
 mcpier server add notion --url https://mcp.notion.com/mcp --oauth
 mcpier auth login notion
 
-# 5. Open the dashboard
+# 5. Open the dashboard again any time
 mcpier open
 ```
 
-Then connect a client, for example `mcpier connect claude-code`.
+Then connect a client, for example `mcpier apply claude-code`.
+
+Bookmark **`http://127.0.0.1:47800/`**. A browser signed in once stays signed in for 30 days after its last visit; sign browsers out under Settings → Signed-in browsers or with `mcpier sessions`.
 
 To bring servers over from an existing client:
 
 ```bash
-mcpier server import "$APPDATA/Claude/claude_desktop_config.json" --dry-run
-mcpier server import "$APPDATA/Claude/claude_desktop_config.json"
+mcpier import-client claude-desktop --dry-run
+mcpier import-client claude-desktop
 ```
 
 ## Connect your clients
 
-`mcpier connect <client>` prints the exact snippet for your machine (real paths and port) and where it goes. MCPier never edits a client's config file; you paste it yourself, once.
+`mcpier apply <client>` adds MCPier to a client's user-level config. It shows what will change, backs the file up, writes only MCPier's entry and says how the client picks it up; `mcpier clients undo <id>` reverses it. The dashboard's **Clients** page does the same, with the history and backups.
 
-| Client           | Command                         | Connects through |
-| ---------------- | ------------------------------- | ---------------- |
-| Claude Code      | `mcpier connect claude-code`    | HTTP             |
-| Claude Desktop   | `mcpier connect claude-desktop` | stdio bridge     |
-| Codex            | `mcpier connect codex`          | stdio bridge (HTTP also works) |
-| Cursor           | `mcpier connect cursor`         | HTTP             |
-| VS Code          | `mcpier connect vscode`         | HTTP             |
-| Any other client | `mcpier connect generic`        | HTTP or stdio    |
+| Client         | Command                       | Connects through |
+| -------------- | ----------------------------- | ---------------- |
+| Claude Code    | `mcpier apply claude-code`    | HTTP             |
+| Claude Desktop | `mcpier apply claude-desktop` | stdio bridge     |
+| Codex          | `mcpier apply codex`          | stdio bridge     |
+| Cursor         | `mcpier apply cursor`         | HTTP             |
+| VS Code        | `mcpier apply vscode`         | HTTP             |
 
-The stdio bridge (`mcpier stdio`) starts the gateway if it isn't running. The dashboard's **Connect** page shows every snippet with a copy button.
+`mcpier import-client <client>` brings the servers a client already has into MCPier; each stays in the client unless you `--remove` it. To paste a snippet yourself (another client, or a project-level config), `mcpier connect <client>` prints it. Add `--profile <name>` to any of them for one profile.
 
-<p align="center"><img alt="The Connect page with a setup card for each client" src="assets/screenshots/connect.png" width="85%"></p>
+<p align="center"><img alt="The Clients page: a card per client with the state of MCPier's entry, Apply and Import, and the change history" src="https://raw.githubusercontent.com/Mrunal-Shah7/mcpier/main/assets/screenshots/clients.png" width="85%"></p>
 
 ## Commands
 
@@ -166,39 +186,64 @@ Every command has `--help`, and most accept `--json`.
 
 **Gateway**
 
-| Command                        | What it does                                              |
-| ------------------------------ | --------------------------------------------------------- |
-| `mcpier start`                 | Start the gateway in the background (`--foreground` to watch it) |
-| `mcpier stop`                  | Stop the gateway                                          |
-| `mcpier status`                | Whether it runs, with version, port and server counts     |
-| `mcpier open`                  | Open the dashboard, signed in                             |
-| `mcpier autostart enable`      | Start MCPier hidden when you sign in to Windows           |
-| `mcpier doctor`                | Check the whole setup and say how to fix what's wrong     |
+| Command                   | What it does                                                                      |
+| ------------------------- | --------------------------------------------------------------------------------- |
+| `mcpier start`            | Start the gateway and open the dashboard, signed in (`--no-open`, `--foreground`) |
+| `mcpier stop`             | Stop the gateway                                                                  |
+| `mcpier status`           | Whether it runs, with version, port and server counts                             |
+| `mcpier open`             | Open the dashboard, signed in                                                     |
+| `mcpier autostart enable` | Start MCPier hidden when you sign in to Windows                                   |
+| `mcpier doctor`           | Check the whole setup and say how to fix what's wrong                             |
+| `mcpier sessions list`    | Browsers signed in to the dashboard (`sessions revoke <id>`, `--all`)             |
 
 **Servers**
 
-| Command                                      | What it does                                       |
-| -------------------------------------------- | -------------------------------------------------- |
-| `mcpier server add <name> -- <command...>`   | Add a stdio server (`--env KEY=secret:<name>` for credentials) |
-| `mcpier server add <name> --url <url>`       | Add a remote server (`--header`, `--oauth`, `--scope`, `--client-id`, `--client-secret secret:<name>`) |
-| `mcpier server import <file> --dry-run`      | Preview servers from an `mcpServers` block         |
-| `mcpier server list`                         | Servers with status, protocol, tool counts and last error |
-| `mcpier server show <name>`                  | One server's config, status and tools              |
-| `mcpier server restart <name>`               | Also `start`, `stop`, `enable`, `disable`, `refresh`, `remove` |
-| `mcpier server logs <name> --follow`         | A server's output, live                            |
+| Command                                    | What it does                                                                                           |
+| ------------------------------------------ | ------------------------------------------------------------------------------------------------------ |
+| `mcpier server add <name> -- <command...>` | Add a stdio server (`--env KEY=secret:<name>` for credentials)                                         |
+| `mcpier server add <name> --url <url>`     | Add a remote server (`--header`, `--oauth`, `--scope`, `--client-id`, `--client-secret secret:<name>`) |
+| `mcpier server import <file> --dry-run`    | Preview servers from an `mcpServers` block                                                             |
+| `mcpier server list`                       | Servers with status, protocol, tool counts and last error                                              |
+| `mcpier server show <name>`                | One server's config, status and tools                                                                  |
+| `mcpier server restart <name>`             | Also `start`, `stop`, `enable`, `disable`, `refresh`, `remove`                                         |
+| `mcpier server logs <name> --follow`       | A server's output, live                                                                                |
+
+**Profiles**
+
+| Command                                        | What it does                                                      |
+| ---------------------------------------------- | ----------------------------------------------------------------- |
+| `mcpier profile list`                          | Profiles with their servers, tools and endpoint (`default` first) |
+| `mcpier profile add <name> --server <server>`  | Create a profile (`--server` repeats; `--description <text>`)     |
+| `mcpier profile add-server <profile> <server>` | Also `remove-server`; `show <name>` and `remove <name>`           |
+| `mcpier server add <name> --profile <profile>` | Add a server straight into a profile (`--profile` repeats)        |
+| `mcpier connect <client> --profile <profile>`  | The client snippet for one profile                                |
+
+**Clients and the registry**
+
+| Command                           | What it does                                                                                 |
+| --------------------------------- | -------------------------------------------------------------------------------------------- |
+| `mcpier clients`                  | Each client: found or not, its config file, and MCPier's entries in it                       |
+| `mcpier apply <client>`           | Add or update MCPier's entry (`--profile`, `--dry-run`, `--yes`)                             |
+| `mcpier import-client <client>`   | Import a client's servers (`--server`, `--remove`, `--remove-all`, `--profile`, `--dry-run`) |
+| `mcpier clients history [client]` | Changes MCPier made, and a client's backups                                                  |
+| `mcpier clients undo <change-id>` | Reverse one change (`clients restore <client> <backup>` puts a whole backup back)            |
+| `mcpier registry search <query>`  | Search the official MCP registry (`registry show <name>` for the details)                    |
+| `mcpier registry add <name>`      | Add a registry server, pinned (`--var KEY=value`, a secret as `KEY=secret:<name>`)           |
+| `mcpier server update <name>`     | Move a registry server to a newer version (`--to <version>`)                                 |
 
 **Tools, secrets and sign-ins**
 
-| Command                                         | What it does                              |
-| ----------------------------------------------- | ----------------------------------------- |
-| `mcpier tools list --server <name>`             | Tools by full name (`server__tool`)       |
-| `mcpier tools search "<what you want to do>"`   | Search tools the way clients do           |
-| `mcpier tools call <full-name> --args '<json>'` | Call a tool and print the result          |
-| `mcpier tools disable <full-name>`              | Hide one tool from every client           |
-| `mcpier secret set <name>`                      | Store a secret from a hidden prompt       |
-| `mcpier secret list`                            | Secret names (values are never shown)     |
-| `mcpier auth login <server>`                    | Sign in to an OAuth server                |
-| `mcpier auth status`                            | Sign-in state of every OAuth server       |
+| Command                                         | What it does                                                            |
+| ----------------------------------------------- | ----------------------------------------------------------------------- |
+| `mcpier tools list --server <name>`             | Tools by full name (`server__tool`)                                     |
+| `mcpier tools search "<what you want to do>"`   | Search tools the way clients do                                         |
+| `mcpier tools call <full-name> --args '<json>'` | Call a tool and print the result                                        |
+| `mcpier exec <file>`                            | Run a script as `execute` does (`--profile`, `--json`; `-` reads stdin) |
+| `mcpier tools disable <full-name>`              | Hide one tool from every client                                         |
+| `mcpier secret set <name>`                      | Store a secret from a hidden prompt                                     |
+| `mcpier secret list`                            | Secret names (values are never shown)                                   |
+| `mcpier auth login <server>`                    | Sign in to an OAuth server                                              |
+| `mcpier auth status`                            | Sign-in state of every OAuth server                                     |
 
 ## Configuration
 
@@ -206,13 +251,18 @@ Every command has `--help`, and most accept `--json`.
 - **Port:** `47800` on `127.0.0.1`. Override with `MCPIER_PORT`.
 - **`config.json`** can be edited by hand; MCPier reloads it live, and an invalid edit is reported while every server keeps running. The dashboard can also edit each server as JSON.
 - **Call log** keeps 30 days by default (`logRetentionDays`). Set `storeCallBodies` to `false` to keep metadata only.
+- **Settings from the terminal:** `mcpier settings` shows them; `mcpier settings set codeMode.exposure classic` changes one.
 
 ## Security
 
-- **Local only.** The gateway listens on `127.0.0.1` and checks the Host and Origin of every request. The dashboard and admin API need a token that never leaves your machine.
+- **Local only.** The gateway listens on `127.0.0.1` and checks the Host and Origin of every request. The CLI uses a token that never leaves your machine; each browser gets its own sign-in, stored only as a hash.
 - **Secrets in Credential Manager.** Config holds `secret:<name>` references only. Secret values are never written to config, logs or the call log.
 - **Encrypted OAuth tokens.** Sign-ins are stored encrypted (AES-256-GCM) with a key kept in Credential Manager.
 - **Strict dashboard.** A strict Content Security Policy with no inline scripts or styles.
+- **Sandboxed scripts.** Code mode scripts run in QuickJS with no network, file or environment access, and reach only their profile's tools.
+- Scripts can call any tool their profile can see; use a profile to limit what a client can reach.
+- MCPier changes a client's config only when you confirm it, after a backup.
+- Registry servers are published by their authors and not reviewed by MCPier.
 
 ## Troubleshooting
 
@@ -225,7 +275,7 @@ Issues and pull requests are welcome. To work on MCPier:
 ```bash
 pnpm install
 pnpm build
-pnpm test        
+pnpm test
 pnpm lint
 pnpm typecheck
 ```

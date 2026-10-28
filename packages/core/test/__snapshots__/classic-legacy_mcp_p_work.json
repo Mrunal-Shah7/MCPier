@@ -1,0 +1,212 @@
+{
+  "tools": {
+    "tools": [
+      {
+        "name": "list_servers",
+        "title": "List connected servers",
+        "description": "Lists the MCP servers connected through MCPier, with what each is for, whether it is working, and how many tools it has. Call this first.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {},
+          "$schema": "https://json-schema.org/draft/2020-12/schema"
+        },
+        "outputSchema": {
+          "type": "object",
+          "properties": {
+            "servers": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "description": {
+                    "type": "string"
+                  },
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "starting",
+                      "ready",
+                      "needs_auth",
+                      "error",
+                      "crashed",
+                      "stopped"
+                    ]
+                  },
+                  "detail": {
+                    "type": "string"
+                  },
+                  "tools": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "name",
+                  "status",
+                  "tools"
+                ],
+                "additionalProperties": {}
+              }
+            }
+          },
+          "required": [
+            "servers"
+          ],
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "additionalProperties": {}
+        },
+        "annotations": {
+          "readOnlyHint": true,
+          "openWorldHint": false
+        }
+      },
+      {
+        "name": "search_tools",
+        "title": "Search tools",
+        "description": "Finds tools across every connected server. Give a few words about what you want to do. Each match has the full tool name to pass to call_tool and its input schema.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "query": {
+              "default": "",
+              "description": "What you want to do, in a few words",
+              "type": "string"
+            },
+            "limit": {
+              "default": 5,
+              "description": "How many matches to return (1-20)",
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 20
+            },
+            "server": {
+              "description": "Only search this server (a name from list_servers)",
+              "type": "string"
+            }
+          },
+          "$schema": "https://json-schema.org/draft/2020-12/schema"
+        },
+        "outputSchema": {
+          "type": "object",
+          "properties": {
+            "query": {
+              "type": "string"
+            },
+            "results": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "server": {
+                    "type": "string"
+                  },
+                  "title": {
+                    "type": "string"
+                  },
+                  "description": {
+                    "type": "string"
+                  },
+                  "inputSchema": {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string"
+                    },
+                    "additionalProperties": {}
+                  },
+                  "inputSchemaOutlined": {
+                    "type": "boolean"
+                  },
+                  "readOnlyHint": {
+                    "type": "boolean"
+                  },
+                  "destructiveHint": {
+                    "type": "boolean"
+                  },
+                  "available": {
+                    "type": "boolean"
+                  },
+                  "serverStatus": {
+                    "type": "string",
+                    "enum": [
+                      "starting",
+                      "ready",
+                      "needs_auth",
+                      "error",
+                      "crashed",
+                      "stopped"
+                    ]
+                  }
+                },
+                "required": [
+                  "name",
+                  "server",
+                  "inputSchema",
+                  "available"
+                ],
+                "additionalProperties": {}
+              }
+            }
+          },
+          "required": [
+            "query",
+            "results"
+          ],
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "additionalProperties": {}
+        },
+        "annotations": {
+          "readOnlyHint": true,
+          "openWorldHint": false
+        }
+      },
+      {
+        "name": "call_tool",
+        "title": "Call a tool",
+        "description": "Runs a tool found with search_tools. Pass its full name (server__tool) and arguments matching its input schema.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "name": {
+              "type": "string",
+              "description": "Full tool name from search_tools, like server__tool"
+            },
+            "arguments": {
+              "description": "Arguments for the tool",
+              "type": "object",
+              "propertyNames": {
+                "type": "string"
+              },
+              "additionalProperties": {}
+            }
+          },
+          "required": [
+            "name"
+          ],
+          "$schema": "https://json-schema.org/draft/2020-12/schema"
+        },
+        "annotations": {
+          "readOnlyHint": false,
+          "openWorldHint": true
+        }
+      }
+    ]
+  },
+  "instructions": "MCPier connects you to the MCP servers this user has set up, through three tools. First call list_servers to see what is connected and whether each server is working. Then call search_tools with a few words about the task to find a tool; each match has its full name (server__tool) and input schema. Then call call_tool with that name and arguments that match the schema. If a server needs sign-in or is not working, tell the user to fix it in MCPier.",
+  "server": {
+    "name": "mcpier",
+    "title": "MCPier · work",
+    "version": "<version>"
+  },
+  "capabilities": {
+    "tools": {
+      "listChanged": false
+    }
+  }
+}

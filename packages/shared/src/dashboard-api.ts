@@ -7,12 +7,13 @@ import type { Settings } from './config.js';
 import type { CallSummary } from './call-log.js';
 import type { AuthStatus, OAuthDiscoveryResult } from './oauth.js';
 import type { ServerStatusInfo, ServerSummary } from './servers.js';
+import type { UpdateStatus } from './update.js';
 
 /** Public routes outside /api (still behind the Host and Origin checks). */
 export const AUTH_PATHS = {
-  /** `GET ?code=<one-time code>&next=<dashboard path>`: sets the admin cookie, then redirects. */
+  /** `GET ?code=<one-time code>&next=<dashboard path>`: signs the browser in (a session cookie), then redirects. */
   handoff: '/auth/handoff',
-  /** `POST`: clears the admin cookie, then redirects to the dashboard root. */
+  /** `POST`: signs the calling browser out (its session and cookie), then redirects to the dashboard root. */
   signout: '/auth/signout',
 } as const;
 
@@ -94,6 +95,12 @@ export interface SettingsUpdateResponse extends SettingsResponse {
 /** `GET /api/connect` */
 export interface ConnectResponse {
   url: string;
+  /** The named profile every snippet points at (`?profile=`); absent for the default profile. */
+  profile?: string;
+  /** How MCPier runs; the bridge snippets' command depends on it (decision record D-090). */
+  installMode?: 'repo' | 'global' | 'npx';
+  /** One line for the page, when there is something to say (npx: install globally). */
+  hint?: string;
   port: number;
   /** The gateway was not started by the CLI, so the node.exe and script paths are placeholders. */
   placeholder: boolean;
@@ -114,11 +121,25 @@ export type GatewayEvent =
       type: 'config_problem';
       data: { problem: { file: string; problems: string[]; since: string } | null };
     }
+  | {
+      type: 'config_warnings';
+      data: { warnings: { file: string; problems: string[]; since: string } | null };
+    }
+  /** A named profile was created, changed or deleted (by API or by hand): names only. */
+  | { type: 'profiles_changed'; data: { names: string[]; removed: string[] } }
   | { type: 'secrets_changed'; data: { names: string[] } }
+  /** The update check's state changed (a check ran, a version was dismissed, the setting). */
+  | { type: 'update_status'; data: UpdateStatus }
   /** Sign-in, refresh, sign-out and step-up of an OAuth server (no values). */
   | { type: 'auth_status'; data: AuthStatus }
   /** A call was recorded in the call log: its summary only (no arguments, result or error text). */
-  | { type: 'call_recorded'; data: CallSummary };
+  | { type: 'call_recorded'; data: CallSummary }
+  /** A browser signed in or out (Sprint 9): the live session ids and the removed ones; ids only. */
+  | { type: 'sessions_changed'; data: { ids: string[]; removed: string[] } }
+  /** MCPier changed a client's config file (Sprint 10): client names and change ids only. */
+  | { type: 'clients_changed'; data: { clients: string[]; changes: string[] } }
+  /** A registry server's update state changed (Sprint 10): server names only. */
+  | { type: 'registry_updates'; data: { servers: string[] } };
 
 export type GatewayEventType = GatewayEvent['type'];
 
@@ -131,9 +152,15 @@ export const GATEWAY_EVENT_TYPES: readonly GatewayEventType[] = [
   'server_removed',
   'settings_changed',
   'config_problem',
+  'config_warnings',
+  'profiles_changed',
   'secrets_changed',
+  'update_status',
   'auth_status',
   'call_recorded',
+  'sessions_changed',
+  'clients_changed',
+  'registry_updates',
 ];
 
 /** Heartbeat comment interval on the event stream. */

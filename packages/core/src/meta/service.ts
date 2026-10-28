@@ -2,10 +2,12 @@ import type { Settings } from '@mcpier/shared';
 import type { Logger } from '../logger.js';
 import type { ServerManager } from '../manager/manager.js';
 import type { MetaToolContext } from './meta-tools.js';
+import type { ProfileLookup } from './profiles.js';
 import { LogRecorder, type Recorder } from './recorder.js';
 import { RequestStateSigner } from './request-state.js';
 import { SearchIndex, type SearchCandidate, type ToolRanker } from './search.js';
 import { ArgumentValidator } from './validation.js';
+import { CodeSandbox, type SandboxOptions } from '../code/sandbox.js';
 
 export interface MetaServiceOptions {
   manager: ServerManager;
@@ -17,8 +19,12 @@ export interface MetaServiceOptions {
   ranker?: ToolRanker;
   /** Clock for `requestState` expiry (tests). */
   now?: () => number;
+  /** Named profiles in the config in use (the gateway passes the config service's). */
+  profiles?: ProfileLookup;
   /** Debounce for index rebuilds. Default 100 ms. */
   debounceMs?: number;
+  /** The code-mode sandbox's limits (tests shorten them). */
+  sandbox?: SandboxOptions;
 }
 
 export interface MetaService extends MetaToolContext {
@@ -61,6 +67,7 @@ export function createMetaService(options: MetaServiceOptions): MetaService {
   };
   manager.on('tools', onChange);
   manager.on('status', onChange);
+  const sandbox = new CodeSandbox(options.sandbox);
   return {
     manager,
     search,
@@ -68,11 +75,14 @@ export function createMetaService(options: MetaServiceOptions): MetaService {
     signer: new RequestStateSigner(options.stateKey, options.now),
     recorder: options.recorder ?? new LogRecorder(options.logger),
     settings: options.settings,
+    ...(options.profiles ? { profiles: options.profiles } : {}),
+    sandbox,
     refresh: () => search.rebuildNow(),
     close() {
       manager.off('tools', onChange);
       manager.off('status', onChange);
       search.close();
+      void sandbox.close();
     },
   };
 }

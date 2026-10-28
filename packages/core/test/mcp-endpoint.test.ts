@@ -51,6 +51,8 @@ beforeAll(async () => {
           env: { MCP_SECRET: 'secret:mcp-key' },
         },
       ],
+      // Sprint 9: this file pins 1.2.0's three tools (critical rule 10).
+      settings: { codeMode: { exposure: 'classic' } },
     } as never,
   });
   await t.secrets.set('mcp-key', SECRET);

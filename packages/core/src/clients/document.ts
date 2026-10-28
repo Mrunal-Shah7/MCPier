@@ -1,0 +1,122 @@
+// One client config file, read whole: its bytes and hash (the changed-since-preview check), its
+// byte-order mark and line endings (kept on write), and its server entries. Nothing read here is
+// ever logged or returned except entry names and, for MCPier's own entries, their values.
+import { createHash } from 'node:crypto';
+import { existsSync, readFileSync } from 'node:fs';
+import {
+  containerEntries,
+  containerIsNotObject,
+  detectEol,
+  editJson,
+  member,
+  parseJsonDocument,
+  position,
+} from './json-edit.js';
+import { assertClientPathAllowed, type ClientTarget } from './targets.js';
+import { editToml, parseTomlDocument, tomlEntries, tomlEntryEditable, tomlEntryRaw } from './toml-edit.js';
+
+export interface DocumentEntry {
+  value: unknown;
+  /** The value's source text (JSON) or the entry's tables (TOML), for putting it back from a backup. */
+  raw?: string;
+  /** MCPier can edit it in place (always for JSON; TOML entries written as their own table). */
+  editable: boolean;
+}
+
+export type ParsedEntries =
+  { ok: true; entries: Map<string, DocumentEntry> } | { ok: false; line: number; column: number };
+
+export interface ClientDocument {
+  target: ClientTarget;
+  exists: boolean;
+  /** The folder exists (Apply may then create the file). */
+  folderExists: boolean;
+  bytes: Buffer | undefined;
+  /** SHA-256 of the bytes, or `absent`. */
+  hash: string;
+  bom: boolean;
+  /** The text without its byte-order mark. */
+  text: string;
+  eol: string;
+  parsed: ParsedEntries;
+}
+
+export type EntryEdit =
+  | { kind: 'set'; name: string; value: Record<string, unknown>; raw?: string }
+  | { kind: 'remove'; name: string };
+
+export function hashBytes(bytes: Buffer | undefined): string {
+  return bytes ? createHash('sha256').update(bytes).digest('hex') : 'absent';
+}
+
+const BOM = '﻿';
+
+/** The server entries of a client file's text (without its byte-order mark). */
+export function parseEntries(target: ClientTarget, text: string): ParsedEntries {
+  if (target.format === 'toml') {
+    const parsed = parseTomlDocument(text);
+    if (!parsed.ok) return parsed;
+    const entries = new Map<string, DocumentEntry>();
+    for (const [name, value] of tomlEntries(parsed.data)) {
+      const raw = tomlEntryRaw(text, name);
+      entries.set(name, {
+        value,
+        ...(raw !== undefined ? { raw } : {}),
+        editable: tomlEntryEditable(text, name),
+      });
+    }
+    return { ok: true, entries };
+  }
+  const parsed = parseJsonDocument(text, target.format === 'jsonc');
+  if (!parsed.ok) return parsed;
+  if (containerIsNotObject(parsed.root, target.container)) {
+    const node = member(parsed.root, target.container)!;
+    return { ok: false, ...position(text, node.offset) };
+  }
+  const entries = new Map<string, DocumentEntry>();
+  for (const [name, entry] of containerEntries(text, parsed.root, target.container)) {
+    entries.set(name, { value: entry.value, raw: entry.raw, editable: true });
+  }
+  return { ok: true, entries };
+}
+
+export function documentFromBytes(
+  target: ClientTarget,
+  bytes: Buffer | undefined,
+  folderExists: boolean,
+): ClientDocument {
+  const decoded = bytes ? bytes.toString('utf8') : '';
+  const bom = decoded.startsWith(BOM);
+  const text = bom ? decoded.slice(1) : decoded;
+  return {
+    target,
+    exists: bytes !== undefined,
+    folderExists,
+    bytes,
+    hash: hashBytes(bytes),
+    bom,
+    text,
+    eol: bytes ? detectEol(text) : '\r\n',
+    parsed: parseEntries(target, text),
+  };
+}
+
+/** Reads a client's file (refused for a real location under the test guard). */
+export function readClientDocument(
+  target: ClientTarget,
+  env: NodeJS.ProcessEnv = process.env,
+): ClientDocument {
+  assertClientPathAllowed(target.file, env);
+  const exists = existsSync(target.file);
+  const bytes = exists ? readFileSync(target.file) : undefined;
+  return documentFromBytes(target, bytes, exists || existsSync(target.folder));
+}
+
+/** The file's new text after the edits, with its byte-order mark and line endings kept. */
+export function renderEdits(document: ClientDocument, edits: EntryEdit[]): string {
+  const text =
+    document.target.format === 'toml'
+      ? editToml(document.text, edits, document.eol)
+      : editJson(document.text, document.target.format === 'jsonc', document.target.container, edits);
+  return (document.bom ? BOM : '') + text;
+}

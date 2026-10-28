@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { fileURLToPath } from 'node:url';
-import { Command } from 'commander';
+import { Command, Option } from 'commander';
 import { projectVersion, runGatewayProcess } from '@mcpier/core';
 import { authCimdDocument, authLogin, authLogout, authRefresh, authStatus } from './commands/auth.js';
 import { secretDelete, secretList, secretSet } from './commands/secret.js';
@@ -21,7 +21,20 @@ import { doctorCommand } from './commands/doctor.js';
 import { stdioCommand } from './commands/stdio.js';
 import { toolsCall, toolsList, toolsSearch, toolsToggle } from './commands/tools.js';
 import { connectCommand } from './commands/connect.js';
+import { registryAdd, registrySearch, registryShow, serverUpdate } from './commands/registry.js';
+import {
+  applyCommand,
+  clientsHistory,
+  clientsList,
+  clientsRestore,
+  clientsUndo,
+  importClientCommand,
+} from './commands/clients.js';
+import { profileAdd, profileList, profileRemove, profileServer, profileShow } from './commands/profile.js';
 import { openCommand } from './commands/open.js';
+import { sessionsList, sessionsRevoke } from './commands/sessions.js';
+import { execCommand } from './commands/exec.js';
+import { settingsSet, settingsShow } from './commands/settings.js';
 import { statusCommand } from './commands/status.js';
 import { stopCommand } from './commands/stop.js';
 import { reportError } from './errors.js';
@@ -54,18 +67,30 @@ function exitWhenFlushed(): void {
   process.stdout.write('', () => process.stderr.write('', () => process.exit(code)));
 }
 
+/** Help text listing example commands (written for Git Bash). */
+const examples = (...lines: string[]) =>
+  ['', 'Examples (Git Bash):', ...lines.map((line) => `  ${line}`)].join('\n');
+
 program
   .command('start')
-  .description('start the gateway in the background')
+  .description('start the gateway in the background, and open the dashboard when run in a terminal')
   .option('--foreground', 'run the gateway in this terminal; Ctrl+C stops it')
   .option('--home <dir>', 'the data directory to use (instead of the MCPIER_HOME variable)')
   .option('--port <n>', 'the port to use (instead of the MCPIER_PORT variable)')
-  .action((options: { foreground?: boolean; home?: string; port?: string }) =>
+  .option('--no-open', 'do not open the dashboard (it opens, signed in, only when run in a terminal)')
+  .option('--json', 'print machine-readable JSON (never opens the dashboard)')
+  .addHelpText('after', examples('mcpier start', 'mcpier start --no-open', 'mcpier start --foreground'))
+  .action((options: { foreground?: boolean; home?: string; port?: string; open?: boolean; json?: boolean }) =>
     run(async () => {
       // Before anything resolves the data directory or the port; the background gateway
       // inherits them. The autostart task uses these (a task cannot set variables).
       applyStartOverrides(options);
-      return startCommand({ foreground: options.foreground, cliEntry: CLI_ENTRY });
+      return startCommand({
+        foreground: options.foreground,
+        cliEntry: CLI_ENTRY,
+        open: options.open,
+        json: options.json,
+      });
     }),
   );
 
@@ -78,15 +103,11 @@ program
   .command('status')
   .description('show whether the gateway is running (exit code 3 when stopped)')
   .option('--json', 'print machine-readable JSON')
-  .action((options: { json?: boolean }) => run(() => statusCommand(options)));
+  .action((options: { json?: boolean }) => run(() => statusCommand({ ...options, cliEntry: CLI_ENTRY })));
 
 // ---- server
 
 const collect = (value: string, previous: string[] = []) => [...previous, value];
-
-/** Help text listing example commands (written for Git Bash). */
-const examples = (...lines: string[]) =>
-  ['', 'Examples (Git Bash):', ...lines.map((line) => `  ${line}`)].join('\n');
 
 const server = program
   .command('server')
@@ -135,6 +156,11 @@ server
   .option('--timeout <ms>', 'per-call time limit in milliseconds (default 60000)')
   .option('--startup-timeout <ms>', 'how long starting may take, in milliseconds (default 90000)')
   .option('--disabled', 'add it without starting it')
+  .option(
+    '--profile <name>',
+    'also add it to this profile, repeatable (it is always in the default profile)',
+    collect,
+  )
   .addHelpText(
     'after',
     `
@@ -145,6 +171,7 @@ Examples (Git Bash):
   mcpier server add notion --url <url from the server's README> --oauth
   mcpier secret set linear-client-secret
   mcpier server add linear --url <url> --client-id <id> --client-secret secret:linear-client-secret --scope read --scope write
+  mcpier server add notes --profile work -- npx -y <notes server package>
 
 Git Bash turns arguments that start with "/" into paths. For "cmd /c …" commands, run
 the command with MSYS_NO_PATHCONV=1 in front, or import the server from a JSON file.`,
@@ -201,6 +228,21 @@ for (const [action, description] of [
 }
 
 server
+  .command('update <name>')
+  .description('move a server added from the MCP registry to a newer version (previewed; it restarts)')
+  .option('--to <version>', 'the version (default: the newest the daily check found)')
+  .option(
+    '--var <KEY=value>',
+    'a value the new version needs, repeatable (a secret as KEY=secret:<name>)',
+    collect,
+  )
+  .option('--yes', 'confirm without a question (needed when not in a terminal)')
+  .option('--json', 'print machine-readable JSON')
+  .action((name: string, options: { to?: string; var?: string[]; yes?: boolean; json?: boolean }) =>
+    run(() => serverUpdate(name, options)),
+  );
+
+server
   .command('remove <name>')
   .description('remove a server (stops it and drops its tools)')
   .addHelpText('after', examples('mcpier server remove files'))
@@ -214,6 +256,79 @@ server
   .addHelpText('after', examples('mcpier server logs files --lines 20', 'mcpier server logs files --follow'))
   .action((name: string, options: { lines?: string; follow?: boolean }) =>
     run(() => serverLogs(name, options)),
+  );
+
+// ---- profile
+
+const profile = program
+  .command('profile')
+  .description('named lists of servers: a client on a profile sees only its servers')
+  .addHelpText(
+    'after',
+    `
+A client connected to http://127.0.0.1:<port>/mcp/p/<name> sees only that profile's servers
+and tools. /mcp is the built-in "default" profile: every enabled server.
+${examples(
+  'mcpier profile list',
+  'mcpier profile add work --server github --server files --description "Day job"',
+  'mcpier profile add-server work notes',
+  'mcpier connect claude-desktop --profile work',
+)}`,
+  );
+
+profile
+  .command('list')
+  .description('list profiles (the built-in default first) with their servers, tools and endpoint')
+  .option('--json', 'print machine-readable JSON')
+  .addHelpText('after', examples('mcpier profile list', 'mcpier profile list --json'))
+  .action((options: { json?: boolean }) => run(() => profileList(options)));
+
+profile
+  .command('show <name>')
+  .description('show one profile: servers, enabled tools, endpoint and last call ("default" too)')
+  .option('--json', 'print machine-readable JSON')
+  .addHelpText('after', examples('mcpier profile show work', 'mcpier profile show default --json'))
+  .action((name: string, options: { json?: boolean }) => run(() => profileShow(name, options)));
+
+profile
+  .command('add <name>')
+  .description('create a profile (its name is part of its URL and cannot change later)')
+  .option('--server <name>', 'a server in the profile, repeatable', collect)
+  .option('--description <text>', 'one-line description')
+  .option('--json', 'print the new profile as JSON')
+  .addHelpText(
+    'after',
+    examples('mcpier profile add work --server github --server files', 'mcpier profile add empty'),
+  )
+  .action((name: string, options: { server?: string[]; description?: string; json?: boolean }) =>
+    run(() => profileAdd(name, options)),
+  );
+
+profile
+  .command('remove <name>')
+  .description(
+    "delete a profile; clients configured with its URL stop working (they get a 'no profile' error)",
+  )
+  .option('--json', 'print the result as JSON')
+  .addHelpText('after', examples('mcpier profile remove work'))
+  .action((name: string, options: { json?: boolean }) => run(() => profileRemove(name, options)));
+
+profile
+  .command('add-server <profile> <server>')
+  .description('add a server to a profile')
+  .option('--json', 'print the profile as JSON')
+  .addHelpText('after', examples('mcpier profile add-server work notes'))
+  .action((name: string, serverName: string, options: { json?: boolean }) =>
+    run(() => profileServer('add', name, serverName, options)),
+  );
+
+profile
+  .command('remove-server <profile> <server>')
+  .description('take a server out of a profile (the server itself stays)')
+  .option('--json', 'print the profile as JSON')
+  .addHelpText('after', examples('mcpier profile remove-server work notes'))
+  .action((name: string, serverName: string, options: { json?: boolean }) =>
+    run(() => profileServer('remove', name, serverName, options)),
   );
 
 // ---- tools
@@ -429,17 +544,271 @@ program
   .addHelpText('after', examples('mcpier open', 'mcpier open --print-url'))
   .action((options: { printUrl?: boolean }) => run(() => openCommand({ ...options, cliEntry: CLI_ENTRY })));
 
+// ---- exec (code mode)
+
+program
+  .command('exec [file]')
+  .description(
+    'run a script (JavaScript or TypeScript) through MCPier, as execute does; - or no file reads standard input',
+  )
+  .option('--profile <name>', "run as a client on this profile would: only its servers' tools")
+  .option('--json', 'print the whole result as JSON')
+  .addHelpText(
+    'after',
+    `
+The script is the body of an async function (await works; return gives the result), or one
+async () => { … } function. Inside: tools.server__tool(args), mcp.call, mcp.search,
+mcp.listServers and console.log. Exits 1 when the script fails.${examples(
+      'mcpier exec report.ts',
+      'mcpier exec report.ts --profile work --json',
+      "echo 'return await mcp.listServers();' | mcpier exec",
+    )}`,
+  )
+  .action((file: string | undefined, options: { profile?: string; json?: boolean }) =>
+    run(() => execCommand(file, options)),
+  );
+
+// ---- settings
+
+const settings = program
+  .command('settings')
+  .description('show the settings, or change one with: mcpier settings set <key> <value>')
+  .option('--json', 'print machine-readable JSON')
+  .addHelpText(
+    'after',
+    examples(
+      'mcpier settings',
+      'mcpier settings set codeMode.exposure classic',
+      'mcpier settings set codeMode.maxToolCalls 50',
+      'mcpier settings set resultSizeLimitKb 200',
+    ),
+  )
+  .action((options: { json?: boolean }) => run(() => settingsShow(options)));
+
+settings
+  .command('set <key> <value>')
+  .description('change one setting (a dotted key goes one level down, such as codeMode.exposure)')
+  .option('--json', 'print the saved settings as JSON')
+  .action((key: string, value: string, options: { json?: boolean }) =>
+    run(() => settingsSet(key, value, options)),
+  );
+
+// ---- sessions
+
+const sessions = program
+  .command('sessions')
+  .description('the browsers signed in to the dashboard, and signing them out')
+  .addHelpText(
+    'after',
+    examples('mcpier sessions list', 'mcpier sessions revoke <id>', 'mcpier sessions revoke --all'),
+  );
+
+sessions
+  .command('list')
+  .description('list signed-in browsers: id, browser, host, signed in, last used, expires')
+  .option('--json', 'print machine-readable JSON')
+  .action((options: { json?: boolean }) => run(() => sessionsList(options)));
+
+sessions
+  .command('revoke [id]')
+  .description('sign one browser out (by its id), or every browser with --all')
+  .option('--all', 'sign out every browser')
+  .option('--json', 'print the ids signed out as JSON')
+  .action((id: string | undefined, options: { all?: boolean; json?: boolean }) =>
+    run(() => sessionsRevoke(id, options)),
+  );
+
+// ---- clients: Apply to client, Import, history, Undo, Restore (Sprint 10)
+
+const clientsCommand = program
+  .command('clients')
+  .description("each client MCPier can set up: found or not, its config file, and MCPier's entries in it")
+  .option('--json', 'print machine-readable JSON')
+  .addHelpText(
+    'after',
+    examples(
+      'mcpier clients',
+      'mcpier clients history cursor',
+      'mcpier clients undo <change-id>',
+      'mcpier clients restore cursor <backup>',
+    ),
+  )
+  .action((options: { json?: boolean }) => run(() => clientsList(options)));
+
+clientsCommand
+  .command('history [client]')
+  .description("the changes MCPier made to client configs (newest first), and a client's backups")
+  .option('--json', 'print machine-readable JSON')
+  // `--json` may be read by `clients` itself (its own option), so both are merged.
+  .action((client: string | undefined, options: { json?: boolean }, command: Command) =>
+    run(() => clientsHistory(client, { ...command.optsWithGlobals(), ...options })),
+  );
+
+clientsCommand
+  .command('undo <change-id>')
+  .description('reverse one change on the file as it is now (entries added since are kept)')
+  .option('--dry-run', 'show the preview without writing anything')
+  .option('--yes', 'confirm without a question (needed when not in a terminal)')
+  .option('--json', 'print machine-readable JSON')
+  .action(
+    (changeId: string, options: { dryRun?: boolean; yes?: boolean; json?: boolean }, command: Command) =>
+      run(() => clientsUndo(changeId, { ...command.optsWithGlobals(), ...options })),
+  );
+
+clientsCommand
+  .command('restore <client> <backup>')
+  .description("replace a client's whole config file with one of its backups")
+  .option('--dry-run', 'show the preview without writing anything')
+  .option('--yes', 'confirm without a question (needed when not in a terminal)')
+  .option('--json', 'print machine-readable JSON')
+  .action(
+    (
+      client: string,
+      backup: string,
+      options: { dryRun?: boolean; yes?: boolean; json?: boolean },
+      command: Command,
+    ) => run(() => clientsRestore(client, backup, { ...command.optsWithGlobals(), ...options })),
+  );
+
+program
+  .command('apply <client>')
+  .description("add or update MCPier's entries in a client's config (previewed and backed up first)")
+  .option('--profile <name>', 'an entry for this profile, repeatable (default: the default profile)', collect)
+  .option('--entry <name>', 'also update this recognised entry under another name, repeatable', collect)
+  .option('--dry-run', 'show the preview without writing anything')
+  .option('--yes', 'confirm without a question (needed when not in a terminal)')
+  .option('--json', 'print machine-readable JSON')
+  .addHelpText(
+    'after',
+    examples(
+      'mcpier apply claude-desktop',
+      'mcpier apply vscode --profile work --dry-run',
+      'mcpier apply cursor --yes',
+    ),
+  )
+  .action(
+    (
+      client: string,
+      options: { profile?: string[]; entry?: string[]; dryRun?: boolean; yes?: boolean; json?: boolean },
+    ) => run(() => applyCommand(client, options)),
+  );
+
+program
+  .command('import-client <client>')
+  .description(
+    "bring a client's servers into MCPier (secrets into Credential Manager); the client keeps them unless --remove",
+  )
+  .option('--server <name>', 'import only this server, repeatable (default: all)', collect)
+  .option('--remove <name>', 'remove this server from the client after importing it, repeatable', collect)
+  .option('--remove-all', 'remove every imported server from the client')
+  .option(
+    '--profile <name>',
+    'the imported servers join this profile, and the client gets its entry; repeatable',
+    collect,
+  )
+  .option('--dry-run', 'show the preview without writing anything')
+  .option('--yes', 'confirm without a question (needed when not in a terminal)')
+  .option('--json', 'print machine-readable JSON')
+  .addHelpText(
+    'after',
+    examples(
+      'mcpier import-client cursor --dry-run',
+      'mcpier import-client claude-desktop --remove github --yes',
+    ),
+  )
+  .action(
+    (
+      client: string,
+      options: {
+        server?: string[];
+        remove?: string[];
+        removeAll?: boolean;
+        profile?: string[];
+        dryRun?: boolean;
+        yes?: boolean;
+        json?: boolean;
+      },
+    ) => run(() => importClientCommand(client, options)),
+  );
+
+// ---- the MCP registry (Sprint 10)
+
+const registry = program
+  .command('registry')
+  .description('browse the official MCP registry and add a server from it (pinned to its version)')
+  .addHelpText(
+    'after',
+    examples(
+      'mcpier registry search github',
+      'mcpier registry show io.github.owner/server',
+      'mcpier registry add io.github.owner/server --var API_KEY=secret:my-key',
+    ),
+  );
+
+registry
+  .command('search <query>')
+  .description('search registry names (at least 3 characters); results MCPier cannot run are counted')
+  .option('--cursor <cursor>', 'the next page (printed after a full page)')
+  .option('--hidden', 'also list the results MCPier cannot run, with the reason')
+  .option('--json', 'print machine-readable JSON')
+  .action((query: string, options: { cursor?: string; hidden?: boolean; json?: boolean }) =>
+    run(() => registrySearch(query, options)),
+  );
+
+registry
+  .command('show <name>')
+  .description('every way to run a server, its variables, links and versions')
+  .option('--version <v>', 'a version other than the latest')
+  .addOption(new Option('--registry-version <v>').hideHelp())
+  .option('--json', 'print machine-readable JSON')
+  .action((name: string, options: { version?: string; registryVersion?: string; json?: boolean }) =>
+    run(() => registryShow(name, { ...options, version: options.registryVersion ?? options.version })),
+  );
+
+registry
+  .command('add <name>')
+  .description('add a registry server, pinned to its version, through the usual server checks')
+  .option('--version <v>', 'a version other than the latest')
+  .addOption(new Option('--registry-version <v>').hideHelp())
+  .option('--option <kind>', 'how to run it: remote, npm or pypi (default: remote, then npm, then pypi)')
+  .option('--as <server-name>', 'the server name in MCPier (default: from the registry name)')
+  .option('--var <KEY=value>', 'a variable, repeatable; a secret only as KEY=secret:<name>', collect)
+  .option('--profile <name>', 'also add it to this profile, repeatable', collect)
+  .option('--yes', 'confirm without a question (needed when not in a terminal)')
+  .option('--json', 'print machine-readable JSON')
+  .action(
+    (
+      name: string,
+      options: {
+        version?: string;
+        registryVersion?: string;
+        option?: string;
+        as?: string;
+        var?: string[];
+        profile?: string[];
+        yes?: boolean;
+        json?: boolean;
+      },
+    ) => run(() => registryAdd(name, { ...options, version: options.registryVersion ?? options.version })),
+  );
+
 // ---- connect
 
 program
   .command('connect [client]')
   .description('print the setup snippet for an MCP client (MCPier never edits client config files)')
   .option('--json', 'print the snippets as JSON')
+  .option('--profile <name>', "connect to this profile's endpoint: the client sees only its servers")
   .addHelpText(
     'after',
-    examples('mcpier connect', 'mcpier connect claude-desktop', 'mcpier connect vscode --json'),
+    examples(
+      'mcpier connect',
+      'mcpier connect claude-desktop',
+      'mcpier connect vscode --json',
+      'mcpier connect cursor --profile work',
+    ),
   )
-  .action((client: string | undefined, options: { json?: boolean }) =>
+  .action((client: string | undefined, options: { json?: boolean; profile?: string }) =>
     run(() => connectCommand(client, { ...options, cliEntry: CLI_ENTRY })),
   );
 
@@ -447,17 +816,23 @@ program
 
 program
   .command('stdio')
+  .alias('bridge')
   .description(
     'relay MCP over stdin/stdout to the gateway, starting it if needed (for clients that launch a command)',
   )
+  .option('--profile <name>', "relay to this profile's endpoint (exit code 2 when there is no such profile)")
   .addHelpText(
     'after',
     `
 Clients start this command themselves; you do not run it by hand. Use "mcpier connect" to get
 the snippet for your client. Standard output carries MCP messages only; messages for people
-go to standard error.`,
+go to standard error. "mcpier bridge" is the same command.`,
   )
-  .action(() => run(() => stdioCommand({ cliEntry: CLI_ENTRY })));
+  .action((options: { profile?: string }) =>
+    run(() =>
+      stdioCommand({ cliEntry: CLI_ENTRY, ...(options.profile ? { profile: options.profile } : {}) }),
+    ),
+  );
 
 // Internal: the background process `mcpier start` launches. Not shown in help.
 program
@@ -465,5 +840,17 @@ program
   .action(() => run(() => runGatewayProcess({ foreground: false, cliEntry: CLI_ENTRY })));
 
 if (process.argv.length <= 2) program.help();
-await program.parseAsync(process.argv);
+// After `mcpier registry …`, `--version <v>` names a registry version, not MCPier's own: the
+// program's version flag is recognised anywhere and would take it, so it is renamed first.
+const argv =
+  process.argv[2] === 'registry'
+    ? process.argv.map((arg, index) =>
+        index <= 2
+          ? arg
+          : arg === '--version'
+            ? '--registry-version'
+            : arg.replace(/^--version=/, '--registry-version='),
+      )
+    : process.argv;
+await program.parseAsync(argv);
 exitWhenFlushed();

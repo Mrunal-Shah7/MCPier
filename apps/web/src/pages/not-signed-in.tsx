@@ -1,4 +1,4 @@
-/** Shown to a browser without the admin cookie. Says nothing about the gateway beyond this. */
+/** Shown to a browser that is not signed in (or was signed out). Says nothing about the gateway beyond this. */
 export function NotSignedIn() {
   return (
     <main className="grid min-h-svh place-items-center px-4">
@@ -10,9 +10,7 @@ export function NotSignedIn() {
           M
         </span>
         <h1 className="text-base font-semibold">Not signed in</h1>
-        <p className="text-muted-foreground m-0 text-sm">
-          To open the dashboard in this browser, run in a terminal:
-        </p>
+        <p className="text-muted-foreground m-0 text-sm">To sign this browser in, run in a terminal:</p>
         <pre className="bg-panel-2 m-0 w-full rounded-lg border px-3.5 py-2.5 font-mono text-sm">
           mcpier open
         </pre>

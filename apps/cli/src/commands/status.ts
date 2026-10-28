@@ -1,13 +1,29 @@
 import { existsSync } from 'node:fs';
-import { AdminAuthError, AdminClient, gatewayUrl, probeHealth, readAdminToken } from '@mcpier/core';
+import {
+  AdminAuthError,
+  AdminClient,
+  gatewayUrl,
+  installInfo,
+  probeHealth,
+  readAdminToken,
+} from '@mcpier/core';
+import { INSTALL_MODE_LABELS, UPDATE_PATHS, type UpdateStatus } from '@mcpier/shared';
+import { updateLine } from '../format.js';
 import { CliError } from '../errors.js';
 import { cliContext, formatUptime, resolvePort } from '../context.js';
 
 /** Exit code for "not running", so scripts can tell it apart from an error. */
 export const EXIT_NOT_RUNNING = 3;
 
-export async function statusCommand(options: { json?: boolean }): Promise<number> {
+export async function statusCommand(options: { json?: boolean; cliEntry?: string }): Promise<number> {
   const { paths } = cliContext();
+  const install = options.cliEntry ? installInfo(options.cliEntry) : undefined;
+  const installLine = () => {
+    if (install)
+      console.log(
+        `  ${'Install:'.padEnd(16)}${install.mode} (${INSTALL_MODE_LABELS[install.mode]}): ${install.root}`,
+      );
+  };
   const port = await resolvePort(paths);
 
   const probe = await probeHealth(port);
@@ -49,6 +65,14 @@ export async function statusCommand(options: { json?: boolean }): Promise<number
     ['Servers', serversLine(status.servers)],
   ];
   for (const [label, value] of rows) console.log(`  ${`${label}:`.padEnd(16)}${value}`);
+  installLine();
+  const update = await fetch(`${gatewayUrl(port)}${UPDATE_PATHS.status}`, {
+    headers: { authorization: `Bearer ${readAdminToken(paths.adminToken)}` },
+    signal: AbortSignal.timeout(5000),
+  })
+    .then((response) => (response.ok ? (response.json() as Promise<UpdateStatus>) : undefined))
+    .catch(() => undefined);
+  if (update) console.log(`  ${'Update:'.padEnd(16)}${updateLine(update)}`);
   if (status.configProblem) {
     console.log(`Config problem: ${status.configProblem.file} is invalid; running on the last good config:`);
     for (const problem of status.configProblem.problems) console.log(`  - ${problem}`);

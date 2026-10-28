@@ -1,11 +1,13 @@
 import type { ReactNode } from 'react';
 import { Link, NavLink } from 'react-router';
-import { AUTH_PATHS, type StatusResponse } from '@mcpier/shared';
+import { SESSION_API_PATHS, type StatusResponse } from '@mcpier/shared';
+import { api } from '@/lib/api';
 import {
   ChartLineIcon,
   CableIcon,
   FlaskConicalIcon,
   KeyRoundIcon,
+  LayersIcon,
   ScrollTextIcon,
   LogOutIcon,
   MoonIcon,
@@ -14,7 +16,9 @@ import {
   SunIcon,
   TriangleAlertIcon,
   WrenchIcon,
+  XIcon,
 } from 'lucide-react';
+import { useDismissUpdate, useUpdateStatus } from '@/lib/update';
 import { useStreamState } from '@/lib/live';
 import { useServers } from '@/lib/queries';
 import { toggleTheme, useResolvedTheme } from '@/lib/theme';
@@ -28,6 +32,7 @@ const NAV: { group: string; items: NavItem[] }[] = [
     group: 'Manage',
     items: [
       { to: '/servers', label: 'Servers', icon: ServerIcon, count: 'servers' },
+      { to: '/profiles', label: 'Profiles', icon: LayersIcon },
       { to: '/tools', label: 'Tools', icon: WrenchIcon, count: 'tools' },
     ],
   },
@@ -43,7 +48,7 @@ const NAV: { group: string; items: NavItem[] }[] = [
     group: 'Configure',
     items: [
       { to: '/secrets', label: 'Secrets', icon: KeyRoundIcon },
-      { to: '/connect', label: 'Connect', icon: CableIcon },
+      { to: '/clients', label: 'Clients', icon: CableIcon },
       { to: '/settings', label: 'Settings', icon: SettingsIcon },
     ],
   },
@@ -71,14 +76,12 @@ function ConnectionIndicator() {
 }
 
 /**
- * Clears the HTTP-only cookie through the sign-out route, then reloads into the
- * not-signed-in page. A fetch, not a form: with `Referrer-Policy: no-referrer` the browser
- * sends `Origin: null` on a form POST, which the gateway's Origin check rightly refuses.
+ * Signs this browser out: its session ends and the gateway clears its HTTP-only cookie. Then the
+ * page reloads into the not-signed-in page. A fetch, not a form: with `Referrer-Policy: no-referrer`
+ * the browser sends `Origin: null` on a form POST, which the gateway's Origin check refuses.
  */
 async function signOut(): Promise<void> {
-  await fetch(AUTH_PATHS.signout, { method: 'POST', credentials: 'same-origin', redirect: 'manual' }).catch(
-    () => {},
-  );
+  await api.post(SESSION_API_PATHS.signout).catch(() => {});
   window.location.assign('/');
 }
 
@@ -102,6 +105,59 @@ export function ConfigProblemBanner({ problem }: { problem: StatusResponse['conf
       </div>
       <span className="text-xs">Changes paused until {problem.file} is fixed</span>
     </div>
+  );
+}
+
+/**
+ * Shown on every page while the config in use has parts MCPier ignores (a bad profile, a profile
+ * naming a server that does not exist). Unlike a config problem, nothing is paused.
+ */
+export function ConfigWarningsBanner({ warnings }: { warnings: StatusResponse['configWarnings'] }) {
+  if (!warnings) return null;
+  return (
+    <div
+      role="status"
+      aria-label="Config warnings"
+      className="border-tone-warn/35 bg-tone-warn-soft text-tone-warn-text mb-4 flex flex-wrap items-start gap-x-2.5 gap-y-1 rounded-[10px] border px-3.5 py-2.5 text-[13px]"
+    >
+      <TriangleAlertIcon aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+      <div className="min-w-0 flex-1">
+        <p className="m-0 font-semibold">config.json has parts MCPier ignores</p>
+        <ul className="wrap-anywhere mt-1 list-none p-0 font-mono text-xs">
+          {warnings.problems.map((line) => (
+            <li key={line}>{line}</li>
+          ))}
+        </ul>
+      </div>
+      <span className="text-xs">Everything else applies</span>
+    </div>
+  );
+}
+
+/** A newer MCPier, in the header: the command on hover, dismissed per version (stored by the gateway). */
+function UpdateNotice() {
+  const update = useUpdateStatus();
+  const dismiss = useDismissUpdate();
+  if (!update.data?.notice || !update.data.latest) return null;
+  const { latest, command } = update.data;
+  return (
+    <span
+      role="status"
+      aria-label={`MCPier ${latest} is available`}
+      className={cn(pill, 'border-tone-info/40 text-tone-info-text bg-tone-info-soft pr-1')}
+    >
+      <Link to="/settings" className="hover:underline" title={`To update: ${command}`}>
+        Update {latest}
+      </Link>
+      <button
+        type="button"
+        aria-label={`Dismiss the notice for ${latest}`}
+        className="hover:bg-panel-2 grid size-4 place-items-center rounded-full"
+        onClick={() => dismiss.mutate(latest)}
+      >
+        <XIcon aria-hidden="true" className="size-3" />
+      </button>
+    </span>
   );
 }
 
@@ -200,6 +256,7 @@ export function Layout({ status, children }: { status: StatusResponse; children:
           <span className={cn(pill, 'font-mono')} aria-label={`Port ${status.port}`}>
             :{status.port}
           </span>
+          <UpdateNotice />
           <span className="flex-1" />
           <ThemeSwitch />
           <Button type="button" variant="ghost" size="sm" onClick={() => void signOut()}>
@@ -209,6 +266,7 @@ export function Layout({ status, children }: { status: StatusResponse; children:
         </header>
         <main className="mx-auto w-full max-w-[1600px] flex-1 px-4 pt-6 pb-12 md:px-7">
           <ConfigProblemBanner problem={status.configProblem} />
+          <ConfigWarningsBanner warnings={status.configWarnings} />
           {children}
         </main>
       </div>

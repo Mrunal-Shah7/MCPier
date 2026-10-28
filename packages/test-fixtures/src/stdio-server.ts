@@ -11,6 +11,8 @@ const modernOnly = process.argv.includes('--modern-only');
 // Logos and a website for icon tests, as JSON in this variable.
 const infoText = process.env.MCPIER_FIXTURE_SERVER_INFO;
 const serverInfo = infoText ? (JSON.parse(infoText) as FixtureServerInfo) : undefined;
+// Sprint 9: "1" marks echo as destructive (a script may call it all the same).
+const destructiveEcho = process.env.MCPIER_FIXTURE_DESTRUCTIVE === '1';
 
 serveStdio(
   () =>
@@ -19,6 +21,7 @@ serveStdio(
       onCall: (tool) => log(`call ${tool}`),
       onCancelled: (tool) => log(`cancelled ${tool}`),
       ...(serverInfo ? { serverInfo } : {}),
+      ...(destructiveEcho ? { destructiveEcho } : {}),
     }),
   { legacy: modernOnly ? 'reject' : 'serve' },
 );

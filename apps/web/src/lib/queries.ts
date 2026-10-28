@@ -25,7 +25,9 @@ export const queryKeys = {
   secrets: ['secrets'] as const,
   settings: ['settings'] as const,
   connect: ['connect'] as const,
+  profiles: ['profiles'] as const,
   auth: (name: string) => ['auth', name] as const,
+  sessions: ['sessions'] as const,
 };
 
 export function createQueryClient(): QueryClient {
@@ -62,10 +64,15 @@ export const useSettings = () =>
     queryKey: queryKeys.settings,
     queryFn: () => api.get<SettingsResponse>(DASHBOARD_API_PATHS.settings),
   });
-export const useConnect = () =>
+export const useConnect = (profile?: string) =>
   useQuery({
-    queryKey: queryKeys.connect,
-    queryFn: () => api.get<ConnectResponse>(DASHBOARD_API_PATHS.connect),
+    queryKey: [...queryKeys.connect, profile ?? ''],
+    queryFn: () =>
+      api.get<ConnectResponse>(
+        profile
+          ? `${DASHBOARD_API_PATHS.connect}?${new URLSearchParams({ profile })}`
+          : DASHBOARD_API_PATHS.connect,
+      ),
   });
 
 /** One OAuth server's sign-in (no values). Kept current by `auth_status` events. */
@@ -135,6 +142,8 @@ export function applyEvent(client: Client, event: GatewayEvent): void {
       void client.invalidateQueries({ queryKey: queryKeys.tools });
       void client.invalidateQueries({ queryKey: queryKeys.secrets });
       void client.invalidateQueries({ queryKey: queryKeys.status });
+      // Enabled tool counts and server lists of the profiles change with the servers.
+      void client.invalidateQueries({ queryKey: queryKeys.profiles });
       return;
     }
     case 'settings_changed': {
@@ -149,6 +158,27 @@ export function applyEvent(client: Client, event: GatewayEvent): void {
         const { configProblem: _previous, ...rest } = old;
         return problem ? { ...rest, configProblem: problem } : rest;
       });
+      return;
+    }
+    case 'config_warnings': {
+      const warnings = event.data.warnings;
+      client.setQueryData<StatusResponse>(queryKeys.status, (old) => {
+        if (!old) return old;
+        const { configWarnings: _previous, ...rest } = old;
+        return warnings ? { ...rest, configWarnings: warnings } : rest;
+      });
+      return;
+    }
+    case 'profiles_changed': {
+      // Profile cards, the server chips, the pickers and the snippets all follow.
+      void client.invalidateQueries({ queryKey: queryKeys.profiles });
+      void client.invalidateQueries({ queryKey: queryKeys.servers });
+      void client.invalidateQueries({ queryKey: ['server'] });
+      void client.invalidateQueries({ queryKey: queryKeys.connect });
+      return;
+    }
+    case 'update_status': {
+      client.setQueryData(['update'], event.data);
       return;
     }
     case 'secrets_changed': {
@@ -166,6 +196,21 @@ export function applyEvent(client: Client, event: GatewayEvent): void {
       void client.invalidateQueries({ queryKey: ['searches'] });
       // Charts and rails that count calls refetch at most once every 5 seconds.
       refreshUsageThrottled(client);
+      return;
+    }
+    case 'clients_changed': {
+      // A client's file changed (here, from the CLI, or another tab): every client view refetches.
+      void client.invalidateQueries({ queryKey: ['clients'] });
+      return;
+    }
+    case 'registry_updates': {
+      void client.invalidateQueries({ queryKey: ['registry', 'updates'] });
+      void client.invalidateQueries({ queryKey: queryKeys.servers });
+      return;
+    }
+    case 'sessions_changed': {
+      // The list on Settings refetches; a page whose own session went is signed out by its stream.
+      void client.invalidateQueries({ queryKey: queryKeys.sessions });
       return;
     }
   }

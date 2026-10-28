@@ -27,6 +27,11 @@ export interface ServerSummary {
   uptimeSeconds?: number;
   /** The server's cached logo (`GET /api/servers/:name/icon`). */
   icon?: ServerIconInfo;
+  /**
+   * The named profiles that include this server (the server list and detail routes; the
+   * default profile includes every server and is not listed).
+   */
+  profiles?: string[];
 }
 
 /**
@@ -66,6 +71,8 @@ export interface ToolInfo {
   available: boolean;
   /** Set when the upstream name breaks MCPier's naming rule; the tool is kept and callable. */
   flag?: string;
+  /** The call a script writes, with TypeScript types (server detail and tool list routes; Sprint 9). */
+  signature?: string;
 }
 
 export interface ServerDetail {

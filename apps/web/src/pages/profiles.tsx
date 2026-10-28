@@ -1,0 +1,474 @@
+// Profiles (Sprint 8): named lists of servers. The list shows each profile as a card (the
+// built-in default first); a profile is created and edited on its own page with a server
+// checklist; deleting one uses the destructive dialog. No design file covers these screens:
+// they follow the Sprint 7 system (panels, chips, tiles, charts, less text).
+import { useMemo, useState } from 'react';
+import { Link, useNavigate, useParams } from 'react-router';
+import { CheckIcon, PencilIcon, PlusIcon, SearchIcon, Trash2Icon } from 'lucide-react';
+import { profileNameProblem, type ProfileInfo, type ServerSummary } from '@mcpier/shared';
+import { describeError } from '@/lib/api';
+import {
+  namedProfiles,
+  useDeleteProfile,
+  useProfiles,
+  useSaveProfile,
+  type ProfileDraft,
+} from '@/lib/profiles';
+import { useServers } from '@/lib/queries';
+import { useUsage } from '@/lib/usage';
+import { cn } from '@/lib/utils';
+import { Sparkline } from '@/components/charts';
+import {
+  ConfirmDialog,
+  CopyButton,
+  EmptyState,
+  ErrorMessage,
+  formatRelative,
+  LoadingRows,
+} from '@/components/common';
+import { EmptyLine, PageTitle, Panel, PanelBody, Stack } from '@/components/kit';
+import { ServerTile } from '@/components/server-tile';
+import { Chip, StatusBadge } from '@/components/status-badge';
+import { useToast } from '@/components/toaster';
+import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+
+/** Server tiles shown on a card before "+N". */
+const TILE_LIMIT = 10;
+
+const PAGE_INFO =
+  'A profile is a named list of servers. A client connected to its URL sees only those servers and their tools. "default" is built in: every enabled server, at /mcp.';
+
+function ProfileCalls({ profile }: { profile: string }) {
+  const week = useUsage({ range: '7d', profile });
+  const values = week.data?.series.map((point) => point.calls) ?? [];
+  return (
+    <Sparkline
+      values={values}
+      label={`Calls per day through ${profile}, last 7 days`}
+      pointLabel={(value, index) =>
+        `${week.data ? new Date(week.data.series[index]!.start).toLocaleDateString() : ''}: ${value} calls`
+      }
+    />
+  );
+}
+
+function ProfileCard({
+  profile,
+  servers,
+  onDelete,
+}: {
+  profile: ProfileInfo;
+  servers: Map<string, ServerSummary>;
+  onDelete: (profile: ProfileInfo) => void;
+}) {
+  const shown = profile.servers.slice(0, TILE_LIMIT);
+  const more = profile.servers.length - shown.length;
+  return (
+    <Panel aria-label={`Profile ${profile.name}`} data-profile={profile.name} className="flex flex-col">
+      <div className="flex min-h-11 flex-wrap items-center gap-2 border-b px-3.5 py-2.5">
+        <h2 className="truncate text-[13px] font-semibold">{profile.name}</h2>
+        {profile.builtIn ? <Chip>Built in</Chip> : null}
+        <span className="flex-1" />
+        <span className="hidden sm:inline-flex">
+          <ProfileCalls profile={profile.name} />
+        </span>
+        {profile.builtIn ? null : (
+          <>
+            <Button variant="ghost" size="icon-sm" asChild>
+              <Link
+                to={`/profiles/${encodeURIComponent(profile.name)}/edit`}
+                aria-label={`Edit ${profile.name}`}
+              >
+                <PencilIcon aria-hidden="true" />
+              </Link>
+            </Button>
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              aria-label={`Delete ${profile.name}`}
+              onClick={() => onDelete(profile)}
+            >
+              <Trash2Icon aria-hidden="true" />
+            </Button>
+          </>
+        )}
+      </div>
+      <PanelBody className="flex flex-1 flex-col gap-3">
+        <p className="text-muted-foreground m-0 line-clamp-1 text-[13px]" title={profile.description}>
+          {profile.builtIn
+            ? 'Every enabled server'
+            : (profile.description ?? <span className="text-faint">No description</span>)}
+        </p>
+        {profile.servers.length === 0 ? (
+          <p className="text-faint m-0 text-[13px]">No servers yet</p>
+        ) : (
+          <ul className="m-0 flex list-none flex-wrap items-center gap-1.5 p-0" aria-label="Servers">
+            {shown.map((name) => (
+              <li key={name} title={name} className="flex items-center">
+                <ServerTile name={name} icon={servers.get(name)?.icon} size="sm" />
+                <span className="sr-only">{name}</span>
+              </li>
+            ))}
+            {more > 0 ? <li className="text-faint text-xs">+{more}</li> : null}
+          </ul>
+        )}
+        <div className="text-muted-foreground flex flex-wrap gap-x-3 gap-y-1 text-xs tabular-nums">
+          <span>
+            {profile.servers.length} {profile.servers.length === 1 ? 'server' : 'servers'}
+          </span>
+          <span>{profile.enabledTools} tools</span>
+          <span>
+            {profile.lastCallAt ? `Last call ${formatRelative(profile.lastCallAt)}` : 'No calls yet'}
+          </span>
+        </div>
+        <div className="mt-auto flex min-w-0 items-center gap-2">
+          <code className="bg-panel-2 min-w-0 flex-1 truncate rounded-md border px-2 py-1 font-mono text-[11.5px]">
+            {profile.endpoint}
+          </code>
+          <CopyButton text={profile.endpoint} label={`Copy the ${profile.name} endpoint`} />
+        </div>
+      </PanelBody>
+    </Panel>
+  );
+}
+
+export function ProfilesPage() {
+  const profiles = useProfiles();
+  const servers = useServers();
+  const remove = useDeleteProfile();
+  const { notify } = useToast();
+  const [deleting, setDeleting] = useState<ProfileInfo | undefined>();
+  const byName = new Map(servers.data?.servers.map((server) => [server.name, server]));
+  const named = namedProfiles(profiles.data);
+
+  return (
+    <>
+      <PageTitle
+        title="Profiles"
+        info={PAGE_INFO}
+        actions={
+          <Button asChild>
+            <Link to="/profiles/new">
+              <PlusIcon aria-hidden="true" />
+              New profile
+            </Link>
+          </Button>
+        }
+      />
+      {profiles.isPending ? (
+        <LoadingRows label="Loading profiles" />
+      ) : profiles.error ? (
+        <ErrorMessage error={profiles.error} title="Cannot load the profiles" />
+      ) : (
+        <Stack>
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 2xl:grid-cols-3">
+            {profiles.data.profiles.map((profile) => (
+              <ProfileCard key={profile.name} profile={profile} servers={byName} onDelete={setDeleting} />
+            ))}
+          </div>
+          {named.length === 0 ? (
+            <Panel>
+              <EmptyLine
+                action={
+                  <Button size="sm" asChild>
+                    <Link to="/profiles/new">Create a profile</Link>
+                  </Button>
+                }
+              >
+                No profiles yet.
+              </EmptyLine>
+            </Panel>
+          ) : null}
+        </Stack>
+      )}
+      <ConfirmDialog
+        open={deleting !== undefined}
+        onOpenChange={(open) => !open && setDeleting(undefined)}
+        title={`Delete the profile "${deleting?.name ?? ''}"?`}
+        confirmLabel="Delete profile"
+        description={
+          <div className="space-y-2">
+            <p className="m-0">
+              Clients configured with its URL stop working:{' '}
+              <code className="font-mono text-xs">{deleting?.endpoint}</code>
+            </p>
+            <p className="m-0">
+              {deleting?.lastCallAt ? `Last used ${formatRelative(deleting.lastCallAt)}.` : 'Never used.'} The
+              servers themselves stay.
+            </p>
+          </div>
+        }
+        onConfirm={() => {
+          const name = deleting!.name;
+          setDeleting(undefined);
+          remove.mutate(name, {
+            onSuccess: () => notify('success', `Deleted the profile ${name}.`),
+            onError: (error) => notify('error', describeError(error).message),
+          });
+        }}
+      />
+    </>
+  );
+}
+
+// ---- Create and edit
+
+/** Problems from the API placed on their field: `name: …`, `servers[…]…`, anything else. */
+function placeProblems(error: unknown): { name?: string; servers?: string; other: string[] } {
+  if (!error) return { other: [] };
+  const { message, problems } = describeError(error);
+  const placed: { name?: string; servers?: string; other: string[] } = { other: [] };
+  for (const problem of problems.length > 0 ? problems : [message]) {
+    if (problem.startsWith('name: ')) placed.name = problem.slice(6);
+    else if (problem.startsWith('servers')) placed.servers = problem.replace(/^servers\[\d+\]: /, '');
+    else placed.other.push(problem);
+  }
+  if (problems.length > 0 && placed.other.length === 0 && !placed.name && !placed.servers)
+    placed.other.push(message);
+  return placed;
+}
+
+function ServerChecklist({
+  servers,
+  selected,
+  onChange,
+  problem,
+}: {
+  servers: ServerSummary[];
+  selected: string[];
+  onChange: (next: string[]) => void;
+  problem?: string | undefined;
+}) {
+  const [query, setQuery] = useState('');
+  const shown = servers.filter((server) => server.name.includes(query.trim().toLowerCase()));
+  const toggle = (name: string, on: boolean) =>
+    onChange(
+      on ? [...selected.filter((entry) => entry !== name), name] : selected.filter((entry) => entry !== name),
+    );
+  return (
+    <fieldset className="m-0 min-w-0 space-y-2 border-0 p-0">
+      <div className="flex flex-wrap items-center gap-2">
+        <legend className="text-sm font-medium">Servers</legend>
+        <span className="text-faint text-xs">
+          {selected.length} of {servers.length}
+        </span>
+        <div className="relative ml-auto w-full sm:w-56">
+          <SearchIcon
+            aria-hidden="true"
+            className="text-faint pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2"
+          />
+          <Input
+            aria-label="Find a server"
+            className="h-8 pl-8"
+            placeholder="Find a server"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+          />
+        </div>
+      </div>
+      {servers.length === 0 ? (
+        <p className="text-muted-foreground m-0 text-sm">
+          No servers yet.{' '}
+          <Link to="/servers/new" className="underline">
+            Add one
+          </Link>
+          , then come back.
+        </p>
+      ) : (
+        <ul className="m-0 max-h-[420px] list-none overflow-y-auto rounded-lg border p-0">
+          {shown.map((server) => {
+            const id = `profile-server-${server.name}`;
+            const checked = selected.includes(server.name);
+            return (
+              <li key={server.name} className="flex items-center gap-2.5 border-b px-3 py-2 last:border-b-0">
+                <Checkbox
+                  id={id}
+                  checked={checked}
+                  onCheckedChange={(value) => toggle(server.name, value === true)}
+                />
+                <ServerTile name={server.name} icon={server.icon} size="sm" />
+                <Label htmlFor={id} className="min-w-0 flex-1 cursor-pointer truncate font-normal">
+                  {server.name}
+                </Label>
+                {server.enabled ? <StatusBadge state={server.status.state} /> : <Chip>disabled</Chip>}
+              </li>
+            );
+          })}
+          {shown.length === 0 ? (
+            <li className="text-muted-foreground px-3 py-2 text-sm">No server matches.</li>
+          ) : null}
+        </ul>
+      )}
+      {problem ? (
+        <p role="alert" className="text-tone-bad-text m-0 text-sm">
+          {problem}
+        </p>
+      ) : null}
+    </fieldset>
+  );
+}
+
+function ProfileForm({ editing, initial }: { editing?: ProfileInfo; initial: ProfileDraft }) {
+  const navigate = useNavigate();
+  const servers = useServers();
+  const { notify } = useToast();
+  const save = useSaveProfile(editing?.name);
+  const [draft, setDraft] = useState<ProfileDraft>(initial);
+  const [shown, setShown] = useState(false);
+  const nameProblem = editing ? undefined : draft.name ? profileNameProblem(draft.name) : 'is required';
+  const placed = placeProblems(save.error);
+  const list = useMemo(
+    () => [...(servers.data?.servers ?? [])].sort((a, b) => a.name.localeCompare(b.name)),
+    [servers.data],
+  );
+
+  return (
+    <form
+      id="profile-form"
+      noValidate
+      className="space-y-4"
+      onSubmit={(event) => {
+        event.preventDefault();
+        setShown(true);
+        if (nameProblem) return;
+        save.mutate(draft, {
+          onSuccess: (response) => {
+            notify('success', `${editing ? 'Saved' : 'Created'} the profile ${response.profile.name}.`);
+            void navigate('/profiles');
+          },
+        });
+      }}
+    >
+      <Panel>
+        <PanelBody className="space-y-4">
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+            <div className="space-y-1.5">
+              <Label htmlFor="profile-name">Name</Label>
+              <Input
+                id="profile-name"
+                value={draft.name}
+                disabled={editing !== undefined}
+                aria-invalid={Boolean((shown && nameProblem) || placed.name)}
+                aria-describedby="profile-name-note"
+                placeholder="work"
+                onChange={(event) => setDraft({ ...draft, name: event.target.value })}
+              />
+              <p
+                id="profile-name-note"
+                className={cn(
+                  'm-0 text-xs',
+                  (shown && nameProblem) || placed.name ? 'text-tone-bad-text' : 'text-faint',
+                )}
+              >
+                {placed.name
+                  ? `Name ${placed.name}`
+                  : shown && nameProblem
+                    ? `Name ${nameProblem}.`
+                    : editing
+                      ? 'The name is part of the URL clients use, so it cannot change. To rename, create a new profile and delete this one.'
+                      : `Lowercase letters, digits and hyphens. Clients connect to /mcp/p/${draft.name || '<name>'}.`}
+              </p>
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="profile-description">Description</Label>
+              <Input
+                id="profile-description"
+                value={draft.description}
+                placeholder="Optional"
+                onChange={(event) => setDraft({ ...draft, description: event.target.value })}
+              />
+            </div>
+          </div>
+          {servers.isPending ? (
+            <LoadingRows rows={2} label="Loading servers" />
+          ) : (
+            <ServerChecklist
+              servers={list}
+              selected={draft.servers}
+              onChange={(next) => setDraft({ ...draft, servers: next })}
+              problem={placed.servers}
+            />
+          )}
+          {placed.other.length > 0 ? (
+            <div role="alert" className="text-tone-bad-text space-y-1 text-sm">
+              {placed.other.map((problem) => (
+                <p key={problem} className="m-0">
+                  {problem}
+                </p>
+              ))}
+            </div>
+          ) : null}
+        </PanelBody>
+      </Panel>
+    </form>
+  );
+}
+
+export function ProfileEditPage() {
+  const params = useParams();
+  const editingName = params.name;
+  const profiles = useProfiles();
+  const editing = editingName
+    ? profiles.data?.profiles.find((profile) => profile.name === editingName)
+    : undefined;
+  const title = editingName ? `Edit ${editingName}` : 'New profile';
+
+  return (
+    <>
+      <PageTitle
+        crumb={
+          <>
+            <Link to="/profiles" className="hover:underline">
+              Profiles
+            </Link>{' '}
+            / {editingName ?? 'New'}
+          </>
+        }
+        title={title}
+        info={PAGE_INFO}
+        actions={
+          <>
+            <Button type="button" variant="outline" asChild>
+              <Link to="/profiles">Cancel</Link>
+            </Button>
+            <Button type="submit" form="profile-form">
+              <CheckIcon aria-hidden="true" />
+              {editingName ? 'Save profile' : 'Create profile'}
+            </Button>
+          </>
+        }
+      />
+      {editingName === undefined ? (
+        <ProfileForm initial={{ name: '', description: '', servers: [] }} />
+      ) : profiles.isPending ? (
+        <LoadingRows label="Loading the profile" />
+      ) : profiles.error ? (
+        <ErrorMessage error={profiles.error} title="Cannot load the profile" />
+      ) : !editing || editing.builtIn ? (
+        <EmptyState
+          title={
+            editing?.builtIn
+              ? 'The default profile is built in'
+              : `There is no profile named "${editingName}"`
+          }
+          action={
+            <Button asChild>
+              <Link to="/profiles">Back to profiles</Link>
+            </Button>
+          }
+        >
+          {editing?.builtIn ? 'It always has every enabled server and cannot be changed.' : null}
+        </EmptyState>
+      ) : (
+        <ProfileForm
+          key={editing.name}
+          editing={editing}
+          initial={{ name: editing.name, description: editing.description ?? '', servers: editing.servers }}
+        />
+      )}
+    </>
+  );
+}

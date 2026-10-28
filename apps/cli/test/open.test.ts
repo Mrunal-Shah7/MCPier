@@ -1,7 +1,7 @@
 // Sprint 4: `mcpier open` (here with --print-url, so no browser starts): it starts the gateway
 // if needed and hands out a single-use sign-in link that never carries the admin token.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { ADMIN_COOKIE_NAME, AUTH_PATHS } from '@mcpier/shared';
+import { AUTH_PATHS, SESSION_COOKIE_NAME } from '@mcpier/shared';
 import { readAdminToken } from '@mcpier/core';
 import { runCli } from '../../../test/helpers/cli.js';
 import { getFreePort } from '../../../test/helpers/ports.js';
@@ -37,7 +37,7 @@ describe('mcpier open --print-url', () => {
 
     const first = await fetch(link, { redirect: 'manual' });
     expect(first.status).toBe(302);
-    const cookie = first.headers.getSetCookie().find((value) => value.startsWith(`${ADMIN_COOKIE_NAME}=`));
+    const cookie = first.headers.getSetCookie().find((value) => value.startsWith(`${SESSION_COOKIE_NAME}=`));
     expect(cookie).toBeDefined();
     const again = await fetch(link, { redirect: 'manual' });
     expect(again.status).toBe(400);

@@ -1,6 +1,6 @@
 {
-  "name": "mcpier",
-  "version": "1.1.0",
+  "name": "mcpier-gateway",
+  "version": "2.0.0",
   "private": true,
   "description": "Local Windows MCP gateway. See SPEC.md.",
   "type": "module",
@@ -17,7 +17,9 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "clean": "node scripts/clean.mjs",
-    "dev:web": "pnpm --filter @mcpier/web dev"
+    "dev:web": "pnpm --filter @mcpier/web dev",
+    "package:build": "node scripts/build-package.mjs",
+    "package:pack": "node scripts/build-package.mjs && node scripts/pack-package.mjs"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
@@ -29,6 +31,7 @@
     "eslint": "10.12.0",
     "playwright-core": "1.64.1",
     "prettier": "3.9.10",
+    "rolldown": "1.2.13",
     "typescript": "6.0.3",
     "typescript-eslint": "8.71.2",
     "vitest": "5.0.4"

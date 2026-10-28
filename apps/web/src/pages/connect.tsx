@@ -1,13 +1,16 @@
 import type { ClientSnippet } from '@mcpier/shared';
 import { InfoIcon } from 'lucide-react';
+import { useSearchParams } from 'react-router';
+import { DEFAULT_PROFILE } from '@mcpier/shared';
 import { useConnect } from '@/lib/queries';
+import { ProfilePicker } from '@/components/profile-filter';
 import { CopyButton, ErrorMessage, LoadingRows } from '@/components/common';
-import { InfoTip, PageTitle, Panel, PanelBody } from '@/components/kit';
+import { InfoTip, Panel, PanelBody } from '@/components/kit';
 import { Chip } from '@/components/status-badge';
 
-function ClientCard({ snippet }: { snippet: ClientSnippet }) {
+function SnippetCard({ snippet }: { snippet: ClientSnippet }) {
   return (
-    <Panel data-client={snippet.client} aria-label={snippet.title}>
+    <Panel data-client={snippet.client} aria-label={`${snippet.title} snippet`}>
       <div className="flex flex-wrap items-center gap-2 border-b px-3.5 py-2.5">
         <span
           aria-hidden="true"
@@ -56,15 +59,38 @@ function ClientCard({ snippet }: { snippet: ClientSnippet }) {
   );
 }
 
-export function ConnectPage() {
-  const connect = useConnect();
+/**
+ * Manual setup (the Connect page before Sprint 10, now a section of the Clients page): the
+ * copy-ready snippets for each client, with this machine's paths and port, and the profile picker.
+ */
+export function ManualSetupSection() {
+  const [params, setParams] = useSearchParams();
+  const profile = params.get('profile') || DEFAULT_PROFILE;
+  const connect = useConnect(profile === DEFAULT_PROFILE ? undefined : profile);
   return (
-    <>
-      <PageTitle
-        title="Connect"
-        info="Setup for each client, with this machine's paths and port. Paste the snippet into the client yourself."
-        actions={<span className="text-faint text-xs">MCPier never edits client configs</span>}
-      />
+    <section aria-labelledby="manual-setup" className="mt-6">
+      <div className="mb-3 flex flex-wrap items-center gap-3">
+        <h2 id="manual-setup" className="text-[15px] font-semibold">
+          Manual setup
+        </h2>
+        <InfoTip label="About manual setup">
+          Paste a snippet into a client yourself, for example for a project-level config or another client.
+          With a profile, the client sees only that profile's servers.
+        </InfoTip>
+        <div className="ml-auto flex flex-wrap items-center gap-2">
+          <>
+            <ProfilePicker
+              value={profile}
+              onChange={(next) => {
+                const updated = new URLSearchParams(params);
+                if (next === DEFAULT_PROFILE) updated.delete('profile');
+                else updated.set('profile', next);
+                setParams(updated, { replace: true });
+              }}
+            />
+          </>
+        </div>
+      </div>
       {connect.isPending ? (
         <LoadingRows label="Loading snippets" />
       ) : connect.error ? (
@@ -82,16 +108,25 @@ export function ConnectPage() {
               </span>
             </p>
           ) : null}
+          {connect.data.hint ? (
+            <p
+              role="note"
+              className="border-tone-info/35 bg-tone-info-soft text-tone-info-text m-0 flex items-start gap-2 rounded-[10px] border px-3.5 py-2.5 text-sm"
+            >
+              <InfoIcon aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+              <span>{connect.data.hint}</span>
+            </p>
+          ) : null}
           <p className="m-0 text-sm">
             Endpoint: <code className="font-mono">{connect.data.url}</code>
           </p>
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 2xl:grid-cols-3">
             {connect.data.clients.map((snippet) => (
-              <ClientCard key={snippet.client} snippet={snippet} />
+              <SnippetCard key={snippet.client} snippet={snippet} />
             ))}
           </div>
         </div>
       )}
-    </>
+    </section>
   );
 }

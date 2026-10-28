@@ -40,6 +40,30 @@ function routes() {
 const isApi = (path: string) => path === '/api' || path.startsWith('/api/');
 
 describe('security review: every registered route', () => {
+  it('includes every Sprint 10 route (clients and the registry), all under /api', () => {
+    const registered = routes().map((route) => `${route.method} ${route.path}`);
+    for (const route of [
+      'GET /api/clients',
+      'GET /api/clients/history',
+      'POST /api/clients/:client/apply/plan',
+      'POST /api/clients/:client/import/plan',
+      'POST /api/clients/plans/:planId/confirm',
+      'POST /api/clients/changes/:changeId/undo/plan',
+      'GET /api/clients/:client/backups',
+      'POST /api/clients/:client/backups/:backup/restore/plan',
+      'GET /api/registry/search',
+      'GET /api/registry/server',
+      'GET /api/registry/versions',
+      'POST /api/registry/prefill',
+      'GET /api/registry/updates',
+      'POST /api/registry/updates/check',
+      'POST /api/servers/:name/update/plan',
+      'POST /api/servers/:name/update',
+    ]) {
+      expect(registered).toContain(route);
+    }
+  });
+
   it('the routes outside /api are exactly the reviewed public ones', () => {
     const outside = routes()
       .filter((route) => !isApi(route.path))
@@ -53,6 +77,8 @@ describe('security review: every registered route', () => {
         'GET /auth/handoff',
         'POST /auth/signout',
         'POST /mcp',
+        // Sprint 8: profile paths (/mcp/p/<name>) and the JSON-RPC 404 for anything else under /mcp/.
+        'POST /mcp/*',
       ].sort(),
     );
     // And there are plenty of /api routes to check.
@@ -69,6 +95,59 @@ describe('security review: every registered route', () => {
     ]) {
       expect(all).toContain(route);
     }
+  });
+
+  it("Sprint 8's routes and the profile paths are among them", () => {
+    const all = routes().map((route) => `${route.method} ${route.path}`);
+    for (const route of [
+      'GET /api/profiles',
+      'POST /api/profiles',
+      'GET /api/profiles/:name',
+      'PUT /api/profiles/:name',
+      'DELETE /api/profiles/:name',
+      'GET /api/update',
+      'POST /api/update/check',
+      'POST /api/update/dismiss',
+      'POST /mcp/*',
+    ]) {
+      expect(all).toContain(route);
+    }
+  });
+
+  it("Sprint 9's session routes are among them, so the checks below cover them", () => {
+    const all = routes().map((route) => `${route.method} ${route.path}`);
+    for (const route of [
+      'GET /api/sessions',
+      'POST /api/sessions/revoke-others',
+      'POST /api/sessions/signout',
+      'DELETE /api/sessions/:id',
+    ]) {
+      expect(all).toContain(route);
+    }
+  });
+
+  it('a concrete profile path refuses a foreign Host and Origin, and needs no token', async () => {
+    const path = '/mcp/p/anything';
+    const host = await httpRequest(t.port, {
+      method: 'POST',
+      path,
+      headers: { host: `evil.example:${t.port}` },
+    });
+    expect(host.status).toBe(403);
+    const origin = await httpRequest(t.port, {
+      method: 'POST',
+      path,
+      headers: { host: `127.0.0.1:${t.port}`, origin: 'http://evil.example' },
+    });
+    expect(origin.status).toBe(403);
+    // Without a token it reaches the endpoint (here: the JSON-RPC 404 for an unknown profile).
+    const open = await httpRequest(t.port, {
+      method: 'POST',
+      path,
+      headers: { host: `127.0.0.1:${t.port}` },
+    });
+    expect(open.status).toBe(404);
+    expect(open.json<{ jsonrpc: string }>().jsonrpc).toBe('2.0');
   });
 
   it('every /api route answers 401 without the token (and with a wrong one)', async () => {

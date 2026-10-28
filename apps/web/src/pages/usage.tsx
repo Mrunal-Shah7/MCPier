@@ -4,11 +4,14 @@ import { formatRate } from '@/lib/call-log';
 import { distinctPalette, PALETTE_BG, PALETTE_FILL } from '@/lib/palette';
 import { useServers, useSettings } from '@/lib/queries';
 import { bucketLabel, formatTokens, useUsage } from '@/lib/usage';
+import { useHasNamedProfiles } from '@/lib/profiles';
+import { ProfileFilter } from '@/components/profile-filter';
 import { ErrorMessage, LoadingRows } from '@/components/common';
 import { BarList, Sparkline, StackedBars, type BarSeries } from '@/components/charts';
 import {
   Delta,
   EmptyLine,
+  InfoTip,
   KpiCard,
   PageTitle,
   Panel,
@@ -65,22 +68,27 @@ function UsageReport({
   report,
   by,
   onBy,
+  showProfiles,
 }: {
   report: UsageResponse;
   by: 'server' | 'client';
   onBy: (by: 'server' | 'client') => void;
+  /** The "By profile" card: only when named profiles exist. */
+  showProfiles: boolean;
 }) {
   const servers = useServers();
   const iconOf = (name: string) => servers.data?.servers.find((server) => server.name === name)?.icon;
   const { totals, previous } = report;
   const serverColour = distinctPalette(report.byServer.map((row) => row.server));
   const clientColour = distinctPalette(report.byClient.map((row) => row.client));
+  const byProfile = report.byProfile ?? [];
+  const profileColour = distinctPalette(byProfile.map((row) => row.profile));
   const labels = report.series.map((point) => bucketLabel(point.start, report.bucket));
   const perBucket = report.bucket === 'hour' ? 'per hour' : 'per day';
 
   return (
     <>
-      <div className="mb-4 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="mb-4 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-6">
         <KpiCard
           label="Calls"
           value={totals.calls.toLocaleString()}
@@ -105,6 +113,30 @@ function UsageReport({
           label="Avg tokens per call"
           value={totals.avgTokensPerCall === null ? '—' : totals.avgTokensPerCall.toLocaleString()}
           delta={<span className="text-muted-foreground">p95 {formatTokens(totals.p95TokensPerCall)}</span>}
+        />
+        <KpiCard
+          label="Scripts"
+          value={(totals.scripts ?? 0).toLocaleString()}
+          delta={<Delta current={totals.scripts ?? 0} previous={previous.scripts ?? 0} suffix=" vs before" />}
+        />
+        <KpiCard
+          label={
+            <span className="inline-flex items-center gap-1">
+              Tokens kept out
+              <InfoTip label="About tokens kept out">
+                An estimate of what the model would have read had it made the tool calls inside scripts
+                itself: per script, its calls' result tokens minus the script's own result.
+              </InfoTip>
+            </span>
+          }
+          value={formatTokens(totals.keptOutTokens ?? 0)}
+          delta={
+            <Delta
+              current={totals.keptOutTokens ?? 0}
+              previous={previous.keptOutTokens ?? 0}
+              suffix=" vs before"
+            />
+          }
         />
         <KpiCard
           label="Error rate"
@@ -162,7 +194,9 @@ function UsageReport({
                   ),
                   text: row.server,
                   value: row.tokens,
-                  display: formatTokens(row.tokens),
+                  display: row.keptOutTokens
+                    ? `${formatTokens(row.tokens)} · ${formatTokens(row.keptOutTokens)} kept out`
+                    : formatTokens(row.tokens),
                   fillClass: PALETTE_FILL[serverColour(row.server)]!,
                 }))}
               />
@@ -175,7 +209,7 @@ function UsageReport({
         <Panel aria-label="Heaviest tools" className="overflow-hidden">
           <PanelHeader
             title="Heaviest tools"
-            actions={<span className="text-faint text-xs">by tokens returned</span>}
+            actions={<span className="text-faint text-xs">by result tokens, to the model or a script</span>}
           />
           {report.heaviestTools.length === 0 ? (
             <EmptyLine>No calls in this range.</EmptyLine>
@@ -187,6 +221,7 @@ function UsageReport({
                   <TableHead className="text-right">Calls</TableHead>
                   <TableHead className="text-right">Avg tokens</TableHead>
                   <TableHead className="text-right">Total</TableHead>
+                  <TableHead className="hidden text-right sm:table-cell">In scripts</TableHead>
                   <TableHead className="hidden md:table-cell">Trend</TableHead>
                 </TableRow>
               </TableHeader>
@@ -225,6 +260,14 @@ function UsageReport({
                       <TableCell className="text-right font-semibold tabular-nums">
                         {formatTokens(row.tokens)}
                       </TableCell>
+                      <TableCell
+                        className="text-muted-foreground hidden text-right tabular-nums sm:table-cell"
+                        data-testid="script-share"
+                      >
+                        {row.scriptTokens && row.tokens > 0
+                          ? `${Math.round((row.scriptTokens / row.tokens) * 100)}%${row.keptOutTokens ? ` · ${formatTokens(row.keptOutTokens)} kept out` : ''}`
+                          : '—'}
+                      </TableCell>
                       <TableCell className="hidden md:table-cell">
                         <Sparkline
                           values={row.series}
@@ -262,6 +305,29 @@ function UsageReport({
             )}
           </PanelBody>
         </Panel>
+        {showProfiles ? (
+          <Panel aria-label="By profile">
+            <PanelHeader title="By profile" />
+            <PanelBody>
+              {byProfile.length === 0 ? (
+                <p className="text-muted-foreground m-0 text-sm">No calls in this range.</p>
+              ) : (
+                <BarList
+                  title="Share of calls by profile"
+                  max={1}
+                  rows={byProfile.map((row) => ({
+                    key: row.profile,
+                    label: row.profile,
+                    text: row.profile,
+                    value: row.share,
+                    display: `${Math.round(row.share * 100)}%`,
+                    fillClass: PALETTE_FILL[profileColour(row.profile)]!,
+                  }))}
+                />
+              )}
+            </PanelBody>
+          </Panel>
+        ) : null}
       </RailGrid>
     </>
   );
@@ -274,7 +340,9 @@ export function UsagePage() {
   const requested = params.get('range');
   const range: UsageRangeName = requested && requested in USAGE_RANGES ? (requested as UsageRangeName) : '7d';
   const by = params.get('by') === 'client' ? 'client' : 'server';
-  const usage = useUsage({ range });
+  const profile = params.get('profile') || undefined;
+  const hasProfiles = useHasNamedProfiles();
+  const usage = useUsage({ range, ...(profile ? { profile } : {}) });
   const update = (change: Record<string, string | undefined>) => {
     const next = new URLSearchParams(params);
     for (const [key, value] of Object.entries(change)) {
@@ -291,20 +359,23 @@ export function UsagePage() {
         title="Usage"
         info="Tokens are estimates: about 4 bytes of each result, as the client received it, per token. Image blocks count by their encoded size. Usage covers the call log's retention period."
         actions={
-          <Segmented<UsageRangeName>
-            label="Range"
-            value={range}
-            options={RANGE_OPTIONS.map((option) => {
-              const tooLong = retention !== undefined && option.days > retention;
-              return {
-                value: option.value,
-                label: option.label,
-                disabled: tooLong,
-                ...(tooLong ? { title: `Longer than the call log keeps (${retention} days)` } : {}),
-              };
-            })}
-            onChange={(value) => update({ range: value === '7d' ? undefined : value })}
-          />
+          <>
+            <ProfileFilter value={profile} onChange={(next) => update({ profile: next })} />
+            <Segmented<UsageRangeName>
+              label="Range"
+              value={range}
+              options={RANGE_OPTIONS.map((option) => {
+                const tooLong = retention !== undefined && option.days > retention;
+                return {
+                  value: option.value,
+                  label: option.label,
+                  disabled: tooLong,
+                  ...(tooLong ? { title: `Longer than the call log keeps (${retention} days)` } : {}),
+                };
+              })}
+              onChange={(value) => update({ range: value === '7d' ? undefined : value })}
+            />
+          </>
         }
       />
       {usage.isPending ? (
@@ -327,6 +398,7 @@ export function UsagePage() {
             report={usage.data}
             by={by}
             onBy={(value) => update({ by: value === 'server' ? undefined : value })}
+            showProfiles={hasProfiles || profile !== undefined}
           />
         </>
       )}

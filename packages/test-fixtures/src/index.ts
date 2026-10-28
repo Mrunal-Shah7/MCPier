@@ -23,4 +23,7 @@ export const fixtureScripts = {
   legacyHttp: built('http-legacy-main.js'),
   /** OAuth fixture (authorization server + protected MCP server); prints `READY <url> <issuer>`. */
   oauthHttp: built('http-oauth-main.js'),
+  /** Fixture MCP registry (Sprint 10); prints `READY <base>`. */
+  registryHost: built('registry-host-main.js'),
 };
+export * from './registry-host.js';

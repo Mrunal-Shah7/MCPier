@@ -7,6 +7,9 @@ import {
   AUTOSTART_API_PATH,
   connectSnippets,
   DASHBOARD_API_PATHS,
+  DEFAULT_PROFILE,
+  mcpierCommand,
+  PACKAGE_NAME,
   HANDOFF_CODE_TTL_SECONDS,
   mcpEndpointUrl,
   MoveToSecretRequestSchema,
@@ -20,12 +23,15 @@ import {
   type SessionCodeResponse,
   type SettingsResponse,
   type SettingsUpdateResponse,
+  UPDATE_PATHS,
+  type UpdateStatus,
 } from '@mcpier/shared';
 import type { Logger } from '../logger.js';
 import { ConflictError, InvalidRequestError, NotFoundError } from '../manager/errors.js';
 import { AUTOSTART_COMMANDS } from '../autostart.js';
 import { checkSecretName, checkSecretValue } from '../platform/index.js';
 import type { AppServices } from './app.js';
+import { sessionOf } from './request-session.js';
 
 /** Shown instead of real paths when the CLI did not start this gateway (tests, in-process). */
 export const PLACEHOLDER_PATHS = {
@@ -61,6 +67,8 @@ export function registerDashboardRoutes(app: Hono, services: AppServices, logger
 
   app.get(DASHBOARD_API_PATHS.events, (c) => {
     c.header('cache-control', 'no-store');
+    // A browser's stream ends when its session is signed out; its reconnect then gets 401.
+    const session = sessionOf(c)?.id;
     return streamSSE(c, async (stream) => {
       const send = (event: GatewayEvent) =>
         void stream.writeSSE({ event: event.type, data: JSON.stringify(event.data) }).catch(() => {});
@@ -74,11 +82,18 @@ export function registerDashboardRoutes(app: Hono, services: AppServices, logger
         () => void stream.write(': heartbeat\n\n').catch(() => {}),
         services.heartbeatMs,
       );
+      const signedOut = (change: { removed: string[] }) => {
+        if (session !== undefined && change.removed.includes(session)) endStream();
+      };
+      let endStream = () => {};
       await new Promise<void>((resolve) => {
+        endStream = resolve;
         stream.onAbort(resolve);
         if (closing.aborted) resolve();
         closing.addEventListener('abort', () => resolve(), { once: true });
+        services.sessions.on('changed', signedOut);
       });
+      services.sessions.off('changed', signedOut);
       clearInterval(heartbeat);
       events.off('event', send);
     });
@@ -199,13 +214,41 @@ export function registerDashboardRoutes(app: Hono, services: AppServices, logger
     c.json({ status: await services.autostart(), commands: AUTOSTART_COMMANDS } satisfies AutostartResponse),
   );
 
+  // ---- The update notice (D-091): the gateway asks npm; the dashboard only reads the result.
+
+  app.get(UPDATE_PATHS.status, (c) => c.json(services.updates.status() satisfies UpdateStatus));
+
+  app.post(UPDATE_PATHS.check, async (c) => {
+    const current = services.updates.status();
+    if (!current.enabled) {
+      throw new ConflictError(
+        current.note ?? 'Update checks are off. Turn them on in Settings (updateCheck) to check now.',
+        'conflict',
+      );
+    }
+    return c.json((await services.updates.check('manual')) satisfies UpdateStatus);
+  });
+
+  app.post(UPDATE_PATHS.dismiss, async (c) => {
+    const body = (await readJson(c)) as { version?: unknown };
+    if (typeof body?.version !== 'string' || body.version.length === 0 || body.version.length > 64) {
+      throw new InvalidRequestError('The body must be { "version": "<the version to dismiss>" }.');
+    }
+    return c.json(services.updates.dismiss(body.version) satisfies UpdateStatus);
+  });
+
   // ---- Connect snippets
 
   app.get(DASHBOARD_API_PATHS.connect, (c) => {
     const placeholder = services.launch === undefined;
     const paths = services.launch ?? PLACEHOLDER_PATHS;
+    // `?profile=<name>`: every snippet points at that profile (decision 14).
+    const requested = c.req.query('profile');
+    const profile = requested && requested !== DEFAULT_PROFILE ? requested : undefined;
+    if (profile && !config.profile(profile)) throw new NotFoundError(`No profile named "${profile}".`);
     const body: ConnectResponse = {
-      url: mcpEndpointUrl(services.port),
+      url: mcpEndpointUrl(services.port, profile),
+      ...(profile ? { profile } : {}),
       port: services.port,
       placeholder,
       ...(placeholder
@@ -215,7 +258,20 @@ export function registerDashboardRoutes(app: Hono, services: AppServices, logger
               'below are placeholders. Run "mcpier connect <client>" for the real ones.',
           }
         : {}),
-      clients: connectSnippets({ nodePath: paths.nodePath, cliEntry: paths.cliEntry, port: services.port }),
+      installMode: services.install.mode,
+      // npx runs from a temporary cache: its snippets use npx, and the page suggests installing.
+      ...(services.install.mode === 'npx'
+        ? {
+            hint: `MCPier is running through npx. Install it globally for a stable command: npm install -g ${PACKAGE_NAME}`,
+          }
+        : {}),
+      clients: connectSnippets({
+        nodePath: paths.nodePath,
+        cliEntry: paths.cliEntry,
+        port: services.port,
+        ...(profile ? { profile } : {}),
+        ...(services.install.mode === 'npx' ? { launcher: mcpierCommand(services.install) } : {}),
+      }),
     };
     return c.json(body);
   });

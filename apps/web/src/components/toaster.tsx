@@ -7,15 +7,22 @@ import { cn } from '@/lib/utils';
 
 type ToastKind = 'success' | 'error' | 'info';
 
+/** A button in the toast (Undo after a client change). */
+export interface ToastAction {
+  label: string;
+  onClick: () => void;
+}
+
 interface ToastItem {
   id: number;
   kind: ToastKind;
   title: string;
   description?: string;
+  action?: ToastAction;
 }
 
 interface ToastApi {
-  notify: (kind: ToastKind, title: string, description?: string) => void;
+  notify: (kind: ToastKind, title: string, description?: string, action?: ToastAction) => void;
 }
 
 const ToastContext = createContext<ToastApi>({ notify: () => {} });
@@ -28,10 +35,10 @@ let nextId = 1;
 
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [items, setItems] = useState<ToastItem[]>([]);
-  const notify = useCallback((kind: ToastKind, title: string, description?: string) => {
+  const notify = useCallback((kind: ToastKind, title: string, description?: string, action?: ToastAction) => {
     setItems((current) => [
       ...current.slice(-3),
-      { id: nextId++, kind, title, ...(description ? { description } : {}) },
+      { id: nextId++, kind, title, ...(description ? { description } : {}), ...(action ? { action } : {}) },
     ]);
   }, []);
   const value = useMemo(() => ({ notify }), [notify]);
@@ -56,6 +63,15 @@ export function ToastProvider({ children }: { children: ReactNode }) {
               <Toast.Description className="text-muted-foreground text-sm whitespace-pre-line">
                 {item.description}
               </Toast.Description>
+            ) : null}
+            {item.action ? (
+              <Toast.Action
+                altText={item.action.label}
+                onClick={item.action.onClick}
+                className="hover:bg-panel-2 justify-self-start rounded-md border px-2.5 py-1 text-xs font-medium"
+              >
+                {item.action.label}
+              </Toast.Action>
             ) : null}
             <Toast.Close
               aria-label="Dismiss"

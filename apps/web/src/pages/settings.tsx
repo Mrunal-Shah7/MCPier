@@ -10,8 +10,14 @@ import {
   validateConfig,
   type Settings,
   type SettingsUpdateResponse,
+  INSTALL_MODE_LABELS,
+  CODE_MODE_LIMITS,
+  codeModeSettings,
+  type CodeModeExposure,
 } from '@mcpier/shared';
-import { api } from '@/lib/api';
+import { cn } from '@/lib/utils';
+import { api, describeError } from '@/lib/api';
+import { useCheckForUpdate, useUpdateStatus } from '@/lib/update';
 import { queryKeys, useSettings, useStatus } from '@/lib/queries';
 import { CheckIcon } from 'lucide-react';
 import { CopyButton, ErrorMessage, formatTime, LoadingRows } from '@/components/common';
@@ -26,6 +32,7 @@ import {
   Stack,
 } from '@/components/kit';
 import { ToneBadge } from '@/components/status-badge';
+import { SignedInBrowsers } from '@/components/signed-in-browsers';
 import { useToast } from '@/components/toaster';
 import { Button } from '@/components/ui/button';
 import {
@@ -116,6 +123,9 @@ interface SettingsForm {
   storeCallBodies: boolean;
   weights: Record<(typeof WEIGHT_FIELDS)[number][0], string>;
   cimdUrl: string;
+  /** Code mode (Sprint 9). */
+  exposure: CodeModeExposure;
+  maxToolCalls: string;
 }
 
 function toForm(settings: Settings): SettingsForm {
@@ -129,6 +139,8 @@ function toForm(settings: Settings): SettingsForm {
       WEIGHT_FIELDS.map(([key]) => [key, String(settings.searchWeights[key])]),
     ) as SettingsForm['weights'],
     cimdUrl: settings.cimdUrl ?? '',
+    exposure: codeModeSettings(settings).exposure,
+    maxToolCalls: String(codeModeSettings(settings).maxToolCalls),
   };
 }
 
@@ -144,6 +156,7 @@ export function settingsPatch(form: SettingsForm): Record<string, unknown> {
     storeCallBodies: form.storeCallBodies,
     searchWeights: Object.fromEntries(WEIGHT_FIELDS.map(([key]) => [key, number(form.weights[key])])),
     cimdUrl: form.cimdUrl.trim() === '' ? null : form.cimdUrl.trim(),
+    codeMode: { exposure: form.exposure, maxToolCalls: number(form.maxToolCalls) },
   };
 }
 
@@ -204,6 +217,96 @@ function NumberField({
         <p className="text-faint mt-1 text-xs">{hint}</p>
       ) : null}
     </div>
+  );
+}
+
+const EXPOSURES: [CodeModeExposure, string, string][] = [
+  ['classic', 'Classic', 'list_servers, search_tools, call_tool'],
+  ['code', 'Code', 'list_servers, search_tools, execute'],
+  ['both', 'Both', 'all four'],
+];
+
+/** Settings → Code mode: what clients see, and how many calls a script may make (Sprint 9). */
+function CodeModePanel({
+  form,
+  set,
+  problem,
+}: {
+  form: SettingsForm;
+  set: (change: Partial<SettingsForm>) => void;
+  problem: string | undefined;
+}) {
+  return (
+    <Panel aria-label="Code mode">
+      <PanelHeader
+        title="Code mode"
+        actions={
+          <InfoTip label="About code mode">
+            execute runs a short script written by the model, which calls the tools of its profile and returns
+            only what it needs.
+          </InfoTip>
+        }
+      />
+      <PanelBody className="space-y-4">
+        <div className="space-y-1.5">
+          <span className="text-muted-foreground text-xs font-semibold" id="setting-exposure-label">
+            What clients see
+          </span>
+          <fieldset
+            aria-labelledby="setting-exposure-label"
+            className="border-line-2 m-0 flex w-full max-w-md overflow-hidden rounded-lg border p-0"
+          >
+            {EXPOSURES.map(([key, label, tools]) => (
+              <label
+                key={key}
+                title={tools}
+                className={cn(
+                  'has-[:focus-visible]:ring-ring/50 flex-1 cursor-pointer px-3 py-1.5 text-center text-[12.5px] has-[:focus-visible]:ring-[3px] has-[:focus-visible]:ring-inset',
+                  form.exposure === key
+                    ? 'bg-brand-soft text-tone-ok-text font-semibold'
+                    : 'text-muted-foreground hover:text-foreground',
+                )}
+              >
+                <input
+                  type="radio"
+                  name="setting-exposure"
+                  value={key}
+                  checked={form.exposure === key}
+                  onChange={() => set({ exposure: key })}
+                  className="sr-only"
+                />
+                {label}
+              </label>
+            ))}
+          </fieldset>
+          <p className="text-faint m-0 text-xs">
+            {EXPOSURES.find(([key]) => key === form.exposure)?.[2]}. Clients may need to reconnect to see a
+            change.
+          </p>
+        </div>
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+          <NumberField
+            id="setting-max-tool-calls"
+            label="Tool calls per script"
+            value={form.maxToolCalls}
+            onChange={(maxToolCalls) => set({ maxToolCalls })}
+            problem={problem}
+            hint="From 1 to 500."
+          />
+          <div>
+            <span className="text-muted-foreground mb-1.5 block text-xs font-semibold">Fixed limits</span>
+            <KeyValues
+              rows={[
+                ['Time', `${CODE_MODE_LIMITS.timeoutMs / 1000} seconds per script`],
+                ['Memory', `${CODE_MODE_LIMITS.memoryBytes / 1024 / 1024} MB`],
+                ['In flight', `${CODE_MODE_LIMITS.inFlight} tool calls at once`],
+                ['Scripts', `${CODE_MODE_LIMITS.concurrentScripts} at once`],
+              ]}
+            />
+          </div>
+        </div>
+      </PanelBody>
+    </Panel>
   );
 }
 
@@ -365,6 +468,8 @@ export function SettingsPage() {
             </PanelBody>
           </Panel>
 
+          <CodeModePanel form={form} set={set} problem={problems.get('codeMode.maxToolCalls')} />
+
           <Panel aria-label="Search weights">
             <PanelHeader
               title="Search weights"
@@ -390,6 +495,7 @@ export function SettingsPage() {
         </form>
 
         <Stack>
+          <SignedInBrowsers />
           <AutostartSection />
           <Panel aria-label="CIMD">
             <PanelHeader
@@ -435,15 +541,30 @@ export function SettingsPage() {
           {status.data ? (
             <Panel aria-label="About this gateway">
               <PanelHeader title="About" />
-              <PanelBody>
+              <PanelBody className="space-y-3">
                 <KeyValues
                   rows={[
                     ['Version', status.data.version],
+                    ...(status.data.install
+                      ? ([
+                          [
+                            'Installed',
+                            <span>
+                              {INSTALL_MODE_LABELS[status.data.install.mode]}{' '}
+                              <span className="text-faint font-mono text-xs">{status.data.install.root}</span>
+                            </span>,
+                          ],
+                        ] as [string, React.ReactNode][])
+                      : []),
                     ['Data', <span className="font-mono text-xs">{status.data.dataDir}</span>],
                     ['Process ID', String(status.data.pid)],
                     ['Running since', formatTime(status.data.startedAt)],
                     ['Listening on', `127.0.0.1:${status.data.port}`],
                   ]}
+                />
+                <UpdateSection
+                  enabled={settings.data!.settings.updateCheck !== false}
+                  onToggle={(updateCheck) => save.mutate({ updateCheck })}
                 />
               </PanelBody>
             </Panel>
@@ -451,6 +572,57 @@ export function SettingsPage() {
         </Stack>
       </RailGrid>
     </>
+  );
+}
+
+/** The update notice in About: the state, the last check, "Check now" and the setting (D-091). */
+function UpdateSection({ enabled, onToggle }: { enabled: boolean; onToggle: (on: boolean) => void }) {
+  const update = useUpdateStatus();
+  const check = useCheckForUpdate();
+  const { notify } = useToast();
+  const data = update.data;
+  return (
+    <div className="space-y-2 border-t pt-3" aria-label="Updates" role="group">
+      <div className="flex items-center gap-2">
+        <Switch id="setting-update-check" checked={enabled} onCheckedChange={onToggle} />
+        <Label htmlFor="setting-update-check">Check for updates daily (MCPier and registry servers)</Label>
+      </div>
+      {data ? (
+        <KeyValues
+          rows={[
+            [
+              'Update',
+              !data.enabled ? (
+                <span className="text-faint">{data.note ?? 'Off: MCPier makes no request.'}</span>
+              ) : data.available ? (
+                <span>
+                  <b>{data.latest}</b> is available.{' '}
+                  <code className="wrap-anywhere font-mono text-xs">{data.command}</code>
+                </span>
+              ) : data.checkedAt ? (
+                'Up to date'
+              ) : (
+                'Not checked yet'
+              ),
+            ],
+            ['Last checked', data.checkedAt ? formatTime(data.checkedAt) : '—'],
+          ]}
+        />
+      ) : null}
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        disabled={!data?.enabled || check.isPending}
+        onClick={() =>
+          check.mutate(undefined, {
+            onError: (error) => notify('error', describeError(error).message),
+          })
+        }
+      >
+        Check now
+      </Button>
+    </div>
   );
 }
 

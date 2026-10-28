@@ -4,7 +4,9 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 import { PlayIcon, SearchIcon } from 'lucide-react';
 import {
   API_PATHS,
+  DEFAULT_PROFILE,
   type ArgumentProblem,
+  type RunScriptResponse,
   type TesterCallResponse,
   type TesterMode,
   type ToolInfo,
@@ -19,17 +21,22 @@ import {
   findRun,
   inputRequiredOf,
   recordRun,
+  runScript,
   runTester,
   useTesterHistory,
   validateArguments,
   type ElicitationAnswer,
   type InputRequest,
+  type ScriptRun,
   type TesterRun,
+  type ToolRun,
 } from '@/lib/tester';
+import { CodeEditor } from '@/components/code-editor';
 import { cn } from '@/lib/utils';
 import { cleanErrorMessage } from '@mcpier/shared';
 import { ErrorBlock } from '@/components/error-block';
 import { InfoTip, PageTitle, Panel } from '@/components/kit';
+import { ProfilePicker } from '@/components/profile-filter';
 import { ServerTile } from '@/components/server-tile';
 import { ToneBadge } from '@/components/status-badge';
 import { EmptyState, ErrorMessage, formatTime, LoadingRows } from '@/components/common';
@@ -465,11 +472,16 @@ function History({ onShow }: { onShow: (run: TesterRun) => void }) {
                 type="button"
                 className="min-w-0 flex-1 text-left"
                 onClick={() => onShow(run)}
-                aria-label={`Show ${run.tool}`}
+                aria-label={run.kind === 'script' ? `Show script run ${run.id}` : `Show ${run.tool}`}
               >
-                <span className="block truncate font-mono text-xs">{run.tool}</span>
+                <span className="block truncate font-mono text-xs">
+                  {run.kind === 'script'
+                    ? (run.code.split('\n').find((line) => line.trim()) ?? 'Script')
+                    : run.tool}
+                </span>
                 <span className="text-faint block text-xs">
-                  {formatTime(run.at)} · {run.mode === 'model' ? 'model' : 'raw'} ·{' '}
+                  {formatTime(run.at)} ·{' '}
+                  {run.kind === 'script' ? 'script' : run.mode === 'model' ? 'model' : 'raw'} ·{' '}
                   {formatMs(run.response.durationMs)}
                 </span>
               </button>
@@ -485,9 +497,153 @@ function History({ onShow }: { onShow: (run: TesterRun) => void }) {
   );
 }
 
+const SAMPLE_SCRIPT = [
+  '// Call tools found with search: await tools.server__tool({ … }).',
+  '// Also: mcp.search(query), mcp.call(name, args), mcp.listServers(), console.log(…).',
+  'const { servers } = await mcp.listServers();',
+  'return servers.map((server) => `${server.name}: ${server.status}`);',
+].join('\n');
+
+/** The Script mode (Sprint 9): a script run as execute runs it, with its result, logs and tool calls. */
+function ScriptPanel({
+  profile,
+  initialRun,
+  onShowRun,
+}: {
+  profile: string;
+  initialRun?: ScriptRun;
+  onShowRun: (run: TesterRun) => void;
+}) {
+  const [code, setCode] = useState(initialRun?.code ?? SAMPLE_SCRIPT);
+  const [response, setResponse] = useState<RunScriptResponse | undefined>(initialRun?.response);
+  const run = useMutation({
+    mutationFn: () => runScript({ code, ...(profile !== DEFAULT_PROFILE ? { profile } : {}) }),
+    onSuccess: (answer) => {
+      setResponse(answer);
+      recordRun({ kind: 'script', code, profile, response: answer });
+    },
+  });
+  const error = response?.structured.error;
+  return (
+    <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_260px]">
+      <Panel className="space-y-3 self-start p-3.5">
+        <section aria-label="Script editor" className="space-y-2">
+          <CodeEditor
+            id="tester-script"
+            label="Script"
+            value={code}
+            onChange={setCode}
+            problemLines={error?.line !== undefined ? [error.line] : []}
+          />
+          <p className="text-faint m-0 text-xs">
+            JavaScript or TypeScript: the body of an async function (return gives the result), or one async ()
+            =&gt;
+            {' { … } '}function.
+          </p>
+        </section>
+        <Button
+          type="button"
+          className="h-9 w-full"
+          disabled={run.isPending || !code.trim()}
+          onClick={() => run.mutate()}
+        >
+          <PlayIcon aria-hidden="true" />
+          {run.isPending ? 'Running…' : 'Run'}
+        </Button>
+      </Panel>
+      <div className="min-w-0 space-y-4">
+        {run.error ? <ErrorMessage error={run.error} title="The run failed" /> : null}
+        {response ? (
+          <Panel aria-label="Script result" className="space-y-3 p-3.5">
+            <div className="flex flex-wrap items-center gap-2 text-sm">
+              <OutcomeBadge outcome={response.outcome} />
+              <span className="text-muted-foreground tabular-nums">{formatMs(response.durationMs)}</span>
+              <span className="text-muted-foreground">
+                · {response.structured.toolCalls.length} tool{' '}
+                {response.structured.toolCalls.length === 1 ? 'call' : 'calls'}
+              </span>
+              {response.keptOutTokens !== undefined ? (
+                <span className="text-muted-foreground inline-flex items-center gap-1" data-testid="kept-out">
+                  · ~{response.keptOutTokens.toLocaleString()} tokens kept out
+                  <InfoTip label="About tokens kept out">
+                    An estimate of what the model would have read had it made these tool calls itself: their
+                    result tokens minus the script's own result.
+                  </InfoTip>
+                </span>
+              ) : null}
+              {response.callId !== undefined ? (
+                <Link to={`/calls?call=${response.callId}`} className="ml-auto text-xs underline">
+                  Open in the Call log
+                </Link>
+              ) : null}
+            </div>
+            <section aria-label="Returned" className="space-y-1">
+              <h3 className="m-0 text-xs font-semibold">{error ? 'Error' : 'Returned'}</h3>
+              <pre className="wrap-anywhere bg-panel-2 max-h-80 overflow-y-auto rounded-lg border p-3 font-mono text-xs whitespace-pre-wrap">
+                {error
+                  ? `${error.name}: ${error.message}${error.line !== undefined ? ` (line ${error.line}, column ${error.column})` : ''}`
+                  : response.structured.truncated
+                    ? response.text
+                    : JSON.stringify(response.structured.result, null, 2)}
+              </pre>
+            </section>
+            <section aria-label="Logs" className="space-y-1">
+              <h3 className="m-0 text-xs font-semibold">Logs</h3>
+              {response.structured.logs.length > 0 ? (
+                <pre className="wrap-anywhere bg-panel-2 max-h-48 overflow-y-auto rounded-lg border p-3 font-mono text-xs whitespace-pre-wrap">
+                  {response.structured.logs.join('\n')}
+                </pre>
+              ) : (
+                <p className="text-muted-foreground m-0 text-sm">None.</p>
+              )}
+            </section>
+            <section aria-label="Tool calls" className="space-y-1">
+              <h3 className="m-0 text-xs font-semibold">Tool calls</h3>
+              {response.structured.toolCalls.length === 0 ? (
+                <p className="text-muted-foreground m-0 text-sm">None.</p>
+              ) : (
+                <ol className="m-0 list-none space-y-1 p-0">
+                  {response.structured.toolCalls.map((call, index) => (
+                    <li key={index} className="flex min-w-0 items-center gap-2 text-sm">
+                      <ToneBadge tone={call.outcome === 'ok' ? 'ok' : 'bad'} dot={false}>
+                        {call.outcome}
+                      </ToneBadge>
+                      {call.callId !== undefined ? (
+                        <Link
+                          to={`/calls?call=${call.callId}`}
+                          className="min-w-0 truncate font-mono text-xs hover:underline"
+                        >
+                          {call.name}
+                        </Link>
+                      ) : (
+                        <span className="min-w-0 truncate font-mono text-xs">{call.name}</span>
+                      )}
+                      <span className="text-faint ml-auto shrink-0 text-xs tabular-nums">
+                        {formatMs(call.durationMs)}
+                      </span>
+                    </li>
+                  ))}
+                </ol>
+              )}
+            </section>
+          </Panel>
+        ) : !run.error ? (
+          <Panel>
+            <p className="text-muted-foreground px-3.5 py-6 text-center text-sm">
+              Run the script to see its result.
+            </p>
+          </Panel>
+        ) : null}
+      </div>
+      <History onShow={onShowRun} />
+    </div>
+  );
+}
+
 function ToolPanel({
   tool,
   mode,
+  profile,
   initialArguments,
   initialRun,
   onChangeTool,
@@ -495,8 +651,10 @@ function ToolPanel({
 }: {
   tool: ToolInfo;
   mode: TesterMode;
+  /** "As the model sees it" through this profile (`default`: every server). */
+  profile: string;
   initialArguments?: Record<string, unknown>;
-  initialRun?: TesterRun;
+  initialRun?: ToolRun;
   onChangeTool: () => void;
   onShowRun: (run: TesterRun) => void;
 }) {
@@ -522,7 +680,13 @@ function ToolPanel({
   const run = useMutation({
     // Answers always go back in model mode: only call_tool's path issues and checks the state.
     mutationFn: (extra: { inputResponses?: Record<string, ElicitationAnswer>; requestState?: string }) =>
-      runTester(tool.fullName, { mode: extra.requestState ? 'model' : mode, arguments: value, ...extra }),
+      runTester(tool.fullName, {
+        mode: extra.requestState ? 'model' : mode,
+        arguments: value,
+        // Raw mode ignores profiles; a retry keeps the profile its state was issued on.
+        ...((mode === 'model' || extra.requestState) && profile !== DEFAULT_PROFILE ? { profile } : {}),
+        ...extra,
+      }),
     onSuccess: (answer) => {
       setResponse(answer);
       setRound((n) => n + 1);
@@ -671,8 +835,11 @@ function ToolPanel({
   );
 }
 
-/** The mode as two radio buttons drawn as a segmented control. */
-function ModeSwitch({ mode, onChange }: { mode: TesterMode; onChange: (mode: TesterMode) => void }) {
+/** The Tester's modes: a tool as the model sees it, raw, or a script (Sprint 9). */
+type PageMode = TesterMode | 'script';
+
+/** The mode as radio buttons drawn as a segmented control. */
+function ModeSwitch({ mode, onChange }: { mode: PageMode; onChange: (mode: PageMode) => void }) {
   return (
     <fieldset className="border-line-2 m-0 inline-flex overflow-hidden rounded-lg border p-0">
       <legend className="sr-only">Mode</legend>
@@ -680,6 +847,7 @@ function ModeSwitch({ mode, onChange }: { mode: TesterMode; onChange: (mode: Tes
         [
           ['model', 'As the model sees it'],
           ['raw', 'Raw'],
+          ['script', 'Script'],
         ] as const
       ).map(([key, label]) => (
         <label
@@ -713,9 +881,14 @@ export function TesterPage() {
   const tools = useTools();
   const selected = params.get('tool') ?? undefined;
   const state = (location.state ?? {}) as TesterLocationState;
-  const initialRun = state.runId !== undefined ? findRun(state.runId) : undefined;
+  const shownRun = state.runId !== undefined ? findRun(state.runId) : undefined;
+  const initialRun = shownRun?.kind !== 'script' ? shownRun : undefined;
+  const scriptRun = shownRun?.kind === 'script' ? shownRun : undefined;
   const tool = selected ? tools.data?.tools.find((entry) => entry.fullName === selected) : undefined;
-  const [mode, setMode] = useState<TesterMode>(initialRun?.mode ?? 'model');
+  const [mode, setMode] = useState<PageMode>(
+    params.get('mode') === 'script' || scriptRun ? 'script' : (initialRun?.mode ?? 'model'),
+  );
+  const [profile, setProfile] = useState<string>(DEFAULT_PROFILE);
 
   const pick = (fullName: string | undefined, nextState?: TesterLocationState) => {
     const next = new URLSearchParams(params);
@@ -724,6 +897,12 @@ export function TesterPage() {
     setParams(next, { state: nextState ?? null });
   };
   const showRun = (run: TesterRun) => {
+    if (run.kind === 'script') {
+      setMode('script');
+      setProfile(run.profile);
+      navigate('/tester?mode=script', { state: { runId: run.id } satisfies TesterLocationState });
+      return;
+    }
     setMode(run.mode);
     navigate(`/tester?tool=${encodeURIComponent(run.tool)}`, {
       state: { runId: run.id } satisfies TesterLocationState,
@@ -735,9 +914,18 @@ export function TesterPage() {
       <PageTitle
         title="Tester"
         info="Run a tool by hand. As the model sees it: exactly as call_tool runs it, with validation, the result size limit, and input requests you can answer here. Raw: straight to the server, with no validation by MCPier, no size limit and no input requests."
-        actions={<ModeSwitch mode={mode} onChange={setMode} />}
+        actions={
+          <>
+            {mode === 'model' || mode === 'script' ? (
+              <ProfilePicker value={profile} onChange={setProfile} label="As profile" />
+            ) : null}
+            <ModeSwitch mode={mode} onChange={setMode} />
+          </>
+        }
       />
-      {!selected ? (
+      {mode === 'script' ? (
+        <ScriptPanel key={location.key} profile={profile} initialRun={scriptRun} onShowRun={showRun} />
+      ) : !selected ? (
         <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1fr)_260px]">
           <Panel className="p-3.5">
             <ToolPicker onPick={(name) => pick(name)} />
@@ -761,6 +949,7 @@ export function TesterPage() {
           key={`${tool.fullName}:${location.key}`}
           tool={tool}
           mode={mode}
+          profile={profile}
           initialArguments={state.arguments}
           initialRun={initialRun}
           onChangeTool={() => pick(undefined)}

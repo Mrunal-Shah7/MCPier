@@ -1,6 +1,7 @@
 // Setup snippets for MCP clients (SPEC 2). Pure functions of the paths and port, so the CLI's
-// `mcpier connect` and the dashboard's Connect page show the same text. MCPier never writes
-// any client's config file; these are for the user to paste.
+// `mcpier connect` and the dashboard's Clients page show the same text. The same function gives
+// the structured entry that "Apply to client" writes (Sprint 10, decision 2): there is no second
+// way of building MCPier's entries.
 
 export const CONNECT_CLIENTS = [
   'claude-desktop',
@@ -19,6 +20,17 @@ export interface ConnectInputs {
   cliEntry: string;
   /** The gateway's port. */
   port: number;
+  /**
+   * A named profile: HTTP clients get its URL (`/mcp/p/<name>`), bridge clients `--profile <name>`,
+   * and the entry is called `mcpier-<name>` so it can sit next to a plain `mcpier` entry.
+   */
+  profile?: string;
+  /**
+   * What runs MCPier's CLI for the bridge, before "stdio" (`mcpierCommand`): `npx -y mcpier-gateway@<major>`
+   * when MCPier runs through npx. Without it, `nodePath` and `cliEntry` (the repository and a
+   * global install).
+   */
+  launcher?: { command: string; args: string[] };
 }
 
 export interface ClientSnippet {
@@ -32,14 +44,28 @@ export interface ClientSnippet {
   snippet: string;
   /** What to do with it, one step per line. */
   steps: string[];
+  /**
+   * The entry itself, as Apply writes it: its name (`key`), the member of the config file that
+   * holds servers (`container`), and its value. Absent for `generic`.
+   */
+  entry?: ClientEntrySpec;
+}
+
+export interface ClientEntrySpec {
+  /** `mcpServers`, `servers` (VS Code) or `mcp_servers` (Codex's TOML tables). */
+  container: string;
+  key: string;
+  value: Record<string, unknown>;
 }
 
 export function isConnectClient(value: string): value is ConnectClient {
   return (CONNECT_CLIENTS as readonly string[]).includes(value);
 }
 
-export function mcpEndpointUrl(port: number): string {
-  return `http://127.0.0.1:${port}/mcp`;
+export function mcpEndpointUrl(port: number, profile?: string): string {
+  return profile && profile !== 'default'
+    ? `http://127.0.0.1:${port}/mcp/p/${profile}`
+    : `http://127.0.0.1:${port}/mcp`;
 }
 
 /**
@@ -78,8 +104,59 @@ function commandLine(parts: string[]): string {
 const json = (value: unknown) => JSON.stringify(value, null, 2);
 
 export function connectSnippet(client: ConnectClient, inputs: ConnectInputs): ClientSnippet {
-  const url = mcpEndpointUrl(inputs.port);
-  const stdioEntry = { command: inputs.nodePath, args: [inputs.cliEntry, 'stdio'] };
+  const profile = inputs.profile && inputs.profile !== 'default' ? inputs.profile : undefined;
+  const url = mcpEndpointUrl(inputs.port, profile);
+  const base = inputs.launcher ?? { command: inputs.nodePath, args: [inputs.cliEntry] };
+  const stdioEntry = {
+    command: base.command,
+    args: [...base.args, 'stdio', ...(profile ? ['--profile', profile] : [])],
+  };
+  /** The entry's name in the client's config. */
+  const key = profile ? `mcpier-${profile}` : 'mcpier';
+  const snippet = withProfileStep(profile, buildSnippet(client, inputs, { url, stdioEntry, key }));
+  const entry = entryFor(client, { url, stdioEntry, key });
+  return entry ? { ...snippet, entry } : snippet;
+}
+
+/** The entry each client gets: the bridge for clients that only launch commands, else the URL. */
+function entryFor(
+  client: ConnectClient,
+  { url, stdioEntry, key }: { url: string; stdioEntry: { command: string; args: string[] }; key: string },
+): ClientEntrySpec | undefined {
+  switch (client) {
+    case 'claude-desktop':
+      return { container: 'mcpServers', key, value: { ...stdioEntry } };
+    case 'claude-code':
+      // What `claude mcp add --transport http --scope user` writes at the top of ~/.claude.json.
+      return { container: 'mcpServers', key, value: { type: 'http', url } };
+    case 'cursor':
+      return { container: 'mcpServers', key, value: { url } };
+    case 'vscode':
+      return { container: 'servers', key, value: { type: 'http', url } };
+    case 'codex':
+      return { container: 'mcp_servers', key, value: { ...stdioEntry } };
+    case 'generic':
+      return undefined;
+  }
+}
+
+/** A named profile's snippet says so first. */
+function withProfileStep(profile: string | undefined, snippet: ClientSnippet): ClientSnippet {
+  if (!profile) return snippet;
+  return {
+    ...snippet,
+    steps: [
+      `This connects to the MCPier profile "${profile}": the client sees only that profile's servers.`,
+      ...snippet.steps,
+    ],
+  };
+}
+
+function buildSnippet(
+  client: ConnectClient,
+  inputs: ConnectInputs,
+  { url, stdioEntry, key }: { url: string; stdioEntry: { command: string; args: string[] }; key: string },
+): ClientSnippet {
   switch (client) {
     case 'claude-desktop':
       return {
@@ -91,10 +168,10 @@ export function connectSnippet(client: ConnectClient, inputs: ConnectInputs): Cl
           '%LOCALAPPDATA%\\Packages\\Claude_pzs8sxrjxfjjc\\LocalCache\\Roaming\\Claude\\claude_desktop_config.json (Microsoft Store / MSIX install)',
         ],
         format: 'json',
-        snippet: json({ mcpServers: { mcpier: stdioEntry } }),
+        snippet: json({ mcpServers: { [key]: stdioEntry } }),
         steps: [
           'Open the config file (Settings > Developer > Edit Config), or create it.',
-          'Add the "mcpier" entry under "mcpServers" (keep any entries already there).',
+          `Add the "${key}" entry under "mcpServers" (keep any entries already there).`,
           'Quit Claude Desktop fully (also from the system tray) and start it again.',
           'The bridge starts MCPier if it is not running.',
         ],
@@ -106,7 +183,7 @@ export function connectSnippet(client: ConnectClient, inputs: ConnectInputs): Cl
         transport: 'http',
         configLocations: [],
         format: 'shell',
-        snippet: `claude mcp add --transport http --scope user mcpier ${url}`,
+        snippet: `claude mcp add --transport http --scope user ${key} ${url}`,
         steps: [
           'Run the command once. "--scope user" makes MCPier available in every project.',
           'MCPier must be running (mcpier start).',
@@ -122,9 +199,9 @@ export function connectSnippet(client: ConnectClient, inputs: ConnectInputs): Cl
           '.cursor\\mcp.json in a project folder',
         ],
         format: 'json',
-        snippet: json({ mcpServers: { mcpier: { url } } }),
+        snippet: json({ mcpServers: { [key]: { url } } }),
         steps: [
-          'Add the "mcpier" entry under "mcpServers" (keep any entries already there).',
+          `Add the "${key}" entry under "mcpServers" (keep any entries already there).`,
           'Restart Cursor if it does not pick the change up.',
           'MCPier must be running (mcpier start).',
         ],
@@ -139,9 +216,9 @@ export function connectSnippet(client: ConnectClient, inputs: ConnectInputs): Cl
           '.vscode\\mcp.json in a workspace folder',
         ],
         format: 'json',
-        snippet: json({ servers: { mcpier: { type: 'http', url } } }),
+        snippet: json({ servers: { [key]: { type: 'http', url } } }),
         steps: [
-          'Add the "mcpier" entry under "servers" (VS Code uses "servers", not "mcpServers").',
+          `Add the "${key}" entry under "servers" (VS Code uses "servers", not "mcpServers").`,
           'MCPier must be running (mcpier start).',
         ],
       };
@@ -153,14 +230,14 @@ export function connectSnippet(client: ConnectClient, inputs: ConnectInputs): Cl
         configLocations: ['%USERPROFILE%\\.codex\\config.toml'],
         format: 'toml',
         snippet: [
-          '[mcp_servers.mcpier]',
-          `command = ${tomlString(inputs.nodePath)}`,
-          `args = [${tomlString(inputs.cliEntry)}, 'stdio']`,
+          `[mcp_servers.${key}]`,
+          `command = ${tomlString(stdioEntry.command)}`,
+          `args = [${stdioEntry.args.map(tomlString).join(', ')}]`,
         ].join('\n'),
         steps: [
           'Add the table to config.toml.',
           'This uses the stdio bridge, which starts MCPier if it is not running.',
-          `To use the HTTP endpoint instead: [mcp_servers.mcpier] with url = '${url}'.`,
+          `To use the HTTP endpoint instead: [mcp_servers.${key}] with url = '${url}'.`,
         ],
       };
     case 'generic':
@@ -172,7 +249,7 @@ export function connectSnippet(client: ConnectClient, inputs: ConnectInputs): Cl
         format: 'text',
         snippet: [
           `HTTP (Streamable HTTP) URL: ${url}`,
-          `Command (stdio):            ${commandLine([inputs.nodePath, inputs.cliEntry, 'stdio'])}`,
+          `Command (stdio):            ${commandLine([stdioEntry.command, ...stdioEntry.args])}`,
         ].join('\n'),
         steps: [
           'If the client accepts a URL, use the URL (MCPier must be running).',

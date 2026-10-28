@@ -1,7 +1,14 @@
 // The three tools clients see (SPEC 5): list_servers, search_tools, call_tool. Plain functions
 // over the manager, so the /mcp endpoint, the admin API and tests all run the same code.
 // Every failure a model can act on is an error *result* (isError), never a protocol error.
-import type { ServerStatus, ServerSummary, Settings, ToolSearchMatch } from '@mcpier/shared';
+import {
+  codeModeSettings,
+  DEFAULT_PROFILE,
+  type ServerStatus,
+  type ServerSummary,
+  type Settings,
+  type ToolSearchMatch,
+} from '@mcpier/shared';
 import { redactDeep } from '../secrets/redact.js';
 import { CallTimeoutError, isInputRequired } from '../upstream/types.js';
 import type { CallToolResult, InputRequiredOutcome } from '../upstream/types.js';
@@ -21,6 +28,13 @@ import { schemaForSearch } from './schema.js';
 import type { SearchIndex } from './search.js';
 import { truncateResult, type TruncationReport } from './truncate.js';
 import type { ArgumentValidator } from './validation.js';
+import { profileScope, profileView, type ProfileLookup } from './profiles.js';
+import { toolSignature } from './signature.js';
+import type { CodeSandbox } from '../code/sandbox.js';
+
+/** The caller's profile, for the call log (only a named one is carried; absent means default). */
+const profileField = (caller: Caller) =>
+  caller.profile && caller.profile !== DEFAULT_PROFILE ? { profile: caller.profile } : {};
 
 export const SEARCH_LIMIT_DEFAULT = 5;
 export const SEARCH_LIMIT_MAX = 20;
@@ -32,12 +46,21 @@ export interface MetaToolContext {
   signer: RequestStateSigner;
   recorder: Recorder;
   settings: () => Settings;
+  /** Named profiles in the config in use; without it, only the default profile exists. */
+  profiles?: ProfileLookup;
+  /** The code-mode sandbox (`execute`); without it, `execute` answers an internal error. */
+  sandbox?: CodeSandbox;
 }
 
 /** Who is calling, and what came with the request. */
 export interface Caller {
   era: ClientEra;
   client: ClientIdentity;
+  /**
+   * The named profile the request came through (`/mcp/p/<name>`, or the Tester's profile
+   * picker). Absent for the default profile, which sees every enabled server.
+   */
+  profile?: string;
   /** The request's `_meta` (trace context is taken from it). */
   meta?: Record<string, unknown>;
   /** The client's declared `elicitation` capability (2026-07-28 clients only). */
@@ -107,20 +130,18 @@ export interface ListServersOutput {
   servers: { name: string; description?: string; status: ServerStatus; detail?: string; tools: number }[];
 }
 
-export function listServers(ctx: MetaToolContext): CallToolResult {
-  const servers = ctx.manager
-    .summaries()
-    .filter((server) => server.enabled)
-    .map((server: ServerSummary) => {
-      const detail = statusHint(server.status.state, server.status.detail);
-      return {
-        name: server.name,
-        ...(server.description ? { description: server.description } : {}),
-        status: server.status.state,
-        ...(detail ? { detail } : {}),
-        tools: server.tools.enabled,
-      };
-    });
+export function listServers(ctx: MetaToolContext, caller?: Pick<Caller, 'profile'>): CallToolResult {
+  const profile = caller?.profile !== DEFAULT_PROFILE ? caller?.profile : undefined;
+  const servers = profileView(ctx.manager, ctx.profiles, profile).servers.map((server: ServerSummary) => {
+    const detail = statusHint(server.status.state, server.status.detail);
+    return {
+      name: server.name,
+      ...(server.description ? { description: server.description } : {}),
+      status: server.status.state,
+      ...(detail ? { detail } : {}),
+      tools: server.tools.enabled,
+    };
+  });
   const lines = servers.map(
     (server) =>
       `- ${server.name} (${server.status}${server.detail && server.status !== 'ready' ? `: ${server.detail}` : ''})` +
@@ -133,7 +154,9 @@ export function listServers(ctx: MetaToolContext): CallToolResult {
         type: 'text',
         text:
           servers.length === 0
-            ? 'No servers are connected through MCPier yet.'
+            ? profile
+              ? `No servers are in the MCPier profile "${profile}" yet. Ask the user to add servers to this profile in MCPier (the Profiles page of the dashboard, or: mcpier profile add-server ${profile} <server>).`
+              : 'No servers are connected through MCPier yet.'
             : `Servers connected through MCPier:\n${lines.join('\n')}\n\nUse search_tools to find a tool, then call_tool to run it.`,
       },
     ],
@@ -151,8 +174,29 @@ export interface SearchToolsInput {
 
 export type SearchToolsMatch = ToolSearchMatch;
 
-export function searchTools(ctx: MetaToolContext, input: SearchToolsInput, caller: Caller): CallToolResult {
+/** The line after the match count: how to call a match, by exposure (`classic` is 1.2.0's). */
+const HOW_TO_CALL = {
+  classic: 'Call one with call_tool { "name": "<name>", "arguments": { … } }.',
+  both: 'Call one with call_tool { "name": "<name>", "arguments": { … } }, or from a script given to execute, as its signature shows.',
+  code: 'Call them from a script given to execute, as each signature shows.',
+} as const;
+
+/** Options for a search made inside a script. */
+export interface SearchToolsOptions {
+  /** The `execute` call it was made from (recorded with the search). */
+  parentId?: number;
+}
+
+export function searchTools(
+  ctx: MetaToolContext,
+  input: SearchToolsInput,
+  caller: Caller,
+  options: SearchToolsOptions = {},
+): CallToolResult {
   const started = performance.now();
+  // Code mode (Sprint 9): `classic` answers exactly as 1.2.0; `code` and `both` add each tool's
+  // signature, and `code` (no call_tool) leaves out the input schema.
+  const { exposure } = codeModeSettings(ctx.settings());
   const query = (input.query ?? '').trim();
   const limit = Math.min(Math.max(Math.trunc(input.limit ?? SEARCH_LIMIT_DEFAULT), 1), SEARCH_LIMIT_MAX);
   // Recorded with the size of exactly what is returned, so every path records its own result.
@@ -168,14 +212,19 @@ export function searchTools(ctx: MetaToolContext, input: SearchToolsInput, calle
       results: names,
       durationMs: Math.round(performance.now() - started),
       resultBytes: resultByteSize(result),
+      ...profileField(caller),
+      ...(options.parentId !== undefined ? { parentId: options.parentId } : {}),
     });
     return result;
   };
+  // A named profile sees only its own servers: one outside it is answered like a server that
+  // does not exist, and its tools are never ranked.
+  const scope = profileScope(ctx.profiles, caller.profile);
 
   if (input.server !== undefined) {
-    const enabled = ctx.manager.summaries().filter((server) => server.enabled);
+    const enabled = ctx.manager.summaries().filter((server) => server.enabled && scope.includes(server.name));
     if (!enabled.some((server) => server.name === input.server)) {
-      const known = ctx.manager.has(input.server);
+      const known = ctx.manager.has(input.server) && scope.includes(input.server);
       return record(
         [],
         text(
@@ -194,7 +243,12 @@ export function searchTools(ctx: MetaToolContext, input: SearchToolsInput, calle
     );
   }
 
-  const hits = ctx.search.search({ query, limit, ...(input.server ? { server: input.server } : {}) });
+  const hits = ctx.search.search({
+    query,
+    limit,
+    ...(input.server ? { server: input.server } : {}),
+    ...(scope.servers ? { servers: scope.servers } : {}),
+  });
   const matches: SearchToolsMatch[] = hits.map((hit) => {
     const { schema, outlined } = schemaForSearch(hit.tool.inputSchema);
     return {
@@ -202,8 +256,9 @@ export function searchTools(ctx: MetaToolContext, input: SearchToolsInput, calle
       server: hit.tool.server,
       ...(hit.tool.title ? { title: hit.tool.title } : {}),
       ...(hit.tool.description ? { description: hit.tool.description } : {}),
-      inputSchema: schema,
-      ...(outlined ? { inputSchemaOutlined: true } : {}),
+      ...(exposure === 'code' ? {} : { inputSchema: schema }),
+      ...(outlined && exposure !== 'code' ? { inputSchemaOutlined: true } : {}),
+      ...(exposure === 'classic' ? {} : { signature: toolSignature(hit.tool) }),
       ...(hit.tool.readOnlyHint !== undefined ? { readOnlyHint: hit.tool.readOnlyHint } : {}),
       ...(hit.tool.destructiveHint !== undefined ? { destructiveHint: hit.tool.destructiveHint } : {}),
       available: hit.available,
@@ -218,7 +273,13 @@ export function searchTools(ctx: MetaToolContext, input: SearchToolsInput, calle
     return [
       `${match.name}${hints.length > 0 ? ` (${hints.join(', ')})` : ''}${availability}`,
       match.description ? `  ${shorten(match.description, 300)}` : undefined,
-      `  inputSchema: ${JSON.stringify(match.inputSchema)}`,
+      match.signature
+        ? `  signature:\n${match.signature
+            .split('\n')
+            .map((line) => `    ${line}`)
+            .join('\n')}`
+        : undefined,
+      match.inputSchema ? `  inputSchema: ${JSON.stringify(match.inputSchema)}` : undefined,
     ]
       .filter(Boolean)
       .join('\n');
@@ -226,7 +287,7 @@ export function searchTools(ctx: MetaToolContext, input: SearchToolsInput, calle
   const summary =
     matches.length === 0
       ? `No tools match "${query}"${input.server ? ` on ${input.server}` : ''}. Try other words, or call list_servers.`
-      : `${matches.length} tool${matches.length === 1 ? '' : 's'}${query ? ` for "${query}"` : ` on ${input.server}`}. Call one with call_tool { "name": "<name>", "arguments": { … } }.\n\n${blocks.join('\n\n')}`;
+      : `${matches.length} tool${matches.length === 1 ? '' : 's'}${query ? ` for "${query}"` : ` on ${input.server}`}. ${HOW_TO_CALL[exposure]}\n\n${blocks.join('\n\n')}`;
   return record(
     matches.map((match) => match.name),
     {
@@ -304,10 +365,21 @@ export async function callTool(
  * that declares it and is not a legacy client: modern clients, and the dashboard's Tester
  * (era `admin`), which answers forms itself.
  */
+/** Options for a tool call made inside a script (Sprint 9). */
+export interface CallToolOptions {
+  /** The `execute` call it was made from (recorded with the call). */
+  parentId?: number;
+  /** The id to record the call under, reserved beforehand (the script lists it). */
+  id?: number;
+  /** The script sees whole results: `resultSizeLimitKb` is not applied (`execute` cuts its own). */
+  untruncated?: boolean;
+}
+
 export async function runCallTool(
   ctx: MetaToolContext,
   input: CallToolInput,
   caller: Caller,
+  options: CallToolOptions = {},
 ): Promise<CallToolRun> {
   const started = performance.now();
   const name = input.name;
@@ -332,19 +404,31 @@ export async function runCallTool(
       // or answers (they are not in `args`), and never requestState (stripped below).
       ...recordedBodies(ctx, server, args, result),
       ...(errorText ? { errorText: redactFor(ctx, server, errorText) } : {}),
+      ...profileField(caller),
+      ...(options.parentId !== undefined ? { parentId: options.parentId } : {}),
+      ...(options.id !== undefined ? { id: options.id } : {}),
     });
     return { result, outcome, durationMs, ...(truncation ? { truncation } : {}) };
   };
+  // A named profile sees only its own servers. A tool outside it takes exactly the path of a
+  // tool that does not exist: the same message, suggestions from the profile, no server recorded.
+  const scope = profileScope(ctx.profiles, caller.profile);
 
   // 1. Unknown name.
   let tool;
   try {
     tool = ctx.manager.tool(name);
+    if (!scope.includes(tool.server)) throw new NotFoundError(`No tool named "${name}".`);
   } catch (error) {
     if (!(error instanceof NotFoundError)) throw error;
     // A disabled server that never connected has no tools in the catalog; say it is disabled.
     const prefix = name.split('__')[0]!;
-    if (name.includes('__') && ctx.manager.has(prefix) && !ctx.manager.summary(prefix).enabled) {
+    if (
+      name.includes('__') &&
+      ctx.manager.has(prefix) &&
+      scope.includes(prefix) &&
+      !ctx.manager.summary(prefix).enabled
+    ) {
       server = prefix;
       return finish(
         'disabled',
@@ -354,7 +438,7 @@ export async function runCallTool(
         ),
       );
     }
-    const guesses = ctx.search.suggest(name, 3);
+    const guesses = ctx.search.suggest(name, 3, scope.servers);
     return finish(
       'not_found',
       text(
@@ -403,7 +487,7 @@ export async function runCallTool(
   // A retry after input_required must carry MCPier's own, valid state for this tool.
   let upstreamState: string | undefined;
   if (caller.requestState !== undefined) {
-    const check = ctx.signer.verify(caller.requestState, name);
+    const check = ctx.signer.verify(caller.requestState, name, scope.profile);
     if (!check.ok) return finish('failed', text(INVALID_STATE_MESSAGE, true));
     upstreamState = check.state.upstream;
   }
@@ -430,12 +514,14 @@ export async function runCallTool(
         requestState: ctx.signer.sign({
           server: tool.server,
           tool: name,
+          profile: scope.profile,
           ...(outcome.inputRequired.requestState !== undefined
             ? { upstream: outcome.inputRequired.requestState }
             : {}),
         }),
       });
     }
+    if (options.untruncated) return finish(outcome.result.isError ? 'tool_error' : 'ok', outcome.result);
     const { result, report } = truncateResult(outcome.result, ctx.settings().resultSizeLimitKb);
     if (report.text || report.structuredDroppedBytes !== undefined) truncation = report;
     return finish(result.isError ? 'tool_error' : 'ok', result);

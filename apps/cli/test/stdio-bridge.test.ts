@@ -33,6 +33,8 @@ async function setup(config?: unknown): Promise<{ home: TempHome; port: number; 
         servers: [
           { name: 'local', transport: 'stdio', command: process.execPath, args: [fixtureScripts.stdio] },
         ],
+        // Sprint 9: these tests pin 1.2.0's three tools (critical rule 10).
+        settings: { codeMode: { exposure: 'classic' } },
       },
     ),
   );

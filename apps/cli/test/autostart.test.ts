@@ -36,7 +36,14 @@ describe('mcpier autostart (fake task layer)', () => {
     expect(await autostartEnable({ cliEntry: CLI_ENTRY }, run.deps)).toBe(0);
     const task = run.control.tasks.get(TASK)!;
     expect(task.command).toBe('C:\\Windows\\System32\\conhost.exe');
-    expect(splitWindowsArgs(task.arguments)).toEqual(['--headless', process.execPath, CLI_ENTRY, 'start']);
+    // Sprint 9: a start at logon never opens the dashboard.
+    expect(splitWindowsArgs(task.arguments)).toEqual([
+      '--headless',
+      process.execPath,
+      CLI_ENTRY,
+      'start',
+      '--no-open',
+    ]);
     expect(run.text()).toContain(`Autostart is on: the logon task "${TASK}"`);
     expect(run.text()).not.toContain('replaces');
     expect(await autostartEnable({ cliEntry: CLI_ENTRY }, run.deps)).toBe(0);
@@ -47,7 +54,7 @@ describe('mcpier autostart (fake task layer)', () => {
   it('enable keeps MCPIER_HOME and MCPIER_PORT only when set', async () => {
     const run = deps({ MCPIER_HOME: 'C:\\data\\mcpier home', MCPIER_PORT: '4799' });
     await autostartEnable({ cliEntry: CLI_ENTRY }, run.deps);
-    expect(splitWindowsArgs(run.control.tasks.get(TASK)!.arguments).slice(4)).toEqual([
+    expect(splitWindowsArgs(run.control.tasks.get(TASK)!.arguments).slice(5)).toEqual([
       '--home',
       'C:\\data\\mcpier home',
       '--port',

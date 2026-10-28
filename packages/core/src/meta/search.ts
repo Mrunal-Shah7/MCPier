@@ -52,12 +52,16 @@ function parameterNames(tool: ToolInfo): string {
 
 /** MiniSearch (BM25-style) with fuzzy and prefix matching. Rebuilt once per candidate set. */
 export class MiniSearchRanker implements ToolRanker {
-  private built:
-    { candidates: readonly SearchCandidate[]; weights: SearchWeights; index: MiniSearch } | undefined;
+  // One index per candidate set (the whole catalog, and each profile's part of it), dropped
+  // with the set when the catalog is rebuilt.
+  private readonly built = new WeakMap<
+    readonly SearchCandidate[],
+    { weights: SearchWeights; index: MiniSearch }
+  >();
 
   private indexFor(candidates: readonly SearchCandidate[], weights: SearchWeights): MiniSearch {
-    if (this.built && this.built.candidates === candidates && this.built.weights === weights)
-      return this.built.index;
+    const cached = this.built.get(candidates);
+    if (cached && cached.weights === weights) return cached.index;
     const index = new MiniSearch({
       fields: [...FIELDS],
       idField: 'id',
@@ -86,7 +90,7 @@ export class MiniSearchRanker implements ToolRanker {
         serverDescription: candidate.serverDescription ?? '',
       })),
     );
-    this.built = { candidates, weights, index };
+    this.built.set(candidates, { weights, index });
     return index;
   }
 
@@ -111,6 +115,11 @@ export interface SearchQuery {
   limit: number;
   /** Only this server's tools. */
   server?: string;
+  /**
+   * Only these servers' tools (a named profile). They are filtered out before ranking, so the
+   * ranking and `limit` see the profile's tools alone.
+   */
+  servers?: ReadonlySet<string>;
 }
 
 export interface SearchSource {
@@ -127,6 +136,8 @@ export interface SearchSource {
  */
 export class SearchIndex {
   private snapshot: { candidates: SearchCandidate[]; weights: SearchWeights };
+  /** Each profile's part of the snapshot, kept so its ranking index is built once. */
+  private scoped = new Map<string, SearchCandidate[]>();
   private timer: NodeJS.Timeout | undefined;
 
   constructor(
@@ -148,6 +159,21 @@ export class SearchIndex {
     clearTimeout(this.timer);
     this.timer = undefined;
     this.snapshot = { candidates: this.source.candidates(), weights: this.source.weights() };
+    this.scoped = new Map();
+  }
+
+  private candidatesFor(servers: ReadonlySet<string> | undefined): SearchCandidate[] {
+    const all = this.snapshot.candidates;
+    if (!servers) return all;
+    const key = [...servers].sort().join(' ');
+    let part = this.scoped.get(key);
+    if (!part) {
+      part = all.filter((candidate) => servers.has(candidate.tool.server));
+      // A small bound: a gateway has a handful of profiles.
+      if (this.scoped.size >= 64) this.scoped.clear();
+      this.scoped.set(key, part);
+    }
+    return part;
   }
 
   /** Server names that currently have searchable tools. */
@@ -159,8 +185,9 @@ export class SearchIndex {
    * Ranked matches: available tools first, then unavailable ones, each group by score. An
    * empty query with a server filter lists that server's tools (available first, by name).
    */
-  search({ query, limit, server }: SearchQuery): SearchHit[] {
-    const { candidates, weights } = this.snapshot;
+  search({ query, limit, server, servers }: SearchQuery): SearchHit[] {
+    const { weights } = this.snapshot;
+    const candidates = this.candidatesFor(servers);
     if (!query.trim() && !server) return [];
     const inScope = (candidate: SearchCandidate) => !server || candidate.tool.server === server;
     // Rank the whole snapshot (its index is built once) and filter afterwards.
@@ -182,9 +209,11 @@ export class SearchIndex {
   }
 
   /** Up to `count` full names close to a name nobody has (for "did you mean"). */
-  suggest(fullName: string, count = 3): string[] {
+  suggest(fullName: string, count = 3, servers?: ReadonlySet<string>): string[] {
     const words = splitWords(fullName.replace('__', ' ')).join(' ');
-    return this.search({ query: words, limit: count }).map((hit) => hit.tool.fullName);
+    return this.search({ query: words, limit: count, ...(servers ? { servers } : {}) }).map(
+      (hit) => hit.tool.fullName,
+    );
   }
 
   close(): void {

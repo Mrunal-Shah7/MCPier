@@ -63,6 +63,19 @@ export interface CallSummary {
   resultBytes?: number;
   /** `estimateTokens(resultBytes)`, computed when the record is read. */
   estimatedTokens?: number;
+  /** The named profile the call came through; absent for the default profile. */
+  profile?: string;
+  /** A call made inside a script: the id of its `execute` row (Sprint 9). */
+  parentId?: number;
+  /** An `execute` call: a script, not a tool call. */
+  script?: boolean;
+  /** A script: how many tool calls it made. */
+  innerCalls?: number;
+  /**
+   * A script: estimated tokens kept out of the model's context, the inner calls' result tokens
+   * minus the `execute` result's tokens, never below zero.
+   */
+  keptOutTokens?: number;
 }
 
 /** The short error text of a failed call, raw and clean (`cleanErrorMessage`). */
@@ -85,7 +98,15 @@ export interface StoredBody {
 export interface CallDetail extends CallSummary, CallErrorFields {
   arguments?: StoredBody;
   result?: StoredBody;
+  /** A script: the tool calls it made, in order. */
+  calls?: CallListItem[];
+  /** A script: the searches it made (`mcp.search`). */
+  searches?: number;
 }
+
+/** Which calls `GET /api/calls` lists: top-level rows (default), direct tool calls, or scripts. */
+export const CALL_KINDS = ['all', 'direct', 'script'] as const;
+export type CallKind = (typeof CALL_KINDS)[number];
 
 /** One entry of the call list: the summary plus the short error text, raw and clean. */
 export interface CallListItem extends CallSummary, CallErrorFields {}
@@ -119,6 +140,10 @@ export interface SearchSummary {
   /** The size of what `search_tools` returned (absent before 1.1.0). */
   resultBytes?: number;
   estimatedTokens?: number;
+  /** The named profile the search came through; absent for the default profile. */
+  profile?: string;
+  /** A search made inside a script (`mcp.search`): its `execute` row. */
+  parentId?: number;
 }
 
 /** `GET /api/searches` */
@@ -235,6 +260,11 @@ export const TesterCallRequestSchema = z.object({
   inputResponses: z.record(z.string(), z.unknown()).optional(),
   /** Model mode, a retry: MCPier's signed state from the `input_required` answer, unchanged. */
   requestState: z.string().optional(),
+  /**
+   * Model mode: run as a client on this profile would (`default` when absent). Raw mode
+   * ignores profiles.
+   */
+  profile: z.string().optional(),
 });
 export type TesterCallRequest = z.input<typeof TesterCallRequestSchema>;
 

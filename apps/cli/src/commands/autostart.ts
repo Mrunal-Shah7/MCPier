@@ -1,5 +1,11 @@
-import { autostartAction, getPlatform, readAutostartStatus, type AutostartControl } from '@mcpier/core';
-import { AUTOSTART_TASK_NAME, type AutostartStatus } from '@mcpier/shared';
+import {
+  autostartAction,
+  getPlatform,
+  installInfo,
+  readAutostartStatus,
+  type AutostartControl,
+} from '@mcpier/core';
+import { AUTOSTART_TASK_NAME, PACKAGE_NAME, type AutostartStatus, type InstallInfo } from '@mcpier/shared';
 import { CliError } from '../errors.js';
 
 /** What the commands work with; tests pass a fake task layer and a test-only task name. */
@@ -9,6 +15,8 @@ export interface AutostartDeps {
   nodePath: string;
   env: NodeJS.ProcessEnv;
   out: (line: string) => void;
+  /** How MCPier runs, from the entry script (tests pass one). */
+  install?: (cliEntry: string) => Pick<InstallInfo, 'mode' | 'entry'>;
 }
 
 function defaults(): AutostartDeps {
@@ -25,8 +33,18 @@ export async function autostartEnable(
   options: { cliEntry: string },
   deps: AutostartDeps = defaults(),
 ): Promise<number> {
+  const install = (deps.install ?? installInfo)(options.cliEntry);
+  if (install.mode === 'npx') {
+    // The npx cache is temporary: a task pointing into it would break when the cache is cleared.
+    throw new CliError(
+      'Autostart needs MCPier installed: it is running through npx, whose cache is temporary.',
+      {
+        hint: `Install it globally first (npm install -g ${PACKAGE_NAME}), then run: mcpier autostart enable`,
+      },
+    );
+  }
   const existed = (await deps.control.query(deps.taskName)) !== undefined;
-  const action = autostartAction({ nodePath: deps.nodePath, cliEntry: options.cliEntry, env: deps.env });
+  const action = autostartAction({ nodePath: deps.nodePath, cliEntry: install.entry, env: deps.env });
   await deps.control.enable(deps.taskName, action);
   deps.out(
     `Autostart is on: the logon task "${deps.taskName}" starts MCPier, hidden, when you sign in to Windows.`,

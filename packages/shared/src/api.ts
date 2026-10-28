@@ -6,7 +6,10 @@ export const SERVICE_ID = 'mcpier';
 /** Public liveness endpoint, outside `/api`. */
 export const HEALTH_PATH = '/healthz';
 
-/** Name of the HTTP-only cookie that may carry the admin token (set by the dashboard flow, Sprint 4). */
+/**
+ * The cookie that carried the admin token up to 1.2.0 (Sprint 4). Since 1.3.0 it is never accepted:
+ * a request carrying it gets an answer that clears it (the session cookie replaced it).
+ */
 export const ADMIN_COOKIE_NAME = 'mcpier_admin';
 
 /** `GET /healthz`: minimal and public. Nothing sensitive. */
@@ -34,6 +37,15 @@ export const StatusResponseSchema = z.object({
   }),
   /** Set while config.json on disk is invalid; the gateway runs on the last good config. */
   configProblem: z.object({ file: z.string(), problems: z.array(z.string()), since: z.string() }).optional(),
+  /**
+   * Set while the config in use has parts MCPier ignores (a bad profile, a profile naming a
+   * server that does not exist). The rest of the config applies; nothing is blocked.
+   */
+  configWarnings: z.object({ file: z.string(), problems: z.array(z.string()), since: z.string() }).optional(),
+  /** How MCPier was installed and where it runs from (decision record D-090). */
+  install: z
+    .object({ mode: z.enum(['repo', 'global', 'npx']), root: z.string(), entry: z.string().optional() })
+    .optional(),
   /** Where calls and searches are recorded; `log` when `mcpier.db` could not be used. */
   callLog: z.object({ store: z.enum(['sqlite', 'log']), problem: z.string().optional() }).optional(),
 });
@@ -61,7 +73,16 @@ export type ApiErrorCode =
   | 'secret_in_use'
   | 'timeout'
   | 'upstream_error'
-  | 'internal_error';
+  | 'internal_error'
+  // Sprint 10: client config changes and the MCP registry.
+  | 'plan_expired'
+  | 'file_changed'
+  | 'confirmation_required'
+  | 'not_installed'
+  | 'unreadable'
+  | 'blocked'
+  | 'write_failed'
+  | 'registry_unavailable';
 
 /** The single error shape every admin API error uses. */
 export const ApiErrorResponseSchema = z.object({

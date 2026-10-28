@@ -3,10 +3,18 @@
 // arguments and result.
 import type { Context, Hono } from 'hono';
 import {
+  CALL_KINDS,
   CALL_LOG_PATHS,
   CALL_OUTCOME_NAMES,
+  CLIENT_NAME_HEADER,
+  CODE_API_PATHS,
+  RunScriptRequestSchema,
+  type CallKind,
+  type RunScriptResponse,
   CALL_PAGE_SIZE_MAX,
+  DEFAULT_PROFILE,
   SEARCH_FOLLOWUPS,
+  slugProblem,
   TESTER_CLIENT_NAME,
   TesterCallRequestSchema,
   USAGE_BUCKETS,
@@ -28,6 +36,7 @@ import {
 import type { Logger } from '../logger.js';
 import { ConflictError, InvalidRequestError, NotFoundError } from '../manager/errors.js';
 import { runCallTool } from '../meta/meta-tools.js';
+import { runExecute } from '../meta/execute.js';
 import type { CallLog } from '../store/call-log.js';
 import { rangeBounds } from '../store/usage.js';
 import { isInputRequired } from '../upstream/types.js';
@@ -77,6 +86,16 @@ function textParam(c: Context, name: string): string | undefined {
   return value === undefined || value === '' ? undefined : value;
 }
 
+/** `profile`: `default` or a profile name (also one deleted since: its records stay). */
+function profileParam(c: Context): string | undefined {
+  const value = textParam(c, 'profile');
+  if (value === undefined) return undefined;
+  if (value !== DEFAULT_PROFILE && slugProblem(value)) {
+    throw new InvalidRequestError('"profile" must be "default" or a profile name.');
+  }
+  return value;
+}
+
 const iso = (ms: number | undefined) => (ms === undefined ? undefined : new Date(ms).toISOString());
 
 export function registerCallLogRoutes(app: Hono, services: AppServices, _logger: Logger): void {
@@ -98,9 +117,11 @@ export function registerCallLogRoutes(app: Hono, services: AppServices, _logger:
   app.get(CALL_LOG_PATHS.stats, (c) => {
     const from = timeParam(c, 'from');
     const to = timeParam(c, 'to');
+    const profile = profileParam(c);
     const stats = log().stats({
       ...(from !== undefined ? { from } : {}),
       ...(to !== undefined ? { to } : {}),
+      ...(profile ? { profile } : {}),
     });
     const body: CallStatsResponse = {
       ...stats,
@@ -115,7 +136,9 @@ export function registerCallLogRoutes(app: Hono, services: AppServices, _logger:
     const to = timeParam(c, 'to');
     const limit = limitParam(c);
     const outcome = choiceParam<CallOutcomeName>(c, 'outcome', CALL_OUTCOME_NAMES);
+    const kind = choiceParam<CallKind>(c, 'kind', CALL_KINDS);
     const filter = {
+      ...(kind ? { kind } : {}),
       ...(from !== undefined ? { from } : {}),
       ...(to !== undefined ? { to } : {}),
       ...(limit !== undefined ? { limit } : {}),
@@ -123,6 +146,7 @@ export function registerCallLogRoutes(app: Hono, services: AppServices, _logger:
       ...(textParam(c, 'server') ? { server: textParam(c, 'server') } : {}),
       ...(textParam(c, 'client') ? { client: textParam(c, 'client') } : {}),
       ...(textParam(c, 'tool') ? { tool: textParam(c, 'tool') } : {}),
+      ...(profileParam(c) ? { profile: profileParam(c) } : {}),
       ...(textParam(c, 'cursor') ? { cursor: textParam(c, 'cursor') } : {}),
     };
     return c.json(log().listCalls(filter) satisfies CallListResponse);
@@ -171,11 +195,13 @@ export function registerCallLogRoutes(app: Hono, services: AppServices, _logger:
       throw new InvalidRequestError('Hourly buckets cover at most 31 days; use "bucket=day".');
     }
     const server = textParam(c, 'server');
+    const profile = profileParam(c);
     const tools = textParam(c, 'tools');
     if (tools !== undefined && tools !== 'all') throw new InvalidRequestError('"tools" can only be "all".');
     const body: UsageResponse = log().usage({
       ...bounds,
       ...(server ? { server } : {}),
+      ...(profile ? { profile } : {}),
       ...(tools === 'all' ? { allTools: true } : {}),
     });
     return c.json(body);
@@ -194,9 +220,55 @@ export function registerCallLogRoutes(app: Hono, services: AppServices, _logger:
       ...(limit !== undefined ? { limit } : {}),
       ...(outcome ? { outcome } : {}),
       ...(textParam(c, 'client') ? { client: textParam(c, 'client') } : {}),
+      ...(profileParam(c) ? { profile: profileParam(c) } : {}),
       ...(textParam(c, 'cursor') ? { cursor: textParam(c, 'cursor') } : {}),
     };
     return c.json(log().listSearches(filter) satisfies SearchListResponse);
+  });
+
+  // ---- Running a script (the Tester's Script mode, `mcpier exec`): `execute` with the admin era,
+  // as the client named by x-mcpier-client (`dashboard` or `mcpier-cli`), on a profile if given.
+
+  app.post(CODE_API_PATHS.run, async (c) => {
+    const request = RunScriptRequestSchema.safeParse(await readJson(c));
+    if (!request.success) {
+      throw new InvalidRequestError(
+        'The body must be { "code": "<the script>", "profile"?: "<name>" }.',
+        request.error.issues.map((issue) => `${issue.path.join('.') || 'body'}: ${issue.message}`),
+      );
+    }
+    const { code, profile } = request.data;
+    if (profile !== undefined && profile !== DEFAULT_PROFILE && !services.config.profile(profile)) {
+      throw new NotFoundError(`No profile named "${profile}".`);
+    }
+    if (!meta.sandbox) throw new ConflictError('Code mode is not available in this gateway.', 'conflict');
+    const named = profile !== undefined && profile !== DEFAULT_PROFILE ? profile : undefined;
+    const client = c.req.header(CLIENT_NAME_HEADER)?.slice(0, 100) || 'admin';
+    const run = await runExecute(
+      meta,
+      meta.sandbox,
+      { code },
+      {
+        era: 'admin',
+        client: { name: client },
+        ...(named ? { profile: named } : {}),
+        signal: c.req.raw.signal,
+      },
+    );
+    // The recorded row has the tokens kept out (its inner calls are written just before it).
+    services.callLog?.flush();
+    const recorded = services.callLog?.getCall(run.callId);
+    const text = run.result.content.map((block) => (block.type === 'text' ? block.text : '')).join('\n');
+    const body: RunScriptResponse = {
+      outcome: run.outcome,
+      durationMs: run.durationMs,
+      isError: run.result.isError === true,
+      text,
+      structured: run.result.structuredContent,
+      callId: run.callId,
+      ...(recorded?.keptOutTokens !== undefined ? { keptOutTokens: recorded.keptOutTokens } : {}),
+    };
+    return c.json(body);
   });
 
   // ---- Validation (the dashboard never compiles a schema itself: D-067)
@@ -223,7 +295,7 @@ export function registerCallLogRoutes(app: Hono, services: AppServices, _logger:
         'The body must be { "mode": "model" | "raw", "arguments": { … }, "inputResponses"?: { … }, "requestState"?: "…" }.',
       );
     }
-    const { mode, arguments: args, inputResponses, requestState } = request.data;
+    const { mode, arguments: args, inputResponses, requestState, profile } = request.data;
 
     if (mode === 'raw') {
       if (inputResponses !== undefined || requestState !== undefined) {
@@ -248,13 +320,19 @@ export function registerCallLogRoutes(app: Hono, services: AppServices, _logger:
     }
 
     // Model mode: the call_tool code path. The Tester answers form elicitations itself, so it
-    // declares that capability; the signed requestState comes back on the retry unchanged.
+    // declares that capability; the signed requestState comes back on the retry unchanged. With a
+    // profile, it sees exactly what a client on that profile's path would (raw mode ignores it).
+    if (profile !== undefined && profile !== DEFAULT_PROFILE && !services.config.profile(profile)) {
+      throw new NotFoundError(`No profile named "${profile}".`);
+    }
+    const named = profile !== undefined && profile !== DEFAULT_PROFILE ? profile : undefined;
     const run = await runCallTool(
       meta,
       { name: fullName, arguments: args },
       {
         era: 'admin',
         client: { name: TESTER_CLIENT_NAME },
+        ...(named ? { profile: named } : {}),
         elicitation: { form: {} },
         signal: c.req.raw.signal,
         ...(inputResponses !== undefined ? { inputResponses } : {}),

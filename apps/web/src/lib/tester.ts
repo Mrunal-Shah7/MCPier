@@ -3,6 +3,9 @@
 import { useSyncExternalStore } from 'react';
 import {
   CALL_LOG_PATHS,
+  CODE_API_PATHS,
+  type RunScriptRequest,
+  type RunScriptResponse,
   type TesterCallRequest,
   type TesterCallResponse,
   type TesterMode,
@@ -16,7 +19,12 @@ export const runTester = (tool: string, request: TesterCallRequest) =>
 export const validateArguments = (tool: string, args: Record<string, unknown>) =>
   api.post<ValidateArgumentsResponse>(CALL_LOG_PATHS.validate(tool), { arguments: args });
 
-export interface TesterRun {
+/** Runs a script as the Tester's Script mode (`execute`, recorded as the dashboard). */
+export const runScript = (request: RunScriptRequest) =>
+  api.post<RunScriptResponse>(CODE_API_PATHS.run, request);
+
+export interface ToolRun {
+  kind?: 'tool';
   id: number;
   at: string;
   tool: string;
@@ -25,14 +33,26 @@ export interface TesterRun {
   response: TesterCallResponse;
 }
 
+/** A Script-mode run (Sprint 9). */
+export interface ScriptRun {
+  kind: 'script';
+  id: number;
+  at: string;
+  code: string;
+  profile: string;
+  response: RunScriptResponse;
+}
+
+export type TesterRun = ToolRun | ScriptRun;
+
 export const HISTORY_SIZE = 20;
 
 let runs: readonly TesterRun[] = [];
 let nextId = 1;
 const listeners = new Set<() => void>();
 
-export function recordRun(run: Omit<TesterRun, 'id' | 'at'>): TesterRun {
-  const entry: TesterRun = { ...run, id: nextId++, at: new Date().toISOString() };
+export function recordRun(run: Omit<ToolRun, 'id' | 'at'> | Omit<ScriptRun, 'id' | 'at'>): TesterRun {
+  const entry = { ...run, id: nextId++, at: new Date().toISOString() } as TesterRun;
   runs = [entry, ...runs].slice(0, HISTORY_SIZE);
   for (const listener of listeners) listener();
   return entry;

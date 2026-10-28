@@ -42,6 +42,8 @@ export interface FakeToolOptions {
   legacyTools?: boolean;
   /** What the server says about itself besides its name: logos (SEP-973) and a website. */
   serverInfo?: FixtureServerInfo;
+  /** Annotate `echo` as destructive (Sprint 9: scripts may call destructive tools). */
+  destructiveEcho?: boolean;
 }
 
 /** A server's `icons` and `websiteUrl`, as sent in `serverInfo` (both protocol eras). */
@@ -71,6 +73,7 @@ export function createFakeServer(name: string, options: FakeToolOptions = {}): M
     {
       description: 'Returns the given text unchanged.',
       inputSchema: z.object({ text: z.string().describe('Text to send back') }),
+      ...(options.destructiveEcho ? { annotations: { destructiveHint: true } } : {}),
     },
     async ({ text: value }) => {
       called('echo');

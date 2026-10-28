@@ -34,12 +34,27 @@ export interface CallFilters {
   client?: string;
   outcome?: CallOutcomeName;
   tool?: string;
+  /** Only calls and searches through this profile (`default` for /mcp). */
+  profile?: string;
   /** Search tab only. */
   followup?: SearchFollowup;
+  /** Calls tab: direct tool calls or scripts only (absent: both, with a script's calls nested). */
+  kind?: 'direct' | 'script';
 }
 
 /** The filter keys in the page URL (the tab and the open call are kept beside them). */
-const FILTER_KEYS = ['range', 'from', 'to', 'server', 'client', 'outcome', 'tool', 'followup'] as const;
+const FILTER_KEYS = [
+  'range',
+  'from',
+  'to',
+  'server',
+  'client',
+  'outcome',
+  'tool',
+  'profile',
+  'followup',
+  'kind',
+] as const;
 
 export function filtersFromParams(params: URLSearchParams): CallFilters {
   const range = RANGES.find((entry) => entry.key === params.get('range'))?.key ?? DEFAULT_RANGE;
@@ -60,8 +75,12 @@ export function filtersFromParams(params: URLSearchParams): CallFilters {
       ? { outcome: outcome as CallOutcomeName }
       : {}),
     ...(text('tool') ? { tool: text('tool') } : {}),
+    ...(text('profile') ? { profile: text('profile') } : {}),
     ...(followup && (SEARCH_FOLLOWUPS as readonly string[]).includes(followup)
       ? { followup: followup as SearchFollowup }
+      : {}),
+    ...(params.get('kind') === 'direct' || params.get('kind') === 'script'
+      ? { kind: params.get('kind') as 'direct' | 'script' }
       : {}),
   };
 }
@@ -75,7 +94,7 @@ export function withFilters(params: URLSearchParams, filters: CallFilters): URLS
     if (filters.from) next.set('from', filters.from);
     if (filters.to) next.set('to', filters.to);
   }
-  for (const key of ['server', 'client', 'outcome', 'tool', 'followup'] as const) {
+  for (const key of ['server', 'client', 'outcome', 'tool', 'profile', 'followup', 'kind'] as const) {
     const value = filters[key];
     if (value) next.set(key, value);
   }
@@ -106,7 +125,7 @@ export const PAGE_SIZE = 50;
 
 export function callsPath(filters: CallFilters, cursor?: string, now = Date.now()): string {
   const params = timeParams(filters, now);
-  for (const key of ['server', 'client', 'outcome', 'tool'] as const) {
+  for (const key of ['server', 'client', 'outcome', 'tool', 'profile', 'kind'] as const) {
     const value = filters[key];
     if (value) params.set(key, value);
   }
@@ -118,6 +137,7 @@ export function callsPath(filters: CallFilters, cursor?: string, now = Date.now(
 export function searchesPath(filters: CallFilters, cursor?: string, now = Date.now()): string {
   const params = timeParams(filters, now);
   if (filters.client) params.set('client', filters.client);
+  if (filters.profile) params.set('profile', filters.profile);
   if (filters.followup) params.set('outcome', filters.followup);
   params.set('limit', String(PAGE_SIZE));
   if (cursor) params.set('cursor', cursor);
@@ -126,6 +146,7 @@ export function searchesPath(filters: CallFilters, cursor?: string, now = Date.n
 
 export function statsPath(filters: CallFilters, now = Date.now()): string {
   const params = timeParams(filters, now);
+  if (filters.profile) params.set('profile', filters.profile);
   const query = params.toString();
   return query ? `${CALL_LOG_PATHS.stats}?${query}` : CALL_LOG_PATHS.stats;
 }
@@ -140,6 +161,12 @@ export function matchesFilters(call: CallSummary, filters: CallFilters, now = Da
   if (filters.client && call.client.name !== filters.client) return false;
   if (filters.outcome && call.outcome !== filters.outcome) return false;
   if (filters.tool && !call.tool.toLowerCase().includes(filters.tool.toLowerCase())) return false;
+  // A call through the default profile carries no profile.
+  if (filters.profile && (call.profile ?? 'default') !== filters.profile) return false;
+  // A call made inside a script is nested under it, except in a server's or a tool's list.
+  if (filters.kind === 'script' && !call.script) return false;
+  if (filters.kind === 'direct' && (call.script || call.parentId !== undefined)) return false;
+  if (call.parentId !== undefined && !filters.server && !filters.tool) return false;
   return true;
 }
 
@@ -150,10 +177,19 @@ export const callLogKeys = {
   calls: (filters: CallFilters) => ['calls', callKeyOf(filters)] as const,
   allCalls: ['calls'] as const,
   call: (id: number) => ['call', id] as const,
-  stats: (filters: CallFilters) => ['call-stats', filters.range, filters.from, filters.to] as const,
+  stats: (filters: CallFilters) =>
+    ['call-stats', filters.range, filters.from, filters.to, filters.profile ?? ''] as const,
   allStats: ['call-stats'] as const,
   searches: (filters: CallFilters) =>
-    ['searches', filters.range, filters.from, filters.to, filters.client, filters.followup] as const,
+    [
+      'searches',
+      filters.range,
+      filters.from,
+      filters.to,
+      filters.client,
+      filters.followup,
+      filters.profile ?? '',
+    ] as const,
   allSearches: ['searches'] as const,
 };
 

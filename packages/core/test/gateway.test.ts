@@ -54,7 +54,7 @@ describe('gateway HTTP surface', () => {
   it('answers /healthz without a token, with nothing sensitive', async () => {
     const response = await httpRequest(t.port, { path: '/healthz' });
     expect(response.status).toBe(200);
-    expect(response.json()).toEqual({ service: 'mcpier', version: '1.1.0', status: 'ok' });
+    expect(response.json()).toEqual({ service: 'mcpier', version: '2.0.0', status: 'ok' });
   });
 
   it('rejects /api/status without a token', async () => {
@@ -86,7 +86,7 @@ describe('gateway HTTP surface', () => {
     expect(response.status).toBe(200);
     const status = response.json<Record<string, unknown>>();
     expect(status).toMatchObject({
-      version: '1.1.0',
+      version: '2.0.0',
       pid: process.pid,
       port: t.port,
       dataDir: t.home.dir,
@@ -96,12 +96,17 @@ describe('gateway HTTP surface', () => {
     expect(new Date(status.startedAt as string).getTime()).toBe(t.gateway.startedAt.getTime());
   });
 
-  it('accepts the token as the admin cookie', async () => {
-    const response = await httpRequest(t.port, {
-      path: '/api/status',
+  // Sprint 9 (decision 4): the admin token in the old cookie is no longer accepted, and the
+  // answer clears that cookie. The bearer header is unchanged.
+  it('refuses the admin token in the old mcpier_admin cookie, and clears it', async () => {
+    const response = await fetch(`http://127.0.0.1:${t.port}/api/status`, {
       headers: { cookie: `other=1; ${ADMIN_COOKIE_NAME}=${t.token}` },
     });
-    expect(response.status).toBe(200);
+    expect(response.status).toBe(401);
+    const cleared = response.headers
+      .getSetCookie()
+      .find((cookie) => cookie.startsWith(`${ADMIN_COOKIE_NAME}=`));
+    expect(cleared).toMatch(/^mcpier_admin=; Max-Age=0; Path=\/; HttpOnly; SameSite=Strict$/);
   });
 
   it.each([

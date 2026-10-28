@@ -1,0 +1,200 @@
+// Profiles in the admin API (Sprint 8, decision record D-084). Everything here is under /api,
+// so the Host/Origin and token checks run first. Profile changes are config writes: the
+// `profiles_changed` event, ending a deleted profile's sessions and the warnings all follow from
+// the config being applied, whether the change came from here or from a hand edit.
+import type { Context, Hono } from 'hono';
+import {
+  DEFAULT_PROFILE,
+  profileEndpointUrl,
+  PROFILE_PATHS,
+  ProfileCreateRequestSchema,
+  ProfileReplaceRequestSchema,
+  formatConfigPath,
+  type McpierConfig,
+  type ProfileEntry,
+  type ProfileInfo,
+  type ProfileListResponse,
+  type ProfileRemovedResponse,
+  type ProfileResponse,
+} from '@mcpier/shared';
+import type { z } from 'zod';
+import type { Logger } from '../logger.js';
+import { ConflictError, InvalidRequestError, NotFoundError } from '../manager/errors.js';
+import { profileView } from '../meta/profiles.js';
+import type { AppServices } from './app.js';
+
+async function readJson(c: Context): Promise<unknown> {
+  try {
+    return await c.req.json();
+  } catch {
+    throw new InvalidRequestError('The request body must be JSON.');
+  }
+}
+
+/** zod problems as `path: message` lines, like config problems. */
+function problemsOf(error: z.ZodError): string[] {
+  return error.issues.map((issue) =>
+    issue.path.length > 0 ? `${formatConfigPath(issue.path)}: ${issue.message}` : issue.message,
+  );
+}
+
+/** The servers a request names, each checked against the config; duplicates count once. */
+function checkServers(servers: readonly string[], config: McpierConfig): string[] {
+  const known = new Set(config.servers.map((server) => server.name));
+  const problems = servers.flatMap((server, index) =>
+    known.has(server) ? [] : [`servers[${index}]: there is no server named "${server}"`],
+  );
+  if (problems.length > 0) throw new InvalidRequestError('The profile is invalid.', problems);
+  return [...new Set(servers)];
+}
+
+/** The profile entries as written (MCPier only ever writes valid ones). */
+function rawProfiles(draft: McpierConfig): unknown[] {
+  if (draft.profiles === undefined) draft.profiles = [];
+  if (!Array.isArray(draft.profiles)) {
+    throw new ConflictError(
+      'The "profiles" value in config.json is not a list. Fix the file before changing profiles through MCPier.',
+      'config_invalid',
+    );
+  }
+  return draft.profiles as unknown[];
+}
+
+const named = (entry: unknown, name: string) =>
+  typeof entry === 'object' && entry !== null && (entry as { name?: unknown }).name === name;
+
+/** The stored form of a profile: no empty description. */
+function stored(profile: ProfileEntry): ProfileEntry {
+  return {
+    name: profile.name,
+    ...(profile.description ? { description: profile.description } : {}),
+    servers: profile.servers,
+  };
+}
+
+/** Each server's named profiles, for the server list and detail. */
+export function profilesByServer(profiles: readonly ProfileEntry[]): Map<string, string[]> {
+  const map = new Map<string, string[]>();
+  for (const profile of profiles) {
+    for (const server of profile.servers) map.set(server, [...(map.get(server) ?? []), profile.name]);
+  }
+  return map;
+}
+
+export function registerProfileRoutes(app: Hono, services: AppServices, _logger: Logger): void {
+  const { config, manager } = services;
+
+  const info = (profile: ProfileEntry | undefined, lastCalls?: Map<string, number>): ProfileInfo => {
+    const name = profile?.name ?? DEFAULT_PROFILE;
+    const view = profileView(manager, (wanted) => config.profile(wanted), name);
+    const last = (lastCalls ?? services.callLog?.lastCallByProfile())?.get(name);
+    return {
+      name,
+      ...(profile?.description ? { description: profile.description } : {}),
+      builtIn: profile === undefined,
+      servers: profile ? [...profile.servers] : config.config.servers.map((server) => server.name),
+      enabledTools: view.tools.length,
+      endpoint: profileEndpointUrl(services.port, name),
+      ...(last !== undefined ? { lastCallAt: new Date(last).toISOString() } : {}),
+    };
+  };
+
+  const find = (name: string): ProfileEntry | undefined => {
+    if (name === DEFAULT_PROFILE) return undefined;
+    const profile = config.profile(name);
+    if (!profile) throw new NotFoundError(`No profile named "${name}".`);
+    return profile;
+  };
+
+  const refuseDefault = (name: string, action: string) => {
+    if (name === DEFAULT_PROFILE) {
+      throw new InvalidRequestError(
+        `The default profile is built in (every enabled server) and cannot be ${action}.`,
+      );
+    }
+  };
+
+  app.get(PROFILE_PATHS.list, (c) => {
+    const lastCalls = services.callLog?.lastCallByProfile();
+    const body: ProfileListResponse = {
+      profiles: [info(undefined, lastCalls), ...config.profiles.map((profile) => info(profile, lastCalls))],
+    };
+    return c.json(body);
+  });
+
+  app.post(PROFILE_PATHS.list, async (c) => {
+    const request = ProfileCreateRequestSchema.safeParse(await readJson(c));
+    if (!request.success) throw new InvalidRequestError('The profile is invalid.', problemsOf(request.error));
+    const { name, description, servers } = request.data;
+    if (config.profile(name)) throw new ConflictError(`A profile named "${name}" already exists.`, 'exists');
+    await config.update((draft) => {
+      const profile = stored({
+        name,
+        ...(description ? { description } : {}),
+        servers: checkServers(servers, draft),
+      });
+      rawProfiles(draft).push(profile);
+    });
+    return c.json({ profile: info(find(name)) } satisfies ProfileResponse, 201);
+  });
+
+  app.get(PROFILE_PATHS.one(':name'), (c) => {
+    const name = c.req.param('name') ?? '';
+    return c.json({ profile: info(find(name)) } satisfies ProfileResponse);
+  });
+
+  app.put(PROFILE_PATHS.one(':name'), async (c) => {
+    const name = c.req.param('name') ?? '';
+    refuseDefault(name, 'changed');
+    find(name);
+    const request = ProfileReplaceRequestSchema.safeParse(await readJson(c));
+    if (!request.success) throw new InvalidRequestError('The profile is invalid.', problemsOf(request.error));
+    const { name: newName, description, servers } = request.data;
+    if (newName !== undefined && newName !== name) {
+      // The name is part of the URL clients are configured with.
+      throw new InvalidRequestError('The profile is invalid.', [
+        `name: must stay "${name}"; a profile cannot be renamed (create a new profile and delete this one)`,
+      ]);
+    }
+    await config.update((draft) => {
+      const profile = stored({
+        name,
+        ...(description ? { description } : {}),
+        servers: checkServers(servers, draft),
+      });
+      const list = rawProfiles(draft);
+      // Every entry of that name is replaced by this one, where the first one was.
+      const at = list.findIndex((entry) => named(entry, name));
+      const rest = list.filter((entry) => !named(entry, name));
+      rest.splice(at, 0, profile);
+      draft.profiles = rest;
+    });
+    return c.json({ profile: info(find(name)) } satisfies ProfileResponse);
+  });
+
+  app.delete(PROFILE_PATHS.one(':name'), async (c) => {
+    const name = c.req.param('name') ?? '';
+    refuseDefault(name, 'deleted');
+    find(name);
+    // Its legacy sessions end and its path answers 404 once the change is applied (gateway.ts).
+    await config.update((draft) => {
+      draft.profiles = rawProfiles(draft).filter((entry) => !named(entry, name));
+    });
+    return c.json({ removed: name } satisfies ProfileRemovedResponse);
+  });
+}
+
+/**
+ * Adds a new server to named profiles in the same config write that adds it (`POST /api/servers`
+ * with `profiles`). Unknown profiles are refused before anything is written.
+ */
+export function addToProfiles(draft: McpierConfig, server: string, profiles: readonly string[]): void {
+  if (profiles.length === 0) return;
+  const list = rawProfiles(draft);
+  for (const name of profiles) {
+    const entry = list.find((candidate) => named(candidate, name)) as { servers?: unknown } | undefined;
+    if (!entry) continue;
+    const servers = Array.isArray(entry.servers) ? (entry.servers as unknown[]) : [];
+    if (!servers.includes(server)) entry.servers = [...servers, server];
+  }
+}

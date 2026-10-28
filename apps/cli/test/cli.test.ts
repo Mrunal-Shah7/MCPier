@@ -22,7 +22,7 @@ describe('mcpier CLI basics', () => {
     try {
       for (const flag of ['--version', '-v']) {
         const result = await runCli([flag], home.env());
-        expect(result).toMatchObject({ code: 0, stdout: '1.1.0\n' });
+        expect(result).toMatchObject({ code: 0, stdout: '2.0.0\n' });
       }
     } finally {
       await home.cleanup();
@@ -144,7 +144,7 @@ describe('mcpier start / status / stop (built CLI, temporary home, random port)'
     expect(status).toMatchObject({
       running: true,
       url: `http://127.0.0.1:${port}/`,
-      version: '1.1.0',
+      version: '2.0.0',
       pid: readPidFile(home.paths.pidFile)?.pid,
       port,
       dataDir: home.dir,

@@ -12,6 +12,8 @@ export function CodeEditor({
   problemLines = [],
   describedBy,
   className,
+  readOnly = false,
+  size = 'tall',
 }: {
   id: string;
   value: string;
@@ -21,7 +23,12 @@ export function CodeEditor({
   problemLines?: readonly number[];
   describedBy?: string;
   className?: string;
+  /** A code view: the text can be selected and copied, not changed (Sprint 9). */
+  readOnly?: boolean;
+  /** `short` for a code view inside a panel. */
+  size?: 'tall' | 'short';
 }) {
+  const height = size === 'short' ? 'h-[260px]' : 'h-[420px]';
   const gutter = useRef<HTMLDivElement>(null);
   const area = useRef<HTMLTextAreaElement>(null);
   const count = Math.max(1, value.split('\n').length);
@@ -44,7 +51,7 @@ export function CodeEditor({
         ref={gutter}
         aria-hidden="true"
         data-slot="gutter"
-        className="text-faint h-[420px] overflow-hidden border-r py-2.5 pr-2.5 text-right select-none"
+        className={cn('text-faint overflow-hidden border-r py-2.5 pr-2.5 text-right select-none', height)}
       >
         {Array.from({ length: count }, (_, index) => (
           <div key={index} className={marked.has(index + 1) ? 'text-tone-bad-text font-semibold' : undefined}>
@@ -62,11 +69,13 @@ export function CodeEditor({
         autoComplete="off"
         wrap="off"
         value={value}
+        readOnly={readOnly}
         onChange={(event) => onChange(event.target.value)}
         onScroll={(event) => {
           if (gutter.current) gutter.current.scrollTop = event.currentTarget.scrollTop;
         }}
         onKeyDown={(event) => {
+          if (readOnly) return;
           if (event.key === 'Tab' && !event.shiftKey && !event.ctrlKey && !event.altKey && !event.metaKey) {
             event.preventDefault();
             const element = event.currentTarget;
@@ -76,7 +85,10 @@ export function CodeEditor({
             event.currentTarget.blur();
           }
         }}
-        className="h-[420px] w-full resize-none overflow-auto bg-transparent px-3.5 py-2.5 whitespace-pre outline-none"
+        className={cn(
+          'w-full resize-none overflow-auto bg-transparent px-3.5 py-2.5 whitespace-pre outline-none',
+          height,
+        )}
       />
     </div>
   );

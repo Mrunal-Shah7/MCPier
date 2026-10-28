@@ -29,11 +29,15 @@ export type UsageRangeName = keyof typeof USAGE_RANGES;
 export const USAGE_TOOL_LIMIT = 20;
 
 export interface UsageTotals {
+  /** Tool calls: through call_tool (or the CLI and dashboard) and inside scripts. */
   calls: number;
   errors: number;
   /** errors ÷ calls, or null without calls. */
   errorRate: number | null;
-  /** Estimated tokens of every call with a size. */
+  /**
+   * Estimated tokens returned to the model: the results of tool calls made directly and of
+   * scripts (`execute`). Calls inside scripts are not counted here (Sprint 9).
+   */
   tokens: number;
   /** Over calls with a size: the average and the 95th percentile of tokens per call. */
   avgTokensPerCall: number | null;
@@ -45,6 +49,14 @@ export interface UsageTotals {
   /** Estimated tokens of what `search_tools` returned (not part of `tokens`). */
   searchTokens: number;
   searches: number;
+  /** `execute` calls (scripts). Sent since 1.3.0. */
+  scripts?: number;
+  /**
+   * Estimated tokens kept out of the model's context by scripts: per script, its calls' result
+   * tokens minus its own result's, never below zero. An estimate of what the model would have read
+   * had it made those calls itself. Sent since 1.3.0.
+   */
+  keptOutTokens?: number;
 }
 
 /** One bucket of the series. `start` is the bucket's start in the machine's local time zone. */
@@ -66,7 +78,10 @@ export interface UsageServerRow {
   server: string;
   calls: number;
   errors: number;
+  /** Tokens returned to the model by this server's direct calls. */
   tokens: number;
+  /** This server's share of the tokens scripts kept out (sent since 1.3.0). */
+  keptOutTokens?: number;
   p50Ms: number | null;
   /** Calls per bucket, aligned with `series`. */
   series: number[];
@@ -78,7 +93,12 @@ export interface UsageToolRow {
   calls: number;
   /** Over calls with a size. */
   avgTokens: number | null;
+  /** Result tokens, whether the result went to the model or to a script. */
   tokens: number;
+  /** The part of `tokens` and `calls` from inside scripts, and this tool's share of the tokens kept out (sent since 1.3.0). */
+  scriptTokens?: number;
+  scriptCalls?: number;
+  keptOutTokens?: number;
   /** Tokens per bucket, aligned with `series`. */
   series: number[];
   /** Calls per bucket, aligned with `series`. */
@@ -93,13 +113,23 @@ export interface UsageClientRow {
   share: number;
 }
 
-/** `GET /api/usage?from=&to=&bucket=hour|day&server=&tools=all` */
+export interface UsageProfileRow {
+  /** The profile name (`default` for /mcp, the CLI and the dashboard). */
+  profile: string;
+  calls: number;
+  /** calls ÷ all calls in the range. */
+  share: number;
+}
+
+/** `GET /api/usage?from=&to=&bucket=hour|day&server=&profile=&tools=all` */
 export interface UsageResponse {
   /** The range answered, after clipping to the retention period (ISO 8601). */
   from: string;
   to: string;
   bucket: UsageBucket;
   server?: string;
+  /** Only calls and searches through this profile. */
+  profile?: string;
   /** The machine's IANA time zone the buckets follow. */
   timeZone: string;
   /** The requested range reached past `logRetentionDays` and was clipped. */
@@ -113,6 +143,8 @@ export interface UsageResponse {
   /** By total tokens, highest first: the top 20 (or every tool with `tools=all`). */
   heaviestTools: UsageToolRow[];
   byClient: UsageClientRow[];
+  /** Calls by the profile they came through, most first (always sent since 1.2.0). */
+  byProfile?: UsageProfileRow[];
 }
 
 export const USAGE_PATH = '/api/usage';

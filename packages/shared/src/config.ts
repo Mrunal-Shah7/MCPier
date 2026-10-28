@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { CODE_MODE_EXPOSURES } from './code-mode.js';
 import { parseSecretRef, type SecretRefContext } from './secrets.js';
 import { slugProblem } from './slug.js';
 
@@ -75,6 +76,25 @@ export const SettingsSchema = z.looseObject({
   searchWeights: SearchWeightsSchema.prefault({}),
   /** Optional HTTPS URL of MCPier's Client ID Metadata Document (CIMD, v2). */
   cimdUrl: z.url({ protocol: /^https$/, error: 'must be an https:// URL' }).optional(),
+  /**
+   * Check the npm registry for a newer MCPier once a day (on unless false). Off, no request is
+   * ever made (decision record D-091).
+   */
+  updateCheck: z.boolean({ error: 'must be true or false' }).optional(),
+  /**
+   * Code mode (Sprint 9, decision records D-101, D-103): which meta-tools clients see, and how many tool
+   * calls one script may make. Optional, so existing configs load and save unchanged.
+   */
+  codeMode: z
+    .looseObject({
+      exposure: z.enum(CODE_MODE_EXPOSURES, { error: 'must be "classic", "code" or "both"' }).optional(),
+      maxToolCalls: z
+        .int({ error: 'must be a whole number' })
+        .min(1, { error: 'must be between 1 and 500' })
+        .max(500, { error: 'must be between 1 and 500' })
+        .optional(),
+    })
+    .optional(),
 });
 
 /** File types a local icon may have (the bytes are still checked when it is read). */
@@ -106,7 +126,18 @@ const iconField = z.string().superRefine((value, ctx) => {
   if (problem) ctx.addIssue({ code: 'custom', message: problem });
 });
 
+/**
+ * Where a server came from (Sprint 10, decision 16): the MCP registry name, the pinned version and
+ * the way it runs. Written only by the registry flow; removing it makes the server an ordinary one.
+ */
+const registryProvenance = z.looseObject({
+  name: z.string({ error: 'is required' }).min(1, { error: 'must not be empty' }),
+  version: z.string({ error: 'is required' }).min(1, { error: 'must not be empty' }),
+  option: z.enum(['npm', 'pypi', 'remote'], { error: 'must be "npm", "pypi" or "remote"' }),
+});
+
 const serverCommon = {
+  registry: registryProvenance.optional(),
   name: slug,
   description: z.string().optional(),
   /**
@@ -251,6 +282,12 @@ export const ConfigSchema = z.looseObject({
         }
       });
     }),
+  /**
+   * Named profiles (`{ name, description?, servers }`), kept exactly as written. They are read
+   * with `resolveProfiles`, which never makes the config invalid: a bad profile, or a server
+   * name that does not exist, is reported as a config warning and ignored (decision record D-084).
+   */
+  profiles: z.unknown().optional(),
 });
 
 export type SearchWeights = z.output<typeof SearchWeightsSchema>;

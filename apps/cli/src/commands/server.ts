@@ -161,6 +161,8 @@ export interface ServerAddOptions {
   timeout?: string;
   startupTimeout?: string;
   disabled?: boolean;
+  /** Named profiles to add the new server to (repeatable). */
+  profile?: string[];
 }
 
 export async function serverAdd(name: string, command: string[], options: ServerAddOptions): Promise<number> {
@@ -236,8 +238,13 @@ export async function serverAdd(name: string, command: string[], options: Server
   }
 
   const api = await connectApi();
-  await api.request<ServerResponse>('POST', API_PATHS.servers, entry);
-  console.log(`Added ${name}.`);
+  // Added to the profiles in the same config write; an unknown profile refuses the whole add.
+  const profiles = options.profile ?? [];
+  await api.request<ServerResponse>('POST', API_PATHS.servers, {
+    ...entry,
+    ...(profiles.length > 0 ? { profiles } : {}),
+  });
+  console.log(`Added ${name}${profiles.length > 0 ? ` (profiles: ${profiles.join(', ')})` : ''}.`);
   if (options.disabled) return 0;
   return waitAndReport(api, name, startupTimeoutMs ?? DEFAULT_STARTUP_TIMEOUT_MS);
 }

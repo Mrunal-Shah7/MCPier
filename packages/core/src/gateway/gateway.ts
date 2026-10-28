@@ -1,7 +1,15 @@
 import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { createAdaptorServer } from '@hono/node-server';
-import { EVENT_HEARTBEAT_MS, type StatusResponse } from '@mcpier/shared';
+import { connectSnippet, EVENT_HEARTBEAT_MS, mcpierCommand, type StatusResponse } from '@mcpier/shared';
+import { ClientService } from '../clients/service.js';
+import { join } from 'node:path';
+import { buildChildEnv } from '../platform/env.js';
+import { findCommand } from '../find-command.js';
+import { RegistryClient } from '../registry/client.js';
+import type { CommandFor } from '../registry/mapping.js';
+import { RegistryService } from '../registry/service.js';
+import { createClientImporter } from '../clients/import.js';
 import { AdminClient, gatewayUrl, probeHealth } from '../admin-client.js';
 import { readAdminToken, readStateKey } from '../admin-token.js';
 import { readAutostartStatus } from '../autostart.js';
@@ -19,12 +27,26 @@ import type { ChildGuard, Platform, SecretStore } from '../platform/index.js';
 import { readPidFile, removePidFile, writePidFile } from '../pid-file.js';
 import { effectivePort, PORT_ENV } from '../port.js';
 import { defaultWebRoot, projectVersion } from '../version.js';
+import { installInfo } from '../install.js';
+import {
+  defaultUpdateFetcher,
+  UpdateChecker,
+  type UpdateCheckerOptions,
+  type UpdateFetcher,
+} from '../update.js';
+import { FORBIDDEN_HOME_ENV } from '../data-dir.js';
+import { fileURLToPath } from 'node:url';
 import { createApp } from './app.js';
 import { GatewayEventHub } from './events.js';
 import { HandoffCodes } from './handoff.js';
+import type { SandboxOptions } from '../code/sandbox.js';
+import { BrowserSessions } from '../sessions.js';
 import { IconFetcher, type IconFetch } from '../icons/fetcher.js';
 import { IconService } from '../icons/service.js';
 import { McpEndpoint, type SessionLimits } from './mcp-endpoint.js';
+
+/** Test-only: the fixture registry a gateway under the test guard reads (manual runs in .dev-home). */
+export const REGISTRY_URL_ENV = 'MCPIER_TEST_REGISTRY_URL';
 
 /** The only address the gateway ever binds to. */
 export const BIND_ADDRESS = '127.0.0.1';
@@ -71,6 +93,24 @@ export interface GatewayOptions {
    * fixture hosts. The real gateway process never sets any of these.
    */
   icons?: { fetchFn?: IconFetch; allowLoopbackHttp?: boolean; timeoutMs?: number };
+  /**
+   * The daily update check (D-091). `true` for the real gateway process (it never reaches the
+   * registry under the test guard); an object for tests (a fixture registry, a clock); absent: no
+   * check is ever made (in-process gateways).
+   */
+  updates?: boolean | Pick<UpdateCheckerOptions, 'fetcher' | 'registryUrl' | 'now' | 'timers'>;
+  /** The code-mode sandbox's limits (tests shorten the time limit and the queue). */
+  codeMode?: SandboxOptions;
+  /**
+   * Client config files (Sprint 10): where the client folders are (tests pass a stand-in through
+   * MCPIER_TEST_CLIENT_ROOT; default: this process's environment), and a test-only fault hook.
+   */
+  clients?: { env?: NodeJS.ProcessEnv; faults?: { afterWrite?: (file: string) => void } };
+  /**
+   * The MCP registry (tests: a fixture host, a fetcher, a clock, and what a package runs). The real
+   * gateway reads the official registry; under the test guard only `MCPIER_TEST_REGISTRY_URL`.
+   */
+  registry?: { url?: string; fetcher?: UpdateFetcher; now?: () => number; commandFor?: CommandFor };
 }
 
 export interface RunningGateway {
@@ -93,12 +133,20 @@ export interface RunningGateway {
   readonly events: GatewayEventHub;
   /** One-time sign-in codes. */
   readonly handoff: HandoffCodes;
+  /** Browser sign-in sessions (sessions.json). */
+  readonly sessions: BrowserSessions;
   /** OAuth sign-in for remote servers. */
   readonly oauth: OAuthService;
   /** The call and search log (absent when `mcpier.db` could not be used). */
   readonly callLog: CallLog | undefined;
   /** Server logos: discovery, the cache and the files the icon route serves. */
   readonly icons: IconService;
+  /** The daily update check. */
+  readonly updates: UpdateChecker;
+  /** Apply to client, Import, Undo and Restore. */
+  readonly clients: ClientService;
+  /** The MCP registry and pinned updates of registry servers. */
+  readonly registry: RegistryService;
   /** The address the server is bound to. */
   address(): AddressInfo;
   /** Stops the gateway cleanly: every server first, then the HTTP server. Safe to call twice. */
@@ -192,6 +240,8 @@ export async function startGateway(options: GatewayOptions): Promise<RunningGate
     const port = effectivePort(configService.config, options.env ?? process.env);
     const token = readAdminToken(paths.adminToken);
     const version = projectVersion();
+    // Without a CLI entry (in-process gateways) the mode still comes from where this code runs.
+    const install = installInfo(options.cliEntry ?? fileURLToPath(import.meta.url), { version });
 
     // Single instance per data directory.
     const recorded = readPidFile(paths.pidFile);
@@ -259,10 +309,26 @@ export async function startGateway(options: GatewayOptions): Promise<RunningGate
       logger,
       stateKey: readStateKey(paths.stateKey),
       recorder: store.recorder,
+      profiles: (name) => configService.profile(name),
+      ...(options.codeMode ? { sandbox: options.codeMode } : {}),
     });
-    const mcp = new McpEndpoint({ meta, version, logger, limits: options.sessionLimits });
+    const mcp = new McpEndpoint({
+      meta,
+      version,
+      logger,
+      limits: options.sessionLimits,
+      profileExists: (name) => configService.profile(name) !== undefined,
+    });
     const events = new GatewayEventHub(manager, configService, oauth, store.callLog);
     const handoff = new HandoffCodes(options.now);
+    // Browser sessions survive restarts; expired ones are dropped here and once a day.
+    const sessions = new BrowserSessions({
+      file: paths.sessionsFile,
+      files: options.platform.files,
+      logger,
+      ...(options.now ? { now: options.now } : {}),
+    });
+    sessions.on('changed', (change) => events.sessionsChanged(change.ids, change.removed));
 
     // Server logos, fetched in the background: never with the server's headers or tokens.
     const icons = new IconService({
@@ -281,6 +347,95 @@ export async function startGateway(options: GatewayOptions): Promise<RunningGate
         void icons.consider(entry, undefined, 'not_ready');
     });
 
+    // Opt-in: only the real process (`true`) or a test with a fixture registry ever asks npm.
+    const updateTuning = typeof options.updates === 'object' ? options.updates : {};
+    const updates = new UpdateChecker({
+      file: paths.updateFile,
+      version,
+      mode: install.mode,
+      enabled: () => configService.config.settings.updateCheck !== false,
+      logger,
+      ...updateTuning,
+      ...(options.updates === undefined || options.updates === false
+        ? {
+            unavailable:
+              'This gateway does not check for updates (it was not started by the mcpier command).',
+          }
+        : options.updates === true && process.env[FORBIDDEN_HOME_ENV]
+          ? { unavailable: 'Update checks are off under the test guard.' }
+          : {}),
+    });
+    updates.on('changed', (update) => events.updateStatus(update));
+
+    // Apply to client (Sprint 10): MCPier's entries come from the snippet generator, with this
+    // gateway's port and install. A stdio bridge entry needs the real paths, which only a gateway
+    // started by the mcpier command knows.
+    const clients = new ClientService({
+      dataDir: paths.dir,
+      env: options.clients?.env ?? process.env,
+      files: options.platform.files,
+      logger,
+      ...(options.now ? { now: options.now } : {}),
+      ...(options.clients?.faults ? { faults: options.clients.faults } : {}),
+      profiles: () => configService.profiles.map((profile) => profile.name),
+      expected: (client, profile) => {
+        const npx = install.mode === 'npx';
+        const snippet = connectSnippet(client, {
+          nodePath: process.execPath,
+          cliEntry: install.entry,
+          port,
+          profile,
+          ...(npx ? { launcher: mcpierCommand(install) } : {}),
+        });
+        if (snippet.transport === 'stdio' && !options.cliEntry && !npx) {
+          return 'This gateway was not started by the mcpier command, so it does not know the paths the stdio bridge needs. Start it with: mcpier start';
+        }
+        return snippet.entry!;
+      },
+      importer: createClientImporter({
+        config: configService,
+        secrets,
+        logger,
+        secretsChanged: (names) => events.secretsChanged(names),
+      }),
+    });
+    clients.onChange = (change) => events.clientsChanged([change.client], [change.id]);
+
+    // The MCP registry (Sprint 10). Under the test guard, only a fixture host is ever asked.
+    const guarded = Boolean(process.env[FORBIDDEN_HOME_ENV]);
+    const registryUrl = options.registry?.url ?? (guarded ? process.env[REGISTRY_URL_ENV] : undefined);
+    const registryReachable =
+      !guarded || registryUrl !== undefined || options.registry?.fetcher !== undefined;
+    const registry = new RegistryService({
+      client: new RegistryClient({
+        version,
+        logger,
+        ...(registryUrl ? { baseUrl: registryUrl } : {}),
+        ...(options.registry?.now ? { now: options.registry.now } : {}),
+        fetcher:
+          options.registry?.fetcher ??
+          (registryReachable
+            ? defaultUpdateFetcher
+            : async () => {
+                throw new Error('the MCP registry is not reached under the test guard');
+              }),
+      }),
+      config: configService,
+      logger,
+      stateFile: join(paths.dir, 'registry-check.json'),
+      runtime: (command) =>
+        findCommand(command, buildChildEnv(process.env, configService.config.settings.extraPath, {})),
+      // The same rule as MCPier's own update check: the setting, and only where checks may run.
+      enabled: () =>
+        configService.config.settings.updateCheck !== false &&
+        (options.registry !== undefined ||
+          (options.updates === true && !guarded) ||
+          registryUrl !== undefined),
+      ...(options.registry?.now ? { now: options.registry.now } : {}),
+      ...(options.registry?.commandFor ? { commandFor: options.registry.commandFor } : {}),
+    });
+    registry.on('changed', (names) => events.registryUpdates(names));
+
     const startedAt = new Date();
     let stopPromise: Promise<void> | undefined;
     let resolveStopped!: () => void;
@@ -291,6 +446,7 @@ export async function startGateway(options: GatewayOptions): Promise<RunningGate
     const status = (): StatusResponse => {
       const config = configService.config;
       const problem = configService.problem;
+      const warnings = configService.warnings;
       return {
         version,
         pid: process.pid,
@@ -304,6 +460,12 @@ export async function startGateway(options: GatewayOptions): Promise<RunningGate
           byStatus: manager.statusCounts(),
         },
         ...(problem ? { configProblem: problem } : {}),
+        ...(warnings ? { configWarnings: warnings } : {}),
+        install: {
+          mode: install.mode,
+          root: install.root,
+          ...(options.cliEntry ? { entry: install.entry } : {}),
+        },
         callLog: store.state,
       };
     };
@@ -327,12 +489,17 @@ export async function startGateway(options: GatewayOptions): Promise<RunningGate
         handoff,
         oauth,
         icons,
+        updates,
+        sessions,
+        clients,
+        registry,
         ...(store.callLog ? { callLog: store.callLog } : {}),
         heartbeatMs: options.eventHeartbeatMs ?? EVENT_HEARTBEAT_MS,
         autostart: () => readAutostartStatus(options.platform.autostart),
         port,
         status,
-        ...(options.cliEntry ? { launch: { nodePath: process.execPath, cliEntry: options.cliEntry } } : {}),
+        ...(options.cliEntry ? { launch: { nodePath: process.execPath, cliEntry: install.entry } } : {}),
+        install,
       },
       mcp,
     });
@@ -354,7 +521,22 @@ export async function startGateway(options: GatewayOptions): Promise<RunningGate
 
     let retentionDays = configService.config.settings.logRetentionDays;
     let iconFields = new Map(configService.config.servers.map((entry) => [entry.name, entry.icon]));
+    let profilesSeen = JSON.stringify(configService.profiles);
+    let updateSetting = configService.config.settings.updateCheck;
     configService.on('applied', (config) => {
+      // A profile that is gone (deleted through MCPier or by hand) ends its sessions; any other
+      // profile change applies at the next request without ending anything.
+      const before = JSON.parse(profilesSeen) as { name: string }[];
+      const now = configService.profiles.map((profile) => profile.name);
+      const removed = before.map((profile) => profile.name).filter((name) => !now.includes(name));
+      for (const name of removed) void mcp.endProfile(name);
+      const seen = JSON.stringify(configService.profiles);
+      if (seen !== profilesSeen) events.profilesChanged(now, removed);
+      profilesSeen = seen;
+      if (config.settings.updateCheck !== updateSetting) {
+        updateSetting = config.settings.updateCheck;
+        updates.settingsChanged();
+      }
       // A removed server's icons go; a changed `icon` field is fetched again at once.
       const next = new Map(config.servers.map((entry) => [entry.name, entry.icon]));
       for (const name of iconFields.keys()) if (!next.has(name)) icons.remove(name);
@@ -382,6 +564,10 @@ export async function startGateway(options: GatewayOptions): Promise<RunningGate
     manager.applyConfig(configService.config);
     configService.watch();
     store.callLog?.startSweeps();
+    sessions.startSweeps();
+    updates.start();
+    // Always scheduled: each check does nothing while `updateCheck` is off, so turning it on later counts.
+    registry.start();
 
     const gateway: RunningGateway = {
       port,
@@ -398,9 +584,13 @@ export async function startGateway(options: GatewayOptions): Promise<RunningGate
       mcp,
       events,
       handoff,
+      sessions,
       oauth,
       callLog: store.callLog,
       icons,
+      updates,
+      clients,
+      registry,
       stopped,
       address: () => server.address() as AddressInfo,
       stop(reason = 'requested') {
@@ -414,6 +604,9 @@ export async function startGateway(options: GatewayOptions): Promise<RunningGate
           meta.close();
           events.close();
           icons.close();
+          updates.close();
+          registry.close();
+          await sessions.close();
           const grace = setTimeout(() => server.closeAllConnections(), options.shutdownGraceMs ?? 5000);
           configService.close();
           await manager.stopAll();

@@ -6,6 +6,7 @@ import {
   apiError,
   CLIENT_NAME_HEADER,
   CallToolRequestSchema,
+  DEFAULT_PROFILE,
   EditServerRequestSchema,
   ImportRequestSchema,
   jsonErrorMessage,
@@ -30,7 +31,9 @@ import {
   type ServerRemovedResponse,
   type ServerReplaceResponse,
   type ServerResponse,
+  type ServerSummary,
   type ToolCallResponse,
+  type ToolInfo,
   type ToolListResponse,
   type ToolResponse,
   type ToolSearchResponse,
@@ -45,7 +48,14 @@ import { checkSecretName, checkSecretValue, SecretInputError } from '../platform
 import { serverLogPath } from '../upstream/server-log.js';
 import { InvalidCursorError } from '../store/call-log.js';
 import { CallTimeoutError } from '../upstream/types.js';
+import { RegistryUnavailableError } from '../registry/client.js';
 import type { AppServices } from './app.js';
+import { addToProfiles, profilesByServer } from './profile-routes.js';
+import { toolSignature } from '../meta/signature.js';
+
+/** Each tool with the signature a script would call (Server detail → Tools). */
+const withSignatures = (tools: ToolInfo[]): ToolInfo[] =>
+  tools.map((tool) => ({ ...tool, signature: toolSignature(tool) }));
 
 type ErrorStatus = 400 | 404 | 409 | 500 | 502 | 504;
 
@@ -60,6 +70,7 @@ export function errorToResponse(c: Context, error: unknown, logger: Logger): Res
   if (error instanceof SecretInputError) return send(400, 'invalid_request', error.message);
   if (error instanceof InvalidCursorError) return send(400, 'invalid_request', error.message);
   if (error instanceof CallTimeoutError) return send(504, 'timeout', error.message);
+  if (error instanceof RegistryUnavailableError) return send(502, 'registry_unavailable', error.message);
   if (error instanceof OAuthFlowError) {
     if (error.code === 'not_oauth' && /^No server named/.test(error.message))
       return send(404, 'not_found', error.message);
@@ -101,6 +112,19 @@ function entryProblems(error: unknown, index: number): never {
     );
   }
   throw error;
+}
+
+/**
+ * Takes a server out of every profile as written in the config (entries MCPier ignores are left
+ * exactly as they are, so a hand edit is never rewritten).
+ */
+export function removeFromProfiles(draft: McpierConfig, server: string): void {
+  if (!Array.isArray(draft.profiles)) return;
+  for (const entry of draft.profiles as unknown[]) {
+    if (typeof entry !== 'object' || entry === null || Array.isArray(entry)) continue;
+    const profile = entry as Record<string, unknown>;
+    if (Array.isArray(profile.servers)) profile.servers = profile.servers.filter((name) => name !== server);
+  }
 }
 
 const STDIO_ONLY = ['command', 'args', 'env'];
@@ -228,10 +252,38 @@ export function registerApiRoutes(app: Hono, services: AppServices, logger: Logg
 
   // ---- Servers
 
-  app.get('/api/servers', (c) => c.json({ servers: manager.summaries() } satisfies ServerListResponse));
+  /** A summary with the named profiles that include the server (list and detail). */
+  const withProfiles = (summary: ServerSummary): ServerSummary => ({
+    ...summary,
+    profiles: profilesByServer(config.profiles).get(summary.name) ?? [],
+  });
+
+  app.get('/api/servers', (c) =>
+    c.json({ servers: manager.summaries().map(withProfiles) } satisfies ServerListResponse),
+  );
 
   app.post('/api/servers', async (c) => {
-    const body = await readJson(c);
+    let body = await readJson(c);
+    // `profiles` is not part of a server entry: the named profiles to add the new server to, in
+    // the same write. It is taken off before the entry is validated, so it is never stored.
+    let profiles: string[] = [];
+    if (typeof body === 'object' && body !== null && !Array.isArray(body) && 'profiles' in body) {
+      const { profiles: wanted, ...entry } = body as Record<string, unknown>;
+      if (!Array.isArray(wanted) || wanted.some((name) => typeof name !== 'string')) {
+        throw new InvalidRequestError('"profiles" must be a list of profile names.');
+      }
+      const unknown = (wanted as string[]).filter(
+        (name) => name !== DEFAULT_PROFILE && !config.profile(name),
+      );
+      if (unknown.length > 0) {
+        throw new InvalidRequestError(
+          'The server entry is invalid.',
+          unknown.map((name) => `profiles: there is no profile named "${name}"`),
+        );
+      }
+      profiles = (wanted as string[]).filter((name) => name !== DEFAULT_PROFILE);
+      body = entry;
+    }
     validateEntry(body);
     const name = (body as { name: string }).name;
     if (config.config.servers.some((server) => server.name === name)) {
@@ -239,8 +291,9 @@ export function registerApiRoutes(app: Hono, services: AppServices, logger: Logg
     }
     await config.update((draft) => {
       draft.servers.push(body as McpierConfig['servers'][number]);
+      addToProfiles(draft, name, profiles);
     });
-    return c.json({ server: manager.summary(name) } satisfies ServerResponse, 201);
+    return c.json({ server: withProfiles(manager.summary(name)) } satisfies ServerResponse, 201);
   });
 
   app.get('/api/servers/:name', (c) => {
@@ -248,9 +301,9 @@ export function registerApiRoutes(app: Hono, services: AppServices, logger: Logg
     requireServer(name);
     const stored = config.config.servers.find((server) => server.name === name)!;
     return c.json({
-      server: manager.summary(name),
+      server: withProfiles(manager.summary(name)),
       config: stored,
-      tools: manager.tools(name),
+      tools: withSignatures(manager.tools(name)),
     } satisfies ServerDetailResponse);
   });
 
@@ -312,9 +365,11 @@ export function registerApiRoutes(app: Hono, services: AppServices, logger: Logg
 
   app.delete('/api/servers/:name', async (c) => {
     const name = c.req.param('name');
+    // The server leaves every profile in the same atomic write (decision record D-084).
     await config.update((draft) => {
       serverIndex(draft, name);
       draft.servers = draft.servers.filter((server) => server.name !== name);
+      removeFromProfiles(draft, name);
     });
     return c.json({ removed: name } satisfies ServerRemovedResponse);
   });
@@ -486,7 +541,7 @@ export function registerApiRoutes(app: Hono, services: AppServices, logger: Logg
   app.get('/api/tools', (c) => {
     const server = c.req.query('server');
     if (server) requireServer(server);
-    return c.json({ tools: manager.tools(server || undefined) } satisfies ToolListResponse);
+    return c.json({ tools: withSignatures(manager.tools(server || undefined)) } satisfies ToolListResponse);
   });
 
   app.get(API_PATHS.toolSearch, (c) => {

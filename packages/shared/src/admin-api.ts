@@ -104,8 +104,13 @@ export interface ToolSearchMatch {
   server: string;
   title?: string;
   description?: string;
-  /** The input schema, or a short outline of it when it is very large. */
-  inputSchema: Record<string, unknown>;
+  /**
+   * The input schema, or a short outline of it when it is very large. Absent when code mode
+   * shows only scripts (`codeMode.exposure` `code`), where `signature` takes its place.
+   */
+  inputSchema?: Record<string, unknown>;
+  /** The call a script writes, with TypeScript types (exposure `code` and `both`; Sprint 9). */
+  signature?: string;
   inputSchemaOutlined?: boolean;
   readOnlyHint?: boolean;
   destructiveHint?: boolean;

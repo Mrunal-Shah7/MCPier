@@ -234,7 +234,9 @@ describe('the tool catalog cache', () => {
       (await api<ToolSearchResponse>(world.t, 'GET', '/api/tools/search?q=echo')).body.results.find(
         (match) => match.name === `${OAUTH_SERVER}__echo`,
       );
-    await waitUntil(async () => (await findEcho()) !== undefined);
+    // The first rebuild after the restart can still carry the seeded status (starting): wait for
+    // the index to catch up with needs_auth (BUGS Sprint 9 B-1).
+    await waitUntil(async () => (await findEcho())?.serverStatus === 'needs_auth');
     expect(await findEcho()).toMatchObject({
       server: OAUTH_SERVER,
       available: false,

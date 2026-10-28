@@ -1,6 +1,6 @@
 import { EventEmitter } from 'node:events';
 import { isDeepStrictEqual } from 'node:util';
-import type { AuthStatus, CallSummary, GatewayEvent, McpierConfig } from '@mcpier/shared';
+import type { AuthStatus, CallSummary, GatewayEvent, McpierConfig, UpdateStatus } from '@mcpier/shared';
 import type { ConfigService } from '../config-service.js';
 import type { ServerManager } from '../manager/manager.js';
 import type { OAuthService } from '../oauth/service.js';
@@ -45,6 +45,8 @@ export class GatewayEventHub extends EventEmitter<{ event: [GatewayEvent] }> {
     const onApplied = (next: McpierConfig) => this.diff(next);
     const onProblem = (problem: { file: string; problems: string[]; since: string } | undefined) =>
       this.publish({ type: 'config_problem', data: { problem: problem ?? null } });
+    const onWarnings = (warnings: { file: string; problems: string[]; since: string } | undefined) =>
+      this.publish({ type: 'config_warnings', data: { warnings: warnings ?? null } });
 
     // Sign-in, refresh, sign-out and step-up: the same fields as the auth-status route.
     const onAuth = (_name: string, _change: string, status: AuthStatus) =>
@@ -71,6 +73,11 @@ export class GatewayEventHub extends EventEmitter<{ event: [GatewayEvent] }> {
           bodiesStored: call.bodiesStored,
           ...(call.resultBytes !== undefined ? { resultBytes: call.resultBytes } : {}),
           ...(call.estimatedTokens !== undefined ? { estimatedTokens: call.estimatedTokens } : {}),
+          ...(call.profile !== undefined ? { profile: call.profile } : {}),
+          ...(call.parentId !== undefined ? { parentId: call.parentId } : {}),
+          ...(call.script ? { script: true } : {}),
+          ...(call.innerCalls !== undefined ? { innerCalls: call.innerCalls } : {}),
+          ...(call.keptOutTokens !== undefined ? { keptOutTokens: call.keptOutTokens } : {}),
         },
       });
     callLog?.on('recorded', onRecorded);
@@ -79,17 +86,44 @@ export class GatewayEventHub extends EventEmitter<{ event: [GatewayEvent] }> {
     manager.on('tools', onTools);
     config.on('applied', onApplied);
     config.on('problem', onProblem);
+    config.on('warnings', onWarnings);
     this.unsubscribe.push(
       () => manager.off('status', onStatus),
       () => manager.off('tools', onTools),
       () => config.off('applied', onApplied),
       () => config.off('problem', onProblem),
+      () => config.off('warnings', onWarnings),
     );
   }
 
   /** Secrets were set or deleted: the current names, never values. */
   secretsChanged(names: string[]): void {
     this.publish({ type: 'secrets_changed', data: { names: [...names].sort() } });
+  }
+
+  /** The update check's state changed: versions and times only. */
+  updateStatus(status: UpdateStatus): void {
+    this.publish({ type: 'update_status', data: status });
+  }
+
+  /** Named profiles were created, changed or deleted: the current names and the removed ones. */
+  profilesChanged(names: string[], removed: string[]): void {
+    this.publish({ type: 'profiles_changed', data: { names: [...names], removed: [...removed] } });
+  }
+
+  /** A browser signed in or out: the live session ids and the removed ones (never a token or hash). */
+  /** MCPier changed a client's config file: client names and change ids only. */
+  clientsChanged(clients: string[], changes: string[]): void {
+    this.publish({ type: 'clients_changed', data: { clients: [...clients], changes: [...changes] } });
+  }
+
+  /** A registry server's update state changed: server names only. */
+  registryUpdates(servers: string[]): void {
+    this.publish({ type: 'registry_updates', data: { servers: [...servers] } });
+  }
+
+  sessionsChanged(ids: string[], removed: string[]): void {
+    this.publish({ type: 'sessions_changed', data: { ids: [...ids], removed: [...removed] } });
   }
 
   /** A server's cached icon changed: the existing server-changed event, with the name only. */

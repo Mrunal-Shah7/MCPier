@@ -22,6 +22,8 @@ export async function runGatewayProcess(options: RunGatewayOptions): Promise<num
       platform,
       consoleLog: options.foreground,
       childGuard: true,
+      // The real process checks npm daily for a newer MCPier (never under the test guard).
+      updates: true,
       ...(options.cliEntry ? { cliEntry: options.cliEntry } : {}),
     });
   } catch (error) {

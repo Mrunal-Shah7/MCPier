@@ -10,6 +10,7 @@ import {
   type UsageBucket,
   type UsageBucketPoint,
   type UsageClientRow,
+  type UsageProfileRow,
   type UsageRangeName,
   type UsageResponse,
   type UsageServerRow,
@@ -81,13 +82,66 @@ function percentile(sorted: number[], p: number): number | null {
 }
 
 interface CallRow {
+  id: number;
   at: number;
   tool: string;
   server: string | null;
   client_name: string | null;
+  profile: string;
   outcome: CallOutcomeName;
   duration_ms: number;
   result_bytes: number | null;
+  parent_id: number | null;
+  script: number;
+}
+
+/**
+ * Code mode (Sprint 9, decision record D-105): what scripts kept out of the model's context. Per
+ * script, its calls' result tokens minus its own result's, never below zero; each inner call gets
+ * a share of that in proportion to its result tokens (the per-server and per-tool figures).
+ */
+interface KeptOut {
+  /** Per inner call id: its share of its script's kept-out tokens. */
+  share: Map<number, number>;
+  /** Per script id: the tokens it kept out. */
+  byScript: Map<number, number>;
+}
+
+function keptOutOf(db: Db, rows: CallRow[]): KeptOut {
+  const inner = rows.filter((row) => row.parent_id !== null);
+  const parents = [...new Set(inner.map((row) => row.parent_id!))];
+  const share = new Map<number, number>();
+  const byScript = new Map<number, number>();
+  if (parents.length === 0) return { share, byScript };
+  // Every call of these scripts and the scripts themselves, whatever filter chose the rows.
+  const marks = parents.map(() => '?').join(',');
+  const allInner = db
+    .prepare(`SELECT id, parent_id, result_bytes FROM calls WHERE parent_id IN (${marks})`)
+    .all(...parents) as { id: number; parent_id: number; result_bytes: number | null }[];
+  const own = new Map(
+    (
+      db.prepare(`SELECT id, result_bytes FROM calls WHERE id IN (${marks})`).all(...parents) as {
+        id: number;
+        result_bytes: number | null;
+      }[]
+    ).map((row) => [row.id, estimateTokens(row.result_bytes) ?? 0]),
+  );
+  const innerTotal = new Map<number, number>();
+  for (const row of allInner) {
+    innerTotal.set(
+      row.parent_id,
+      (innerTotal.get(row.parent_id) ?? 0) + (estimateTokens(row.result_bytes) ?? 0),
+    );
+  }
+  for (const parent of parents) {
+    byScript.set(parent, Math.max(0, (innerTotal.get(parent) ?? 0) - (own.get(parent) ?? 0)));
+  }
+  for (const row of allInner) {
+    const total = innerTotal.get(row.parent_id) ?? 0;
+    const tokens = estimateTokens(row.result_bytes) ?? 0;
+    share.set(row.id, total > 0 ? (byScript.get(row.parent_id) ?? 0) * (tokens / total) : 0);
+  }
+  return { share, byScript };
 }
 
 interface SearchRow {
@@ -95,7 +149,13 @@ interface SearchRow {
   result_bytes: number | null;
 }
 
-function totalsOf(calls: CallRow[], searches: SearchRow[]): UsageTotals {
+/**
+ * Totals over a set of rows. "Calls" are tool calls (direct and inside scripts); "tokens" are
+ * what reached the model: direct calls' and scripts' results, never a call inside a script.
+ */
+function totalsOf(rows: CallRow[], searches: SearchRow[], kept: KeptOut): UsageTotals {
+  const calls = rows.filter((row) => row.script !== 1);
+  const scripts = rows.filter((row) => row.script === 1);
   let errors = 0;
   let tokens = 0;
   let withoutSize = 0;
@@ -104,13 +164,18 @@ function totalsOf(calls: CallRow[], searches: SearchRow[]): UsageTotals {
   for (const call of calls) {
     if (isErrorOutcome(call.outcome)) errors++;
     durations.push(call.duration_ms);
-    const estimate = estimateTokens(call.result_bytes);
+  }
+  for (const row of rows) {
+    if (row.parent_id !== null) continue;
+    const estimate = estimateTokens(row.result_bytes);
     if (estimate === undefined) withoutSize++;
     else {
       tokens += estimate;
       perCall.push(estimate);
     }
   }
+  let keptOutTokens = 0;
+  for (const script of scripts) keptOutTokens += kept.byScript.get(script.id) ?? 0;
   durations.sort((a, b) => a - b);
   perCall.sort((a, b) => a - b);
   let searchTokens = 0;
@@ -127,6 +192,8 @@ function totalsOf(calls: CallRow[], searches: SearchRow[]): UsageTotals {
     callsWithoutSize: withoutSize,
     searchTokens,
     searches: searches.length,
+    scripts: scripts.length,
+    keptOutTokens: Math.round(keptOutTokens),
   };
 }
 
@@ -136,6 +203,8 @@ export interface UsageQuery {
   to: number;
   bucket: UsageBucket;
   server?: string;
+  /** Only calls and searches through this profile. */
+  profile?: string;
   /** Every tool in `heaviestTools` instead of the top 20. */
   allTools?: boolean;
 }
@@ -156,12 +225,14 @@ export function usageReport(
   const length = to - from;
   const previousFrom = from - length;
 
-  const serverClause = query.server !== undefined ? 'AND server = @server' : '';
-  const params = { from: previousFrom, to, server: query.server ?? null };
+  const serverClause =
+    (query.server !== undefined ? 'AND server = @server ' : '') +
+    (query.profile !== undefined ? 'AND profile = @profile' : '');
+  const params = { from: previousFrom, to, server: query.server ?? null, profile: query.profile ?? null };
   const rows = db
     .prepare(
-      `SELECT at, tool, server, client_name, outcome, duration_ms, result_bytes FROM calls
-       WHERE at >= @from AND at <= @to ${serverClause} ORDER BY at`,
+      `SELECT id, at, tool, server, client_name, profile, outcome, duration_ms, result_bytes, parent_id, script
+       FROM calls WHERE at >= @from AND at <= @to ${serverClause} ORDER BY at`,
     )
     .all(params) as CallRow[];
   const searchRows = db
@@ -170,6 +241,7 @@ export function usageReport(
     )
     .all(params) as SearchRow[];
 
+  const kept = keptOutOf(db, rows);
   const current = rows.filter((row) => row.at >= from);
   const before = rows.filter((row) => row.at < from);
   const currentSearches = searchRows.filter((row) => row.at >= from);
@@ -189,25 +261,44 @@ export function usageReport(
   const bucketDurations: number[][] = starts.map(() => []);
   const servers = new Map<
     string,
-    { calls: number; errors: number; tokens: number; durations: number[]; series: number[] }
+    { calls: number; errors: number; tokens: number; kept: number; durations: number[]; series: number[] }
   >();
   const tools = new Map<
     string,
-    { server?: string; calls: number; sized: number; tokens: number; series: number[]; callSeries: number[] }
+    {
+      server?: string;
+      calls: number;
+      sized: number;
+      tokens: number;
+      scriptTokens: number;
+      scriptCalls: number;
+      kept: number;
+      series: number[];
+      callSeries: number[];
+    }
   >();
   const clients = new Map<string, number>();
+  const profiles = new Map<string, number>();
 
   for (const row of current) {
     const index = indexOf(starts, row.at);
     const point = index >= 0 ? series[index] : undefined;
-    const failed = isErrorOutcome(row.outcome);
     const tokens = estimateTokens(row.result_bytes);
+    // A script's result reached the model; the script itself is not a tool call.
+    if (row.script === 1) {
+      if (point) point.tokens += tokens ?? 0;
+      continue;
+    }
+    const inScript = row.parent_id !== null;
+    const toModel = inScript ? 0 : (tokens ?? 0);
+    const failed = isErrorOutcome(row.outcome);
     const serverName = row.server ?? '(unknown)';
     const clientName = row.client_name ?? '(unknown)';
+    const share = kept.share.get(row.id) ?? 0;
     if (point) {
       point.calls++;
       if (failed) point.errors++;
-      point.tokens += tokens ?? 0;
+      point.tokens += toModel;
       point.byServer[serverName] = (point.byServer[serverName] ?? 0) + 1;
       point.byClient[clientName] = (point.byClient[clientName] ?? 0) + 1;
       bucketDurations[index]!.push(row.duration_ms);
@@ -216,12 +307,14 @@ export function usageReport(
       calls: 0,
       errors: 0,
       tokens: 0,
+      kept: 0,
       durations: [],
       series: empty(),
     };
     server.calls++;
     if (failed) server.errors++;
-    server.tokens += tokens ?? 0;
+    server.tokens += toModel;
+    server.kept += share;
     server.durations.push(row.duration_ms);
     if (index >= 0) server.series[index]!++;
     servers.set(serverName, server);
@@ -231,19 +324,26 @@ export function usageReport(
       calls: 0,
       sized: 0,
       tokens: 0,
+      scriptTokens: 0,
+      scriptCalls: 0,
+      kept: 0,
       series: empty(),
       callSeries: empty(),
     };
     tool.calls++;
+    if (inScript) tool.scriptCalls++;
+    tool.kept += share;
     if (tokens !== undefined) {
       tool.sized++;
       tool.tokens += tokens;
+      if (inScript) tool.scriptTokens += tokens;
       if (index >= 0) tool.series[index]! += tokens;
     }
     if (index >= 0) tool.callSeries[index]!++;
     tools.set(row.tool, tool);
 
     clients.set(clientName, (clients.get(clientName) ?? 0) + 1);
+    profiles.set(row.profile, (profiles.get(row.profile) ?? 0) + 1);
   }
 
   series.forEach((point, index) => {
@@ -259,6 +359,7 @@ export function usageReport(
       calls: entry.calls,
       errors: entry.errors,
       tokens: entry.tokens,
+      keptOutTokens: Math.round(entry.kept),
       p50Ms: percentile(
         entry.durations.sort((a, b) => a - b),
         0.5,
@@ -274,28 +375,35 @@ export function usageReport(
       calls: entry.calls,
       avgTokens: entry.sized > 0 ? Math.round(entry.tokens / entry.sized) : null,
       tokens: entry.tokens,
+      scriptTokens: entry.scriptTokens,
+      scriptCalls: entry.scriptCalls,
+      keptOutTokens: Math.round(entry.kept),
       series: entry.series,
       callSeries: entry.callSeries,
     }))
     .sort((a, b) => b.tokens - a.tokens || b.calls - a.calls || a.tool.localeCompare(b.tool))
     .slice(0, query.allTools ? undefined : USAGE_TOOL_LIMIT);
 
-  const total = current.length;
+  const total = current.filter((row) => row.script !== 1).length;
   const byClient: UsageClientRow[] = [...clients.entries()]
     .map(([client, calls]) => ({ client, calls, share: total > 0 ? calls / total : 0 }))
     .sort((a, b) => b.calls - a.calls || a.client.localeCompare(b.client));
+  const byProfile: UsageProfileRow[] = [...profiles.entries()]
+    .map(([profile, calls]) => ({ profile, calls, share: total > 0 ? calls / total : 0 }))
+    .sort((a, b) => b.calls - a.calls || a.profile.localeCompare(b.profile));
 
   return {
     from: new Date(from).toISOString(),
     to: new Date(to).toISOString(),
     bucket: query.bucket,
     ...(query.server !== undefined ? { server: query.server } : {}),
+    ...(query.profile !== undefined ? { profile: query.profile } : {}),
     timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
     clipped,
     retentionDays: options.retentionDays,
-    totals: totalsOf(current, currentSearches),
+    totals: totalsOf(current, currentSearches, kept),
     previous: {
-      ...totalsOf(before, searchesBefore),
+      ...totalsOf(before, searchesBefore, kept),
       from: new Date(previousFrom).toISOString(),
       to: new Date(from).toISOString(),
     },
@@ -303,5 +411,6 @@ export function usageReport(
     byServer,
     heaviestTools,
     byClient,
+    byProfile,
   };
 }

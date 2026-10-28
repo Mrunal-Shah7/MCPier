@@ -6,3 +6,4 @@ pnpm-lock.yaml
 SPEC.md
 SPRINT-*.md
 docs/design
+**/__snapshots__

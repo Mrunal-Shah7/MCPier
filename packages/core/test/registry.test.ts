@@ -1,0 +1,344 @@
+// Sprint 10, Phase 4: the MCP registry (decisions 12 to 17). The client (search, details,
+// versions, pagination, the 10-minute cache with a clock, silent failures with one log line, only
+// the user agent and standard headers), the mapping (pinned npm, PyPI and remote; hidden types
+// with reasons; deprecated; deleted never shown; PyPI disabled without uvx; the option order;
+// variables), prefilling (names with suffixes, secrets only as references, missing required ones),
+// and updates (the daily check, the badge state, the plan, required values, the rewrite,
+// `updateCheck` off, deprecated and gone). Everything against the fixture registry host.
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { echoEntry, startRegistryHost, type RegistryHost } from '@mcpier/test-fixtures';
+import {
+  ConfigService,
+  createGatewayLogger,
+  RegistryClient,
+  RegistryService,
+  RegistryUnavailableError,
+  saveConfig,
+} from '../src/index.js';
+
+let host: RegistryHost;
+const cleanups: (() => void)[] = [];
+beforeAll(async () => {
+  host = await startRegistryHost();
+});
+afterAll(async () => {
+  for (const cleanup of cleanups) cleanup();
+  await host.close();
+});
+
+async function setup(options: { uvx?: boolean; updateCheck?: boolean; servers?: unknown[] } = {}) {
+  const dir = mkdtempSync(join(tmpdir(), 'mcpier-registry-'));
+  const log = createGatewayLogger({ file: join(dir, 'gateway.log') });
+  await saveConfig(join(dir, 'config.json'), {
+    settings: options.updateCheck === false ? { updateCheck: false } : {},
+    servers: options.servers ?? [{ name: 'mcp-server', transport: 'stdio', command: 'x', args: [], env: {} }],
+  } as never);
+  const config = await ConfigService.load(join(dir, 'config.json'), log.logger, 10);
+  const clock = { now: Date.parse('2026-10-28T10:00:00.000Z') };
+  const client = new RegistryClient({
+    baseUrl: host.base,
+    version: '2.0.0',
+    logger: log.logger,
+    now: () => clock.now,
+  });
+  const service = new RegistryService({
+    client,
+    config,
+    logger: log.logger,
+    stateFile: join(dir, 'registry-check.json'),
+    runtime: (command) =>
+      command === 'uvx' && options.uvx === false ? undefined : `C:\\bin\\${command}.cmd`,
+    enabled: () => config.config.settings.updateCheck !== false,
+    now: () => clock.now,
+  });
+  cleanups.push(() => {
+    service.close();
+    config.close();
+    log.close();
+    rmSync(dir, { recursive: true, force: true });
+  });
+  return { dir, config, client, service, clock, log: () => readFileSync(join(dir, 'gateway.log'), 'utf8') };
+}
+
+describe('the registry client', () => {
+  it('searches by name, pages with the cursor, and caches answers for 10 minutes', async () => {
+    const t = await setup();
+    const before = host.requests().length;
+    const first = await t.client.search('ai.');
+    expect(first.entries.length).toBeGreaterThan(0);
+    await t.client.search('ai.');
+    expect(host.requests().length).toBe(before + 1);
+    t.clock.now += 11 * 60_000;
+    await t.client.search('ai.');
+    expect(host.requests().length).toBe(before + 2);
+    expect(host.requests().at(-1)).toContain('version=latest');
+    expect(host.requests().at(-1)).toContain('search=ai.');
+  });
+
+  it('pages: the next cursor gives the next rows', async () => {
+    const t = await setup();
+    const all = await t.client.search('');
+    expect(all.nextCursor).toBeUndefined();
+    const second = await t.client.search('', '3');
+    expect(second.entries[0]!.server.name).toBe(all.entries[3]!.server.name);
+  });
+
+  it('details and versions', async () => {
+    const t = await setup();
+    expect((await t.client.version('ai.2kw/mcp-server')).server.version).toBe('8.0.3');
+    expect((await t.client.versions('ai.2kw/mcp-server')).map((entry) => entry.server.version)).toEqual([
+      '8.0.3',
+      '7.3.2',
+      '6.3.0',
+    ]);
+  });
+
+  it('a slow answer, a 500 and an invalid body are one log line each and a short error', async () => {
+    const t = await setup();
+    const quick = new RegistryClient({
+      baseUrl: host.base,
+      version: '2.0.0',
+      logger: createGatewayLogger({ file: join(t.dir, 'q.log') }).logger,
+      timeoutMs: 100,
+    });
+    for (const mode of [{ delayMs: 400 }, { fail: 'error' as const }, { fail: 'invalid' as const }]) {
+      Object.assign(host.mode, mode);
+      await expect(quick.search(`x${Math.random()}`)).rejects.toBeInstanceOf(RegistryUnavailableError);
+      host.mode.delayMs = undefined;
+      host.mode.fail = undefined;
+    }
+    await new Promise((resolve) => setTimeout(resolve, 450));
+    const lines = readFileSync(join(t.dir, 'q.log'), 'utf8').trim().split('\n');
+    expect(lines).toHaveLength(3);
+    expect(lines.join('\n')).toMatch(/MCP registry (not reached|answer unusable)/);
+  });
+
+  it('sends only the user agent and the standard headers', async () => {
+    const t = await setup();
+    await t.client.version('ai.candlefeed/candlefeed-mcp');
+    const headers = host.receivedHeaders().at(-1)!;
+    expect(headers['user-agent']).toBe('MCPier/2.0.0');
+    expect(Object.keys(headers).sort()).toEqual(['accept', 'connection', 'host', 'user-agent'].sort());
+  });
+});
+
+describe('mapping', () => {
+  it('npm, PyPI and remote produce the pinned command or URL, remote first', async () => {
+    const t = await setup();
+    const npm = await t.service.server('ai.2kw/mcp-server');
+    expect(npm.options.map((option) => [option.kind, option.preview])).toEqual([
+      ['npm', 'npx -y @2kw/ai-mcp-server@8.0.3'],
+    ]);
+    expect(
+      npm.options[0]!.variables.map((variable) => [variable.key, variable.required, variable.secret]),
+    ).toEqual([
+      ['AI_2KW_API_KEY', true, true],
+      ['AI_2KW_BASE_URL', false, false],
+      ['AI_2KW_MEMORY', false, false],
+    ]);
+    const pypi = await t.service.server('ai.arsentev/contextburn');
+    expect(pypi.options[0]).toMatchObject({
+      kind: 'pypi',
+      preview: 'uvx contextburn@0.2.1 mcp',
+      available: true,
+    });
+    const both = await t.service.server('ai.anomalyarmor/armor-mcp');
+    expect(both.options.map((option) => option.kind)).toEqual(['remote', 'pypi']);
+    expect(both.options[0]!.preview).toBe('https://mcp.anomalyarmor.ai/mcp');
+    const args = await t.service.server('ai.dinglebear/apprise-rmcp');
+    expect(args.options[0]!.preview).toBe('npx -y apprise-rmcp@0.1.3 mcp');
+    expect(args.options[0]!.variables.find((variable) => variable.key === 'APPRISE_URL')).toMatchObject({
+      default: 'http://localhost:8000',
+      required: false,
+    });
+    const template = await t.service.server('ai.biel/biel-ai');
+    expect(template.options[0]!.preview).toBe('https://mcp.biel.ai/v2/{project_slug}/mcp');
+    expect(template.options[0]!.variables.map((variable) => variable.id)).toContain('url.project_slug');
+    expect(template.hiddenOptions).toEqual([{ kind: 'remote', reason: expect.stringContaining('SSE') }]);
+    expect(npm.repositoryUrl ?? npm.websiteUrl).toBeDefined();
+  });
+
+  it('hides Docker-only, SSE-only and MCPB entries with their reason; deprecated is marked', async () => {
+    const t = await setup();
+    const search = await t.service.search('');
+    const hidden = Object.fromEntries(search.hidden.map((result) => [result.name, result.hidden]));
+    expect(hidden['ai.aliengiraffe/spotdb']).toContain('Docker');
+    expect(hidden['ai.agentrapay/agentra']).toContain('SSE');
+    expect(search.results.map((result) => result.name)).toContain('ai.autonomous.harness/harness');
+    const harness = await t.service.server('ai.autonomous.harness/harness');
+    expect(harness.hiddenOptions).toEqual([{ kind: 'mcpb', reason: expect.stringContaining('MCPB') }]);
+    expect(search.results.find((result) => result.name === 'ai.agentplaybooks/agentplaybooks')).toMatchObject(
+      { status: 'deprecated', namespace: 'ai.agentplaybooks' },
+    );
+  });
+
+  it('a deleted server never appears', async () => {
+    const t = await setup();
+    host.setStatus('ai.candlefeed/candlefeed-mcp', 'deleted');
+    try {
+      const search = await t.service.search('candlefeed');
+      expect([...search.results, ...search.hidden]).toEqual([]);
+      await expect(t.service.server('ai.candlefeed/candlefeed-mcp', '0.1.5')).rejects.toThrow(
+        'has no server',
+      );
+    } finally {
+      host.setStatus('ai.candlefeed/candlefeed-mcp', 'active');
+    }
+  });
+
+  it('PyPI is disabled when uvx is not found, with the fix', async () => {
+    const t = await setup({ uvx: false });
+    const option = (await t.service.server('ai.candlefeed/candlefeed-mcp')).options[0]!;
+    expect(option).toMatchObject({
+      kind: 'pypi',
+      available: false,
+      unavailable: expect.stringContaining('mcpier doctor'),
+    });
+    await expect(t.service.prefill({ name: 'ai.candlefeed/candlefeed-mcp' })).rejects.toThrow(
+      'uvx was not found',
+    );
+  });
+});
+
+describe('prefilling an entry', () => {
+  it('pins the version, records provenance, suffixes the name, and gives the notice', async () => {
+    const t = await setup();
+    const prefill = await t.service.prefill({ name: 'ai.2kw/mcp-server' });
+    expect(prefill.entry).toMatchObject({
+      name: 'mcp-server-2',
+      description: expect.stringContaining('EU-hosted'),
+      transport: 'stdio',
+      command: 'npx',
+      args: ['-y', '@2kw/ai-mcp-server@8.0.3'],
+      env: {},
+      registry: { name: 'ai.2kw/mcp-server', version: '8.0.3', option: 'npm' },
+    });
+    expect(prefill.missing).toEqual(['env:AI_2KW_API_KEY']);
+    expect(prefill.notice).toBe(
+      "Registry servers are published by their authors. MCPier doesn't review them. This will run: npx -y @2kw/ai-mcp-server@8.0.3",
+    );
+    const remote = await t.service.prefill({ name: 'ai.anomalyarmor/armor-mcp' });
+    expect(remote.notice).toContain('This will connect to: https://mcp.anomalyarmor.ai/mcp');
+  });
+
+  it('a URL part without a value stays visible and is missing, never dropped', async () => {
+    const t = await setup();
+    const prefill = await t.service.prefill({ name: 'ai.biel/biel-ai' });
+    expect(prefill.entry.url).toBe('https://mcp.biel.ai/v2/{project_slug}/mcp');
+    expect(prefill.missing).toContain('url.project_slug');
+    const filled = await t.service.prefill({
+      name: 'ai.biel/biel-ai',
+      values: { 'url.project_slug': 'docs' },
+    });
+    expect(filled.entry.url).toBe('https://mcp.biel.ai/v2/docs/mcp');
+    expect(filled.missing).toEqual([]);
+  });
+
+  it('a secret variable takes only a reference; a plain value is refused without echoing it', async () => {
+    const t = await setup();
+    const plain = 'sk-PlainValueMustNotEcho';
+    const error = (await t.service
+      .prefill({ name: 'ai.2kw/mcp-server', values: { AI_2KW_API_KEY: plain } })
+      .catch((caught: unknown) => caught)) as Error;
+    expect(error.message).toContain('AI_2KW_API_KEY=secret:<name>');
+    expect(error.message).toContain('mcpier secret set');
+    expect(error.message).not.toContain(plain);
+    const ok = await t.service.prefill({
+      name: 'ai.2kw/mcp-server',
+      values: { AI_2KW_API_KEY: 'secret:twokw-key', AI_2KW_MEMORY: 'true' },
+    });
+    expect(ok.entry.env).toEqual({ AI_2KW_API_KEY: 'secret:twokw-key', AI_2KW_MEMORY: 'true' });
+    expect(ok.missing).toEqual([]);
+    await expect(t.service.prefill({ name: 'ai.2kw/mcp-server', values: { NOPE: 'x' } })).rejects.toThrow(
+      '"NOPE" is not a variable',
+    );
+  });
+});
+
+describe('updates', () => {
+  const echo = (version = '1.0.0') => ({
+    name: 'echo',
+    transport: 'stdio',
+    command: 'npx',
+    args: ['-y', `@mcpier-fixture/echo@${version}`],
+    env: { ECHO_TOKEN: 'secret:echo-token', ECHO_MODE: 'loud', EXTRA: 'kept' },
+    registry: { name: 'io.github.mcpier-fixture/echo', version, option: 'npm' },
+  });
+
+  it('the daily check finds a newer version; the plan lists variables added and removed; the update needs the new required one', async () => {
+    const t = await setup({ servers: [echo()] });
+    expect((await t.service.check()).servers).toEqual([
+      expect.objectContaining({ server: 'echo', available: false, latest: '1.0.0' }),
+    ]);
+    host.publish(echoEntry('1.1.0'));
+    const state = await t.service.check();
+    expect(state.servers[0]).toMatchObject({ available: true, latest: '1.1.0' });
+    expect(t.service.status().checkedAt).toBe('2026-10-28T10:00:00.000Z');
+    const plan = await t.service.planUpdate('echo');
+    expect(plan).toMatchObject({
+      from: '1.0.0',
+      to: '1.1.0',
+      before: 'npx -y @mcpier-fixture/echo@1.0.0',
+      after: 'npx -y @mcpier-fixture/echo@1.1.0',
+      required: ['env:ECHO_REGION'],
+    });
+    expect(plan.added.map((variable) => variable.key)).toEqual(['ECHO_REGION']);
+    expect(plan.removed.map((variable) => variable.key)).toEqual(['ECHO_MODE']);
+    expect(plan.inputs.map((variable) => variable.key)).toEqual(['ECHO_REGION']);
+    await expect(t.service.update('echo', {})).rejects.toThrow('needs a value for: ECHO_REGION');
+    await t.service.update('echo', { values: { 'env:ECHO_REGION': 'eu' } });
+    const saved = t.config.config.servers.find((server) => server.name === 'echo')!;
+    expect(saved).toMatchObject({
+      args: ['-y', '@mcpier-fixture/echo@1.1.0'],
+      env: { ECHO_TOKEN: 'secret:echo-token', ECHO_REGION: 'eu', EXTRA: 'kept' },
+      registry: { version: '1.1.0' },
+    });
+    expect(t.service.status().servers[0]).toMatchObject({ available: false });
+  });
+
+  it('a required variable that is still empty is asked for too, not only new ones', async () => {
+    const t = await setup({ servers: [{ ...echo('1.0.0'), name: 'bare', env: {} }] });
+    const plan = await t.service.planUpdate('bare', '1.1.0');
+    expect(plan.inputs.map((variable) => variable.key).sort()).toEqual(['ECHO_REGION', 'ECHO_TOKEN']);
+    expect(plan.required.sort()).toEqual(['env:ECHO_REGION', 'env:ECHO_TOKEN']);
+  });
+
+  it('updateCheck off makes no registry request', async () => {
+    const t = await setup({ servers: [echo()], updateCheck: false });
+    const before = host.requests().length;
+    expect((await t.service.check()).enabled).toBe(false);
+    expect(host.requests().length).toBe(before);
+  });
+
+  it('deprecated and gone show their note and no badge', async () => {
+    const t = await setup({
+      servers: [
+        {
+          ...echo(),
+          name: 'old',
+          registry: { name: 'ai.agentplaybooks/agentplaybooks', version: '0.9.0', option: 'remote' },
+          transport: 'http',
+          url: 'https://x',
+          headers: {},
+        },
+        {
+          ...echo(),
+          name: 'gone',
+          registry: { name: 'io.github.nobody/gone', version: '1.0.0', option: 'npm' },
+        },
+      ],
+    });
+    const state = await t.service.check();
+    expect(state.servers.find((server) => server.server === 'old')).toMatchObject({
+      available: false,
+      note: expect.stringContaining('Deprecated'),
+    });
+    expect(state.servers.find((server) => server.server === 'gone')).toMatchObject({
+      available: false,
+      note: 'This server is no longer in the MCP registry.',
+    });
+  });
+});

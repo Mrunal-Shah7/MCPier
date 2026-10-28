@@ -3,6 +3,9 @@
 // replaced by HTTP: the authorization URL is followed through the fixture's auto-approve to
 // the gateway's own callback.
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
@@ -14,8 +17,8 @@ import {
   USAGE_PATH,
   type AuthStatusResponse,
 } from '@mcpier/shared';
-import { createGatewayLogger, OAUTH_KEY_ACCOUNT, OAuthStore } from '@mcpier/core';
-import { listenFixture, startIconHost, type RunningFixture } from '@mcpier/test-fixtures';
+import { createGatewayLogger, MODERN_PROTOCOL_VERSION, OAUTH_KEY_ACCOUNT, OAuthStore } from '@mcpier/core';
+import { fixtureScripts, listenFixture, startIconHost, type RunningFixture } from '@mcpier/test-fixtures';
 import { getFreePort } from '../../../test/helpers/ports.js';
 import { openSse } from '../../../test/helpers/sse.js';
 import { waitForStatus, waitUntil } from '../../../test/helpers/gateway.js';
@@ -518,6 +521,15 @@ describe('no values anywhere', () => {
   it('after a whole sequence, no token, code, verifier, state, client secret or key leaks', async () => {
     // Sprint 7: the server also announces a logo, so an icon is fetched and cached.
     const iconHost = await startIconHost();
+    // Sprint 8: a fixture registry answers the update checks, and records what it was sent.
+    const registryHeaders: Record<string, unknown>[] = [];
+    const registry = createServer((req, res) => {
+      registryHeaders.push(req.headers);
+      res.writeHead(200, { 'content-type': 'application/json' });
+      res.end(JSON.stringify({ 'dist-tags': { latest: '9.9.9' }, versions: { '9.9.9': {} } }));
+    });
+    await new Promise<void>((resolve) => registry.listen(0, '127.0.0.1', resolve));
+    const registryUrl = `http://127.0.0.1:${(registry.address() as AddressInfo).port}/mcpier`;
     world = await startOAuthWorld({
       fixture: {
         issueClientSecret: true,
@@ -525,7 +537,7 @@ describe('no values anywhere', () => {
         requiredScope: 'mcp:admin',
         serverInfo: { icons: [{ src: `${iconHost.origin}/headers.png` }] },
       },
-      extra: { icons: { allowLoopbackHttp: true } },
+      extra: { icons: { allowLoopbackHttp: true }, updates: { registryUrl } },
     });
     const w = world;
     const events = await openSse(`${w.t.gateway.url}/api/events`, { authorization: `Bearer ${w.t.token}` });
@@ -585,6 +597,103 @@ describe('no values anywhere', () => {
       });
       expect(run.status).toBe(200);
     }
+    // Sprint 8: calls through a profile path in both eras, a Tester run on the profile, and update
+    // checks (the fixture registry), all while signed in.
+    expect((await w.api('POST', '/api/profiles', { name: 'leaky', servers: [OAUTH_SERVER] })).status).toBe(
+      201,
+    );
+    for (const era of ['modern', 'legacy'] as const) {
+      const client = new Client(
+        { name: `leak-profile-${era}`, version: '1' },
+        {
+          versionNegotiation: {
+            mode: era === 'modern' ? { pin: MODERN_PROTOCOL_VERSION } : 'legacy',
+          } as never,
+        },
+      );
+      await client.connect(new StreamableHTTPClientTransport(new URL(`${w.t.gateway.url}/mcp/p/leaky`)));
+      const result = await client.callTool({
+        name: 'call_tool',
+        arguments: { name: 'notion__echo', arguments: { text: era } },
+      });
+      w.seen.push(JSON.stringify(result));
+      await client.close();
+    }
+    expect(
+      (
+        await w.api('POST', CALL_LOG_PATHS.test('notion__echo'), {
+          mode: 'model',
+          arguments: { text: 'p' },
+          profile: 'leaky',
+        })
+      ).status,
+    ).toBe(200);
+    // Sprint 9: browser sign-ins (one revoked, one signed out), and scripts calling the OAuth server
+    // and a stdio server whose env holds a secret reference, through the run route and through
+    // execute on a profile path.
+    const sessionTokens: string[] = [];
+    const cookies: string[] = [];
+    for (let index = 0; index < 3; index++) {
+      const code = (await w.api<{ path: string }>('POST', '/api/session/code')).body;
+      const handoff = await fetch(`${w.t.gateway.url}${code.path}`, { redirect: 'manual' });
+      cookies.push(...handoff.headers.getSetCookie());
+      const cookie = handoff.headers.getSetCookie().find((value) => value.startsWith('mcpier_session='))!;
+      sessionTokens.push(cookie.split(';')[0]!.slice('mcpier_session='.length));
+      const status = await fetch(`${w.t.gateway.url}/api/status`, {
+        headers: { cookie: cookie.split(';')[0]! },
+      });
+      expect(status.status).toBe(200);
+      w.seen.push(await status.text());
+    }
+    const listed = (await w.api<{ sessions: { id: string }[] }>('GET', '/api/sessions')).body;
+    w.seen.push(JSON.stringify(listed));
+    await w.api('DELETE', `/api/sessions/${listed.sessions[0]!.id}`);
+    await fetch(`${w.t.gateway.url}/api/sessions/signout`, {
+      method: 'POST',
+      headers: { cookie: `mcpier_session=${sessionTokens[1]}` },
+    });
+    const ENVY = 'envy-secret-value-0c2d7e19aa44';
+    await w.secrets.set('envy-token', ENVY);
+    expect(
+      (
+        await w.api('POST', '/api/servers', {
+          name: 'envy',
+          transport: 'stdio',
+          command: process.execPath,
+          args: [fixtureScripts.stdio],
+          env: { ENVY_TOKEN: 'secret:envy-token' },
+        })
+      ).status,
+    ).toBe(201);
+    await waitForStatus(w.t.gateway, 'envy', 'ready');
+    w.t.gateway.meta.refresh();
+    const script = (
+      await w.api<{ isError: boolean }>('POST', '/api/code/run', {
+        code: `const env = await tools.envy__env_echo({ name: "ENVY_TOKEN" });\nconsole.log(env);\nconst echo = await tools.notion__echo({ text: "from a script" });\nreturn { env, echo };`,
+      })
+    ).body;
+    expect(script.isError).toBe(false);
+    w.seen.push(JSON.stringify(script));
+    const coder = new Client(
+      { name: 'leak-script', version: '1' },
+      { versionNegotiation: { mode: { pin: MODERN_PROTOCOL_VERSION } } as never },
+    );
+    await coder.connect(new StreamableHTTPClientTransport(new URL(`${w.t.gateway.url}/mcp/p/leaky`)));
+    const executed = await coder.callTool({
+      name: 'execute',
+      arguments: { code: 'return await tools.notion__echo({ text: "profile script" });' },
+    });
+    w.seen.push(JSON.stringify(executed));
+    await coder.close();
+    for (const cookie of cookies) expect(cookie).not.toContain(w.t.token);
+    expect(cookies.some((cookie) => cookie.startsWith('mcpier_admin='))).toBe(false);
+
+    expect((await w.api('POST', '/api/update/check')).status).toBe(200);
+    await w.api('POST', '/api/update/dismiss', { version: '9.9.9' });
+    expect(registryHeaders.length).toBeGreaterThan(0);
+    for (const headers of registryHeaders) {
+      expect(Object.keys(headers).sort()).toEqual(['accept', 'connection', 'host', 'user-agent']);
+    }
     await w.api('GET', `${CALL_LOG_PATHS.calls}?limit=200`);
     await w.api('GET', `${USAGE_PATH}?range=24h`);
     await waitUntil(() => w.t.gateway.manager.summary(OAUTH_SERVER).icon?.available === true, 15_000);
@@ -599,6 +708,7 @@ describe('no values anywhere', () => {
     // Stopped, so every queued call-log write is on disk.
     await w.t.gateway.stop('leak check');
     await iconHost.close();
+    await new Promise<void>((resolve) => registry.close(() => resolve()));
 
     const key = (await w.secrets.internal().get(OAUTH_KEY_ACCOUNT))!;
     const values = [
@@ -607,6 +717,9 @@ describe('no values anywhere', () => {
       ...states,
       key,
       IMPORTED,
+      ENVY,
+      ...sessionTokens,
+      w.t.token,
     ].filter((value) => value.length >= 8);
     expect(values.length).toBeGreaterThan(10);
     const logsDir = w.t.home.paths.logsDir;
@@ -619,6 +732,9 @@ describe('no values anywhere', () => {
       ...[w.t.home.paths.db, `${w.t.home.paths.db}-wal`]
         .filter((file) => existsSync(file))
         .map((file) => readFileSync(file, 'latin1')),
+      readFileSync(w.t.home.paths.updateFile, 'utf8'),
+      // Sprint 9: hashes only.
+      readFileSync(w.t.home.paths.sessionsFile, 'utf8'),
       ...readdirSync(join(w.t.home.dir, 'icons'))
         .filter((file) => file.endsWith('.json'))
         .map((file) => readFileSync(join(w.t.home.dir, 'icons', file), 'utf8')),
@@ -628,6 +744,12 @@ describe('no values anywhere', () => {
     expect(corpus).not.toMatch(/eyJ[A-Za-z0-9_-]{20}/);
     // The raw database holds the Tester runs and the icon metadata exists: the check saw them.
     expect(corpus).toContain('dashboard-tester');
+    expect(corpus).toContain('leak-profile-legacy');
+    expect(corpus).toContain('"latest": "9.9.9"');
+    // The scripts were recorded, and sessions.json holds the browsers' hashes.
+    expect(corpus).toContain('leak-script');
+    expect(corpus).toContain('[secret:envy-token]');
+    expect(readFileSync(w.t.home.paths.sessionsFile, 'utf8')).toMatch(/"hash": "[0-9a-f]{64}"/);
     expect(readdirSync(join(w.t.home.dir, 'icons'))).toContain(`${OAUTH_SERVER}.json`);
     expect(events.events.some((event) => event.event === 'auth_status')).toBe(true);
   });

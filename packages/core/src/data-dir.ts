@@ -27,6 +27,10 @@ export interface DataPaths {
   db: string;
   /** Cached server icons and their metadata (created on first use; inherits the restriction). */
   iconsDir: string;
+  /** The last update check: newest version, when, and a dismissed version (no identifier). */
+  updateFile: string;
+  /** Browser sign-in sessions: hashes only, restricted like the admin token (Sprint 9). */
+  sessionsFile: string;
 }
 
 export function dataPaths(dir: string): DataPaths {
@@ -42,6 +46,8 @@ export function dataPaths(dir: string): DataPaths {
     oauthDir: join(dir, 'oauth'),
     db: join(dir, 'mcpier.db'),
     iconsDir: join(dir, 'icons'),
+    updateFile: join(dir, 'update-check.json'),
+    sessionsFile: join(dir, 'sessions.json'),
   };
 }
 

@@ -23,6 +23,10 @@ export interface SearchEvent {
   durationMs: number;
   /** The size of the result `search_tools` returned (UTF-8 JSON without `_meta`). */
   resultBytes?: number;
+  /** The profile the search came through (`default` when absent: `/mcp`, the CLI, the dashboard). */
+  profile?: string;
+  /** The `execute` call this search was made from (`mcp.search` in a script). */
+  parentId?: number;
 }
 
 export const CALL_OUTCOMES = [
@@ -66,6 +70,17 @@ export interface CallEvent {
   resultBytes?: number;
   /** A short error text for failed outcomes (redacted). */
   errorText?: string;
+  /** The profile the call came through (`default` when absent). */
+  profile?: string;
+  /**
+   * The id this call is recorded under, reserved before it ran (`reserveCallId`): an `execute`
+   * call, whose tool calls point at it while it is still running.
+   */
+  id?: number;
+  /** The `execute` call this tool call was made from (a call inside a script). */
+  parentId?: number;
+  /** An `execute` call (a script), not a tool call. */
+  script?: boolean;
 }
 
 /** The size of a result as JSON, without its top-level `_meta` (UTF-8 bytes). */
@@ -92,6 +107,11 @@ export function resultByteSize(result: unknown): number {
 export interface Recorder {
   searchPerformed(event: SearchEvent): void;
   toolCalled(event: CallEvent): void;
+  /**
+   * An id for a call that is recorded later (`execute`): its inner calls carry it as their
+   * parent. Ids are never reused.
+   */
+  reserveCallId(): number;
 }
 
 /** The trace id of a W3C `traceparent` (`00-<trace-id>-<parent-id>-<flags>`). */
@@ -106,7 +126,12 @@ export function traceIdOf(traceparent: unknown): string | undefined {
  * metadata only (never bodies or error texts).
  */
 export class LogRecorder implements Recorder {
+  private nextId = 1;
   constructor(private readonly logger: Logger) {}
+
+  reserveCallId(): number {
+    return this.nextId++;
+  }
 
   searchPerformed(event: SearchEvent): void {
     this.logger.info({ event: 'search', ...event }, 'Search performed');
@@ -122,6 +147,11 @@ export class LogRecorder implements Recorder {
 export class MemoryRecorder implements Recorder {
   readonly searches: SearchEvent[] = [];
   readonly calls: CallEvent[] = [];
+  private nextId = 1;
+
+  reserveCallId(): number {
+    return this.nextId++;
+  }
 
   searchPerformed(event: SearchEvent): void {
     this.searches.push(event);

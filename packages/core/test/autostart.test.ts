@@ -100,7 +100,7 @@ describe('the action and its status', () => {
     cliEntry: 'C:\\repo\\apps\\cli\\dist\\mcpier.js',
   };
 
-  it('runs the headless console host with node, the CLI and start; nothing else by default', () => {
+  it('runs the headless console host with node, the CLI and start --no-open; nothing else by default', () => {
     const action = autostartAction({ ...launch, env: { SystemRoot: 'C:\\Windows' } });
     expect(action.command).toBe('C:\\Windows\\System32\\conhost.exe');
     expect(splitWindowsArgs(action.arguments)).toEqual([
@@ -108,6 +108,7 @@ describe('the action and its status', () => {
       launch.nodePath,
       launch.cliEntry,
       'start',
+      '--no-open',
     ]);
     expect(action.workingDirectory).toBeTruthy();
   });
@@ -118,7 +119,7 @@ describe('the action and its status', () => {
       env: { SystemRoot: 'C:\\Windows', MCPIER_HOME: 'rel\\home', MCPIER_PORT: '4790' },
     });
     const args = splitWindowsArgs(action.arguments);
-    expect(args.slice(4)).toEqual(['--home', join(process.cwd(), 'rel', 'home'), '--port', '4790']);
+    expect(args.slice(5)).toEqual(['--home', join(process.cwd(), 'rel', 'home'), '--port', '4790']);
   });
 
   it('reads the paths back and says whether they exist', async () => {

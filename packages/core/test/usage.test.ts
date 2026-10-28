@@ -108,8 +108,9 @@ describe('migration 2', () => {
       `INSERT INTO searches (at, era, query, result_count, results, duration_ms) VALUES (1, 'modern', 'q', 0, '[]', 1)`,
     ).run();
 
+    // Sprint 8: migration 3 (the profile column) runs after it on a full migrate.
     expect(migrate(db)).toBe(SCHEMA_VERSION);
-    expect(SCHEMA_VERSION).toBe(2);
+    expect(SCHEMA_VERSION).toBe(4);
     const sizes = (
       db.prepare('SELECT result_bytes FROM calls ORDER BY id').all() as { result_bytes: number | null }[]
     ).map((row) => row.result_bytes);

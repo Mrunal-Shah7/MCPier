@@ -16,6 +16,7 @@ import {
 } from '@mcpier/core';
 import { CliError } from '../errors.js';
 import { cliContext, resolvePort, sleep } from '../context.js';
+import { handoffUrl, openInBrowser, stdoutIsTerminal } from '../dashboard-link.js';
 
 const START_TIMEOUT_MS = 10_000;
 
@@ -156,10 +157,45 @@ export async function ensureGatewayRunning(
   });
 }
 
-export async function startCommand(options: { foreground?: boolean; cliEntry: string }): Promise<number> {
+export interface StartOptions {
+  foreground?: boolean;
+  cliEntry: string;
+  /** `--no-open`: never open the dashboard (the autostart task passes it). */
+  open?: boolean;
+  json?: boolean;
+}
+
+/**
+ * `mcpier start`: the gateway in the background, then, when the user typed it in a terminal, the
+ * dashboard signed in through the hand-off (also when the gateway was already running). Never a
+ * browser with `--no-open`, with `--json`, or when standard output is not a terminal (the
+ * autostart task, scripts); the bridge and `run-gateway` never come here. The dashboard URL is
+ * printed either way.
+ */
+export async function startCommand(options: StartOptions): Promise<number> {
   if (options.foreground) return runGatewayProcess({ foreground: true, cliEntry: options.cliEntry });
-  const { lines } = await ensureGatewayRunning(options.cliEntry);
-  for (const line of lines) console.log(line);
+  const info = await ensureGatewayRunning(options.cliEntry);
+  const dashboard = `${gatewayUrl(info.port)}/`;
+  const open = options.open !== false && !options.json && stdoutIsTerminal();
+  let opened = false;
+  if (open) {
+    try {
+      await openInBrowser((await handoffUrl()).url);
+      opened = true;
+    } catch (error) {
+      // The gateway is up either way; say why no browser opened.
+      console.error(`mcpier: could not open the dashboard: ${(error as Error).message}`);
+    }
+  }
+  if (options.json) {
+    console.log(
+      JSON.stringify({ port: info.port, started: info.started, dashboard, opened: false }, null, 2),
+    );
+    return 0;
+  }
+  for (const line of info.lines) console.log(line);
+  if (!info.lines.some((line) => line.includes(dashboard))) console.log(`Dashboard: ${dashboard}`);
+  if (opened) console.log(`Opened the dashboard, signed in: ${dashboard}`);
   return 0;
 }
 

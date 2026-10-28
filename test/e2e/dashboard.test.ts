@@ -9,8 +9,17 @@ import { fileURLToPath } from 'node:url';
 import { chromium, type Browser, type Page } from 'playwright-core';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { API_PATHS, DASHBOARD_API_PATHS, type SessionCodeResponse } from '@mcpier/shared';
-import { fixtureScripts, solidPng, startOAuthFixture, type OAuthFixture } from '@mcpier/test-fixtures';
+import {
+  echoEntry,
+  fixtureScripts,
+  solidPng,
+  startOAuthFixture,
+  startRegistryHost,
+  type OAuthFixture,
+  type RegistryHost,
+} from '@mcpier/test-fixtures';
 import { FAST_TIMING, startTestGateway, waitForStatus, type TestGateway } from '../helpers/gateway.js';
+import { createClientRoot, type ClientRoot } from '../helpers/clients.js';
 
 const webRoot = fileURLToPath(new URL('../../apps/web/dist', import.meta.url));
 const programFiles = [process.env['ProgramFiles(x86)'], process.env.ProgramFiles].filter(Boolean) as string[];
@@ -24,12 +33,32 @@ describe.runIf(edgeInstalled && built)('dashboard in Edge', () => {
   let browser: Browser;
   let page: Page;
   let oauth: OAuthFixture;
+  // Sprint 10: temporary client folders for Apply and Import.
+  let clients: ClientRoot;
+  // Sprint 10: the fixture MCP registry.
+  let registryHost: RegistryHost;
   const problems: string[] = [];
 
   beforeAll(async () => {
     oauth = await startOAuthFixture();
+    clients = createClientRoot();
+    registryHost = await startRegistryHost();
     t = await startTestGateway({
       webRoot,
+      extra: {
+        cliEntry: fileURLToPath(new URL('../../apps/cli/dist/mcpier.js', import.meta.url)),
+        clients: { env: clients.env },
+        // npm packages from the fixture registry run the local stdio fixture (test-only resolver).
+        registry: {
+          url: registryHost.base,
+          commandFor: (_kind, _identifier, version) => ({
+            command: process.execPath,
+            spec: fixtureScripts.stdio,
+            before: [],
+            after: [`--fixture-version=${version}`],
+          }),
+        },
+      },
       timing: FAST_TIMING,
       configDebounceMs: 50,
       config: {
@@ -87,6 +116,8 @@ describe.runIf(edgeInstalled && built)('dashboard in Edge', () => {
     await browser?.close();
     await t?.cleanup();
     await oauth?.close();
+    clients?.cleanup();
+    await registryHost?.close();
   });
 
   // Sprint 7: sidebar links carry counts ("Servers 2"); pages also link back by name.
@@ -342,6 +373,64 @@ describe.runIf(edgeInstalled && built)('dashboard in Edge', () => {
     expect((await api('GET', API_PATHS.server('spare'))).status).toBe(200);
   }, 30_000);
 
+  it('5h. profiles: create one, see it on a server, pick it on Connect, run the Tester through it, filter the Call log, delete it', async () => {
+    await nav('Profiles');
+    await page.getByRole('region', { name: 'Profile default' }).waitFor();
+    await page.getByRole('link', { name: 'New profile' }).click();
+    await page.getByLabel('Name', { exact: true }).fill('team');
+    await page.getByLabel('Description', { exact: true }).fill('The e2e profile');
+    await page.getByLabel('files', { exact: true }).check();
+    await page.getByRole('button', { name: 'Create profile' }).click();
+    await page.waitForURL(`${t.gateway.url}/profiles`);
+    const card = page.getByRole('region', { name: 'Profile team' });
+    await card.getByText(`${t.gateway.url}/mcp/p/team`).waitFor();
+
+    // The server's Overview lists it.
+    await page.goto(`${t.gateway.url}/servers/files`);
+    await page.getByRole('region', { name: 'Connection' }).getByRole('link', { name: 'team' }).waitFor();
+
+    // The Connect page's picker (the Clients page's Manual setup since Sprint 10) changes the snippets.
+    await nav('Clients');
+    await page.getByLabel('Profile', { exact: true }).selectOption('team');
+    await page.waitForURL(/\/clients\?profile=team$/);
+    await page.locator('[data-client="cursor"]').getByText('/mcp/p/team').waitFor();
+
+    // The Tester runs as the profile.
+    await page.goto(`${t.gateway.url}/tester?tool=files__echo`);
+    await page.getByLabel('As profile').selectOption('team');
+    await page.getByLabel(/^text/).fill('through the team profile');
+    await page.getByRole('status', { name: 'Validation' }).getByText('The arguments match').waitFor();
+    await page.getByRole('button', { name: 'Run' }).click();
+    await page.getByRole('region', { name: 'Result' }).getByText('through the team profile').waitFor();
+
+    // The Call log filters by it.
+    await nav('Call log');
+    await page.getByLabel('Profile', { exact: true }).selectOption('team');
+    await page.waitForURL(/\/calls\?profile=team$/);
+    const rows = page.locator('[data-call]');
+    await rows.filter({ hasText: 'files__echo' }).first().waitFor({ timeout: 10_000 });
+    await rows
+      .first()
+      .getByRole('button', { name: /^Details of call \d+ \(files__echo\)$/ })
+      .click();
+    await page.getByRole('region', { name: 'Call detail' }).getByText('team', { exact: true }).waitFor();
+
+    // Deleting it.
+    await nav('Profiles');
+    await page.getByRole('button', { name: 'Delete team' }).click();
+    const dialog = page.getByRole('alertdialog');
+    await dialog.getByText(/Clients configured with its URL stop working/).waitFor();
+    await dialog.getByRole('button', { name: 'Delete profile' }).click();
+    // While the dialog is open the page behind it is aria-hidden, so the card only counts as
+    // gone once the dialog has closed.
+    await dialog.waitFor({ state: 'detached' });
+    await page.locator('[data-profile="team"]').waitFor({ state: 'detached', timeout: 10_000 });
+    await expect
+      .poll(async () => (await api('GET', '/api/profiles/team')).status, { timeout: 10_000 })
+      .toBe(404);
+    await page.locator('[data-profile="default"]').waitFor();
+  }, 90_000);
+
   // For the visual check (set MCPIER_E2E_SHOTS to a folder): pages with the fake secret store,
   // which manual runs cannot use, in both themes at two widths.
   it.runIf(process.env.MCPIER_E2E_SHOTS)(
@@ -375,10 +464,207 @@ describe.runIf(edgeInstalled && built)('dashboard in Edge', () => {
     90_000,
   );
 
+  it('5j. code mode: a script in the Tester, nested in the Call log, its detail, and tokens kept out on Usage', async () => {
+    const settings = await fetch(`${t.gateway.url}/api/settings`, {
+      method: 'PATCH',
+      headers: { authorization: `Bearer ${t.token}`, 'content-type': 'application/json' },
+      body: JSON.stringify({ codeMode: { exposure: 'both' } }),
+    });
+    expect(settings.status).toBe(200);
+    await page.goto(`${t.gateway.url}/tester?mode=script`);
+    const editor = page.getByRole('textbox', { name: 'Script' });
+    await editor.fill(
+      'const text = await tools.files__echo({ text: "x".repeat(3000) });\nconst sum = await tools.files__add({ a: 2, b: 3 });\nreturn { length: text.length, sum: sum.sum };',
+    );
+    await page.getByRole('button', { name: 'Run', exact: true }).click();
+    const result = page.getByRole('region', { name: 'Script result' });
+    await result.getByText('"length": 3000').waitFor();
+    await result.getByText('tokens kept out').waitFor();
+
+    await nav('Call log');
+    const row = page.locator('[data-script="true"]').first();
+    await row.getByText('2 tool calls').waitFor();
+    await row.getByRole('button', { name: /Show the 2 tool calls/ }).click();
+    await expect.poll(() => page.locator('[data-parent]').count()).toBe(2);
+    await row.getByRole('button', { name: /^Details of call/ }).click();
+    const detail = page.getByRole('region', { name: 'Call detail' });
+    await detail.getByText(/^Script \d+$/).waitFor();
+    await detail.getByRole('textbox', { name: 'Script' }).waitFor();
+    expect(await detail.getByRole('textbox', { name: 'Script' }).inputValue()).toContain('tools.files__add');
+
+    await nav('Usage');
+    const kept = page.locator('text=Tokens kept out').first();
+    await kept.waitFor();
+    await expect.poll(async () => (await page.textContent('main')) ?? '').toMatch(/Scripts\s*1/);
+  }, 60_000);
+
+  it('5k. clients: Apply to one, see set up, Undo, see missing; Import two from another, keep one and remove one', async () => {
+    const empty = JSON.stringify({ mcpServers: {} }, null, 2);
+    clients.write('cursor', empty);
+    clients.write(
+      'claude-desktop',
+      JSON.stringify({
+        mcpServers: {
+          keepme: { command: 'npx', args: ['-y', 'keep-server'], env: { API_TOKEN: 'tok_E2eClientValue1' } },
+          moveme: { url: 'https://example.com/mcp' },
+        },
+      }),
+    );
+    await nav('Clients');
+    const cursor = page.getByRole('region', { name: 'Cursor', exact: true });
+    await cursor.getByText('Missing').waitFor();
+    await cursor.getByRole('button', { name: 'Apply…' }).click();
+    const apply = page.getByRole('dialog', { name: 'Apply to Cursor' });
+    await apply.getByText('"url":').waitFor();
+    await apply.getByRole('button', { name: 'Apply', exact: true }).click();
+    await cursor.getByText('Set up').waitFor();
+    expect(JSON.parse(readFileSync(clients.file('cursor'), 'utf8')).mcpServers.mcpier.url).toBe(
+      `${t.gateway.url}/mcp`,
+    );
+
+    // Undo from the toast.
+    await page.getByRole('button', { name: 'Undo', exact: true }).first().click();
+    const undo = page.getByRole('dialog', { name: 'Undo in Cursor' });
+    await undo.getByRole('button', { name: 'Undo' }).click();
+    await cursor.getByText('Missing').waitFor();
+    expect(readFileSync(clients.file('cursor'), 'utf8')).toBe(empty);
+
+    // Import both servers from Claude Desktop, keeping one and removing the other.
+    await page
+      .getByRole('region', { name: 'Claude Desktop', exact: true })
+      .getByRole('link', { name: 'Import…' })
+      .click();
+    await page
+      .getByRole('group', { name: 'In Claude Desktop: moveme' })
+      .getByRole('button', { name: 'Remove' })
+      .click();
+    await page.getByText('Removed').waitFor();
+    await page.getByRole('button', { name: 'Import', exact: true }).click();
+    await page.waitForURL(`${t.gateway.url}/clients`);
+    await nav('Servers');
+    await page.getByRole('link', { name: 'keepme', exact: true }).first().waitFor();
+    await page.getByRole('link', { name: 'moveme', exact: true }).first().waitFor();
+    const desktop = JSON.parse(readFileSync(clients.file('claude-desktop'), 'utf8')) as {
+      mcpServers: Record<string, unknown>;
+    };
+    expect(Object.keys(desktop.mcpServers).sort()).toEqual(['keepme', 'mcpier']);
+    expect(readFileSync(t.home.paths.config, 'utf8')).not.toContain('tok_E2eClientValue1');
+  });
+
+  it('5l. registry: search, open a result, add it (pinned, a secret), see its provenance, then an update badge, and update it', async () => {
+    await page.goto(`${t.gateway.url}/servers/new?tab=registry`);
+    await page.getByLabel('Search the MCP registry').fill('echo');
+    await page.getByRole('list', { name: 'Registry results' }).getByText('Echo fixture').click();
+    const details = page.getByRole('region', { name: 'Registry server details' });
+    await details.getByText('ECHO_TOKEN').waitFor();
+    await details.getByRole('button', { name: 'Add…' }).click();
+    await page
+      .getByRole('note', { name: 'Registry notice' })
+      .getByText(/This will run:/)
+      .waitFor();
+    await page.getByLabel('Environment variable 1 value', { exact: true }).fill('e2e-echo-token');
+    await page.getByRole('button', { name: 'Save server' }).click();
+    await page.waitForURL(`${t.gateway.url}/servers/echo`);
+    await page.getByText('From the MCP registry:').waitFor();
+    await waitForStatus(t.gateway, 'echo', 'ready');
+    expect(t.gateway.config.config.servers.find((server) => server.name === 'echo')?.registry).toEqual({
+      name: 'io.github.mcpier-fixture/echo',
+      version: '1.0.0',
+      option: 'npm',
+    });
+    expect(readFileSync(t.home.paths.config, 'utf8')).not.toContain('e2e-echo-token');
+
+    registryHost.publish(echoEntry('1.1.0'));
+    await api('POST', '/api/registry/updates/check');
+    await page.getByRole('button', { name: 'Update 1.1.0' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Update echo' });
+    await dialog.getByText(/--fixture-version=1\.1\.0/).waitFor();
+    await dialog.getByLabel('ECHO_REGION').fill('eu');
+    await dialog.getByRole('button', { name: 'Update' }).click();
+    await dialog.waitFor({ state: 'detached' });
+    await expect
+      .poll(() => t.gateway.config.config.servers.find((server) => server.name === 'echo')?.registry?.version)
+      .toBe('1.1.0');
+  });
+
+  it('5i. the sign-in lasts: a new browser with the saved state is signed in; a revoke signs it out; localhost moves to 127.0.0.1', async () => {
+    // Separate browsers, so the main page's own session is untouched.
+    const seen: string[] = [];
+    const watch = (opened: Page) => {
+      opened.on('console', (message) => {
+        if (message.type() === 'error') seen.push(`console (${opened.url()}): ${message.text()}`);
+      });
+      opened.on('pageerror', (error) => seen.push(`pageerror: ${error.message}`));
+    };
+    const csp = () =>
+      document.addEventListener('securitypolicyviolation', (event) =>
+        console.error(`CSP violation: ${event.violatedDirective} ${event.blockedURI}`),
+      );
+    const first = await chromium.launch({ channel: 'msedge', headless: true });
+    let state: Awaited<ReturnType<Awaited<ReturnType<Browser['newContext']>>['storageState']>>;
+    try {
+      const context = await first.newContext();
+      await context.addInitScript(csp);
+      const signIn = await context.newPage();
+      watch(signIn);
+      const { path } = (await (
+        await api('POST', DASHBOARD_API_PATHS.sessionCode)
+      ).json()) as SessionCodeResponse;
+      await signIn.goto(`${t.gateway.url}${path}`);
+      await signIn.getByRole('link', { name: 'files', exact: true }).waitFor();
+      state = await context.storageState();
+    } finally {
+      await first.close();
+    }
+    // The cookie lasts 30 days, belongs to 127.0.0.1, and is HTTP-only and SameSite=Strict.
+    const cookie = state.cookies.find((entry) => entry.name === 'mcpier_session')!;
+    expect(cookie).toMatchObject({
+      domain: '127.0.0.1',
+      path: '/',
+      httpOnly: true,
+      sameSite: 'Strict',
+      secure: false,
+    });
+    expect(cookie.expires * 1000 - Date.now()).toBeGreaterThan(29.9 * 86_400_000);
+    expect(cookie.value).not.toBe(t.token);
+    expect(state.cookies.some((entry) => entry.name === 'mcpier_admin')).toBe(false);
+
+    const second = await chromium.launch({ channel: 'msedge', headless: true });
+    try {
+      const context = await second.newContext({ storageState: state });
+      await context.addInitScript(csp);
+      const again = await context.newPage();
+      watch(again);
+      await again.goto(`${t.gateway.url}/servers`);
+      await again.getByRole('link', { name: 'files', exact: true }).waitFor();
+
+      // Revoke it from the API: the open page shows the signed-out page.
+      const { sessions } = (await (await api('GET', '/api/sessions')).json()) as {
+        sessions: { id: string; createdAt: string }[];
+      };
+      const newest = [...sessions].sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0]!;
+      expect((await api('DELETE', `/api/sessions/${newest.id}`)).status).toBe(200);
+      await again.getByText('not signed in').waitFor({ timeout: 20_000 });
+
+      // localhost pages land on 127.0.0.1.
+      await again.goto(`http://localhost:${t.port}/settings`);
+      expect(again.url()).toBe(`${t.gateway.url}/settings`);
+    } finally {
+      await second.close();
+    }
+    // Signed-out pages log their 401s by design; nothing else may be logged.
+    expect(
+      seen.filter((problem) => !problem.includes('status of 401 (Unauthorized)')),
+      seen.join(' | '),
+    ).toEqual([]);
+  }, 90_000);
+
   it('6. signing out shows the not-signed-in page', async () => {
     await page.getByRole('button', { name: 'Sign out' }).click();
     await page.getByText('not signed in').waitFor();
-    expect((await page.context().cookies()).some((cookie) => cookie.name === 'mcpier_admin')).toBe(false);
+    const cookies = await page.context().cookies();
+    expect(cookies.some((cookie) => cookie.name === 'mcpier_admin')).toBe(false);
+    expect(cookies.some((cookie) => cookie.name === 'mcpier_session')).toBe(false);
   }, 30_000);
 
   it('no CSP violation, console error or browser storage along the way', async () => {

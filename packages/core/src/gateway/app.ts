@@ -8,9 +8,11 @@ import {
   OAUTH_CALLBACK_PATH,
   OAUTH_STYLE_PATH,
   SERVICE_ID,
+  SESSION_COOKIE_NAME,
   type ApiErrorCode,
   type AutostartStatus,
   type HealthResponse,
+  type InstallInfo,
   type ShutdownResponse,
   type StatusResponse,
 } from '@mcpier/shared';
@@ -27,11 +29,20 @@ import { safeNextPath, type HandoffCodes } from './handoff.js';
 import { registerCallLogRoutes } from './call-log-routes.js';
 import { registerDashboardRoutes } from './dashboard-routes.js';
 import { errorToResponse, registerApiRoutes } from './routes.js';
-import { MCP_PATH } from './mcp-endpoint.js';
+import { MCP_PATH, MCP_SUBPATHS } from './mcp-endpoint.js';
 import { CALLBACK_CSS, callbackPage, LINK_INVALID_PAGE, OAUTH_PAGE_HEADERS } from './oauth-page.js';
 import { registerOAuthRoutes } from './oauth-routes.js';
+import { registerProfileRoutes } from './profile-routes.js';
 import { serveWeb } from './web.js';
 import type { IconService } from '../icons/service.js';
+import type { UpdateChecker } from '../update.js';
+import { SESSION_MAX_AGE_SECONDS, type BrowserSessions } from '../sessions.js';
+import { registerSessionRoutes } from './session-routes.js';
+import { registerClientRoutes } from './client-routes.js';
+import type { ClientService } from '../clients/service.js';
+import type { RegistryService } from '../registry/service.js';
+import { registerRegistryRoutes } from './registry-routes.js';
+import { setRequestSession } from './request-session.js';
 
 export interface AppOptions {
   port: number;
@@ -44,8 +55,8 @@ export interface AppOptions {
   /** Called after the shutdown response has been sent. */
   requestShutdown: () => void;
   services: AppServices;
-  /** The client endpoint (/mcp). No admin token: it is for MCP clients (SPEC 7.3). */
-  mcp: { fetch(request: Request): Promise<Response> };
+  /** The client endpoint (/mcp and /mcp/p/<profile>). No admin token: it is for MCP clients (SPEC 7.3). */
+  mcp: { fetch(request: Request): Promise<Response>; fetchPath(request: Request): Promise<Response> };
 }
 
 /** What the admin API routes work with. */
@@ -69,12 +80,22 @@ export interface AppServices {
   callLog?: CallLog;
   /** Server logos (the icon route and the refresh action). */
   icons: IconService;
+  /** The daily update check (the update routes). */
+  updates: UpdateChecker;
+  /** Browser sign-in sessions (the session cookie, Settings → Signed-in browsers). */
+  sessions: BrowserSessions;
+  /** Apply to client, Import, Undo and Restore (Sprint 10). */
+  clients: ClientService;
+  /** The MCP registry: search, prefill, pinned updates (Sprint 10). */
+  registry: RegistryService;
   /** Heartbeat interval on the event stream (tests shorten it). */
   heartbeatMs: number;
   /** The port the gateway listens on (for the connect snippets). */
   port: number;
   /** Paths for the stdio snippets; absent when the CLI did not start this gateway. */
   launch?: { nodePath: string; cliEntry: string };
+  /** How MCPier was installed (the bridge snippets' command form, About, doctor). */
+  install: InstallInfo;
   /** The gateway's own status (for the event stream's snapshot). */
   status: () => StatusResponse;
   /** The autostart logon task's status (read-only). */
@@ -107,23 +128,49 @@ function localOnly(port: number): MiddlewareHandler {
   };
 }
 
-/** Accepts the token as `Authorization: Bearer <token>` or in the admin cookie. */
-function requireToken(token: string): MiddlewareHandler {
+/** The cookie attributes of a browser session (SPEC 7.3): never `Secure` (plain HTTP on loopback). */
+const SESSION_COOKIE = {
+  path: '/',
+  httpOnly: true,
+  sameSite: 'Strict',
+  maxAge: SESSION_MAX_AGE_SECONDS,
+} as const;
+
+/**
+ * Accepts the admin token as `Authorization: Bearer <token>` (the CLI) or a valid browser session
+ * cookie (the dashboard); nothing else. The old `mcpier_admin` cookie is never accepted. A used
+ * session slides its expiry, and its cookie is sent again with a fresh Max-Age, at most once an hour.
+ */
+function requireAuth(token: string, sessions: BrowserSessions): MiddlewareHandler {
   return async (c, next) => {
-    const candidates: string[] = [];
     const bearer = /^Bearer\s+(\S+)\s*$/i.exec(c.req.header('authorization') ?? '');
-    if (bearer?.[1]) candidates.push(bearer[1]);
-    const cookie = getCookie(c, ADMIN_COOKIE_NAME);
-    if (cookie) candidates.push(cookie);
-    // Compare every candidate so timing does not depend on which one matched.
-    const results = candidates.map((candidate) => tokensMatch(candidate, token));
-    if (!results.includes(true)) {
+    if (bearer?.[1] && tokensMatch(bearer[1], token)) {
+      await next();
+      return;
+    }
+    const cookie = getCookie(c, SESSION_COOKIE_NAME);
+    const session = sessions.find(cookie);
+    if (!session || cookie === undefined) {
       c.header('WWW-Authenticate', 'Bearer');
       return errorResponse(c, 401, 'unauthorized', 'Missing or invalid admin token.');
     }
+    setRequestSession(c, session);
+    if (sessions.touch(session)) setCookie(c, SESSION_COOKIE_NAME, cookie, SESSION_COOKIE);
     await next();
   };
 }
+
+/**
+ * The cookie that carried the admin token up to 1.2.0 is never accepted again: any request that
+ * still carries it gets an answer that clears it.
+ */
+const clearOldCookie: MiddlewareHandler = async (c, next) => {
+  const old = getCookie(c, ADMIN_COOKIE_NAME) !== undefined;
+  await next();
+  if (old) {
+    c.res.headers.append('set-cookie', `${ADMIN_COOKIE_NAME}=; Max-Age=0; Path=/; HttpOnly; SameSite=Strict`);
+  }
+};
 
 /** Logs each admin request with explicit fields only: never headers, cookies or query strings. */
 function logAdminRequests(logger: Logger): MiddlewareHandler {
@@ -202,7 +249,8 @@ export function createApp(options: AppOptions): Hono {
       : next(),
   );
   app.use('*', localOnly(options.port));
-  app.use('*', onlyForApi(requireToken(options.token)));
+  app.use('*', clearOldCookie);
+  app.use('*', onlyForApi(requireAuth(options.token, options.services.sessions)));
 
   app.get(HEALTH_PATH, (c) => {
     const body: HealthResponse = { service: SERVICE_ID, version: options.version, status: 'ok' };
@@ -222,6 +270,10 @@ export function createApp(options: AppOptions): Hono {
   registerDashboardRoutes(app, options.services, options.logger);
   registerOAuthRoutes(app, options.services, options.logger);
   registerCallLogRoutes(app, options.services, options.logger);
+  registerProfileRoutes(app, options.services, options.logger);
+  registerSessionRoutes(app, options.services);
+  registerClientRoutes(app, options.services);
+  registerRegistryRoutes(app, options.services);
 
   // ---- OAuth callback (public, outside /api; the Host/Origin checks still apply). A browser
   // arriving here from the authorization server is a top-level navigation: no Origin header.
@@ -256,25 +308,54 @@ export function createApp(options: AppOptions): Hono {
       // The same static page and policy as the OAuth callback: own stylesheet, no script.
       return c.html(LINK_INVALID_PAGE, 400, { ...AUTH_HEADERS, ...OAUTH_PAGE_HEADERS });
     }
-    setCookie(c, ADMIN_COOKIE_NAME, options.token, { path: '/', httpOnly: true, sameSite: 'Strict' });
-    options.logger.info('Dashboard signed in');
+    // A browser already signed in on this host keeps its session, renewed; any other gets a new one.
+    const { sessions } = options.services;
+    const host = (c.req.header('host') ?? '').toLowerCase();
+    const cookie = getCookie(c, SESSION_COOKIE_NAME);
+    const existing = sessions.find(cookie);
+    const renewed = existing && existing.host === host ? sessions.renew(existing) : undefined;
+    if (renewed && cookie !== undefined) {
+      setCookie(c, SESSION_COOKIE_NAME, cookie, SESSION_COOKIE);
+      options.logger.info({ session: renewed.id }, 'Dashboard sign-in renewed');
+    } else {
+      const created = sessions.create(host, c.req.header('user-agent'));
+      setCookie(c, SESSION_COOKIE_NAME, created.token, SESSION_COOKIE);
+      options.logger.info({ session: created.session.id }, 'Dashboard signed in');
+    }
     return c.redirect(safeNextPath(c.req.query('next')), 302);
   });
 
+  // Signs the calling browser out: its session ends and its cookie is cleared. Public, so a browser
+  // whose session already ended can still clear its cookie; the dashboard uses the API route.
   app.post(AUTH_PATHS.signout, (c) => {
     for (const [name, value] of Object.entries(AUTH_HEADERS)) c.header(name, value);
-    deleteCookie(c, ADMIN_COOKIE_NAME, { path: '/', httpOnly: true, sameSite: 'Strict' });
+    const session = options.services.sessions.find(getCookie(c, SESSION_COOKIE_NAME));
+    if (session) options.services.sessions.revoke(session.id);
+    deleteCookie(c, SESSION_COOKIE_NAME, { path: '/', httpOnly: true, sameSite: 'Strict' });
     return c.redirect('/', 303);
   });
 
-  // After the Host/Origin checks; the token check only covers /api.
+  // After the Host/Origin checks; the token check only covers /api. Profile paths get exactly
+  // the same checks; everything else under /mcp/ is a JSON-RPC 404, never the dashboard.
   app.all(MCP_PATH, (c) => options.mcp.fetch(c.req.raw));
+  app.all(MCP_SUBPATHS, (c) => options.mcp.fetchPath(c.req.raw));
 
   app.all('*', (c) => {
     if (isApiPath(c.req.path)) {
       return errorResponse(c, 404, 'not_found', `No admin API route ${c.req.method} ${c.req.path}.`);
     }
     if (c.req.method === 'GET' || c.req.method === 'HEAD') {
+      // One host name for the dashboard: 127.0.0.1 and localhost keep separate cookies, so pages
+      // on localhost move to 127.0.0.1. The API, /mcp, the hand-off and the OAuth callback never
+      // reach this catch-all.
+      if (c.req.header('host')?.toLowerCase() === `localhost:${options.port}`) {
+        const url = new URL(c.req.url);
+        const location = `http://127.0.0.1:${options.port}${url.pathname}${url.search}`;
+        return withHeaders(
+          new Response(null, { status: 302, headers: { location } }),
+          DASHBOARD_SECURITY_HEADERS,
+        );
+      }
       return withHeaders(serveWeb(options.webRoot, c.req.path), DASHBOARD_SECURITY_HEADERS);
     }
     return errorResponse(c, 405, 'method_not_allowed', `${c.req.method} is not allowed here.`);

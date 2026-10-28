@@ -23,10 +23,11 @@ import { EmptyLine, KpiCard, Panel, PanelHeader, RailGrid, Stack } from '@/compo
 import { OutcomeBadge } from '@/components/status-badge';
 import { Button } from '@/components/ui/button';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { ProfileFilter } from '@/components/profile-filter';
 
 export const ACTIVITY_PAGE_SIZE = 25;
 
-const activityKey = (server: string) => ['activity-calls', server] as const;
+const activityKey = (server: string, profile?: string) => ['activity-calls', server, profile ?? ''] as const;
 
 function ServerCalls({
   server,
@@ -39,14 +40,17 @@ function ServerCalls({
 }) {
   const client = useQueryClient();
   const events = useLiveEvents();
+  // Only shown when named profiles exist; `default` is the calls through /mcp.
+  const [profile, setProfile] = useState<string | undefined>();
   const calls = useInfiniteQuery({
-    queryKey: activityKey(server),
+    queryKey: activityKey(server, profile),
     initialPageParam: undefined as string | undefined,
     queryFn: ({ pageParam }) =>
       api.get<CallListResponse>(
         `${CALL_LOG_PATHS.calls}?${new URLSearchParams({
           server,
           limit: String(ACTIVITY_PAGE_SIZE),
+          ...(profile ? { profile } : {}),
           ...(pageParam ? { cursor: pageParam } : {}),
         })}`,
       ),
@@ -60,8 +64,9 @@ function ServerCalls({
       events.subscribe((event) => {
         if (event.type !== 'call_recorded' || event.data.server !== server) return;
         const call: CallSummary = event.data;
+        if (profile && (call.profile ?? 'default') !== profile) return;
         client.setQueryData<InfiniteData<CallListResponse, string | undefined>>(
-          activityKey(server),
+          activityKey(server, profile),
           (old) => {
             if (!old || old.pages.length === 0) return old;
             if (old.pages.some((page) => page.calls.some((known) => known.id === call.id))) return old;
@@ -70,7 +75,7 @@ function ServerCalls({
           },
         );
       }),
-    [events, client, server],
+    [events, client, server, profile],
   );
 
   const rows = calls.data?.pages.flatMap((page) => page.calls) ?? [];
@@ -79,12 +84,15 @@ function ServerCalls({
       <PanelHeader
         title="Calls"
         actions={
-          <Link
-            to={`/calls?server=${encodeURIComponent(server)}`}
-            className="text-faint text-xs hover:underline"
-          >
-            Open in Call log →
-          </Link>
+          <>
+            <ProfileFilter value={profile} onChange={setProfile} className="w-36" />
+            <Link
+              to={`/calls?${new URLSearchParams({ server, ...(profile ? { profile } : {}) })}`}
+              className="text-faint text-xs hover:underline"
+            >
+              Open in Call log →
+            </Link>
+          </>
         }
       />
       {calls.isPending ? <LoadingRows label="Loading calls" /> : null}
@@ -124,8 +132,26 @@ function ServerCalls({
                   </button>
                 </TableCell>
                 <TableCell className="max-w-40 truncate text-xs">{clientLabel(call.client)}</TableCell>
-                <TableCell className="max-w-56 truncate font-mono text-xs" title={call.tool}>
-                  {splitFullToolName(call.tool)?.tool ?? call.tool}
+                <TableCell className="max-w-56 text-xs" title={call.tool}>
+                  <span className="flex min-w-0 items-center gap-1.5">
+                    <span className="truncate font-mono">
+                      {splitFullToolName(call.tool)?.tool ?? call.tool}
+                    </span>
+                    {call.parentId !== undefined ? (
+                      <button
+                        type="button"
+                        data-testid="script-marker"
+                        className="text-tone-info-text shrink-0 hover:underline"
+                        title={`Made by script ${call.parentId}`}
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          onSelect(call.parentId!);
+                        }}
+                      >
+                        in script {call.parentId}
+                      </button>
+                    ) : null}
+                  </span>
                 </TableCell>
                 <TableCell>
                   <OutcomeBadge outcome={call.outcome} />
@@ -344,7 +370,7 @@ export function ActivityTab({
       </Stack>
       <Stack>
         {selected !== undefined ? (
-          <CallDetailPanel id={selected} onClose={() => onSelect(undefined)} />
+          <CallDetailPanel id={selected} onClose={() => onSelect(undefined)} onOpen={(id) => onSelect(id)} />
         ) : null}
         <ActivityRail server={server} />
       </Stack>

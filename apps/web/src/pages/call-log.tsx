@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { useQueryClient, type InfiniteData } from '@tanstack/react-query';
-import { Trash2Icon } from 'lucide-react';
+import { ChevronRightIcon, CodeIcon, Trash2Icon } from 'lucide-react';
 import {
   CALL_OUTCOME_NAMES,
   SEARCH_FOLLOWUPS,
@@ -21,6 +21,7 @@ import {
   OUTCOME_LABELS,
   RANGES,
   useAllTimeStats,
+  useCallDetail,
   useCalls,
   useCallStats,
   useClearLog,
@@ -44,6 +45,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { NativeSelect } from '@/components/ui/native-select';
+import { ProfileFilter } from '@/components/profile-filter';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 
@@ -197,8 +199,27 @@ function Filters({
         placeholder="Client"
         onChange={(client) => set({ client })}
       />
+      <ProfileFilter value={filters.profile} onChange={(profile) => set({ profile })} />
       {tab === 'calls' ? (
         <>
+          <div>
+            <Label htmlFor="log-kind" className="sr-only">
+              Kind
+            </Label>
+            <NativeSelect
+              id="log-kind"
+              controlSize="sm"
+              wrapperClassName={select}
+              value={filters.kind ?? ANY}
+              onChange={(event) =>
+                set({ kind: (event.target.value || undefined) as CallFilters['kind'] | undefined })
+              }
+            >
+              <option value={ANY}>All</option>
+              <option value="direct">Direct calls</option>
+              <option value="script">Scripts</option>
+            </NativeSelect>
+          </div>
           <div>
             <Label htmlFor="log-outcome" className="sr-only">
               Outcome
@@ -336,6 +357,91 @@ export function ToolCell({ call }: { call: Pick<CallSummary, 'tool' | 'server'> 
   );
 }
 
+/** A script's row: what it did, expandable to the tool calls it made. */
+function ScriptCell({ call, open, onToggle }: { call: CallSummary; open: boolean; onToggle: () => void }) {
+  const calls = call.innerCalls ?? 0;
+  return (
+    <span className="flex min-w-0 items-center gap-1.5">
+      <button
+        type="button"
+        aria-expanded={open}
+        aria-label={`${open ? 'Hide' : 'Show'} the ${calls} tool ${calls === 1 ? 'call' : 'calls'} of script ${call.id}`}
+        className="hover:bg-panel-2 -ml-1 rounded p-0.5 disabled:opacity-40"
+        disabled={calls === 0}
+        onClick={(event) => {
+          event.stopPropagation();
+          onToggle();
+        }}
+      >
+        <ChevronRightIcon
+          aria-hidden="true"
+          className={cn('size-3.5 transition-transform', open && 'rotate-90')}
+        />
+      </button>
+      <CodeIcon aria-hidden="true" className="text-tone-info-text size-3.5 shrink-0" />
+      <span className="truncate text-xs font-semibold">Script</span>
+      <span className="text-muted-foreground truncate text-xs" data-testid="script-summary">
+        {calls} tool {calls === 1 ? 'call' : 'calls'}
+        {call.keptOutTokens ? ` · ~${call.keptOutTokens.toLocaleString()} kept out` : ''}
+      </span>
+    </span>
+  );
+}
+
+/** The tool calls a script made, as rows under it. */
+function ScriptCalls({
+  id,
+  selected,
+  onSelect,
+  wide,
+}: {
+  id: number;
+  selected: number | undefined;
+  onSelect: (id: number) => void;
+  wide: boolean;
+}) {
+  const detail = useCallDetail(id);
+  if (detail.isPending)
+    return (
+      <TableRow>
+        <TableCell colSpan={5} className="text-muted-foreground pl-10 text-xs">
+          Loading the script's calls…
+        </TableCell>
+      </TableRow>
+    );
+  return (
+    <>
+      {(detail.data?.calls ?? []).map((inner) => (
+        <TableRow
+          key={inner.id}
+          data-call={inner.id}
+          data-parent={id}
+          data-state={selected === inner.id ? 'selected' : undefined}
+          className="bg-panel-2/40 cursor-pointer"
+          onClick={() => onSelect(inner.id)}
+        >
+          <TableCell className="text-muted-foreground pl-8 font-mono text-xs whitespace-nowrap">
+            <span aria-hidden="true">↳ </span>
+            {formatShortTime(inner.at)}
+          </TableCell>
+          <TableCell className={cn('text-xs', !wide && 'hidden 2xl:table-cell')} />
+          <TableCell>
+            <span className="block max-w-48">
+              <ToolCell call={inner} />
+            </span>
+          </TableCell>
+          <TableCell>
+            <OutcomeBadge outcome={inner.outcome} />
+          </TableCell>
+          <TableCell className="text-muted-foreground text-right text-xs tabular-nums">
+            {formatMs(inner.durationMs)}
+          </TableCell>
+        </TableRow>
+      ))}
+    </>
+  );
+}
+
 function CallsTab({
   filters,
   selected,
@@ -346,6 +452,14 @@ function CallsTab({
   onSelect: (id: number | undefined) => void;
 }) {
   const calls = useCalls(filters);
+  const [expanded, setExpanded] = useState<ReadonlySet<number>>(new Set());
+  const toggle = (id: number) =>
+    setExpanded((open) => {
+      const next = new Set(open);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
   const events = useLiveEvents();
   const client = useQueryClient();
   const atTop = useAtTop();
@@ -430,45 +544,78 @@ function CallsTab({
             </TableHeader>
             <TableBody>
               {rows.map((call) => (
-                <TableRow
-                  key={call.id}
-                  data-call={call.id}
-                  data-state={selected === call.id ? 'selected' : undefined}
-                  className="cursor-pointer"
-                  onClick={() => onSelect(call.id)}
-                >
-                  <TableCell className="text-muted-foreground font-mono text-xs whitespace-nowrap">
-                    <button
-                      type="button"
-                      className="hover:underline"
-                      aria-label={`Details of call ${call.id} (${call.tool})`}
-                      title={formatTime(call.at)}
-                      onClick={(event) => {
-                        event.stopPropagation();
-                        onSelect(call.id);
-                      }}
-                    >
-                      {formatShortTime(call.at)}
-                    </button>
-                  </TableCell>
-                  <TableCell
-                    className={cn('text-xs', selected !== undefined && 'hidden 2xl:table-cell')}
-                    title={clientLabel(call.client)}
+                <Fragment key={call.id}>
+                  <TableRow
+                    data-call={call.id}
+                    data-script={call.script ? 'true' : undefined}
+                    data-state={selected === call.id ? 'selected' : undefined}
+                    className="cursor-pointer"
+                    onClick={() => onSelect(call.id)}
                   >
-                    <span className="block max-w-32 truncate">{clientLabel(call.client)}</span>
-                  </TableCell>
-                  <TableCell>
-                    <span className="block max-w-48">
-                      <ToolCell call={call} />
-                    </span>
-                  </TableCell>
-                  <TableCell>
-                    <OutcomeBadge outcome={call.outcome} />
-                  </TableCell>
-                  <TableCell className="text-muted-foreground text-right text-xs tabular-nums">
-                    {formatMs(call.durationMs)}
-                  </TableCell>
-                </TableRow>
+                    <TableCell className="text-muted-foreground font-mono text-xs whitespace-nowrap">
+                      <button
+                        type="button"
+                        className="hover:underline"
+                        aria-label={`Details of call ${call.id} (${call.tool})`}
+                        title={formatTime(call.at)}
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          onSelect(call.id);
+                        }}
+                      >
+                        {formatShortTime(call.at)}
+                      </button>
+                    </TableCell>
+                    <TableCell
+                      className={cn('text-xs', selected !== undefined && 'hidden 2xl:table-cell')}
+                      title={clientLabel(call.client)}
+                    >
+                      <span className="block max-w-32 truncate">{clientLabel(call.client)}</span>
+                    </TableCell>
+                    <TableCell>
+                      <span className="block max-w-64">
+                        {call.script ? (
+                          <ScriptCell
+                            call={call}
+                            open={expanded.has(call.id)}
+                            onToggle={() => toggle(call.id)}
+                          />
+                        ) : (
+                          <span className="flex min-w-0 items-center gap-1.5">
+                            <ToolCell call={call} />
+                            {call.parentId !== undefined ? (
+                              <button
+                                type="button"
+                                className="text-tone-info-text shrink-0 text-xs hover:underline"
+                                title={`Made by script ${call.parentId}`}
+                                onClick={(event) => {
+                                  event.stopPropagation();
+                                  onSelect(call.parentId);
+                                }}
+                              >
+                                in script {call.parentId}
+                              </button>
+                            ) : null}
+                          </span>
+                        )}
+                      </span>
+                    </TableCell>
+                    <TableCell>
+                      <OutcomeBadge outcome={call.outcome} />
+                    </TableCell>
+                    <TableCell className="text-muted-foreground text-right text-xs tabular-nums">
+                      {formatMs(call.durationMs)}
+                    </TableCell>
+                  </TableRow>
+                  {call.script && expanded.has(call.id) ? (
+                    <ScriptCalls
+                      id={call.id}
+                      selected={selected}
+                      onSelect={onSelect}
+                      wide={selected === undefined}
+                    />
+                  ) : null}
+                </Fragment>
               ))}
             </TableBody>
           </Table>
@@ -717,7 +864,11 @@ export function CallLogPage() {
               }
             />
             {selected !== undefined ? (
-              <CallDetailPanel id={selected} onClose={() => update((next) => next.delete('call'))} />
+              <CallDetailPanel
+                id={selected}
+                onClose={() => update((next) => next.delete('call'))}
+                onOpen={(id) => update((next) => next.set('call', String(id)))}
+              />
             ) : null}
           </div>
         </TabsContent>

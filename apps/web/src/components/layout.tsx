@@ -46,7 +46,7 @@ const NAV: { group: string; items: NavItem[] }[] = [
   {
     group: 'Activity',
     items: [
-      { to: '/calls', label: 'Call log', icon: ScrollTextIcon },
+      { to: '/calls', label: 'Calls', icon: ScrollTextIcon },
       { to: '/usage', label: 'Usage', icon: ChartLineIcon },
     ],
   },

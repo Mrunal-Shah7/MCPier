@@ -112,6 +112,7 @@ describe('Call log: filters', () => {
     const user = userEvent.setup();
     renderApp('/calls');
     await screen.findByRole('table', { name: 'Calls' });
+    await user.click(screen.getByRole('button', { name: 'More filters' }));
     await user.selectOptions(screen.getByLabelText('Outcome'), 'failed');
     await waitFor(() => expect(currentLocation()).toContain('outcome=failed'));
     await user.selectOptions(screen.getByLabelText('Server'), 'github');
@@ -290,6 +291,7 @@ describe('Call log: Search tab', () => {
     expect(misses).toHaveTextContent('open an issue');
     expect(misses).toHaveTextContent('github__create_issue');
 
+    await user.click(screen.getByRole('button', { name: 'More filters' }));
     await user.selectOptions(screen.getByLabelText('Follow-up'), 'miss');
     await waitFor(() => expect(currentLocation()).toContain('followup=miss'));
     await waitFor(() =>
@@ -314,13 +316,15 @@ describe('Call log: Clear log', () => {
     const user = userEvent.setup();
     renderApp('/calls');
     await screen.findByRole('table', { name: 'Calls' });
-    await user.click(screen.getByRole('button', { name: 'Clear log' }));
+    await user.click(screen.getByRole('button', { name: 'More actions' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Clear log…' }));
     const dialog = await screen.findByRole('alertdialog');
     expect(await within(dialog).findByText(/12 calls and 4 searches/)).toBeInTheDocument();
     await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
     expect(deleted).toBeUndefined();
 
-    await user.click(screen.getByRole('button', { name: 'Clear log' }));
+    await user.click(screen.getByRole('button', { name: 'More actions' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Clear log…' }));
     await user.click(
       within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Clear log' }),
     );

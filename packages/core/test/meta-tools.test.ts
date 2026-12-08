@@ -1,10 +1,12 @@
 // Sprint 3: the three meta-tools over a stub manager, so every check and error path is
 // reachable without real servers. The real-server paths are in meta-tools-live.test.ts.
 import { randomBytes } from 'node:crypto';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { expectCleanRecorder } from '../../../test/helpers/recorder-checks.js';
 import { defaultConfig, type ServerStatusInfo, type ServerSummary, type ToolInfo } from '@mcpier/shared';
 import {
+  APPROVAL_INPUT_KEY,
+  ApprovalService,
   ArgumentValidator,
   CallTimeoutError,
   callTool as runCallTool,
@@ -896,6 +898,199 @@ describe('recorded events', () => {
       results: ['files__read_file', 'files__write_file'],
     });
     expectCleanEvents();
+  });
+});
+
+describe('approval before risky tools', () => {
+  let approvals: ApprovalService;
+  const WRITE = { name: 'files__write_file', arguments: { path: 'a.txt', body: SECRET } };
+  const accept = (decision?: string) => ({
+    [APPROVAL_INPUT_KEY]: { action: 'accept', ...(decision ? { content: { decision } } : {}) },
+  });
+  type Asked = {
+    resultType: string;
+    inputRequests: Record<string, { params: { message: string } }>;
+    requestState: string;
+  };
+
+  beforeEach(() => {
+    approvals = new ApprovalService(() => clock);
+    ctx = { ...ctx, approvals };
+    settings = { ...settings, approvals: { mode: 'destructive', waitSeconds: 0 } };
+  });
+
+  it('off by default: a destructive tool runs at once', async () => {
+    settings = { ...settings, approvals: undefined };
+    const result = (await callTool(ctx, WRITE, MODERN)) as CallToolResult;
+    expect(textOf(result)).toBe('ok');
+  });
+
+  it('asks a client with elicitation in the chat, then runs on Approve', async () => {
+    const asked = (await callTool(ctx, WRITE, MODERN)) as unknown as Asked;
+    expect(asked.resultType).toBe('input_required');
+    const question = asked.inputRequests[APPROVAL_INPUT_KEY]!.params;
+    expect(question.message).toContain('Allow test-client to run files / write_file?');
+    expect(question.message).toContain('[secret:stub]');
+    expect(question.message).not.toContain(SECRET);
+    expect(manager.calls).toHaveLength(0);
+    const retry = (await callTool(ctx, WRITE, {
+      ...MODERN,
+      requestState: asked.requestState,
+      inputResponses: accept('approve'),
+    })) as CallToolResult;
+    expect(textOf(retry)).toBe('ok');
+    // MCPier's own answer never goes upstream.
+    expect(manager.calls[0]!.options.inputResponses).toBeUndefined();
+    expect(recorder.calls.map((call) => call.outcome)).toEqual(['input_required', 'ok']);
+    // Approve once: the next call asks again.
+    expect(((await callTool(ctx, WRITE, MODERN)) as unknown as Asked).resultType).toBe('input_required');
+  });
+
+  it('Deny (or declining the form) does not run the tool', async () => {
+    for (const answer of [accept('deny'), { [APPROVAL_INPUT_KEY]: { action: 'decline' } }]) {
+      const asked = (await callTool(ctx, WRITE, MODERN)) as unknown as Asked;
+      const retry = (await callTool(ctx, WRITE, {
+        ...MODERN,
+        requestState: asked.requestState,
+        inputResponses: answer,
+      })) as CallToolResult;
+      expect(retry.isError).toBe(true);
+      expect(textOf(retry)).toContain('The user denied running files__write_file');
+    }
+    expect(manager.calls).toHaveLength(0);
+    expect(recorder.calls.at(-1)!.outcome).toBe('denied');
+  });
+
+  it('Always approve stops asking for that tool on that profile', async () => {
+    const asked = (await callTool(ctx, WRITE, MODERN)) as unknown as Asked;
+    await callTool(ctx, WRITE, {
+      ...MODERN,
+      requestState: asked.requestState,
+      inputResponses: accept('always'),
+    });
+    expect(
+      textOf((await callTool(ctx, { ...WRITE, arguments: { path: 'b' } }, MODERN)) as CallToolResult),
+    ).toBe('ok');
+    expect(approvals.list().always).toEqual([{ tool: 'files__write_file', since: expect.any(String) }]);
+    expect(approvals.isAlwaysApproved('work', 'files__write_file')).toBe(false);
+  });
+
+  it('an approval covers only the arguments it was asked about', async () => {
+    const asked = (await callTool(ctx, WRITE, MODERN)) as unknown as Asked;
+    const retry = (await callTool(
+      ctx,
+      { ...WRITE, arguments: { path: 'other.txt' } },
+      {
+        ...MODERN,
+        requestState: asked.requestState,
+        inputResponses: accept('approve'),
+      },
+    )) as CallToolResult;
+    expect(retry.isError).toBe(true);
+    expect(textOf(retry)).toContain('requestState');
+    expect(manager.calls).toHaveLength(0);
+  });
+
+  it('an upstream question after the approval does not ask again', async () => {
+    manager.handler = async (_tool, _args, options) =>
+      options.requestState === undefined
+        ? {
+            kind: 'input_required',
+            inputRequired: {
+              resultType: 'input_required',
+              inputRequests: { confirm: { method: 'elicitation/create', params: { message: 'Sure?' } } },
+              requestState: 'up',
+            },
+            durationMs: 1,
+          }
+        : { kind: 'result', result: { content: [{ type: 'text', text: 'done' }] }, durationMs: 1 };
+    const asked = (await callTool(ctx, WRITE, MODERN)) as unknown as Asked;
+    const upstream = (await callTool(ctx, WRITE, {
+      ...MODERN,
+      requestState: asked.requestState,
+      inputResponses: accept(),
+    })) as unknown as Asked;
+    expect(Object.keys(upstream.inputRequests)).toEqual(['confirm']);
+    const answers = { confirm: { action: 'accept', content: {} } };
+    const done = (await callTool(ctx, WRITE, {
+      ...MODERN,
+      requestState: upstream.requestState,
+      inputResponses: answers,
+    })) as CallToolResult;
+    expect(textOf(done)).toBe('done');
+    expect(manager.calls[1]!.options).toMatchObject({ requestState: 'up', inputResponses: answers });
+  });
+
+  it('a legacy client that declared elicitation is asked over its session', async () => {
+    const asked: string[] = [];
+    const caller: Caller = {
+      ...LEGACY,
+      elicit: async (params) => {
+        asked.push(params.message);
+        return { action: 'accept', content: { decision: 'approve' } };
+      },
+    };
+    expect(textOf((await callTool(ctx, WRITE, caller)) as CallToolResult)).toBe('ok');
+    expect(asked[0]).toContain('Allow old-client to run files / write_file?');
+  });
+
+  it('without elicitation, the dashboard answers; an approval given later runs the same call once', async () => {
+    const waiting = (await callTool(ctx, WRITE, LEGACY)) as CallToolResult;
+    expect(waiting.isError).toBe(true);
+    expect(textOf(waiting)).toContain(
+      'Ask the user to approve it in the MCPier dashboard (http://127.0.0.1:47800/)',
+    );
+    expect(recorder.calls.at(-1)!.outcome).toBe('input_required');
+    const [pending] = approvals.list().pending;
+    expect(pending).toMatchObject({ tool: 'files__write_file', server: 'files', destructive: true });
+    expect(pending!.arguments).not.toContain(SECRET);
+    // Asking again joins the same request.
+    await callTool(ctx, WRITE, LEGACY);
+    expect(approvals.list().pending).toHaveLength(1);
+    expect(approvals.decide(pending!.id, 'approve')).toBe(true);
+    expect(textOf((await callTool(ctx, WRITE, LEGACY)) as CallToolResult)).toBe('ok');
+    // Used up.
+    expect(((await callTool(ctx, WRITE, LEGACY)) as CallToolResult).isError).toBe(true);
+    expect(manager.calls).toHaveLength(1);
+  });
+
+  it('a call waiting for the dashboard runs as soon as it is approved, or stops when denied', async () => {
+    settings = { ...settings, approvals: { mode: 'destructive', waitSeconds: 30 } };
+    const running = callTool(ctx, WRITE, LEGACY);
+    await vi.waitFor(() => expect(approvals.list().pending).toHaveLength(1));
+    approvals.decide(approvals.list().pending[0]!.id, 'approve');
+    expect(textOf((await running) as CallToolResult)).toBe('ok');
+    expect(approvals.list().pending).toHaveLength(0);
+
+    const denied = callTool(ctx, WRITE, LEGACY);
+    await vi.waitFor(() => expect(approvals.list().pending).toHaveLength(1));
+    approvals.decide(approvals.list().pending[0]!.id, 'deny');
+    expect(textOf((await denied) as CallToolResult)).toContain('The user denied');
+    expect(manager.calls).toHaveLength(1);
+  });
+
+  it('modes and per-tool overrides', async () => {
+    settings = {
+      ...settings,
+      approvals: { mode: 'writes', neverAsk: ['files__write_file'], waitSeconds: 0 },
+    };
+    expect(
+      textOf(
+        (await callTool(
+          ctx,
+          { name: 'files__read_file', arguments: { path: 'x' } },
+          MODERN,
+        )) as CallToolResult,
+      ),
+    ).toBe('ok');
+    expect(textOf((await callTool(ctx, WRITE, MODERN)) as CallToolResult)).toBe('ok');
+    settings = { ...settings, approvals: { mode: 'off', alwaysAsk: ['files__read_file'] } };
+    const asked = (await callTool(
+      ctx,
+      { name: 'files__read_file', arguments: { path: 'x' } },
+      MODERN,
+    )) as unknown as Asked;
+    expect(asked.resultType).toBe('input_required');
   });
 });
 

@@ -139,7 +139,9 @@ export type GatewayEvent =
   /** MCPier changed a client's config file (Sprint 10): client names and change ids only. */
   | { type: 'clients_changed'; data: { clients: string[]; changes: string[] } }
   /** A registry server's update state changed (Sprint 10): server names only. */
-  | { type: 'registry_updates'; data: { servers: string[] } };
+  | { type: 'registry_updates'; data: { servers: string[] } }
+  /** Approval requests or always-approved tools changed: a count only, never the arguments. */
+  | { type: 'approvals_changed'; data: { pending: number } };
 
 export type GatewayEventType = GatewayEvent['type'];
 
@@ -161,6 +163,7 @@ export const GATEWAY_EVENT_TYPES: readonly GatewayEventType[] = [
   'sessions_changed',
   'clients_changed',
   'registry_updates',
+  'approvals_changed',
 ];
 
 /** Heartbeat comment interval on the event stream. */

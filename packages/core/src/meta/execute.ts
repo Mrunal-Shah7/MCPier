@@ -156,6 +156,9 @@ export async function runExecute(
           return { ok: true, value: shapeResult(result) };
         }
         case 'input_required':
+          // Waiting for the user's approval in the dashboard: the script is told so, plainly.
+          if (run.awaitingApproval)
+            return toolError(name, 'needs_input', firstText(result as CallToolResult));
           return toolError(name, 'needs_input', NEEDS_INPUT_IN_SCRIPT);
         case 'not_found':
           return toolError(name, 'not_found', firstText(result as CallToolResult));

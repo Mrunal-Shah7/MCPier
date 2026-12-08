@@ -7,6 +7,7 @@ import { LiveEventsProvider, useLiveUpdates } from '@/lib/live';
 import { createQueryClient, useStatus } from '@/lib/queries';
 import { ErrorMessage, LoadingRows } from '@/components/common';
 import { Layout } from '@/components/layout';
+import { ApprovalPrompts } from '@/components/approval-prompts';
 import { ToastProvider } from '@/components/toaster';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { NotSignedIn } from '@/pages/not-signed-in';
@@ -29,28 +30,31 @@ function SignedIn({ onSignedOut }: { onSignedOut: () => void }) {
   const status = useStatus();
   if (!status.data) return null;
   return (
-    <Layout status={status.data}>
-      <Routes>
-        <Route path="/" element={<Navigate to="/servers" replace />} />
-        <Route path="/servers" element={<ServersPage />} />
-        <Route path="/servers/new" element={<AddServerPage />} />
-        <Route path="/servers/:name" element={<ServerDetailPage />} />
-        <Route path="/servers/:name/edit" element={<EditServerPage />} />
-        <Route path="/profiles" element={<ProfilesPage />} />
-        <Route path="/profiles/new" element={<ProfileEditPage />} />
-        <Route path="/profiles/:name/edit" element={<ProfileEditPage />} />
-        <Route path="/tools" element={<ToolsPage />} />
-        <Route path="/calls" element={<CallLogPage />} />
-        <Route path="/usage" element={<UsagePage />} />
-        <Route path="/tester" element={<TesterPage />} />
-        <Route path="/secrets" element={<SecretsPage />} />
-        <Route path="/clients" element={<ClientsPage />} />
-        <Route path="/clients/:client/import" element={<ClientImportPage />} />
-        <Route path="/connect" element={<ConnectRedirect />} />
-        <Route path="/settings" element={<SettingsPage />} />
-        <Route path="*" element={<p className="text-muted-foreground">There is no page here.</p>} />
-      </Routes>
-    </Layout>
+    <>
+      <ApprovalPrompts />
+      <Layout status={status.data}>
+        <Routes>
+          <Route path="/" element={<Navigate to="/servers" replace />} />
+          <Route path="/servers" element={<ServersPage />} />
+          <Route path="/servers/new" element={<AddServerPage />} />
+          <Route path="/servers/:name" element={<ServerDetailPage />} />
+          <Route path="/servers/:name/edit" element={<EditServerPage />} />
+          <Route path="/profiles" element={<ProfilesPage />} />
+          <Route path="/profiles/new" element={<ProfileEditPage />} />
+          <Route path="/profiles/:name/edit" element={<ProfileEditPage />} />
+          <Route path="/tools" element={<ToolsPage />} />
+          <Route path="/calls" element={<CallLogPage />} />
+          <Route path="/usage" element={<UsagePage />} />
+          <Route path="/tester" element={<TesterPage />} />
+          <Route path="/secrets" element={<SecretsPage />} />
+          <Route path="/clients" element={<ClientsPage />} />
+          <Route path="/clients/:client/import" element={<ClientImportPage />} />
+          <Route path="/connect" element={<ConnectRedirect />} />
+          <Route path="/settings" element={<SettingsPage />} />
+          <Route path="*" element={<p className="text-muted-foreground">There is no page here.</p>} />
+        </Routes>
+      </Layout>
+    </>
   );
 }
 

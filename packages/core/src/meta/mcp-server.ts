@@ -26,6 +26,7 @@ import {
   SEARCH_LIMIT_DEFAULT,
   SEARCH_LIMIT_MAX,
   type Caller,
+  type ElicitFormParams,
   type MetaToolContext,
 } from './meta-tools.js';
 
@@ -172,7 +173,18 @@ function callerOf(server: McpServer, ctx: ServerContext, era: McpEra, profile?: 
       ? (capabilities.elicitation as Record<string, unknown>)
       : undefined;
   const requestState = request.requestState<string>();
+  // A legacy client that declared elicitation is asked over its session (MCPier's approval
+  // question only; upstream questions are never pushed).
+  const legacyElicits = era === 'legacy' && server.server.getClientCapabilities()?.elicitation !== undefined;
   return {
+    ...(legacyElicits
+      ? {
+          elicit: async (params: ElicitFormParams) => {
+            const answer = await request.elicitInput(params as never, { signal: request.signal });
+            return answer as { action: string; content?: Record<string, unknown> };
+          },
+        }
+      : {}),
     era,
     client: {
       ...(typeof info?.name === 'string' ? { name: info.name } : {}),

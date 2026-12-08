@@ -16,6 +16,7 @@ import {
   EyeIcon,
   EyeOffIcon,
   FlaskConicalIcon,
+  LogInIcon,
   PencilIcon,
   PlayIcon,
   RefreshCwIcon,
@@ -28,6 +29,7 @@ import { queryKeys, useServer } from '@/lib/queries';
 import { useDeleteServer, useServerAction } from '@/lib/server-actions';
 import { useToolToggle } from '@/lib/tool-toggle';
 import { useRecentCalls, useUsage } from '@/lib/usage';
+import { useSignIn } from '@/lib/oauth';
 import { cn } from '@/lib/utils';
 import { RegistryProvenanceLine, UpdateBadge } from '@/components/registry';
 import type { RegistryProvenance } from '@mcpier/shared';
@@ -263,33 +265,41 @@ function QuickActions({ server }: { server: ServerSummary }) {
   const navigate = useNavigate();
   const remove = useDeleteServer(() => void navigate('/servers'));
   const [confirming, setConfirming] = useState(false);
-  const running = server.status.state !== 'stopped';
+  const state = server.status.state;
+  // Only offer what can work now: a crashed or stopped server has no tools to test or refresh,
+  // and its fix lives in the problem banner.
+  const ready = state === 'ready';
+  const live = ready || state === 'starting';
   return (
     <Panel aria-label="Quick actions">
       <PanelHeader title="Quick actions" />
       <PanelBody className="flex flex-wrap gap-2">
-        <Button asChild size="sm" variant="outline">
-          <Link to={`/tester?server=${encodeURIComponent(server.name)}`}>
-            <FlaskConicalIcon aria-hidden="true" />
-            Test a tool
-          </Link>
-        </Button>
-        <Button
-          size="sm"
-          variant="outline"
-          onClick={() => action.mutate({ name: server.name, action: 'refresh' })}
-        >
-          <RefreshCwIcon aria-hidden="true" />
-          Refresh tools
-        </Button>
-        {server.enabled ? (
+        {ready ? (
+          <>
+            <Button asChild size="sm" variant="outline">
+              <Link to={`/tester?server=${encodeURIComponent(server.name)}`}>
+                <FlaskConicalIcon aria-hidden="true" />
+                Test a tool
+              </Link>
+            </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => action.mutate({ name: server.name, action: 'refresh' })}
+            >
+              <RefreshCwIcon aria-hidden="true" />
+              Refresh tools
+            </Button>
+          </>
+        ) : null}
+        {server.enabled && live ? (
           <Button
             size="sm"
             variant="outline"
-            onClick={() => action.mutate({ name: server.name, action: running ? 'stop' : 'start' })}
+            onClick={() => action.mutate({ name: server.name, action: 'stop' })}
           >
-            {running ? <SquareIcon aria-hidden="true" /> : <PlayIcon aria-hidden="true" />}
-            {running ? 'Stop' : 'Start'}
+            <SquareIcon aria-hidden="true" />
+            Stop
           </Button>
         ) : null}
         <Button size="sm" variant="destructive-ghost" onClick={() => setConfirming(true)}>
@@ -516,7 +526,7 @@ function ToolsTab({
           <Button asChild size="sm">
             <Link to={`/tester?tool=${encodeURIComponent(selected.fullName)}`}>
               <PlayIcon aria-hidden="true" />
-              Try in Tester
+              Try this tool
             </Link>
           </Button>
         </div>
@@ -550,6 +560,108 @@ function ToolsTab({
   );
 }
 
+// ---- Problem banner
+
+/** A missing command reads the same on every Windows setup: suggest the PATH setting. */
+const commandNotFound = (text: string) => /ENOENT|not found|not recognized/i.test(text);
+
+/**
+ * What is wrong with this server, in one sentence, with the fix beside it (Quiet console:
+ * every problem carries its fix). Nothing shows while the server is ready.
+ */
+function ProblemBanner({ server }: { server: ServerSummary }) {
+  const action = useServerAction();
+  const signIn = useSignIn(server.name, undefined);
+  const state = server.status.state;
+  const message = server.status.detailMessage ?? server.status.detail;
+  const href = `/servers/${encodeURIComponent(server.name)}`;
+  const run = (kind: 'start' | 'restart' | 'enable') => action.mutate({ name: server.name, action: kind });
+
+  if (state === 'crashed' || state === 'error') {
+    return (
+      <section
+        aria-label="Problem"
+        className="border-tone-bad/30 bg-tone-bad-soft/40 mb-4 flex flex-col gap-3 rounded-xl border p-4"
+      >
+        <h2 className="m-0 text-sm font-semibold">
+          {state === 'crashed'
+            ? `${server.name} crashed and MCPier stopped retrying.`
+            : `${server.name} could not start.`}
+        </h2>
+        {message ? <ErrorBlock message={message} raw={server.status.detail} /> : null}
+        <div className="flex flex-wrap gap-2">
+          <Button size="sm" asChild>
+            <Link to={`${href}/edit`}>
+              <PencilIcon aria-hidden="true" />
+              Edit server
+            </Link>
+          </Button>
+          <Button size="sm" variant="outline" disabled={action.isPending} onClick={() => run('restart')}>
+            <RefreshCwIcon aria-hidden="true" />
+            Try again
+          </Button>
+          {message && commandNotFound(server.status.detail ?? message) ? (
+            <Button size="sm" variant="outline" asChild>
+              <Link to="/settings">Add a PATH folder</Link>
+            </Button>
+          ) : null}
+        </div>
+      </section>
+    );
+  }
+  if (state === 'needs_auth') {
+    return (
+      <section
+        aria-label="Problem"
+        className="border-tone-warn/30 bg-tone-warn-soft/40 mb-4 flex flex-wrap items-center gap-3 rounded-xl border p-4"
+      >
+        <div className="min-w-0 flex-1 basis-72">
+          <h2 className="m-0 text-sm font-semibold">Sign in to {server.name} to see its tools.</h2>
+          <p className="text-muted-foreground m-0 mt-1 text-sm">
+            It opens in a new tab. This page updates by itself when the sign-in finishes, and MCPier refreshes
+            the token from then on.
+          </p>
+        </div>
+        <Button size="sm" onClick={signIn.begin}>
+          <LogInIcon aria-hidden="true" />
+          Sign in to {server.name}
+        </Button>
+      </section>
+    );
+  }
+  if (state === 'stopped') {
+    return (
+      <section
+        aria-label="Problem"
+        className="bg-panel-2 mb-4 flex flex-wrap items-center gap-3 rounded-xl border p-4"
+      >
+        <p className="m-0 min-w-0 flex-1 basis-72 text-sm">
+          {server.enabled
+            ? `${server.name} is stopped, so its tools are not offered to clients.`
+            : `${server.name} is disabled. MCPier won't start it or offer its tools until you enable it.`}
+        </p>
+        <Button
+          size="sm"
+          variant="outline"
+          disabled={action.isPending}
+          onClick={() => run(server.enabled ? 'start' : 'enable')}
+        >
+          <PlayIcon aria-hidden="true" />
+          {server.enabled ? `Start ${server.name}` : `Enable ${server.name}`}
+        </Button>
+      </section>
+    );
+  }
+  if (message && state !== 'ready') {
+    return (
+      <p className="text-muted-foreground wrap-anywhere mb-4 text-sm whitespace-pre-line" role="note">
+        {message}
+      </p>
+    );
+  }
+  return null;
+}
+
 // ---- Page
 
 const TABS = ['overview', 'tools', 'activity'] as const;
@@ -581,8 +693,8 @@ export function ServerDetailPage() {
   if (detail.isPending) return <LoadingRows label={`Loading ${name}`} />;
   if (detail.error) return <ErrorMessage error={detail.error} title={`Cannot load ${name}`} />;
   const { server } = detail.data;
-  const failing = server.status.state === 'error' || server.status.state === 'crashed';
-  const running = server.status.state !== 'stopped';
+  const state = server.status.state;
+  const tryTool = detail.data.tools.find((tool) => tool.enabled && tool.available !== false);
 
   return (
     <>
@@ -606,12 +718,23 @@ export function ServerDetailPage() {
             {server.protocolVersion ? (
               <span className="text-faint font-mono text-xs">{server.protocolVersion}</span>
             ) : null}
+            {state === 'ready' && server.uptimeSeconds !== undefined ? (
+              <span className="text-faint text-xs">up {formatDuration(server.uptimeSeconds)}</span>
+            ) : null}
             {detail.data.config.registry ? <UpdateBadge server={server.name} /> : null}
           </>
         }
         actions={
           <>
-            {server.enabled && running ? (
+            {state === 'ready' && tryTool ? (
+              <Button size="sm" asChild>
+                <Link to={`/tester?tool=${encodeURIComponent(tryTool.fullName)}`}>
+                  <PlayIcon aria-hidden="true" />
+                  Try a tool
+                </Link>
+              </Button>
+            ) : null}
+            {server.enabled && (state === 'ready' || state === 'starting') ? (
               <Button
                 variant="outline"
                 size="sm"
@@ -639,19 +762,7 @@ export function ServerDetailPage() {
           />
         </div>
       ) : null}
-      {server.status.detail && server.status.state !== 'ready' ? (
-        failing ? (
-          <ErrorBlock
-            className="mb-4"
-            message={server.status.detailMessage ?? server.status.detail}
-            raw={server.status.detail}
-          />
-        ) : (
-          <p className="text-muted-foreground wrap-anywhere mb-4 text-sm whitespace-pre-line" role="note">
-            {server.status.detailMessage ?? server.status.detail}
-          </p>
-        )
-      ) : null}
+      <ProblemBanner server={server} />
       <Tabs value={tab} onValueChange={(value) => setSearch({ tab: value }, { replace: true })}>
         <TabsList className="mb-4">
           <TabsTrigger value="overview">Overview</TabsTrigger>

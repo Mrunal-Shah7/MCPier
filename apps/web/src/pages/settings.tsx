@@ -359,6 +359,7 @@ export function SettingsPage() {
   return (
     <>
       <PageTitle
+        sticky
         title="Settings"
         info="Saved to config.json and applied at once, except the port."
         actions={

@@ -113,7 +113,7 @@ describe('server tile', () => {
     expect(document.querySelector('img')!.getAttribute('src')).toContain('v=e2');
   });
 
-  it('without an icon: the letter tile in the same palette class for the same name', () => {
+  it('without an icon: a neutral letter tile (colour is kept for status)', () => {
     render(
       <>
         <ServerTile name="github" />
@@ -123,11 +123,12 @@ describe('server tile', () => {
     );
     const tiles = [...document.querySelectorAll('[data-tile="letter"]')];
     expect(tiles).toHaveLength(3);
-    expect(tiles[0]!.className).toContain(paletteBg('github'));
-    expect(tiles[1]!.className).toContain(paletteBg('github'));
+    expect(tiles.map((tile) => tile.textContent)).toEqual(['g', 'g', 'f']);
+    for (const tile of tiles) {
+      expect(tile.className).toContain('bg-panel-3');
+      expect(PALETTE_BG.some((swatch) => tile.className.includes(swatch))).toBe(false);
+    }
     expect(PALETTE_BG).toHaveLength(12);
-    expect(PALETTE_BG).toContain(paletteBg('files'));
-    expect(paletteBg('github')).toBe(paletteBg('github'));
     expect(paletteFill('github').replace('fill-', '')).toBe(paletteBg('github').replace('bg-', ''));
   });
 });

@@ -859,6 +859,7 @@ export function AddServerPage() {
   return (
     <>
       <PageTitle
+        sticky
         crumb={
           <>
             <Link to="/servers" className="hover:underline">
@@ -1037,6 +1038,7 @@ function EditServer({ name, stored }: { name: string; stored: ServerEntry }) {
   return (
     <>
       <PageTitle
+        sticky
         crumb={
           <>
             <Link to="/servers" className="hover:underline">

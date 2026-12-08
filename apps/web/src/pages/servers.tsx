@@ -1,6 +1,6 @@
 import { Link, useSearchParams } from 'react-router';
 import { PlusIcon } from 'lucide-react';
-import { splitFullToolName, type ServerSummary } from '@mcpier/shared';
+import { type ServerSummary } from '@mcpier/shared';
 import { useServers } from '@/lib/queries';
 import { useSignIn } from '@/lib/oauth';
 import { useServerAction } from '@/lib/server-actions';
@@ -25,6 +25,7 @@ import { OutcomeBadge, StatusBadge, TransportChip } from '@/components/status-ba
 import { UpdateBadge } from '@/components/registry';
 import { Button } from '@/components/ui/button';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { ToolName } from '@/components/tool-name';
 
 type Filter = 'all' | 'ready' | 'attention';
 
@@ -153,9 +154,7 @@ function Rail({ servers }: { servers: ServerSummary[] }) {
                   <ServerTile name={call.server} icon={byName.get(call.server)?.icon} size="sm" />
                 ) : null}
                 <Link to={`/calls?call=${call.id}`} className="min-w-0 flex-1">
-                  <div className="truncate font-mono text-xs">
-                    {splitFullToolName(call.tool)?.tool ?? call.tool}
-                  </div>
+                  <ToolName fullName={call.tool} className="block text-xs" />
                   <div className="text-faint truncate text-xs">
                     {call.client.name ?? 'unknown client'} · {new Date(call.at).toLocaleTimeString()}
                   </div>

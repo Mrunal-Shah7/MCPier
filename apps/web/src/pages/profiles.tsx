@@ -419,6 +419,7 @@ export function ProfileEditPage() {
   return (
     <>
       <PageTitle
+        sticky
         crumb={
           <>
             <Link to="/profiles" className="hover:underline">

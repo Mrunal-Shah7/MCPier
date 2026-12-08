@@ -20,6 +20,7 @@ import {
   formatMs,
   type CallOptions,
   type Connector,
+  type ResourceContents,
   type Tool,
   type UpstreamCallResult,
   type UpstreamServerInfo,
@@ -398,6 +399,19 @@ export class ServerRuntime extends EventEmitter<RuntimeEvents> {
     }
     // Secret values the server echoes back (an env value, a header) never leave MCPier: this
     // covers results and, for input_required, the messages and schemas of each request.
+    return redactDeep(result, this.redact);
+  }
+
+  /** Reads one resource (a card's HTML), with this server's secret values removed. */
+  async readResource(uri: string, signal?: AbortSignal): Promise<ResourceContents> {
+    const connector = this.connector;
+    if (!connector || this.statusInfo.state !== 'ready') {
+      throw new ConflictError(`Server "${this.name}" is ${this.statusInfo.state}, not ready.`, 'not_ready');
+    }
+    const result = await connector.readResource(uri, {
+      timeoutMs: this.entry.timeoutMs,
+      ...(signal ? { signal } : {}),
+    });
     return redactDeep(result, this.redact);
   }
 

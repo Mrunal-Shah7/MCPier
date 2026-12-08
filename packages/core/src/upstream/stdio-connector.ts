@@ -9,6 +9,7 @@ import {
   callUpstreamTool,
   checkAlive,
   createUpstreamClient,
+  readUpstreamResource,
   isTimeout,
   isUnsupportedVersion,
   MODERN_PROTOCOL_VERSION,
@@ -24,6 +25,7 @@ import {
   type ToolListing,
   pickServerInfo,
   type UpstreamCallResult,
+  type ResourceContents,
   type UpstreamServerInfo,
 } from './types.js';
 
@@ -255,6 +257,13 @@ export class StdioConnector extends EventEmitter<ConnectorEvents> implements Con
       }
       throw error;
     }
+  }
+
+  async readResource(
+    uri: string,
+    options: { timeoutMs: number; signal?: AbortSignal },
+  ): Promise<ResourceContents> {
+    return readUpstreamResource(this.live().client, uri, options.timeoutMs, options.signal);
   }
 
   async check(timeoutMs: number): Promise<void> {

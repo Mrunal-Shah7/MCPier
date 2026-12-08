@@ -1,4 +1,5 @@
 import type { ServerEntry } from './config.js';
+import type { ToolUi } from './apps.js';
 
 /** Server statuses, as in SPEC section 6.3. */
 export const SERVER_STATUSES = ['starting', 'ready', 'needs_auth', 'error', 'crashed', 'stopped'] as const;
@@ -73,6 +74,8 @@ export interface ToolInfo {
   flag?: string;
   /** The call a script writes, with TypeScript types (server detail and tool list routes; Sprint 9). */
   signature?: string;
+  /** The tool's card (MCP Apps `_meta.ui`): its `ui://` resource and who may call it. */
+  ui?: ToolUi;
 }
 
 export interface ServerDetail {

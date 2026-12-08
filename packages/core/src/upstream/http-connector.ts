@@ -6,6 +6,7 @@ import {
   callUpstreamTool,
   checkAlive,
   createUpstreamClient,
+  readUpstreamResource,
   httpStatus,
   isAuthFailure,
   isNetworkError,
@@ -26,6 +27,7 @@ import {
   type ToolListing,
   pickServerInfo,
   type UpstreamCallResult,
+  type ResourceContents,
   type UpstreamServerInfo,
 } from './types.js';
 
@@ -241,6 +243,13 @@ export class HttpConnector extends EventEmitter<ConnectorEvents> implements Conn
       }
       throw error;
     }
+  }
+
+  async readResource(
+    uri: string,
+    options: { timeoutMs: number; signal?: AbortSignal },
+  ): Promise<ResourceContents> {
+    return this.withSession((client) => readUpstreamResource(client, uri, options.timeoutMs, options.signal));
   }
 
   async check(timeoutMs: number): Promise<void> {

@@ -110,6 +110,12 @@ When a server that uses OAuth needs sign-in, the model doesn't just say "fix it 
 
 A client that supports URL-mode elicitation is asked directly: it opens the sign-in page, and the call runs as soon as you've signed in.
 
+### Cards in the chat
+
+Some servers send interactive cards with their results (MCP Apps), such as Asana, Figma or Slack. MCPier passes them through to clients that can show cards, like Claude: a server's card tools appear under their own names, the card's HTML is read through MCPier, and the card can call its own server's tools. The tools a card calls are offered to the card only, so the model's tool list stays short; the model keeps finding everything else with `search_tools`. Every call still goes through approvals, the firewall and the call log. Clients that don't show cards see no change.
+
+Turn it off in Settings → Cards in the chat, or with `mcpier settings set apps.enabled false`. Clients may need to reconnect to see a change.
+
 ### Dashboard and CLI
 
 Everything works both ways. The **web dashboard** has servers with their real logos and live status, a tool catalog with per-tool toggles, a tool tester, a JSON editor for server entries, a secrets page Apply to client and copy-paste setup, and the MCP registry. The **`mcpier` CLI** does the same from a terminal, and is scriptable with `--json`.

@@ -1,4 +1,4 @@
-import { fullToolName, type ServerEntry, type ToolInfo } from '@mcpier/shared';
+import { fullToolName, toolUiOf, type ServerEntry, type ToolInfo } from '@mcpier/shared';
 import type { Tool } from '../upstream/types.js';
 
 /** Characters MCP tool names may use. */
@@ -45,6 +45,8 @@ export function catalogEntries(entry: ServerEntry, tools: readonly Tool[], avail
     if (destructive !== undefined) info.destructiveHint = destructive;
     const flag = toolNameFlag(tool.name);
     if (flag) info.flag = flag;
+    const ui = toolUiOf(tool);
+    if (ui) info.ui = ui;
     return info;
   });
 }

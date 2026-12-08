@@ -6,11 +6,18 @@ import {
   CLIENT_CAPABILITIES_META_KEY,
   CLIENT_INFO_META_KEY,
   McpServer,
+  ProtocolError,
+  ProtocolErrorCode,
+  ResourceNotFoundError,
   type RegisteredTool,
   type ServerContext,
 } from '@modelcontextprotocol/server';
 import { z } from 'zod';
 import {
+  appsEnabled,
+  clientShowsApps,
+  MCP_APP_MIME_TYPE,
+  MCP_APPS_EXTENSION,
   CODE_MODE_LIMITS,
   codeModeSettings,
   DEFAULT_PROFILE,
@@ -18,6 +25,7 @@ import {
   type CodeModeExposure,
 } from '@mcpier/shared';
 import { runExecute } from './execute.js';
+import { CardReadError, cardResources, passThroughTools, readCard, type PassThrough } from './apps.js';
 import type { Logger } from '../logger.js';
 import {
   callTool,
@@ -76,6 +84,20 @@ export const EXECUTE_DESCRIPTION =
 
 /** `tools/list` changes only with the exposure setting, so clients may cache it for a day. */
 export const TOOLS_LIST_CACHE_HINT = { ttlMs: 86_400_000, cacheScope: 'public' } as const;
+
+/**
+ * With cards passed through, the list follows the servers' own tools, so it is fresh for a
+ * minute only, and only for this client (it depends on the client showing cards).
+ */
+export const CARD_TOOLS_LIST_TTL_MS = 60_000;
+
+/** Every meta-tool name, never taken by a passed-through tool. */
+const META_TOOL_NAMES: ReadonlySet<string> = new Set([
+  'list_servers',
+  'search_tools',
+  'call_tool',
+  'execute',
+]);
 
 export type McpEra = 'modern' | 'legacy';
 
@@ -224,12 +246,23 @@ export function syncExposure(server: McpServer): void {
 export function createMetaServer({ meta, era, version, logger, profile }: MetaServerOptions): McpServer {
   const named = profile && profile !== DEFAULT_PROFILE ? profile : undefined;
   const exposure = () => codeModeSettings(meta.settings()).exposure;
+  // Cards (MCP Apps): read when the server is made, so a legacy session keeps what it was opened
+  // with; a change applies to new sessions and every 2026 request.
+  const cards = appsEnabled(meta.settings());
   const server = new McpServer(
     // Only the title names the profile; the name, version and capabilities stay.
     { name: 'mcpier', title: named ? `MCPier · ${named}` : 'MCPier', version },
     {
       instructions: INSTRUCTIONS[exposure()],
-      capabilities: { tools: { listChanged: false } },
+      capabilities: {
+        tools: { listChanged: false },
+        ...(cards
+          ? {
+              resources: { listChanged: false },
+              extensions: { [MCP_APPS_EXTENSION]: { mimeTypes: [MCP_APP_MIME_TYPE] } },
+            }
+          : {}),
+      },
       cacheHints: { 'tools/list': TOOLS_LIST_CACHE_HINT },
       // Legacy clients cannot answer input_required; call_tool tells them so itself.
       inputRequired: { legacyShim: false },
@@ -348,7 +381,108 @@ export function createMetaServer({ meta, era, version, logger, profile }: MetaSe
       if (!registered.has(name)) registered.set(name, { tool: register[name]!(mode), mode });
     }
   };
-  apply();
-  synced.set(server, apply);
+  // Passed-through tools (cards): registered so tools/call finds them, listed only to clients
+  // that show cards (the tools/list handler below).
+  let passThrough: PassThrough = passThroughTools(meta, named, META_TOOL_NAMES);
+  const passed = new Map<string, { tool: RegisteredTool; fullName: string }>();
+  const syncPassThrough = () => {
+    passThrough = cards ? passThroughTools(meta, named, META_TOOL_NAMES) : { tools: [], servers: new Set() };
+    const wanted = new Map(passThrough.tools.map((tool) => [tool.name, tool]));
+    for (const [name, entry] of passed) {
+      if (wanted.get(name)?.fullName !== entry.fullName) {
+        entry.tool.remove();
+        passed.delete(name);
+      }
+    }
+    for (const tool of passThrough.tools) {
+      if (passed.has(tool.name)) continue;
+      const fullName = tool.fullName;
+      const registered = server.registerTool(
+        tool.name,
+        // The real schema is listed by tools/list below; call_tool's path checks the arguments.
+        { inputSchema: z.looseObject({}) },
+        guarded(tool.name, (args: Record<string, unknown>, ctx) => {
+          if (!showsCards(ctx)) {
+            return {
+              content: [
+                {
+                  type: 'text' as const,
+                  text: `Use call_tool with the name "${fullName}" to run this tool.`,
+                },
+              ],
+              isError: true,
+            };
+          }
+          return callTool(meta, { name: fullName, arguments: args }, callerOf(server, ctx, era, named));
+        }) as never,
+      );
+      passed.set(tool.name, { tool: registered, fullName });
+    }
+  };
+
+  /** Whether the client of this request shows cards (MCP Apps). */
+  const showsCards = (ctx: ServerContext): boolean => {
+    const capabilities =
+      era === 'modern'
+        ? (ctx.mcpReq.envelope as Record<string, unknown> | undefined)?.[CLIENT_CAPABILITIES_META_KEY]
+        : server.server.getClientCapabilities();
+    return clientShowsApps(capabilities);
+  };
+
+  const sync = () => {
+    apply();
+    syncPassThrough();
+  };
+  sync();
+  synced.set(server, sync);
+
+  // tools/list: the meta-tools, plus the passed-through tools for a client that shows cards.
+  type Handler = (request: unknown, ctx: ServerContext) => Promise<Record<string, unknown>>;
+  const protocol = server.server as unknown as { _getRequestHandler(method: string): Handler | undefined };
+  const listMetaTools = protocol._getRequestHandler('tools/list')!;
+  server.server.setRequestHandler('tools/list', async (request, ctx) => {
+    const result = await listMetaTools(request, ctx);
+    const listed = (result.tools as { name: string }[]).filter((tool) => META_TOOL_NAMES.has(tool.name));
+    if (passThrough.tools.length === 0 || !showsCards(ctx)) return { ...result, tools: listed } as never;
+    return {
+      ...result,
+      tools: [...listed, ...passThrough.tools.map((tool) => tool.definition)],
+      ...(era === 'modern' ? { ttlMs: CARD_TOOLS_LIST_TTL_MS, cacheScope: 'private' } : {}),
+    } as never;
+  });
+
+  if (cards) {
+    // The card capabilities are told only to a client that shows cards, so every other client
+    // sees exactly the capabilities it always did. (The client's capabilities are known by then:
+    // from `initialize` on 2025 sessions, from the request's envelope on 2026 requests.)
+    const declared = server.server.getCapabilities.bind(server.server);
+    server.server.getCapabilities = () => {
+      const capabilities = declared();
+      if (clientShowsApps(server.server.getClientCapabilities())) return capabilities;
+      const { resources: _resources, extensions: _extensions, ...rest } = capabilities;
+      return rest;
+    };
+    server.server.setRequestHandler('resources/list', (_request, ctx) => ({
+      resources: showsCards(ctx) ? cardResources(passThrough) : [],
+    }));
+    server.server.setRequestHandler('resources/templates/list', () => ({ resourceTemplates: [] }));
+    server.server.setRequestHandler('resources/read', async (request, ctx) => {
+      const uri = request.params.uri;
+      if (!showsCards(ctx)) throw new ResourceNotFoundError(uri);
+      try {
+        return (await readCard(meta, passThrough, uri, ctx.mcpReq.signal)) as never;
+      } catch (error) {
+        if (error instanceof CardReadError) {
+          if (error.kind === 'not_found') throw new ResourceNotFoundError(uri);
+          throw new ProtocolError(ProtocolErrorCode.InternalError, error.message);
+        }
+        logger.error({ err: { message: (error as Error)?.message } }, 'Reading a card failed unexpectedly');
+        throw new ProtocolError(
+          ProtocolErrorCode.InternalError,
+          'MCPier hit an internal error while reading a card.',
+        );
+      }
+    });
+  }
   return server;
 }

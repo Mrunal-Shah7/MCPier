@@ -1,0 +1,26 @@
+diff --git a/dist/internal/sliding-indicator.js b/dist/internal/sliding-indicator.js
+index 45734403291caec9917ee6a55ba51b782134b599..2cf8bfa5b638791ea9a25a0cc85dfa93dcbaa11e 100644
+--- a/dist/internal/sliding-indicator.js
++++ b/dist/internal/sliding-indicator.js
+@@ -402,7 +402,7 @@ function useSlidingIndicator(container, config, { enabled = true, transition, su
+ 		return onNextFrame(() => setSettled(true));
+ 	}, [ready, settled]);
+ 	return {
+-		indicator: visible ? /* @__PURE__ */ jsxs(Fragment, { children: [copy && /* @__PURE__ */ jsx("style", {
++		indicator: visible ? /* @__PURE__ */ jsxs(Fragment, { children: [false && /* @__PURE__ */ jsx("style", {
+ 			href: config.style.href,
+ 			precedence: "animate-ui",
+ 			children: config.style.css
+diff --git a/dist/internal/tabs.js b/dist/internal/tabs.js
+index 2fcdd3eabfe39b38517efdee0c13e2a644cdb444..d383d0f3916b22ab192e243d7ee36714fcf4f478 100644
+--- a/dist/internal/tabs.js
++++ b/dist/internal/tabs.js
+@@ -251,7 +251,7 @@ function marginBelow(element) {
+ 	element.style.removeProperty("padding-bottom");
+ 	getComputedStyle(element).paddingBottom;
+ 	if (inline === null) element.removeAttribute("style");
+-	else element.setAttribute("style", inline);
++	else element.style.cssText = inline;
+ 	if (Math.abs(two - one - 1) > .25) return own;
+ 	return collapse(own, one - 1 - height);
+ }

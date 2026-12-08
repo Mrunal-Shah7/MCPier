@@ -272,10 +272,14 @@ describe('Connect page', () => {
       'GET /api/status': status(),
       'GET /api/connect': { url: 'http://127.0.0.1:47800/mcp', port: 47800, placeholder: false, clients },
     });
+    const user = userEvent.setup();
     renderApp('/connect');
     expect(await screen.findByText('Claude Desktop')).toBeInTheDocument();
     for (const client of clients) {
-      expect(screen.getByRole('button', { name: `Copy the ${client.title} snippet` })).toBeInTheDocument();
+      await user.click(screen.getByRole('tab', { name: client.title }));
+      expect(
+        await screen.findByRole('button', { name: `Copy the ${client.title} snippet` }),
+      ).toBeInTheDocument();
     }
     expect(screen.queryByText('Placeholder paths')).toBeNull();
     expect(screen.getByText(/C:\\\\repo\\\\mcpier.js/)).toBeInTheDocument();

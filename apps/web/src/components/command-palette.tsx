@@ -2,7 +2,7 @@
 // finds a page or a server by name and goes there. Arrow keys move, Enter opens, Escape closes.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
-import { Dialog as DialogPrimitive } from 'radix-ui';
+import { Dialog as DialogPrimitive } from '@animate-ui/react/primitives/radix-ui';
 import { CornerDownLeftIcon, SearchIcon } from 'lucide-react';
 import { useServers } from '@/lib/queries';
 import { cn } from '@/lib/utils';

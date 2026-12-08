@@ -39,6 +39,7 @@ import {
   Stack,
 } from '@/components/kit';
 import { ToneBadge } from '@/components/status-badge';
+import { Highlight, HighlightItem } from '@animate-ui/react/primitives/effects/highlight';
 import { useSaveTheme, useThemeChoice, type ThemeChoice } from '@/lib/theme';
 import { SignedInBrowsers } from '@/components/signed-in-browsers';
 import { useToast } from '@/components/toaster';
@@ -323,28 +324,36 @@ function CodeModePanel({
             aria-labelledby="setting-exposure-label"
             className="border-line-2 bg-card m-0 flex w-full max-w-md gap-0.5 overflow-hidden rounded-full border p-0.5"
           >
-            {EXPOSURES.map(([key, label, tools]) => (
-              <label
-                key={key}
-                title={tools}
-                className={cn(
-                  'motion-control has-[:focus-visible]:ring-ring/50 flex-1 cursor-pointer rounded-full px-3 py-1 text-center text-[12.5px] has-[:focus-visible]:ring-[3px] has-[:focus-visible]:ring-inset',
-                  form.exposure === key
-                    ? 'bg-brand-soft text-brand-text font-semibold'
-                    : 'text-muted-foreground hover:text-foreground',
-                )}
-              >
-                <input
-                  type="radio"
-                  name="setting-exposure"
-                  value={key}
-                  checked={form.exposure === key}
-                  onChange={() => set({ exposure: key })}
-                  className="sr-only"
-                />
-                {label}
-              </label>
-            ))}
+            <Highlight
+              controlledItems
+              value={form.exposure}
+              className="bg-brand-soft inset-0 rounded-full"
+              transition={{ type: 'spring', stiffness: 420, damping: 36 }}
+            >
+              {EXPOSURES.map(([key, label, tools]) => (
+                <HighlightItem key={key} value={key} className="flex-1">
+                  <label
+                    title={tools}
+                    className={cn(
+                      'motion-control has-[:focus-visible]:ring-ring/50 block w-full cursor-pointer rounded-full px-3 py-1 text-center text-[12.5px] has-[:focus-visible]:ring-[3px] has-[:focus-visible]:ring-inset',
+                      form.exposure === key
+                        ? 'text-brand-text font-semibold'
+                        : 'text-muted-foreground hover:text-foreground',
+                    )}
+                  >
+                    <input
+                      type="radio"
+                      name="setting-exposure"
+                      value={key}
+                      checked={form.exposure === key}
+                      onChange={() => set({ exposure: key })}
+                      className="sr-only"
+                    />
+                    {label}
+                  </label>
+                </HighlightItem>
+              ))}
+            </Highlight>
           </fieldset>
           <p className="text-faint m-0 text-xs">
             {EXPOSURES.find(([key]) => key === form.exposure)?.[2]}. Clients may need to reconnect to see a
@@ -416,27 +425,35 @@ function ApprovalsPanel({ form, set }: { form: SettingsForm; set: (change: Parti
             aria-labelledby="setting-approvals-label"
             className="border-line-2 bg-card m-0 flex w-full max-w-md gap-0.5 overflow-hidden rounded-full border p-0.5"
           >
-            {APPROVAL_MODE_OPTIONS.map(([key, label]) => (
-              <label
-                key={key}
-                className={cn(
-                  'motion-control has-[:focus-visible]:ring-ring/50 flex-1 cursor-pointer rounded-full px-3 py-1 text-center text-[12.5px] has-[:focus-visible]:ring-[3px] has-[:focus-visible]:ring-inset',
-                  form.approvalMode === key
-                    ? 'bg-brand-soft text-brand-text font-semibold'
-                    : 'text-muted-foreground hover:text-foreground',
-                )}
-              >
-                <input
-                  type="radio"
-                  name="setting-approvals"
-                  value={key}
-                  checked={form.approvalMode === key}
-                  onChange={() => set({ approvalMode: key })}
-                  className="sr-only"
-                />
-                {label}
-              </label>
-            ))}
+            <Highlight
+              controlledItems
+              value={form.approvalMode}
+              className="bg-brand-soft inset-0 rounded-full"
+              transition={{ type: 'spring', stiffness: 420, damping: 36 }}
+            >
+              {APPROVAL_MODE_OPTIONS.map(([key, label]) => (
+                <HighlightItem key={key} value={key} className="flex-1">
+                  <label
+                    className={cn(
+                      'motion-control has-[:focus-visible]:ring-ring/50 block w-full cursor-pointer rounded-full px-3 py-1 text-center text-[12.5px] has-[:focus-visible]:ring-[3px] has-[:focus-visible]:ring-inset',
+                      form.approvalMode === key
+                        ? 'text-brand-text font-semibold'
+                        : 'text-muted-foreground hover:text-foreground',
+                    )}
+                  >
+                    <input
+                      type="radio"
+                      name="setting-approvals"
+                      value={key}
+                      checked={form.approvalMode === key}
+                      onChange={() => set({ approvalMode: key })}
+                      className="sr-only"
+                    />
+                    {label}
+                  </label>
+                </HighlightItem>
+              ))}
+            </Highlight>
           </fieldset>
           <p className="text-faint m-0 text-xs">
             {APPROVAL_MODE_OPTIONS.find(([key]) => key === form.approvalMode)?.[2]}
@@ -521,27 +538,35 @@ function FirewallPanel({ form, set }: { form: SettingsForm; set: (change: Partia
             aria-labelledby="setting-firewall-label"
             className="border-line-2 bg-card m-0 flex w-full max-w-md gap-0.5 overflow-hidden rounded-full border p-0.5"
           >
-            {FIREWALL_MODE_OPTIONS.map(([key, label]) => (
-              <label
-                key={key}
-                className={cn(
-                  'motion-control has-[:focus-visible]:ring-ring/50 flex-1 cursor-pointer rounded-full px-3 py-1 text-center text-[12.5px] has-[:focus-visible]:ring-[3px] has-[:focus-visible]:ring-inset',
-                  form.firewallMode === key
-                    ? 'bg-brand-soft text-brand-text font-semibold'
-                    : 'text-muted-foreground hover:text-foreground',
-                )}
-              >
-                <input
-                  type="radio"
-                  name="setting-firewall"
-                  value={key}
-                  checked={form.firewallMode === key}
-                  onChange={() => set({ firewallMode: key })}
-                  className="sr-only"
-                />
-                {label}
-              </label>
-            ))}
+            <Highlight
+              controlledItems
+              value={form.firewallMode}
+              className="bg-brand-soft inset-0 rounded-full"
+              transition={{ type: 'spring', stiffness: 420, damping: 36 }}
+            >
+              {FIREWALL_MODE_OPTIONS.map(([key, label]) => (
+                <HighlightItem key={key} value={key} className="flex-1">
+                  <label
+                    className={cn(
+                      'motion-control has-[:focus-visible]:ring-ring/50 block w-full cursor-pointer rounded-full px-3 py-1 text-center text-[12.5px] has-[:focus-visible]:ring-[3px] has-[:focus-visible]:ring-inset',
+                      form.firewallMode === key
+                        ? 'text-brand-text font-semibold'
+                        : 'text-muted-foreground hover:text-foreground',
+                    )}
+                  >
+                    <input
+                      type="radio"
+                      name="setting-firewall"
+                      value={key}
+                      checked={form.firewallMode === key}
+                      onChange={() => set({ firewallMode: key })}
+                      className="sr-only"
+                    />
+                    {label}
+                  </label>
+                </HighlightItem>
+              ))}
+            </Highlight>
           </fieldset>
           <p className="text-faint m-0 text-xs">
             {FIREWALL_MODE_OPTIONS.find(([key]) => key === form.firewallMode)?.[2]}

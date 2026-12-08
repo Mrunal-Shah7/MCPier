@@ -74,7 +74,8 @@ export function Sparkline({
         <polyline
           points={points.map((point) => point.join(',')).join(' ')}
           fill="none"
-          className={stroke}
+          pathLength={1}
+          className={cn('motion-draw', stroke)}
           strokeWidth={1.8}
           strokeLinecap="round"
           strokeLinejoin="round"
@@ -325,7 +326,7 @@ export function StackedBars({
             const x = xOf(index);
             const dim = active !== undefined && active !== index;
             return (
-              <g key={index} className={cn('motion-control', dim && 'opacity-45')}>
+              <g key={index} className={cn('motion-control motion-grow-y', dim && 'opacity-45')}>
                 {series.map((item) => {
                   const value = item.values[index] ?? 0;
                   if (value === 0) return null;
@@ -426,7 +427,14 @@ export function BarList({ rows, title, max }: { rows: readonly BarListRow[]; tit
             >
               <rect x={0} y={0} width={100} height={8} rx={4} className="fill-panel-3" />
               {width > 0 ? (
-                <rect x={0} y={0} width={Math.max(width, 1)} height={8} rx={4} className={row.fillClass} />
+                <rect
+                  x={0}
+                  y={0}
+                  width={Math.max(width, 1)}
+                  height={8}
+                  rx={4}
+                  className={cn('motion-grow', row.fillClass)}
+                />
               ) : null}
             </svg>
           </li>

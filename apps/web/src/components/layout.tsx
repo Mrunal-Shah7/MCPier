@@ -222,7 +222,7 @@ function SidebarContent({
                     cn(
                       'motion-control relative flex h-9 items-center gap-2.5 rounded-lg px-2.5 text-sm whitespace-nowrap',
                       isActive
-                        ? 'bg-sidebar-accent text-foreground before:bg-brand before:absolute before:top-2 before:bottom-2 before:-left-3 before:w-[3px] before:rounded-r-[3px] before:content-[""] [&>svg]:text-brand'
+                        ? 'motion-nav-active bg-sidebar-accent text-foreground before:bg-brand before:absolute before:top-2 before:bottom-2 before:-left-3 before:w-[3px] before:rounded-r-[3px] before:content-[""] [&>svg]:text-brand'
                         : 'text-muted-foreground hover:bg-panel-2 hover:text-foreground',
                     )
                   }
@@ -288,6 +288,7 @@ export function Layout({ status, children }: { status: StatusResponse; children:
     ? servers.data.servers.filter(needsAttention).length
     : (counts.needs_auth ?? 0) + (counts.crashed ?? 0) + (counts.error ?? 0);
   const ready = counts.ready ?? 0;
+  const location = useLocation();
 
   return (
     <div className="grid min-h-svh grid-cols-1 md:grid-cols-[240px_minmax(0,1fr)]">
@@ -331,7 +332,10 @@ export function Layout({ status, children }: { status: StatusResponse; children:
         <main className="mx-auto w-full max-w-[1600px] flex-1 px-4 pt-6 pb-12 md:px-7">
           <ConfigProblemBanner problem={status.configProblem} />
           <ConfigWarningsBanner warnings={status.configWarnings} />
-          {children}
+          {/* Each page fades in and rises; its sections follow one after another. */}
+          <div key={location.pathname} className="motion-page">
+            {children}
+          </div>
         </main>
       </div>
     </div>

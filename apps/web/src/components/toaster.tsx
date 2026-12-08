@@ -51,9 +51,14 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         {items.map((item) => (
           <Toast.Root
             key={item.id}
+            data-slot="toast-content"
             onOpenChange={(open) => !open && remove(item.id)}
             className={cn(
               'bg-popover text-popover-foreground relative grid gap-1 rounded-xl border p-3.5 pr-8 shadow-lg',
+              // Rises in, leaves sideways, follows a swipe; the stack closes the gap.
+              'data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-[0.97] data-[state=open]:slide-in-from-bottom-4',
+              'data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:slide-out-to-right-4',
+              'data-[swipe=move]:translate-x-(--radix-toast-swipe-move-x) data-[swipe=cancel]:motion-state data-[swipe=cancel]:translate-x-0 data-[swipe=end]:animate-out data-[swipe=end]:slide-out-to-right-full',
               item.kind === 'error' && 'border-destructive/50',
               item.kind === 'success' && 'border-tone-ok/40',
             )}

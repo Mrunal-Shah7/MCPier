@@ -3,6 +3,8 @@ import type { CallToolResult, Tool } from '@modelcontextprotocol/client';
 import type { NeedsAuthReason } from '@mcpier/shared';
 
 export type { CallToolResult, Tool };
+import type { ResourceContents } from './client.js';
+export type { ResourceContents };
 
 /** A server's tools as last listed, with the cache hint a 2026-07-28 server may send. */
 export interface ToolListing {
@@ -103,6 +105,8 @@ export interface Connector extends Pick<EventEmitter<ConnectorEvents>, 'on' | 'o
   connect(): Promise<void>;
   listTools(): Promise<ToolListing>;
   callTool(name: string, args: Record<string, unknown>, options: CallOptions): Promise<UpstreamCallResult>;
+  /** One `resources/read` (a card's HTML for MCP Apps). */
+  readResource(uri: string, options: { timeoutMs: number; signal?: AbortSignal }): Promise<ResourceContents>;
   /** Liveness check: `ping`, or a tool listing if the server does not implement ping. */
   check(timeoutMs: number): Promise<void>;
   /** Disconnects and releases everything (stdio: grace period, then process-tree stop). */

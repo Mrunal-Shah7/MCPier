@@ -27,3 +27,4 @@ export const fixtureScripts = {
   registryHost: built('registry-host-main.js'),
 };
 export * from './registry-host.js';
+export * from './card-server.js';

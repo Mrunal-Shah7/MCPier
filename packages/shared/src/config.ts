@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { CODE_MODE_EXPOSURES } from './code-mode.js';
 import { ApprovalSettingsSchema } from './approvals.js';
 import { FirewallSettingsSchema } from './firewall.js';
+import { AppsSettingsSchema } from './apps.js';
 import { parseSecretRef, type SecretRefContext } from './secrets.js';
 import { slugProblem } from './slug.js';
 
@@ -110,6 +111,11 @@ export const SettingsSchema = z.looseObject({
    * model, and what happens when some is found. Optional; absent means `warn`.
    */
   firewall: FirewallSettingsSchema.optional(),
+  /**
+   * Cards in the chat (MCP Apps): whether servers' interactive cards pass through to clients that
+   * can show them. Optional; absent means on.
+   */
+  apps: AppsSettingsSchema.optional(),
 });
 
 /** File types a local icon may have (the bytes are still checked when it is read). */

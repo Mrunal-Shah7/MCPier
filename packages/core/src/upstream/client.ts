@@ -7,7 +7,7 @@ import {
   UnsupportedProtocolVersionError,
   type VersionNegotiationMode,
 } from '@modelcontextprotocol/client';
-import type { ProtocolMode } from '@mcpier/shared';
+import { MCP_APP_MIME_TYPE, MCP_APPS_EXTENSION, type ProtocolMode } from '@mcpier/shared';
 import { projectVersion } from '../version.js';
 import type { ServerLog } from './server-log.js';
 import type { CallOptions, UpstreamCallResult } from './types.js';
@@ -27,15 +27,26 @@ export interface UpstreamClientHooks {
 }
 
 /**
- * The one SDK client for a server. It advertises no capabilities at all (no roots, no
- * sampling, no elicitation) and registers no handlers for server-to-client requests, so the
- * SDK answers any such request with an error. Tool-list changes and protocol log messages
+ * What MCPier tells every server it can do: show cards (MCP Apps), which it passes through to
+ * clients that can. Servers check this before offering card tools.
+ */
+export const UPSTREAM_CAPABILITIES = {
+  extensions: { [MCP_APPS_EXTENSION]: { mimeTypes: [MCP_APP_MIME_TYPE] } },
+} as const;
+
+/**
+ * The one SDK client for a server. It advertises no roots, sampling or elicitation (only the
+ * MCP Apps extension, `UPSTREAM_CAPABILITIES`) and registers no handlers for server-to-client
+ * requests, so the SDK answers any such request with an error. Tool-list changes and protocol log messages
  * are the only notifications MCPier acts on; log messages go to the server log only.
  */
 export function createUpstreamClient(mode: VersionNegotiationMode, hooks: UpstreamClientHooks): Client {
   const client = new Client(
     { name: 'mcpier', version: projectVersion() },
-    { capabilities: {}, versionNegotiation: { mode } },
+    {
+      capabilities: structuredClone(UPSTREAM_CAPABILITIES) as never,
+      versionNegotiation: { mode },
+    },
   );
   client.setNotificationHandler('notifications/tools/list_changed', () => hooks.onToolsChanged());
   client.setNotificationHandler('notifications/message', (notification) => {
@@ -153,8 +164,9 @@ export async function callUpstreamTool(
 ): Promise<UpstreamCallResult> {
   const modern = client.getNegotiatedProtocolVersion() === MODERN_PROTOCOL_VERSION;
   const meta: Record<string, unknown> = { ...options.traceMeta };
+  // Keys given here replace the SDK's own envelope, so the extension is restated.
   if (modern && options.elicitation)
-    meta[CLIENT_CAPABILITIES_META_KEY] = { elicitation: options.elicitation };
+    meta[CLIENT_CAPABILITIES_META_KEY] = { ...UPSTREAM_CAPABILITIES, elicitation: options.elicitation };
   const params: Record<string, unknown> = { name, arguments: args };
   if (Object.keys(meta).length > 0) params._meta = meta;
   if (modern && options.inputResponses) params.inputResponses = options.inputResponses;
@@ -164,4 +176,25 @@ export async function callUpstreamTool(
     signal: options.signal,
     allowInputRequired: true,
   })) as UpstreamCallResult;
+}
+
+/** A `resources/read` result, as MCPier passes it on (a card's HTML, for MCP Apps). */
+export interface ResourceContents {
+  contents: Record<string, unknown>[];
+  _meta?: Record<string, unknown>;
+}
+
+/** One upstream `resources/read`, never cached by the SDK (MCPier asks only for cards). */
+export async function readUpstreamResource(
+  client: Client,
+  uri: string,
+  timeoutMs: number,
+  signal?: AbortSignal,
+): Promise<ResourceContents> {
+  const result = await client.readResource({ uri }, {
+    timeout: timeoutMs,
+    signal,
+    cacheMode: 'bypass',
+  } as never);
+  return result as unknown as ResourceContents;
 }

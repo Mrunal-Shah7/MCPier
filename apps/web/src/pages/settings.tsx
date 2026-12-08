@@ -17,6 +17,7 @@ import {
   firewallSettings,
   type FirewallMode,
   APPROVAL_API_PATHS,
+  appsEnabled,
   approvalSettings,
   type ApprovalListResponse,
   type ApprovalMode,
@@ -142,6 +143,8 @@ interface SettingsForm {
   /** Approval before risky tools; the rest of `approvals` (tool lists, wait) is kept as saved. */
   approvalMode: ApprovalMode;
   approvalsRest: Record<string, unknown>;
+  /** Cards in the chat (MCP Apps pass-through). */
+  appsEnabled: boolean;
 }
 
 function toForm(settings: Settings): SettingsForm {
@@ -161,6 +164,7 @@ function toForm(settings: Settings): SettingsForm {
     trustedServers: [...firewallSettings(settings).trustedServers],
     approvalMode: approvalSettings(settings).mode,
     approvalsRest: { ...(settings.approvals ?? {}) },
+    appsEnabled: appsEnabled(settings),
   };
 }
 
@@ -181,6 +185,7 @@ const FIELD_LABELS: Record<keyof SettingsForm, string> = {
   trustedServers: 'Trusted servers',
   approvalMode: 'Approvals',
   approvalsRest: 'Approvals',
+  appsEnabled: 'Cards in the chat',
 };
 
 /** The fields that differ from what is saved, by their labels, each once. */
@@ -204,6 +209,7 @@ export function settingsPatch(form: SettingsForm): Record<string, unknown> {
     codeMode: { exposure: form.exposure, maxToolCalls: number(form.maxToolCalls) },
     firewall: { mode: form.firewallMode, trustedServers: form.trustedServers },
     approvals: { ...form.approvalsRest, mode: form.approvalMode },
+    apps: { enabled: form.appsEnabled },
   };
 }
 
@@ -771,6 +777,27 @@ export function SettingsPage() {
           <ApprovalsPanel form={form} set={set} />
 
           <FirewallPanel form={form} set={set} />
+
+          <Panel aria-label="Cards in the chat">
+            <PanelHeader title="Cards in the chat" />
+            <PanelBody>
+              <div className="flex items-center gap-2">
+                <Label htmlFor="setting-apps">Show servers' cards in the chat</Label>
+                <InfoTip label="About cards in the chat">
+                  Some servers send interactive cards (MCP Apps) with their results. With this on, clients
+                  that can show cards (like Claude) get them through MCPier, and the card's own tools are
+                  offered to the card only. Other clients are unaffected. Clients may need to reconnect to see
+                  a change.
+                </InfoTip>
+                <span className="flex-1" />
+                <Switch
+                  id="setting-apps"
+                  checked={form.appsEnabled}
+                  onCheckedChange={(appsEnabled) => set({ appsEnabled })}
+                />
+              </div>
+            </PanelBody>
+          </Panel>
 
           <Panel aria-label="Search weights">
             <PanelHeader

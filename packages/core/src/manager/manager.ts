@@ -23,6 +23,7 @@ import {
   type CallOptions,
   type CallToolResult,
   type InputRequiredOutcome,
+  type ResourceContents,
   type UpstreamServerInfo,
 } from '../upstream/types.js';
 import { catalogEntries } from './catalog.js';
@@ -350,6 +351,11 @@ export class ServerManager extends EventEmitter<ManagerEvents> {
     return isInputRequired(result)
       ? { kind: 'input_required', inputRequired: result, durationMs }
       : { kind: 'result', result, durationMs };
+  }
+
+  /** Reads a resource from a server (a card's HTML, MCP Apps). */
+  readResource(server: string, uri: string, signal?: AbortSignal): Promise<ResourceContents> {
+    return this.runtime(server).readResource(uri, signal);
   }
 
   /** Secret-free text for an error raised while calling a server's tool. */

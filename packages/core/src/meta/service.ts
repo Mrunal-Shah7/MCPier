@@ -1,5 +1,5 @@
 import { ApprovalService } from '../approvals/service.js';
-import type { Settings } from '@mcpier/shared';
+import { visibleToModel, type Settings } from '@mcpier/shared';
 import type { Logger } from '../logger.js';
 import type { ServerManager } from '../manager/manager.js';
 import type { MetaToolContext } from './meta-tools.js';
@@ -39,17 +39,21 @@ export interface MetaService extends MetaToolContext {
 /** Searchable tools: enabled tools on enabled servers, with their server's description and state. */
 export function searchCandidates(manager: ServerManager): SearchCandidate[] {
   const servers = new Map(manager.summaries().map((server) => [server.name, server]));
-  return manager
-    .tools()
-    .filter((tool) => tool.enabled && servers.get(tool.server)?.enabled)
-    .map((tool) => {
-      const server = servers.get(tool.server)!;
-      return {
-        tool,
-        ...(server.description ? { serverDescription: server.description } : {}),
-        serverStatus: server.status.state,
-      };
-    });
+  return (
+    manager
+      .tools()
+      .filter((tool) => tool.enabled && servers.get(tool.server)?.enabled)
+      // A tool only a card may call (MCP Apps visibility `app`) is never offered to the model.
+      .filter((tool) => visibleToModel(tool.ui))
+      .map((tool) => {
+        const server = servers.get(tool.server)!;
+        return {
+          tool,
+          ...(server.description ? { serverDescription: server.description } : {}),
+          serverStatus: server.status.state,
+        };
+      })
+  );
 }
 
 /**

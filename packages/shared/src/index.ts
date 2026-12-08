@@ -21,3 +21,4 @@ export * from './sessions.js';
 export * from './code-mode.js';
 export * from './clients.js';
 export * from './registry.js';
+export * from './firewall.js';

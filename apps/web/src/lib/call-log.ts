@@ -267,6 +267,7 @@ export const OUTCOME_LABELS: Record<CallOutcomeName, string> = {
   cancelled: 'Cancelled',
   input_required: 'Input required',
   failed: 'Failed',
+  blocked: 'Blocked by firewall',
 };
 
 export const FOLLOWUP_LABELS: Record<SearchFollowup, string> = {

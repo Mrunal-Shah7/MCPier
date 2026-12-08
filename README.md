@@ -85,6 +85,16 @@ Only the tools the model searches for reach its context, whether you run 3 serve
 - **Limits:** 30 seconds and 64 MB per script, 25 tool calls per script by default (`codeMode.maxToolCalls`, up to 500), 5 calls at once, 4 scripts at once. No network, files or modules inside the sandbox.
 - **Try one:** `mcpier exec script.ts`, or the Tester's **Script** mode.
 
+### Prompt-injection firewall
+
+MCPier reads every tool result before the model does. It looks for text written to steer the model: invisible characters (Unicode tag characters, bidi overrides, runs of zero-width characters), attempts to override the model's instructions, fake system or chat-role markers, requests to hide something from you, instructions to run tools, and requests to send data elsewhere.
+
+- **Warn** (the default): hidden characters are removed and a note in front of the result tells the model that it is data, not instructions.
+- **Block:** the result is held back and the model gets an error. The call log keeps the original, marked **Blocked by firewall**.
+- **Off:** results pass through unread.
+
+Change it in Settings → Firewall, or with `mcpier settings set firewall.mode block`. Servers you trust can skip the scan (`firewall.trustedServers`). The rules are pattern-based and deliberately narrow: they catch common injections, not every possible one.
+
 ### Dashboard and CLI
 
 Everything works both ways. The **web dashboard** has servers with their real logos and live status, a tool catalog with per-tool toggles, a tool tester, a JSON editor for server entries, a secrets page Apply to client and copy-paste setup, and the MCP registry. The **`mcpier` CLI** does the same from a terminal, and is scriptable with `--json`.
@@ -260,6 +270,7 @@ Every command has `--help`, and most accept `--json`.
 - **Encrypted OAuth tokens.** Sign-ins are stored encrypted (AES-256-GCM) with a key kept in Credential Manager.
 - **Strict dashboard.** A strict Content Security Policy with no inline scripts or styles.
 - **Sandboxed scripts.** Code mode scripts run in QuickJS with no network, file or environment access, and reach only their profile's tools.
+- **Firewall on tool results.** Results are scanned for prompt injection before the model sees them (Settings → Firewall).
 - Scripts can call any tool their profile can see; use a profile to limit what a client can reach.
 - MCPier changes a client's config only when you confirm it, after a backup.
 - Registry servers are published by their authors and not reviewed by MCPier.

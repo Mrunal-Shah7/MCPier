@@ -14,11 +14,13 @@ import {
   CODE_MODE_LIMITS,
   codeModeSettings,
   type CodeModeExposure,
+  firewallSettings,
+  type FirewallMode,
 } from '@mcpier/shared';
 import { cn } from '@/lib/utils';
 import { api, describeError } from '@/lib/api';
 import { useCheckForUpdate, useUpdateStatus } from '@/lib/update';
-import { queryKeys, useSettings, useStatus } from '@/lib/queries';
+import { queryKeys, useServers, useSettings, useStatus } from '@/lib/queries';
 import { CheckIcon } from 'lucide-react';
 import { CopyButton, ErrorMessage, formatTime, LoadingRows } from '@/components/common';
 import {
@@ -46,6 +48,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
+import { Checkbox } from '@/components/ui/checkbox';
 
 /**
  * The client ID metadata document for the saved `cimdUrl` and the gateway's port, to publish
@@ -126,6 +129,9 @@ interface SettingsForm {
   /** Code mode (Sprint 9). */
   exposure: CodeModeExposure;
   maxToolCalls: string;
+  /** The prompt-injection firewall. */
+  firewallMode: FirewallMode;
+  trustedServers: string[];
 }
 
 function toForm(settings: Settings): SettingsForm {
@@ -141,6 +147,8 @@ function toForm(settings: Settings): SettingsForm {
     cimdUrl: settings.cimdUrl ?? '',
     exposure: codeModeSettings(settings).exposure,
     maxToolCalls: String(codeModeSettings(settings).maxToolCalls),
+    firewallMode: firewallSettings(settings).mode,
+    trustedServers: [...firewallSettings(settings).trustedServers],
   };
 }
 
@@ -157,6 +165,7 @@ export function settingsPatch(form: SettingsForm): Record<string, unknown> {
     searchWeights: Object.fromEntries(WEIGHT_FIELDS.map(([key]) => [key, number(form.weights[key])])),
     cimdUrl: form.cimdUrl.trim() === '' ? null : form.cimdUrl.trim(),
     codeMode: { exposure: form.exposure, maxToolCalls: number(form.maxToolCalls) },
+    firewall: { mode: form.firewallMode, trustedServers: form.trustedServers },
   };
 }
 
@@ -305,6 +314,106 @@ function CodeModePanel({
             />
           </div>
         </div>
+      </PanelBody>
+    </Panel>
+  );
+}
+
+const FIREWALL_MODE_OPTIONS: [FirewallMode, string, string][] = [
+  ['off', 'Off', 'Tool results reach the model unread.'],
+  [
+    'warn',
+    'Warn',
+    'Hidden characters are removed, and a note tells the model the result is data, not instructions.',
+  ],
+  ['block', 'Block', 'A flagged result is held back; the model gets an error and the call log keeps it.'],
+];
+
+/** Settings → Firewall: scan tool results for text written to steer the model. */
+function FirewallPanel({ form, set }: { form: SettingsForm; set: (change: Partial<SettingsForm>) => void }) {
+  const servers = useServers();
+  const names = (servers.data?.servers ?? []).map((server) => server.name);
+  // A trusted name whose server is gone stays listed, so saving never drops it silently.
+  const listed = [...names, ...form.trustedServers.filter((name) => !names.includes(name))];
+  return (
+    <Panel aria-label="Firewall">
+      <PanelHeader
+        title="Firewall"
+        actions={
+          <InfoTip label="About the firewall">
+            MCPier reads every tool result before the model does, looking for hidden characters, attempts to
+            override the model's instructions, fake system markers, and requests to hide things from you or
+            send data elsewhere. Flagged calls are marked in the call log.
+          </InfoTip>
+        }
+      />
+      <PanelBody className="space-y-4">
+        <div className="space-y-1.5">
+          <span className="text-muted-foreground text-xs font-semibold" id="setting-firewall-label">
+            When a result looks like instructions
+          </span>
+          <fieldset
+            aria-labelledby="setting-firewall-label"
+            className="border-line-2 m-0 flex w-full max-w-md overflow-hidden rounded-lg border p-0"
+          >
+            {FIREWALL_MODE_OPTIONS.map(([key, label]) => (
+              <label
+                key={key}
+                className={cn(
+                  'has-[:focus-visible]:ring-ring/50 flex-1 cursor-pointer px-3 py-1.5 text-center text-[12.5px] has-[:focus-visible]:ring-[3px] has-[:focus-visible]:ring-inset',
+                  form.firewallMode === key
+                    ? 'bg-brand-soft text-tone-ok-text font-semibold'
+                    : 'text-muted-foreground hover:text-foreground',
+                )}
+              >
+                <input
+                  type="radio"
+                  name="setting-firewall"
+                  value={key}
+                  checked={form.firewallMode === key}
+                  onChange={() => set({ firewallMode: key })}
+                  className="sr-only"
+                />
+                {label}
+              </label>
+            ))}
+          </fieldset>
+          <p className="text-faint m-0 text-xs">
+            {FIREWALL_MODE_OPTIONS.find(([key]) => key === form.firewallMode)?.[2]}
+          </p>
+        </div>
+        {form.firewallMode !== 'off' && listed.length > 0 ? (
+          <div className="space-y-1.5">
+            <span className="text-muted-foreground text-xs font-semibold" id="setting-trusted-label">
+              Trusted servers
+            </span>
+            <p className="text-faint m-0 text-xs">Results from these servers are not scanned.</p>
+            <ul
+              aria-labelledby="setting-trusted-label"
+              className="m-0 flex list-none flex-wrap gap-x-4 gap-y-2 p-0"
+            >
+              {listed.map((name) => (
+                <li key={name} className="flex items-center gap-2">
+                  <Checkbox
+                    id={`trusted-${name}`}
+                    checked={form.trustedServers.includes(name)}
+                    onCheckedChange={(checked) =>
+                      set({
+                        trustedServers:
+                          checked === true
+                            ? [...form.trustedServers, name]
+                            : form.trustedServers.filter((other) => other !== name),
+                      })
+                    }
+                  />
+                  <Label htmlFor={`trusted-${name}`} className="font-mono text-[12.5px] font-normal">
+                    {name}
+                  </Label>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ) : null}
       </PanelBody>
     </Panel>
   );
@@ -470,6 +579,8 @@ export function SettingsPage() {
           </Panel>
 
           <CodeModePanel form={form} set={set} problem={problems.get('codeMode.maxToolCalls')} />
+
+          <FirewallPanel form={form} set={set} />
 
           <Panel aria-label="Search weights">
             <PanelHeader

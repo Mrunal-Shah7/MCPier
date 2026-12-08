@@ -78,6 +78,8 @@ export const OUTCOME_TONE: Record<CallOutcomeName, Tone> = {
   cancelled: 'off',
   input_required: 'input',
   failed: 'bad',
+  denied: 'off',
+  blocked: 'warn',
 };
 
 export const PALETTE_BG = [

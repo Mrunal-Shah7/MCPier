@@ -1,5 +1,7 @@
 import { z } from 'zod';
 import { CODE_MODE_EXPOSURES } from './code-mode.js';
+import { ApprovalSettingsSchema } from './approvals.js';
+import { FirewallSettingsSchema } from './firewall.js';
 import { parseSecretRef, type SecretRefContext } from './secrets.js';
 import { slugProblem } from './slug.js';
 
@@ -95,6 +97,13 @@ export const SettingsSchema = z.looseObject({
         .optional(),
     })
     .optional(),
+  /** Approval before risky tools: which tool calls wait for the user's OK. Optional; absent means off. */
+  approvals: ApprovalSettingsSchema.optional(),
+  /**
+   * The prompt-injection firewall: whether tool results are scanned for text written to steer the
+   * model, and what happens when some is found. Optional; absent means `warn`.
+   */
+  firewall: FirewallSettingsSchema.optional(),
 });
 
 /** File types a local icon may have (the bytes are still checked when it is read). */

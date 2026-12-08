@@ -18,6 +18,8 @@ export const CALL_OUTCOME_NAMES = [
   'cancelled',
   'input_required',
   'failed',
+  'denied',
+  'blocked',
 ] as const;
 export type CallOutcomeName = (typeof CALL_OUTCOME_NAMES)[number];
 

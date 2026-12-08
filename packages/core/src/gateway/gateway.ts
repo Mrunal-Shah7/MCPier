@@ -337,6 +337,7 @@ export async function startGateway(options: GatewayOptions): Promise<RunningGate
       profileExists: (name) => configService.profile(name) !== undefined,
     });
     const events = new GatewayEventHub(manager, configService, oauth, store.callLog);
+    meta.approvals?.on('changed', (pending) => events.approvalsChanged(pending));
     const handoff = new HandoffCodes(options.now);
     // Browser sessions survive restarts; expired ones are dropped here and once a day.
     const sessions = new BrowserSessions({

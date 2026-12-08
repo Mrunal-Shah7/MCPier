@@ -210,11 +210,11 @@ describe('live updates', () => {
     const events = new FakeEvents();
     renderApp('/servers', events);
     const row = (await screen.findByText('files')).closest('tr')!;
-    expect(row).toHaveTextContent('14/14');
+    expect(row).toHaveTextContent('14 of 14');
     act(() =>
       events.emit({ type: 'server_tools', data: { name: 'files', tools: { total: 14, enabled: 13 } } }),
     );
-    await waitFor(() => expect(row).toHaveTextContent('13/14'));
+    await waitFor(() => expect(row).toHaveTextContent('13 of 14'));
   });
 
   it('the connection indicator follows the stream, and a reconnect re-fetches', async () => {

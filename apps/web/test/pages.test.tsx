@@ -121,6 +121,39 @@ describe('Servers page', () => {
   });
 });
 
+describe('Servers page: attention', () => {
+  it('lists problems above the table, each with its fix, and counts them in the filter', async () => {
+    fakeApi({
+      'GET /api/status': status(),
+      'GET /api/servers': {
+        servers: [
+          server(),
+          server({ name: 'notion', transport: 'http', status: { state: 'needs_auth', since: 'x' } }),
+          server({ name: 'broken', status: { state: 'crashed', since: 'x', detail: 'spawn nope ENOENT' } }),
+        ],
+      },
+    });
+    renderApp('/servers');
+    const panel = await screen.findByRole('region', { name: '2 servers need your attention' });
+    expect(within(panel).getByRole('button', { name: 'Sign in to notion' })).toBeInTheDocument();
+    expect(within(panel).getByRole('button', { name: 'Restart broken' })).toBeInTheDocument();
+    expect(within(panel).getByRole('link', { name: 'Edit broken' })).toHaveAttribute(
+      'href',
+      '/servers/broken/edit',
+    );
+    const filter = screen.getByRole('group', { name: 'Filter servers' });
+    expect(within(filter).getByRole('button', { name: 'Attention 2' })).toBeInTheDocument();
+    expect(screen.getByText(/1 of 3 are ready; 2 need you/)).toBeInTheDocument();
+  });
+
+  it('shows no attention panel when everything is fine', async () => {
+    fakeApi({ 'GET /api/status': status(), 'GET /api/servers': { servers: [server()] } });
+    renderApp('/servers');
+    await rowOf('files');
+    expect(screen.queryByRole('region', { name: /need your attention|needs your attention/ })).toBeNull();
+  });
+});
+
 describe('Tools page', () => {
   it('search shows what search_tools returns, with the limit and server sent', async () => {
     const { calls } = fakeApi({

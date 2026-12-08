@@ -14,11 +14,17 @@ import {
   CODE_MODE_LIMITS,
   codeModeSettings,
   type CodeModeExposure,
+  firewallSettings,
+  type FirewallMode,
+  APPROVAL_API_PATHS,
+  approvalSettings,
+  type ApprovalListResponse,
+  type ApprovalMode,
 } from '@mcpier/shared';
 import { cn } from '@/lib/utils';
 import { api, describeError } from '@/lib/api';
 import { useCheckForUpdate, useUpdateStatus } from '@/lib/update';
-import { queryKeys, useSettings, useStatus } from '@/lib/queries';
+import { queryKeys, useApprovals, useServers, useSettings, useStatus } from '@/lib/queries';
 import { CheckIcon } from 'lucide-react';
 import { CopyButton, ErrorMessage, formatTime, LoadingRows } from '@/components/common';
 import {
@@ -46,6 +52,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
+import { Checkbox } from '@/components/ui/checkbox';
 
 /**
  * The client ID metadata document for the saved `cimdUrl` and the gateway's port, to publish
@@ -126,6 +133,12 @@ interface SettingsForm {
   /** Code mode (Sprint 9). */
   exposure: CodeModeExposure;
   maxToolCalls: string;
+  /** The prompt-injection firewall. */
+  firewallMode: FirewallMode;
+  trustedServers: string[];
+  /** Approval before risky tools; the rest of `approvals` (tool lists, wait) is kept as saved. */
+  approvalMode: ApprovalMode;
+  approvalsRest: Record<string, unknown>;
 }
 
 function toForm(settings: Settings): SettingsForm {
@@ -141,6 +154,10 @@ function toForm(settings: Settings): SettingsForm {
     cimdUrl: settings.cimdUrl ?? '',
     exposure: codeModeSettings(settings).exposure,
     maxToolCalls: String(codeModeSettings(settings).maxToolCalls),
+    firewallMode: firewallSettings(settings).mode,
+    trustedServers: [...firewallSettings(settings).trustedServers],
+    approvalMode: approvalSettings(settings).mode,
+    approvalsRest: { ...(settings.approvals ?? {}) },
   };
 }
 
@@ -157,6 +174,8 @@ export function settingsPatch(form: SettingsForm): Record<string, unknown> {
     searchWeights: Object.fromEntries(WEIGHT_FIELDS.map(([key]) => [key, number(form.weights[key])])),
     cimdUrl: form.cimdUrl.trim() === '' ? null : form.cimdUrl.trim(),
     codeMode: { exposure: form.exposure, maxToolCalls: number(form.maxToolCalls) },
+    firewall: { mode: form.firewallMode, trustedServers: form.trustedServers },
+    approvals: { ...form.approvalsRest, mode: form.approvalMode },
   };
 }
 
@@ -310,6 +329,213 @@ function CodeModePanel({
   );
 }
 
+const APPROVAL_MODE_OPTIONS: [ApprovalMode, string, string][] = [
+  ['off', 'Off', 'Every tool runs without asking.'],
+  ['destructive', 'Destructive', 'Tools that say they can delete or overwrite data wait for your OK.'],
+  ['writes', 'Writes', 'Every tool that does not say it is read-only waits for your OK.'],
+  ['all', 'All', 'Every tool call waits for your OK.'],
+];
+
+/** Settings → Approvals: which tool calls wait for the user's OK, and what is always approved. */
+function ApprovalsPanel({ form, set }: { form: SettingsForm; set: (change: Partial<SettingsForm>) => void }) {
+  const approvals = useApprovals();
+  const client = useQueryClient();
+  const revoke = useMutation({
+    mutationFn: ({ tool, profile }: { tool: string; profile?: string }) =>
+      api.delete<ApprovalListResponse>(
+        `${APPROVAL_API_PATHS.always}?${new URLSearchParams({ tool, ...(profile ? { profile } : {}) })}`,
+      ),
+    onSuccess: (response) => client.setQueryData(queryKeys.approvals, response),
+  });
+  const always = approvals.data?.always ?? [];
+  return (
+    <Panel aria-label="Approvals">
+      <PanelHeader
+        title="Approvals"
+        actions={
+          <InfoTip label="About approvals">
+            A client that supports MCP elicitation asks you in the chat: Approve once, Always approve, or
+            Deny. Other clients, and scripts, wait for your answer here in the dashboard.
+          </InfoTip>
+        }
+      />
+      <PanelBody className="space-y-4">
+        <div className="space-y-1.5">
+          <span className="text-muted-foreground text-xs font-semibold" id="setting-approvals-label">
+            Ask before running
+          </span>
+          <fieldset
+            aria-labelledby="setting-approvals-label"
+            className="border-line-2 m-0 flex w-full max-w-md overflow-hidden rounded-lg border p-0"
+          >
+            {APPROVAL_MODE_OPTIONS.map(([key, label]) => (
+              <label
+                key={key}
+                className={cn(
+                  'has-[:focus-visible]:ring-ring/50 flex-1 cursor-pointer px-3 py-1.5 text-center text-[12.5px] has-[:focus-visible]:ring-[3px] has-[:focus-visible]:ring-inset',
+                  form.approvalMode === key
+                    ? 'bg-brand-soft text-tone-ok-text font-semibold'
+                    : 'text-muted-foreground hover:text-foreground',
+                )}
+              >
+                <input
+                  type="radio"
+                  name="setting-approvals"
+                  value={key}
+                  checked={form.approvalMode === key}
+                  onChange={() => set({ approvalMode: key })}
+                  className="sr-only"
+                />
+                {label}
+              </label>
+            ))}
+          </fieldset>
+          <p className="text-faint m-0 text-xs">
+            {APPROVAL_MODE_OPTIONS.find(([key]) => key === form.approvalMode)?.[2]}
+          </p>
+        </div>
+        <div className="space-y-1.5">
+          <span className="text-muted-foreground text-xs font-semibold" id="setting-always-label">
+            Always approved
+          </span>
+          {always.length === 0 ? (
+            <p className="text-faint m-0 text-xs">
+              None. Tools you always approve are listed here until MCPier restarts.
+            </p>
+          ) : (
+            <ul aria-labelledby="setting-always-label" className="m-0 list-none space-y-1 p-0">
+              {always.map((entry) => (
+                <li key={`${entry.profile ?? ''}:${entry.tool}`} className="flex items-center gap-2">
+                  <span className="min-w-0 flex-1 truncate font-mono text-[12.5px]">
+                    {entry.tool.replace('__', ' / ')}
+                    {entry.profile ? <span className="text-faint"> · {entry.profile}</span> : null}
+                  </span>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    aria-label={`Stop always approving ${entry.tool}`}
+                    disabled={revoke.isPending}
+                    onClick={() =>
+                      revoke.mutate({
+                        tool: entry.tool,
+                        ...(entry.profile ? { profile: entry.profile } : {}),
+                      })
+                    }
+                  >
+                    Revoke
+                  </Button>
+                </li>
+              ))}
+            </ul>
+          )}
+          {revoke.error ? <ErrorMessage error={revoke.error} title="Could not revoke" /> : null}
+        </div>
+      </PanelBody>
+    </Panel>
+  );
+}
+
+const FIREWALL_MODE_OPTIONS: [FirewallMode, string, string][] = [
+  ['off', 'Off', 'Tool results reach the model unread.'],
+  [
+    'warn',
+    'Warn',
+    'Hidden characters are removed, and a note tells the model the result is data, not instructions.',
+  ],
+  ['block', 'Block', 'A flagged result is held back; the model gets an error and the call log keeps it.'],
+];
+
+/** Settings → Firewall: scan tool results for text written to steer the model. */
+function FirewallPanel({ form, set }: { form: SettingsForm; set: (change: Partial<SettingsForm>) => void }) {
+  const servers = useServers();
+  const names = (servers.data?.servers ?? []).map((server) => server.name);
+  // A trusted name whose server is gone stays listed, so saving never drops it silently.
+  const listed = [...names, ...form.trustedServers.filter((name) => !names.includes(name))];
+  return (
+    <Panel aria-label="Firewall">
+      <PanelHeader
+        title="Firewall"
+        actions={
+          <InfoTip label="About the firewall">
+            MCPier reads every tool result before the model does, looking for hidden characters, attempts to
+            override the model's instructions, fake system markers, and requests to hide things from you or
+            send data elsewhere. Flagged calls are marked in the call log.
+          </InfoTip>
+        }
+      />
+      <PanelBody className="space-y-4">
+        <div className="space-y-1.5">
+          <span className="text-muted-foreground text-xs font-semibold" id="setting-firewall-label">
+            When a result looks like instructions
+          </span>
+          <fieldset
+            aria-labelledby="setting-firewall-label"
+            className="border-line-2 m-0 flex w-full max-w-md overflow-hidden rounded-lg border p-0"
+          >
+            {FIREWALL_MODE_OPTIONS.map(([key, label]) => (
+              <label
+                key={key}
+                className={cn(
+                  'has-[:focus-visible]:ring-ring/50 flex-1 cursor-pointer px-3 py-1.5 text-center text-[12.5px] has-[:focus-visible]:ring-[3px] has-[:focus-visible]:ring-inset',
+                  form.firewallMode === key
+                    ? 'bg-brand-soft text-tone-ok-text font-semibold'
+                    : 'text-muted-foreground hover:text-foreground',
+                )}
+              >
+                <input
+                  type="radio"
+                  name="setting-firewall"
+                  value={key}
+                  checked={form.firewallMode === key}
+                  onChange={() => set({ firewallMode: key })}
+                  className="sr-only"
+                />
+                {label}
+              </label>
+            ))}
+          </fieldset>
+          <p className="text-faint m-0 text-xs">
+            {FIREWALL_MODE_OPTIONS.find(([key]) => key === form.firewallMode)?.[2]}
+          </p>
+        </div>
+        {form.firewallMode !== 'off' && listed.length > 0 ? (
+          <div className="space-y-1.5">
+            <span className="text-muted-foreground text-xs font-semibold" id="setting-trusted-label">
+              Trusted servers
+            </span>
+            <p className="text-faint m-0 text-xs">Results from these servers are not scanned.</p>
+            <ul
+              aria-labelledby="setting-trusted-label"
+              className="m-0 flex list-none flex-wrap gap-x-4 gap-y-2 p-0"
+            >
+              {listed.map((name) => (
+                <li key={name} className="flex items-center gap-2">
+                  <Checkbox
+                    id={`trusted-${name}`}
+                    checked={form.trustedServers.includes(name)}
+                    onCheckedChange={(checked) =>
+                      set({
+                        trustedServers:
+                          checked === true
+                            ? [...form.trustedServers, name]
+                            : form.trustedServers.filter((other) => other !== name),
+                      })
+                    }
+                  />
+                  <Label htmlFor={`trusted-${name}`} className="font-mono text-[12.5px] font-normal">
+                    {name}
+                  </Label>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ) : null}
+      </PanelBody>
+    </Panel>
+  );
+}
+
 /** A weight as a small bar (SVG attributes only), on a scale of 10. */
 function WeightBar({ value }: { value: string }) {
   const number = Number(value);
@@ -359,6 +585,7 @@ export function SettingsPage() {
   return (
     <>
       <PageTitle
+        sticky
         title="Settings"
         info="Saved to config.json and applied at once, except the port."
         actions={
@@ -469,6 +696,10 @@ export function SettingsPage() {
           </Panel>
 
           <CodeModePanel form={form} set={set} problem={problems.get('codeMode.maxToolCalls')} />
+
+          <ApprovalsPanel form={form} set={set} />
+
+          <FirewallPanel form={form} set={set} />
 
           <Panel aria-label="Search weights">
             <PanelHeader

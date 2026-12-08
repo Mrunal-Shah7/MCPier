@@ -85,6 +85,25 @@ Only the tools the model searches for reach its context, whether you run 3 serve
 - **Limits:** 30 seconds and 64 MB per script, 25 tool calls per script by default (`codeMode.maxToolCalls`, up to 500), 5 calls at once, 4 scripts at once. No network, files or modules inside the sandbox.
 - **Try one:** `mcpier exec script.ts`, or the Tester's **Script** mode.
 
+### Approval before risky tools
+
+Choose which tool calls wait for your OK (Settings → Approvals, or `mcpier settings set approvals.mode destructive`):
+
+- `off` (the default), `destructive` (tools marked `destructiveHint`), `writes` (every tool not marked `readOnlyHint`) or `all`.
+- `approvals.alwaysAsk` and `approvals.neverAsk` list full tool names (`server__tool`) that override the mode.
+
+How you're asked depends on the client. One that supports MCP elicitation asks in the chat: **Approve once**, **Always approve** or **Deny**. Any other client, and code mode scripts, wait for you in the dashboard, where a card appears on every page with the tool, the client and its (redacted) arguments. The call waits `approvals.waitSeconds` (50 by default). If you answer later, the model can call again with the same arguments within 10 minutes. An approval covers exactly the arguments shown. "Always approve" lasts until MCPier restarts, and you can revoke it in Settings → Approvals.
+
+### Prompt-injection firewall
+
+MCPier reads every tool result before the model does. It looks for text written to steer the model: invisible characters (Unicode tag characters, bidi overrides, runs of zero-width characters), attempts to override the model's instructions, fake system or chat-role markers, requests to hide something from you, instructions to run tools, and requests to send data elsewhere.
+
+- **Warn** (the default): hidden characters are removed and a note in front of the result tells the model that it is data, not instructions.
+- **Block:** the result is held back and the model gets an error. The call log keeps the original, marked **Blocked by firewall**.
+- **Off:** results pass through unread.
+
+Change it in Settings → Firewall, or with `mcpier settings set firewall.mode block`. Servers you trust can skip the scan (`firewall.trustedServers`). The rules are pattern-based and deliberately narrow: they catch common injections, not every possible one.
+
 ### Sign in from the chat
 
 When a server that uses OAuth needs sign-in, the model doesn't just say "fix it in MCPier". `list_servers` and `call_tool` give it a one-time sign-in link (`http://127.0.0.1:47800/auth/connect?code=…`) to hand to you. Opening it starts that server's sign-in in your browser, just like the dashboard's **Sign in** button. Each link works once and expires after 10 minutes.
@@ -266,6 +285,8 @@ Every command has `--help`, and most accept `--json`.
 - **Encrypted OAuth tokens.** Sign-ins are stored encrypted (AES-256-GCM) with a key kept in Credential Manager.
 - **Strict dashboard.** A strict Content Security Policy with no inline scripts or styles.
 - **Sandboxed scripts.** Code mode scripts run in QuickJS with no network, file or environment access, and reach only their profile's tools.
+- **Approvals.** Risky tools can wait for your OK, in the chat or in the dashboard (Settings → Approvals).
+- **Firewall on tool results.** Results are scanned for prompt injection before the model sees them (Settings → Firewall).
 - Scripts can call any tool their profile can see; use a profile to limit what a client can reach.
 - MCPier changes a client's config only when you confirm it, after a backup.
 - Registry servers are published by their authors and not reviewed by MCPier.

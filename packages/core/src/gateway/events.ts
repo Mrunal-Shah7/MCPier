@@ -122,6 +122,11 @@ export class GatewayEventHub extends EventEmitter<{ event: [GatewayEvent] }> {
     this.publish({ type: 'registry_updates', data: { servers: [...servers] } });
   }
 
+  /** Approval requests or always-approved tools changed: the pending count only. */
+  approvalsChanged(pending: number): void {
+    this.publish({ type: 'approvals_changed', data: { pending } });
+  }
+
   sessionsChanged(ids: string[], removed: string[]): void {
     this.publish({ type: 'sessions_changed', data: { ids: [...ids], removed: [...removed] } });
   }

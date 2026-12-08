@@ -139,6 +139,60 @@ describe('Server detail: overview', () => {
   });
 });
 
+describe('Server detail: problem banner', () => {
+  it('a crashed server says what broke and holds the fixes', async () => {
+    let restarted = false;
+    fakeApi({
+      'GET /api/status': status(),
+      'GET /api/servers/files': detail({
+        server: server({
+          status: { state: 'crashed', since: 'x', detail: 'spawn does-not-exist-xyz ENOENT' },
+        }),
+      }),
+      'POST /api/servers/files/restart': () => {
+        restarted = true;
+        return { body: { server: server({ status: { state: 'starting', since: 'y' } }) } };
+      },
+    });
+    const user = userEvent.setup();
+    renderApp('/servers/files');
+    const banner = await screen.findByRole('region', { name: 'Problem' });
+    expect(banner).toHaveTextContent('files crashed and MCPier stopped retrying.');
+    expect(within(banner).getByRole('link', { name: 'Edit server' })).toHaveAttribute(
+      'href',
+      '/servers/files/edit',
+    );
+    expect(within(banner).getByRole('link', { name: 'Add a PATH folder' })).toHaveAttribute(
+      'href',
+      '/settings',
+    );
+    // Restart in the header only shows while something is running.
+    expect(screen.queryByRole('button', { name: 'Restart' })).toBeNull();
+    await user.click(within(banner).getByRole('button', { name: 'Try again' }));
+    await waitFor(() => expect(restarted).toBe(true));
+  });
+
+  it('a signed-out server leads with Sign in', async () => {
+    fakeApi({
+      'GET /api/status': status(),
+      'GET /api/servers/files': detail({ server: server({ status: { state: 'needs_auth', since: 'x' } }) }),
+    });
+    renderApp('/servers/files');
+    const banner = await screen.findByRole('region', { name: 'Problem' });
+    expect(within(banner).getByRole('button', { name: 'Sign in to files' })).toBeInTheDocument();
+  });
+
+  it('a ready server shows no banner and offers Try a tool', async () => {
+    fakeApi({ 'GET /api/status': status(), 'GET /api/servers/files': detail() });
+    renderApp('/servers/files');
+    expect(await screen.findByRole('link', { name: 'Try a tool' })).toHaveAttribute(
+      'href',
+      '/tester?tool=files__read_file',
+    );
+    expect(screen.queryByRole('region', { name: 'Problem' })).toBeNull();
+  });
+});
+
 describe('Server detail: tools and logs', () => {
   it('tools show hints and flags, expand to schemas, and toggle', async () => {
     let toggled: string | undefined;

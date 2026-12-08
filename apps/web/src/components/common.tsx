@@ -26,7 +26,7 @@ export function EmptyState({
   action?: ReactNode;
 }) {
   return (
-    <div className="bg-card shadow-card flex flex-col items-center gap-2 rounded-[10px] border px-6 py-10 text-center">
+    <div className="bg-card shadow-card flex flex-col items-center gap-2 rounded-xl border px-6 py-10 text-center">
       <p className="m-0 font-semibold">{title}</p>
       {children ? <div className="text-muted-foreground max-w-md text-sm">{children}</div> : null}
       {action ? <div className="mt-2">{action}</div> : null}

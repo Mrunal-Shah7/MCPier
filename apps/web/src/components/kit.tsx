@@ -63,15 +63,19 @@ export function PageTitle({
       className={cn(
         'mb-5',
         sticky &&
-          'bg-background/90 z-[5] -mx-4 border-b px-4 py-3 backdrop-blur md:sticky md:top-14 md:-mx-7 md:px-7',
+          'bg-background/60 z-[5] -mx-4 border-b px-4 py-3 backdrop-blur-md md:sticky md:top-14 md:-mx-7 md:px-7',
       )}
     >
       {crumb ? <div className="text-faint mb-1 text-xs">{crumb}</div> : null}
       <div className="flex flex-wrap items-center gap-3">
         {leading}
         <div className="min-w-0 flex-1 basis-80">
-          <h1 className="truncate text-xl font-semibold tracking-tight">{title}</h1>
-          {info ? <p className="text-muted-foreground m-0 mt-1 max-w-3xl text-sm">{info}</p> : null}
+          <div className="flex min-w-0 items-center gap-2">
+            <h1 className="truncate text-2xl font-semibold tracking-tight">{title}</h1>
+            {info ? (
+              <InfoTip label={`About ${typeof title === 'string' ? title : 'this page'}`}>{info}</InfoTip>
+            ) : null}
+          </div>
           {meta ? <div className="mt-1.5 flex flex-wrap items-center gap-2">{meta}</div> : null}
         </div>
         {actions ? <div className="ml-auto flex flex-wrap items-center gap-2">{actions}</div> : null}
@@ -99,7 +103,7 @@ export function Panel({
   ...rest
 }: { children: ReactNode; className?: string } & React.ComponentProps<'section'>) {
   return (
-    <section className={cn('bg-card min-w-0 rounded-[10px] border shadow-card', className)} {...rest}>
+    <section className={cn('bg-card min-w-0 rounded-2xl border shadow-card', className)} {...rest}>
       {children}
     </section>
   );
@@ -119,8 +123,8 @@ export function PanelHeader({
   id?: string;
 }) {
   return (
-    <div className={cn('flex min-h-11 flex-wrap items-center gap-2 border-b px-3.5 py-2.5', className)}>
-      <h2 id={id} className="text-[13px] font-semibold">
+    <div className={cn('flex min-h-12 flex-wrap items-center gap-2 border-b px-4 py-2.5', className)}>
+      <h2 id={id} className="text-sm font-semibold">
         {title}
       </h2>
       {info ? <InfoTip label={`About ${typeof title === 'string' ? title : 'this'}`}>{info}</InfoTip> : null}
@@ -130,7 +134,7 @@ export function PanelHeader({
 }
 
 export function PanelBody({ children, className }: { children: ReactNode; className?: string }) {
-  return <div className={cn('p-3.5', className)}>{children}</div>;
+  return <div className={cn('p-4', className)}>{children}</div>;
 }
 
 /** Key–value rows (`<dl>`), values wrapping anywhere. */
@@ -167,7 +171,10 @@ export function Segmented<T extends string>({
     <div
       role="group"
       aria-label={label}
-      className={cn('inline-flex overflow-hidden rounded-lg border border-line-2', className)}
+      className={cn(
+        'inline-flex gap-0.5 overflow-hidden rounded-full border border-line-2 bg-card p-0.5',
+        className,
+      )}
     >
       {options.map((option) => (
         <button
@@ -178,9 +185,9 @@ export function Segmented<T extends string>({
           title={option.title}
           onClick={() => onChange(option.value)}
           className={cn(
-            'focus-visible:ring-ring/50 px-3 py-1.5 text-[12.5px] whitespace-nowrap outline-none focus-visible:ring-[3px] focus-visible:ring-inset disabled:cursor-not-allowed disabled:opacity-50',
+            'motion-control focus-visible:ring-ring/50 rounded-full px-3 py-1 text-[12.5px] whitespace-nowrap outline-none focus-visible:ring-[3px] focus-visible:ring-inset disabled:cursor-not-allowed disabled:opacity-50',
             option.value === value
-              ? 'bg-brand-soft text-tone-ok-text font-semibold'
+              ? 'bg-brand-soft text-brand-text font-semibold'
               : 'text-muted-foreground hover:text-foreground',
           )}
         >

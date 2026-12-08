@@ -1,11 +1,12 @@
 @import 'tailwindcss';
 @import 'tw-animate-css';
 /* Bundled variable fonts (served from /assets, font-src 'self'): the same type on every PC. */
-@import '@fontsource-variable/inter/wght.css';
-@import '@fontsource-variable/jetbrains-mono/wght.css';
+@import '@fontsource-variable/roboto/wght.css';
+@import '@fontsource-variable/roboto-mono/wght.css';
 
 /*
- * Theme tokens (Sprint 7 design): an emerald accent, panels and borders per theme, and one tone
+ * Theme tokens: a blue accent on a near-black ground with a soft blue glow (dark) or a cool
+ * light grey (light); glassy cards with thin borders; panels and borders per theme, and one tone
  * per meaning (ready/ok, starting/http, needs sign-in/timeout, error, stdio/needs input,
  * invalid arguments, stopped). Light by default; dark when the system prefers it, unless the
  * theme switch chose one (`html[data-theme]`, set by the app; nothing is stored).
@@ -13,22 +14,30 @@
  * Everything here is static CSS: no inline styles, no custom properties set from markup.
  */
 :root {
-  --radius: 0.625rem;
-  --accent-base: #10b981;
-  --accent-strong: #059669;
-  --accent-soft: rgba(16, 185, 129, 0.1);
-  --accent-line: rgba(16, 185, 129, 0.35);
+  --radius: 0.75rem;
+  --accent-base: #2563eb;
+  --accent-strong: #1d4ed8;
+  --accent-soft: rgba(37, 99, 235, 0.08);
+  --accent-line: rgba(37, 99, 235, 0.3);
+  --accent-text: #1d4ed8;
+  /* The main button: solid blue here; a light pill on the dark ground. */
+  --primary-fill: #2563eb;
+  --primary-fill-hover: #1d4ed8;
+  --primary-ink: #ffffff;
+  --primary-shadow: 0 1px 2px rgba(37, 99, 235, 0.25), 0 6px 18px rgba(37, 99, 235, 0.18);
+  --glow: radial-gradient(1100px 480px at 60% -160px, rgba(37, 99, 235, 0.1), transparent 70%);
 
-  --bg: #f6f7f9;
+  --bg: #f4f6fa;
   --panel: #ffffff;
-  --panel-2: #f8f9fb;
-  --panel-3: #eef1f4;
-  --line: #e3e7ec;
-  --line-2: #d5dbe2;
-  --text: #14181f;
-  --text-muted: #5d6675;
-  /* Quiet console: secondary text meets 4.5:1 on every surface. */
-  --text-faint: #687385;
+  --card-fill: #ffffff;
+  --panel-2: #f6f8fc;
+  --panel-3: #eaeff7;
+  --line: #e1e6ef;
+  --line-2: #d0d8e5;
+  --text: #0b1220;
+  --text-muted: #4b5568;
+  /* Secondary text meets 4.5:1 on every surface. */
+  --text-faint: #5b6577;
 
   /* Tones: the base colour (dots, bars, edges), a text colour readable on this theme, a tint. */
   --tone-ok: #10b981;
@@ -53,7 +62,7 @@
   --tone-off-text: #475569;
   --tone-off-soft: rgba(148, 163, 184, 0.16);
 
-  --card-shadow: 0 1px 2px rgba(16, 24, 40, 0.05), 0 6px 18px rgba(16, 24, 40, 0.05);
+  --card-shadow: 0 1px 2px rgba(11, 18, 32, 0.04), 0 8px 24px rgba(11, 18, 32, 0.05);
 
   /*
    * Motion (Quiet console): three durations and two curves for every control. Hover and press
@@ -71,45 +80,65 @@
 /* Dark: the system preference unless the switch chose light, or the switch chose dark. */
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) {
-    --accent-soft: rgba(16, 185, 129, 0.12);
-    --bg: #0a0b0d;
-    --panel: #111317;
-    --panel-2: #161a1f;
-    --panel-3: #1c2128;
-    --line: #232831;
-    --line-2: #2d333d;
-    --text: #e7e9ec;
-    --text-muted: #a3acba;
-    --text-faint: #8b94a3;
-    --tone-ok-text: #10b981;
-    --tone-info-text: #38bdf8;
-    --tone-warn-text: #f59e0b;
+    --accent-base: #60a5fa;
+    --accent-strong: #3b82f6;
+    --accent-soft: rgba(96, 165, 250, 0.12);
+    --accent-line: rgba(96, 165, 250, 0.35);
+    --accent-text: #93c5fd;
+    --primary-fill: #e8effc;
+    --primary-fill-hover: #ffffff;
+    --primary-ink: #060b16;
+    --primary-shadow: 0 0 0 1px rgba(255, 255, 255, 0.12), 0 6px 24px rgba(59, 130, 246, 0.3);
+    --glow: radial-gradient(1100px 520px at 60% -180px, rgba(37, 99, 235, 0.3), transparent 70%);
+    --bg: #05070d;
+    --panel: #0c1019;
+    --card-fill: rgba(148, 170, 220, 0.045);
+    --panel-2: #10151f;
+    --panel-3: #161d2a;
+    --line: rgba(255, 255, 255, 0.08);
+    --line-2: rgba(255, 255, 255, 0.14);
+    --text: #eef1f7;
+    --text-muted: #a8b0c0;
+    --text-faint: #8a93a5;
+    --tone-ok-text: #34d399;
+    --tone-info-text: #7dd3fc;
+    --tone-warn-text: #fbbf24;
     --tone-bad-text: #fb7185;
-    --tone-input-text: #a78bfa;
+    --tone-input-text: #c4b5fd;
     --tone-invalid-text: #fb923c;
     --tone-off-text: #94a3b8;
-    --card-shadow: 0 1px 0 rgba(255, 255, 255, 0.03) inset, 0 8px 24px rgba(0, 0, 0, 0.25);
+    --card-shadow: 0 1px 0 rgba(255, 255, 255, 0.04) inset, 0 10px 30px rgba(0, 0, 0, 0.35);
   }
 }
 :root[data-theme='dark'] {
-  --accent-soft: rgba(16, 185, 129, 0.12);
-  --bg: #0a0b0d;
-  --panel: #111317;
-  --panel-2: #161a1f;
-  --panel-3: #1c2128;
-  --line: #232831;
-  --line-2: #2d333d;
-  --text: #e7e9ec;
-  --text-muted: #a3acba;
-  --text-faint: #8b94a3;
-  --tone-ok-text: #10b981;
-  --tone-info-text: #38bdf8;
-  --tone-warn-text: #f59e0b;
+  --accent-base: #60a5fa;
+  --accent-strong: #3b82f6;
+  --accent-soft: rgba(96, 165, 250, 0.12);
+  --accent-line: rgba(96, 165, 250, 0.35);
+  --accent-text: #93c5fd;
+  --primary-fill: #e8effc;
+  --primary-fill-hover: #ffffff;
+  --primary-ink: #060b16;
+  --primary-shadow: 0 0 0 1px rgba(255, 255, 255, 0.12), 0 6px 24px rgba(59, 130, 246, 0.3);
+  --glow: radial-gradient(1100px 520px at 60% -180px, rgba(37, 99, 235, 0.3), transparent 70%);
+  --bg: #05070d;
+  --panel: #0c1019;
+  --card-fill: rgba(148, 170, 220, 0.045);
+  --panel-2: #10151f;
+  --panel-3: #161d2a;
+  --line: rgba(255, 255, 255, 0.08);
+  --line-2: rgba(255, 255, 255, 0.14);
+  --text: #eef1f7;
+  --text-muted: #a8b0c0;
+  --text-faint: #8a93a5;
+  --tone-ok-text: #34d399;
+  --tone-info-text: #7dd3fc;
+  --tone-warn-text: #fbbf24;
   --tone-bad-text: #fb7185;
-  --tone-input-text: #a78bfa;
+  --tone-input-text: #c4b5fd;
   --tone-invalid-text: #fb923c;
   --tone-off-text: #94a3b8;
-  --card-shadow: 0 1px 0 rgba(255, 255, 255, 0.03) inset, 0 8px 24px rgba(0, 0, 0, 0.25);
+  --card-shadow: 0 1px 0 rgba(255, 255, 255, 0.04) inset, 0 10px 30px rgba(0, 0, 0, 0.35);
 }
 
 /* `dark:` follows the resolved theme the app writes on <html> (system or the switch). */
@@ -119,12 +148,12 @@
 :root {
   --background: var(--bg);
   --foreground: var(--text);
-  --card: var(--panel);
+  --card: var(--card-fill);
   --card-foreground: var(--text);
   --popover: var(--panel);
   --popover-foreground: var(--text);
-  --primary: var(--accent-base);
-  --primary-foreground: #04140e;
+  --primary: var(--primary-fill);
+  --primary-foreground: var(--primary-ink);
   --secondary: var(--panel-3);
   --secondary-foreground: var(--text);
   --muted: var(--panel-2);
@@ -136,7 +165,7 @@
   --border: var(--line);
   --input: var(--line-2);
   --ring: var(--accent-base);
-  --sidebar: var(--panel);
+  --sidebar: transparent;
   --sidebar-foreground: var(--text);
   --sidebar-accent: var(--accent-soft);
   --sidebar-accent-foreground: var(--text);
@@ -148,8 +177,8 @@
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) + 4px);
-  --font-sans: 'Inter Variable', 'Inter', 'Segoe UI Variable', 'Segoe UI', system-ui, sans-serif;
-  --font-mono: 'JetBrains Mono Variable', 'Cascadia Code', Consolas, monospace;
+  --font-sans: 'Roboto Variable', 'Roboto', 'Segoe UI Variable', 'Segoe UI', system-ui, sans-serif;
+  --font-mono: 'Roboto Mono Variable', 'Roboto Mono', 'Cascadia Code', Consolas, monospace;
   --ease-standard: cubic-bezier(0.2, 0, 0, 1);
   --ease-exit: cubic-bezier(0.4, 0, 1, 1);
   --color-background: var(--background);
@@ -181,6 +210,8 @@
   --color-brand-strong: var(--accent-strong);
   --color-brand-soft: var(--accent-soft);
   --color-brand-line: var(--accent-line);
+  --color-brand-text: var(--accent-text);
+  --color-primary-hover: var(--primary-fill-hover);
   --color-panel-2: var(--panel-2);
   --color-panel-3: var(--panel-3);
   --color-line-2: var(--line-2);
@@ -224,6 +255,7 @@
   --color-pal-11: #eab308;
 
   --shadow-card: var(--card-shadow);
+  --shadow-primary: var(--primary-shadow);
 }
 
 @layer base {
@@ -240,15 +272,17 @@
   }
   body {
     @apply bg-background text-foreground antialiased;
+    /* The soft glow at the top of every page; it stays put while the page scrolls. */
+    background-image: var(--glow);
+    background-repeat: no-repeat;
+    background-attachment: fixed;
     font-size: 14px;
     line-height: 1.45;
-    /* Inter: the straight-sided 1 and open digits read better in IDs, ports and counts. */
-    font-feature-settings: 'cv01', 'cv05', 'ss03';
   }
   h1,
   h2,
   h3 {
-    letter-spacing: -0.011em;
+    letter-spacing: -0.01em;
   }
   /* Numbers in tables and stats line up. */
   table,

@@ -144,7 +144,9 @@ describe('Servers page: attention', () => {
     );
     const filter = screen.getByRole('group', { name: 'Filter servers' });
     expect(within(filter).getByRole('button', { name: 'Attention 2' })).toBeInTheDocument();
-    expect(screen.getByText(/1 of 3 are ready; 2 need you/)).toBeInTheDocument();
+    // The page summary sits behind the header's info button.
+    await userEvent.hover(screen.getByRole('button', { name: 'About Servers' }));
+    expect((await screen.findAllByText(/1 of 3 are ready; 2 need you/)).length).toBeGreaterThan(0);
   });
 
   it('shows no attention panel when everything is fine', async () => {

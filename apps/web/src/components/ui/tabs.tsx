@@ -32,7 +32,7 @@ const tabsListVariants = cva(
           'w-full justify-start gap-6 overflow-x-auto border-b group-data-[orientation=horizontal]/tabs:h-10',
         line: 'w-full justify-start gap-6 overflow-x-auto border-b group-data-[orientation=horizontal]/tabs:h-10',
         segmented:
-          'w-fit justify-center rounded-lg border bg-card p-[3px] group-data-[orientation=horizontal]/tabs:h-9',
+          'w-fit justify-center rounded-full border bg-card p-[3px] group-data-[orientation=horizontal]/tabs:h-9',
       },
     },
     defaultVariants: {
@@ -66,7 +66,7 @@ function TabsTrigger({ className, ...props }: React.ComponentProps<typeof TabsPr
         'group-data-[variant=default]/tabs-list:h-full group-data-[variant=line]/tabs-list:h-full group-data-[variant=default]/tabs-list:rounded-sm group-data-[variant=line]/tabs-list:rounded-sm',
         'after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 after:rounded-full after:bg-brand after:opacity-0 after:motion-state group-data-[variant=segmented]/tabs-list:after:hidden data-[state=active]:after:opacity-100',
         // Segmented: a filled pill for the active option.
-        'group-data-[variant=segmented]/tabs-list:h-[calc(100%-1px)] group-data-[variant=segmented]/tabs-list:flex-1 group-data-[variant=segmented]/tabs-list:rounded-md group-data-[variant=segmented]/tabs-list:px-3 group-data-[variant=segmented]/tabs-list:data-[state=active]:bg-panel-3',
+        'group-data-[variant=segmented]/tabs-list:h-[calc(100%-1px)] group-data-[variant=segmented]/tabs-list:flex-1 group-data-[variant=segmented]/tabs-list:rounded-full group-data-[variant=segmented]/tabs-list:px-3 group-data-[variant=segmented]/tabs-list:data-[state=active]:bg-panel-3',
         className,
       )}
       {...props}

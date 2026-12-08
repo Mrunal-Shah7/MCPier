@@ -19,7 +19,7 @@ export function formatCount(value: number): string {
 export function Sparkline({
   values,
   label,
-  tone = 'ok',
+  tone,
   strokeClass,
   width = 84,
   height = 26,
@@ -38,7 +38,7 @@ export function Sparkline({
   pointLabel?: (value: number, index: number) => string;
   className?: string;
 }) {
-  const stroke = strokeClass ?? TONE_STROKE[tone];
+  const stroke = strokeClass ?? (tone ? TONE_STROKE[tone] : 'stroke-brand');
   const max = Math.max(...values, 1);
   const summary =
     values.length === 0
@@ -477,7 +477,7 @@ export function Ring({
           strokeLinecap="round"
           strokeDasharray={`${round(share * circumference)} ${round(circumference)}`}
           transform="rotate(-90 46 46)"
-          className="stroke-tone-ok"
+          className="stroke-brand"
         />
       ) : null}
       <text x={46} y={52} textAnchor="middle" fontSize={18} fontWeight={700} className="fill-foreground">

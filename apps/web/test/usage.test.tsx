@@ -286,9 +286,10 @@ describe('Usage page', () => {
     expect(note).toHaveTextContent('Limited to the last 7 days the call log keeps.');
   });
 
-  it('the page header explains the estimate, in plain sight', async () => {
+  it("the page header's info button explains the estimate", async () => {
     fakeApi(routes());
     renderApp('/usage');
+    await userEvent.hover(await screen.findByRole('button', { name: 'About Usage' }));
     expect((await screen.findAllByText(/about 4 bytes of each result/)).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/Image blocks count by their encoded size/).length).toBeGreaterThan(0);
   });

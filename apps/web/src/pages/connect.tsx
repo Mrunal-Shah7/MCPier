@@ -99,7 +99,7 @@ export function ManualSetupSection({
           {connect.data.placeholder ? (
             <p
               role="status"
-              className="border-tone-info/35 bg-tone-info-soft text-tone-info-text m-0 flex items-start gap-2 rounded-[10px] border px-3.5 py-2.5 text-sm"
+              className="border-tone-info/35 bg-tone-info-soft text-tone-info-text m-0 flex items-start gap-2 rounded-xl border px-3.5 py-2.5 text-sm"
             >
               <InfoIcon aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
               <span>
@@ -110,7 +110,7 @@ export function ManualSetupSection({
           {connect.data.hint ? (
             <p
               role="note"
-              className="border-tone-info/35 bg-tone-info-soft text-tone-info-text m-0 flex items-start gap-2 rounded-[10px] border px-3.5 py-2.5 text-sm"
+              className="border-tone-info/35 bg-tone-info-soft text-tone-info-text m-0 flex items-start gap-2 rounded-xl border px-3.5 py-2.5 text-sm"
             >
               <InfoIcon aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
               <span>{connect.data.hint}</span>

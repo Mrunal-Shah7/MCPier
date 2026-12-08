@@ -21,7 +21,7 @@ function ApprovalCard({ approval }: { approval: PendingApproval }) {
   return (
     <section
       aria-label={`Approve ${approval.server} / ${toolName}`}
-      className="bg-card shadow-lg w-[min(26rem,calc(100vw-2rem))] rounded-[10px] border p-4"
+      className="bg-panel shadow-lg w-[min(26rem,calc(100vw-2rem))] rounded-xl border p-4"
     >
       <div className="flex items-start gap-2">
         <div className="min-w-0 flex-1">

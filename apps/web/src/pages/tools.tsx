@@ -89,7 +89,7 @@ function HitRate() {
     <div>
       <div className="flex items-center gap-2 text-sm">
         <span>Hit rate · 7 d</span>
-        <span className="text-tone-ok-text ml-auto text-base font-bold">{formatRate(rate)}</span>
+        <span className="text-brand-text ml-auto text-base font-bold">{formatRate(rate)}</span>
       </div>
       <svg
         aria-hidden="true"
@@ -99,7 +99,7 @@ function HitRate() {
       >
         <rect x={0} y={0} width={100} height={8} rx={4} className="fill-panel-3" />
         {rate ? (
-          <rect x={0} y={0} width={Math.max(rate * 100, 1)} height={8} rx={4} className="fill-tone-ok" />
+          <rect x={0} y={0} width={Math.max(rate * 100, 1)} height={8} rx={4} className="fill-brand" />
         ) : null}
       </svg>
     </div>

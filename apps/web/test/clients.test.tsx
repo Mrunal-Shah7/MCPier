@@ -148,7 +148,9 @@ describe('the Clients page', () => {
     expect(within(screen.getByRole('region', { name: 'VS Code' })).getByText('Missing')).toBeInTheDocument();
     const codex = screen.getByRole('region', { name: 'Codex' });
     expect(within(codex).getByText('Not found')).toBeInTheDocument();
-    expect(within(codex).getByRole('button', { name: 'Apply…' })).toBeDisabled();
+    // An app that isn't there gets Manual setup, not an Apply that can't work.
+    expect(within(codex).queryByRole('button', { name: 'Apply…' })).toBeNull();
+    expect(within(codex).getByRole('button', { name: 'Manual setup' })).toBeInTheDocument();
     const code = screen.getByRole('region', { name: 'Claude Code' });
     expect(within(code).getByText(/line 3, column 7/)).toBeInTheDocument();
     expect(within(code).getByRole('button', { name: 'Apply…' })).toBeDisabled();
@@ -267,10 +269,17 @@ describe('the Clients page', () => {
     const user = userEvent.setup();
     renderApp('/connect?profile=work');
     await waitFor(() => expect(currentLocation()).toBe('/clients?profile=work'));
-    const card = await screen.findByRole('region', { name: 'Cursor' });
-    await user.click(within(card).getByRole('button', { name: 'Manual setup' }));
-    expect(await within(card).findByText(/"url": "http:\/\/127\.0\.0\.1:47800\/mcp"/)).toBeInTheDocument();
+    const codex = await screen.findByRole('region', { name: 'Codex' });
+    await user.click(within(codex).getByRole('button', { name: 'Manual setup' }));
+    // The one Manual setup panel switches to that app's tab.
     expect(screen.getByRole('heading', { name: 'Manual setup' })).toBeInTheDocument();
+    expect(await screen.findByRole('tab', { name: 'Codex' })).toHaveAttribute('aria-selected', 'true');
+    await user.click(screen.getByRole('tab', { name: 'Cursor' }));
+    expect(
+      within(screen.getByRole('group', { name: 'Cursor snippet' })).getByText(
+        /"url": "http:\/\/127\.0\.0\.1:47800\/mcp"/,
+      ),
+    ).toBeInTheDocument();
   });
 });
 

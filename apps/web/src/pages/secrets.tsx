@@ -227,7 +227,9 @@ export function SecretsPage() {
   );
   const usedBy = (names: string[]) =>
     names.length === 0 ? (
-      <span className="text-faint">nothing</span>
+      <ToneBadge tone="off" dot={false}>
+        Not used
+      </ToneBadge>
     ) : (
       <span className="flex flex-wrap gap-x-3 gap-y-1">
         {names.map((name) => (
@@ -243,7 +245,7 @@ export function SecretsPage() {
     <>
       <PageTitle
         title="Secrets"
-        info="Values kept in Windows Credential Manager. Config refers to them as secret:<name>; the values never leave MCPier."
+        info="Tokens and keys live in Windows Credential Manager, never in config.json. Use one in a server as secret:name."
         meta={
           <span className="text-faint flex items-center gap-1.5 text-xs">
             <LockIcon aria-hidden="true" className="size-3.5" />
@@ -316,11 +318,14 @@ export function SecretsPage() {
                     {secrets.data.secrets.map((secret) => (
                       <TableRow key={secret.name} data-secret={secret.name}>
                         <TableCell>
-                          <SecretChip name={secret.name} />
-                          <span className="sr-only">{secret.name}</span>
+                          <span className="font-mono text-[13px]">{secret.name}</span>
                         </TableCell>
-                        <TableCell className="text-muted-foreground font-mono text-xs">
-                          {secret.last4 ? `••••${secret.last4}` : '••••'}
+                        {/* No characters of the value are shown, not even the last few. */}
+                        <TableCell className="text-muted-foreground text-xs">
+                          <span className="inline-flex items-center gap-1.5">
+                            <LockIcon aria-hidden="true" className="size-3.5" />
+                            Stored
+                          </span>
                         </TableCell>
                         <TableCell className="text-sm whitespace-normal">{usedBy(secret.usedBy)}</TableCell>
                         <TableCell className="text-right">
@@ -345,7 +350,8 @@ export function SecretsPage() {
             <PanelHeader title="How secrets work" />
             <PanelBody className="text-muted-foreground space-y-2 text-sm">
               <p className="m-0">
-                Reference one in a server's env or header as <SecretChip name="name" />.
+                Reference one in a server's env or header as{' '}
+                <code className="text-foreground font-mono text-xs">secret:name</code>.
               </p>
               <p className="m-0">Values are resolved in memory and redacted from results and logs.</p>
               <p className="m-0">

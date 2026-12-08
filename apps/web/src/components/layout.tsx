@@ -1,5 +1,6 @@
-import type { ReactNode } from 'react';
-import { Link, NavLink } from 'react-router';
+import { useEffect, useState, type ReactNode } from 'react';
+import { Link, NavLink, useLocation } from 'react-router';
+import { Dialog as DialogPrimitive } from 'radix-ui';
 import { SESSION_API_PATHS, type StatusResponse } from '@mcpier/shared';
 import { api } from '@/lib/api';
 import {
@@ -10,6 +11,7 @@ import {
   LayersIcon,
   ScrollTextIcon,
   LogOutIcon,
+  MenuIcon,
   MoonIcon,
   ServerIcon,
   SettingsIcon,
@@ -24,35 +26,41 @@ import { useServers } from '@/lib/queries';
 import { toggleTheme, useResolvedTheme } from '@/lib/theme';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
+import { CopyButton } from '@/components/common';
+import { CommandPalette } from '@/components/command-palette';
+import { needsAttention } from '@/pages/servers';
 
 type NavItem = { to: string; label: string; icon: typeof ServerIcon; count?: 'servers' | 'tools' };
 
+// Grouped by job (Quiet console): run the gateway, watch what it does, set it up.
 const NAV: { group: string; items: NavItem[] }[] = [
   {
-    group: 'Manage',
+    group: 'Gateway',
     items: [
       { to: '/servers', label: 'Servers', icon: ServerIcon, count: 'servers' },
       { to: '/profiles', label: 'Profiles', icon: LayersIcon },
       { to: '/tools', label: 'Tools', icon: WrenchIcon, count: 'tools' },
-    ],
-  },
-  {
-    group: 'Observe',
-    items: [
-      { to: '/calls', label: 'Call log', icon: ScrollTextIcon },
-      { to: '/usage', label: 'Usage', icon: ChartLineIcon },
       { to: '/tester', label: 'Tester', icon: FlaskConicalIcon },
     ],
   },
   {
-    group: 'Configure',
+    group: 'Activity',
     items: [
-      { to: '/secrets', label: 'Secrets', icon: KeyRoundIcon },
+      { to: '/calls', label: 'Call log', icon: ScrollTextIcon },
+      { to: '/usage', label: 'Usage', icon: ChartLineIcon },
+    ],
+  },
+  {
+    group: 'Setup',
+    items: [
       { to: '/clients', label: 'Clients', icon: CableIcon },
+      { to: '/secrets', label: 'Secrets', icon: KeyRoundIcon },
       { to: '/settings', label: 'Settings', icon: SettingsIcon },
     ],
   },
 ];
+
+const JUMP_PAGES = NAV.flatMap(({ items }) => items.map(({ to, label }) => ({ to, label })));
 
 const pill =
   'bg-card text-muted-foreground inline-flex h-6 items-center gap-1.5 rounded-full border px-2.5 text-xs whitespace-nowrap';
@@ -62,7 +70,7 @@ function ConnectionIndicator() {
   const live = state === 'open';
   const label = live ? 'Live' : state === 'reconnecting' ? 'Reconnecting…' : 'Connecting…';
   return (
-    <span className={pill} role="status" aria-label={`Live updates: ${label}`}>
+    <span className="inline-flex items-center gap-1.5" role="status" aria-label={`Live updates: ${label}`}>
       <span
         aria-hidden="true"
         className={cn(
@@ -70,7 +78,7 @@ function ConnectionIndicator() {
           live ? 'bg-tone-ok' : state === 'reconnecting' ? 'bg-tone-warn animate-pulse' : 'bg-tone-off',
         )}
       />
-      {label}
+      {label} ·
     </span>
   );
 }
@@ -177,91 +185,147 @@ function ThemeSwitch() {
   );
 }
 
+/** The sidebar's contents: brand, grouped navigation and the endpoint to copy. */
+function SidebarContent({
+  status,
+  countOf,
+}: {
+  status: StatusResponse;
+  countOf: (kind: NavItem['count']) => number | undefined;
+}) {
+  const endpoint = `http://127.0.0.1:${status.port}/mcp`;
+  return (
+    <div className="flex h-full flex-col px-3 py-4">
+      <Link to="/servers" className="flex items-center gap-2.5 px-2 pt-1 pb-4">
+        <span
+          aria-hidden="true"
+          className="bg-brand text-primary-foreground grid size-7 place-items-center rounded-lg text-[13px] font-bold"
+        >
+          M
+        </span>
+        <span className="font-semibold tracking-tight">MCPier</span>
+        <span className="text-faint text-xs">{status.version}</span>
+      </Link>
+      <nav aria-label="Main" className="flex flex-col">
+        {NAV.map(({ group, items }) => (
+          <div key={group}>
+            <div className="text-faint px-2.5 pt-4 pb-1.5 text-[11px] font-medium tracking-[0.08em] uppercase">
+              {group}
+            </div>
+            {items.map(({ to, label, icon: Icon, count }) => {
+              const value = countOf(count);
+              return (
+                <NavLink
+                  key={to}
+                  to={to}
+                  className={({ isActive }) =>
+                    cn(
+                      'motion-control relative flex h-9 items-center gap-2.5 rounded-lg px-2.5 text-sm whitespace-nowrap',
+                      isActive
+                        ? 'bg-sidebar-accent text-foreground before:bg-brand before:absolute before:top-2 before:bottom-2 before:-left-3 before:w-[3px] before:rounded-r-[3px] before:content-[""] [&>svg]:text-brand'
+                        : 'text-muted-foreground hover:bg-panel-2 hover:text-foreground',
+                    )
+                  }
+                >
+                  <Icon className="size-4" aria-hidden="true" />
+                  {label}
+                  {value !== undefined ? (
+                    <span className="text-faint ml-auto pl-2 text-xs tabular-nums">{value}</span>
+                  ) : null}
+                </NavLink>
+              );
+            })}
+          </div>
+        ))}
+      </nav>
+      <div className="min-h-6 flex-1" />
+      <section aria-label="Your endpoint" className="bg-card flex flex-col gap-2 rounded-[10px] border p-3">
+        <span className="text-muted-foreground text-xs">Your endpoint</span>
+        <code className="text-xs break-all">{endpoint}</code>
+        <CopyButton text={endpoint} label="Copy the endpoint URL" />
+      </section>
+    </div>
+  );
+}
+
+/** Below md the sidebar is a drawer, opened from the header's menu button. */
+function MobileNav({ children }: { children: ReactNode }) {
+  const [open, setOpen] = useState(false);
+  const location = useLocation();
+  useEffect(() => setOpen(false), [location.pathname]);
+  return (
+    <DialogPrimitive.Root open={open} onOpenChange={setOpen}>
+      <DialogPrimitive.Trigger asChild>
+        <Button type="button" variant="outline" size="icon" aria-label="Open menu" className="md:hidden">
+          <MenuIcon aria-hidden="true" />
+        </Button>
+      </DialogPrimitive.Trigger>
+      <DialogPrimitive.Portal>
+        <DialogPrimitive.Overlay
+          data-slot="sheet-overlay"
+          className="data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 fixed inset-0 z-50 bg-black/50"
+        />
+        <DialogPrimitive.Content
+          data-slot="sheet-content"
+          aria-describedby={undefined}
+          className="bg-sidebar data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=open]:slide-in-from-left data-[state=closed]:slide-out-to-left fixed inset-y-0 left-0 z-50 w-72 max-w-[85vw] overflow-y-auto border-r"
+        >
+          <DialogPrimitive.Title className="sr-only">Menu</DialogPrimitive.Title>
+          {children}
+        </DialogPrimitive.Content>
+      </DialogPrimitive.Portal>
+    </DialogPrimitive.Root>
+  );
+}
+
 export function Layout({ status, children }: { status: StatusResponse; children: ReactNode }) {
   const counts = status.servers.byStatus;
   const servers = useServers();
   const toolCount = servers.data?.servers.reduce((sum, server) => sum + server.tools.total, 0);
   const countOf = (kind: NavItem['count']) =>
     kind === 'servers' ? status.servers.configured : kind === 'tools' ? toolCount : undefined;
-  const needSignIn = counts.needs_auth ?? 0;
+  const attention = servers.data
+    ? servers.data.servers.filter(needsAttention).length
+    : (counts.needs_auth ?? 0) + (counts.crashed ?? 0) + (counts.error ?? 0);
+  const ready = counts.ready ?? 0;
 
   return (
-    <div className="grid min-h-svh grid-cols-1 md:grid-cols-[232px_minmax(0,1fr)]">
-      <aside className="bg-sidebar border-sidebar-border min-w-0 border-b md:border-r md:border-b-0">
-        <div className="md:sticky md:top-0 md:h-svh md:overflow-y-auto md:px-3 md:py-4">
-          <div className="flex items-center gap-2.5 px-4 py-3 md:px-2 md:pt-1 md:pb-4">
-            <span
-              aria-hidden="true"
-              className="from-brand grid size-7 place-items-center rounded-lg bg-linear-to-br to-sky-500 text-[13px] font-extrabold text-[#04140e]"
-            >
-              M
-            </span>
-            <span className="font-semibold tracking-tight">MCPier</span>
-            <span className="text-faint text-[11px]">{status.version}</span>
-          </div>
-          <nav
-            aria-label="Main"
-            className="flex gap-1 overflow-x-auto px-2 pb-2 md:flex-col md:overflow-visible md:p-0"
-          >
-            {NAV.map(({ group, items }) => (
-              <div key={group} className="contents md:block">
-                <div className="text-faint hidden px-2.5 pt-3.5 pb-1.5 text-[10.5px] tracking-[0.08em] uppercase md:block">
-                  {group}
-                </div>
-                {items.map(({ to, label, icon: Icon, count }) => {
-                  const value = countOf(count);
-                  return (
-                    <NavLink
-                      key={to}
-                      to={to}
-                      className={({ isActive }) =>
-                        cn(
-                          'relative flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm whitespace-nowrap',
-                          isActive
-                            ? 'bg-sidebar-accent text-foreground md:before:bg-brand md:before:absolute md:before:top-2 md:before:bottom-2 md:before:-left-3 md:before:w-[3px] md:before:rounded-r-[3px] md:before:content-[""] [&>svg]:text-brand'
-                            : 'text-muted-foreground hover:bg-panel-2 hover:text-foreground',
-                        )
-                      }
-                    >
-                      <Icon className="size-4" aria-hidden="true" />
-                      {label}
-                      {value !== undefined ? (
-                        <span className="text-faint ml-auto hidden pl-2 text-[11px] tabular-nums md:inline">
-                          {value}
-                        </span>
-                      ) : null}
-                    </NavLink>
-                  );
-                })}
-              </div>
-            ))}
-          </nav>
+    <div className="grid min-h-svh grid-cols-1 md:grid-cols-[240px_minmax(0,1fr)]">
+      <aside className="bg-sidebar border-sidebar-border hidden min-w-0 border-r md:block">
+        <div className="sticky top-0 h-svh overflow-y-auto">
+          <SidebarContent status={status} countOf={countOf} />
         </div>
       </aside>
       <div className="flex min-w-0 flex-col">
-        <header className="bg-background/85 sticky top-0 z-10 flex flex-wrap items-center gap-2 border-b px-4 py-2.5 backdrop-blur md:px-7">
-          <ConnectionIndicator />
-          <span className={pill}>
-            {status.servers.configured} {status.servers.configured === 1 ? 'server' : 'servers'} ·{' '}
-            {counts.ready ?? 0} ready
+        <header className="bg-background/85 sticky top-0 z-10 flex h-14 items-center gap-2 border-b px-4 backdrop-blur md:px-7">
+          <MobileNav>
+            <SidebarContent status={status} countOf={countOf} />
+          </MobileNav>
+          <div className="min-w-0 flex-1">
+            <CommandPalette pages={JUMP_PAGES} />
+          </div>
+          <span className={cn(pill, 'hidden sm:inline-flex')} role="group" aria-label="Gateway health">
+            <ConnectionIndicator />
+            <span>
+              {ready} of {status.servers.configured} ready
+            </span>
           </span>
-          {needSignIn > 0 ? (
+          {attention > 0 ? (
             <Link
               to="/servers?filter=attention"
-              className={cn(pill, 'border-tone-warn/40 text-tone-warn-text hover:bg-tone-warn-soft')}
+              className={cn(
+                pill,
+                'motion-control border-tone-warn/40 text-tone-warn-text hover:bg-tone-warn-soft',
+              )}
             >
-              {needSignIn} {needSignIn === 1 ? 'needs' : 'need'} sign-in
+              {attention} {attention === 1 ? 'needs' : 'need'} attention
             </Link>
           ) : null}
-          <span className={cn(pill, 'font-mono')} aria-label={`Port ${status.port}`}>
-            :{status.port}
-          </span>
           <UpdateNotice />
-          <span className="flex-1" />
           <ThemeSwitch />
           <Button type="button" variant="ghost" size="sm" onClick={() => void signOut()}>
             <LogOutIcon aria-hidden="true" />
-            Sign out
+            <span className="hidden sm:inline">Sign out</span>
           </Button>
         </header>
         <main className="mx-auto w-full max-w-[1600px] flex-1 px-4 pt-6 pb-12 md:px-7">

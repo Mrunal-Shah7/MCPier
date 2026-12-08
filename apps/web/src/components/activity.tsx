@@ -6,7 +6,6 @@ import { useInfiniteQuery, useQueryClient, type InfiniteData } from '@tanstack/r
 import {
   API_PATHS,
   CALL_LOG_PATHS,
-  splitFullToolName,
   type CallListResponse,
   type CallSummary,
   type ServerLogResponse,
@@ -24,6 +23,7 @@ import { OutcomeBadge } from '@/components/status-badge';
 import { Button } from '@/components/ui/button';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { ProfileFilter } from '@/components/profile-filter';
+import { ToolName } from '@/components/tool-name';
 
 export const ACTIVITY_PAGE_SIZE = 25;
 
@@ -134,9 +134,7 @@ function ServerCalls({
                 <TableCell className="max-w-40 truncate text-xs">{clientLabel(call.client)}</TableCell>
                 <TableCell className="max-w-56 text-xs" title={call.tool}>
                   <span className="flex min-w-0 items-center gap-1.5">
-                    <span className="truncate font-mono">
-                      {splitFullToolName(call.tool)?.tool ?? call.tool}
-                    </span>
+                    <ToolName fullName={call.tool} />
                     {call.parentId !== undefined ? (
                       <button
                         type="button"

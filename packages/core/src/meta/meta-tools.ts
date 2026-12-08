@@ -34,6 +34,7 @@ import { profileScope, profileView, type ProfileLookup } from './profiles.js';
 import { toolSignature } from './signature.js';
 import type { CodeSandbox } from '../code/sandbox.js';
 import { argumentsHash, type ApprovalService } from '../approvals/service.js';
+import { applyFirewall, type FirewallReport } from './firewall.js';
 
 /** The caller's profile, for the call log (only a named one is carried; absent means default). */
 const profileField = (caller: Caller) =>
@@ -425,6 +426,8 @@ export interface CallToolRun {
   truncation?: TruncationReport;
   /** The call is waiting for the user's approval in the dashboard. */
   awaitingApproval?: boolean;
+  /** What the prompt-injection firewall found in the result, when it found anything. */
+  firewall?: FirewallReport;
 }
 
 export async function callTool(
@@ -463,7 +466,13 @@ export async function runCallTool(
   let server: string | undefined;
   let truncation: TruncationReport | undefined;
   let awaitingApproval = false;
-  const finish = (outcome: CallOutcomeKind, result: MetaCallResult): CallToolRun => {
+  let firewall: FirewallReport | undefined;
+  /** `recorded`: what the call log keeps when it is not what the caller got (a blocked result). */
+  const finish = (
+    outcome: CallOutcomeKind,
+    result: MetaCallResult,
+    recorded?: MetaCallResult,
+  ): CallToolRun => {
     const durationMs = Math.round(performance.now() - started);
     const traceId = traceIdOf(caller.meta?.traceparent);
     const errorText = outcome === 'ok' || outcome === 'input_required' ? undefined : firstText(result);
@@ -478,7 +487,7 @@ export async function runCallTool(
       ...(traceId ? { traceId } : {}),
       // Bodies for the call log: redacted here, before they are stored. Never inputResponses
       // or answers (they are not in `args`), and never requestState (stripped below).
-      ...recordedBodies(ctx, server, args, result),
+      ...recordedBodies(ctx, server, args, recorded ?? result),
       ...(errorText ? { errorText: redactFor(ctx, server, errorText) } : {}),
       ...profileField(caller),
       ...(options.parentId !== undefined ? { parentId: options.parentId } : {}),
@@ -490,6 +499,7 @@ export async function runCallTool(
       durationMs,
       ...(truncation ? { truncation } : {}),
       ...(awaitingApproval ? { awaitingApproval } : {}),
+      ...(firewall ? { firewall } : {}),
     };
   };
   // A named profile sees only its own servers. A tool outside it takes exactly the path of a
@@ -691,8 +701,15 @@ export async function runCallTool(
         }),
       });
     }
-    if (options.untruncated) return finish(outcome.result.isError ? 'tool_error' : 'ok', outcome.result);
-    const { result, report } = truncateResult(outcome.result, ctx.settings().resultSizeLimitKb);
+    // The firewall reads the whole result before anything is cut. A blocked result is kept in the
+    // call log as it came, so the user can read what was held back.
+    const scanned = applyFirewall(ctx.settings(), tool.server, name, outcome.result, {
+      note: !options.untruncated,
+    });
+    firewall = scanned.report;
+    if (firewall?.mode === 'block') return finish('blocked', scanned.result, outcome.result);
+    if (options.untruncated) return finish(scanned.result.isError ? 'tool_error' : 'ok', scanned.result);
+    const { result, report } = truncateResult(scanned.result, ctx.settings().resultSizeLimitKb);
     if (report.text || report.structuredDroppedBytes !== undefined) truncation = report;
     return finish(result.isError ? 'tool_error' : 'ok', result);
   } catch (error) {

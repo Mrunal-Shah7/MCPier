@@ -22,3 +22,4 @@ export * from './code-mode.js';
 export * from './clients.js';
 export * from './registry.js';
 export * from './approvals.js';
+export * from './firewall.js';

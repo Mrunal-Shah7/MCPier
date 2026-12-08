@@ -94,6 +94,16 @@ Choose which tool calls wait for your OK (Settings → Approvals, or `mcpier set
 
 How you're asked depends on the client. One that supports MCP elicitation asks in the chat: **Approve once**, **Always approve** or **Deny**. Any other client, and code mode scripts, wait for you in the dashboard, where a card appears on every page with the tool, the client and its (redacted) arguments. The call waits `approvals.waitSeconds` (50 by default). If you answer later, the model can call again with the same arguments within 10 minutes. An approval covers exactly the arguments shown. "Always approve" lasts until MCPier restarts, and you can revoke it in Settings → Approvals.
 
+### Prompt-injection firewall
+
+MCPier reads every tool result before the model does. It looks for text written to steer the model: invisible characters (Unicode tag characters, bidi overrides, runs of zero-width characters), attempts to override the model's instructions, fake system or chat-role markers, requests to hide something from you, instructions to run tools, and requests to send data elsewhere.
+
+- **Warn** (the default): hidden characters are removed and a note in front of the result tells the model that it is data, not instructions.
+- **Block:** the result is held back and the model gets an error. The call log keeps the original, marked **Blocked by firewall**.
+- **Off:** results pass through unread.
+
+Change it in Settings → Firewall, or with `mcpier settings set firewall.mode block`. Servers you trust can skip the scan (`firewall.trustedServers`). The rules are pattern-based and deliberately narrow: they catch common injections, not every possible one.
+
 ### Dashboard and CLI
 
 Everything works both ways. The **web dashboard** has servers with their real logos and live status, a tool catalog with per-tool toggles, a tool tester, a JSON editor for server entries, a secrets page Apply to client and copy-paste setup, and the MCP registry. The **`mcpier` CLI** does the same from a terminal, and is scriptable with `--json`.
@@ -270,6 +280,7 @@ Every command has `--help`, and most accept `--json`.
 - **Strict dashboard.** A strict Content Security Policy with no inline scripts or styles.
 - **Sandboxed scripts.** Code mode scripts run in QuickJS with no network, file or environment access, and reach only their profile's tools.
 - **Approvals.** Risky tools can wait for your OK, in the chat or in the dashboard (Settings → Approvals).
+- **Firewall on tool results.** Results are scanned for prompt injection before the model sees them (Settings → Firewall).
 - Scripts can call any tool their profile can see; use a profile to limit what a client can reach.
 - MCPier changes a client's config only when you confirm it, after a backup.
 - Registry servers are published by their authors and not reviewed by MCPier.

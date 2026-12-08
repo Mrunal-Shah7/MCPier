@@ -22,6 +22,7 @@ import {
 } from '@/components/kit';
 import { ServerTile } from '@/components/server-tile';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { ToolName } from '@/components/tool-name';
 
 const RANGE_OPTIONS: { value: UsageRangeName; label: string; days: number }[] = [
   { value: '24h', label: '24 h', days: 1 },
@@ -232,7 +233,6 @@ function UsageReport({
                     row.server && parts
                       ? `/servers/${encodeURIComponent(row.server)}?tab=tools&tool=${encodeURIComponent(parts.tool)}`
                       : undefined;
-                  const name = parts?.tool ?? row.tool;
                   return (
                     <TableRow key={row.tool} data-tool={row.tool}>
                       <TableCell className="max-w-72">
@@ -241,15 +241,11 @@ function UsageReport({
                             <ServerTile name={row.server} icon={iconOf(row.server)} size="sm" />
                           ) : null}
                           {href ? (
-                            <Link
-                              to={href}
-                              className="truncate font-mono text-xs hover:underline"
-                              title={row.tool}
-                            >
-                              {name}
+                            <Link to={href} className="min-w-0 truncate hover:underline">
+                              <ToolName fullName={row.tool} className="text-xs" />
                             </Link>
                           ) : (
-                            <span className="truncate font-mono text-xs">{name}</span>
+                            <ToolName fullName={row.tool} className="text-xs" />
                           )}
                         </span>
                       </TableCell>

@@ -54,6 +54,7 @@ export function ClientImportPage() {
   return (
     <>
       <PageTitle
+        sticky
         crumb={
           <>
             <Link to="/clients" className="hover:underline">

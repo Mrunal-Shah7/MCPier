@@ -5,6 +5,7 @@
 // that also ends when the script stops), so validation, the disabled and not-ready checks and
 // recording are exactly those of `call_tool`. The sandbox never gets the manager, the search
 // index, the config or any secret: it sees tool names and JSON.
+import { firewallNote, type FirewallReport } from './firewall.js';
 import {
   CODE_MODE_LIMITS,
   cleanErrorMessage,
@@ -115,6 +116,8 @@ export async function runExecute(
   });
   const inFlight = gate(CODE_MODE_LIMITS.inFlight);
   let calls = 0;
+  // Tools whose results the firewall flagged (warn mode): the script's own result gets one note.
+  const flagged = new Map<string, FirewallReport>();
 
   const call = async (payload: Record<string, unknown>, signal: AbortSignal): Promise<HostAnswer> => {
     const name = typeof payload.name === 'string' ? payload.name : '';
@@ -139,6 +142,7 @@ export async function runExecute(
         untruncated: true,
       });
       const result = run.result;
+      if (run.firewall?.mode === 'warn' && !flagged.has(name)) flagged.set(name, run.firewall);
       switch (run.outcome) {
         case 'ok': {
           if (isInputRequired(result)) return toolError(name, 'needs_input', NEEDS_INPUT_IN_SCRIPT);
@@ -236,6 +240,14 @@ export async function runExecute(
   }
 
   const shaped = shapeOutcome(outcome, prepared.ok ? toModel : (position) => position, logs, toolCalls);
+  if (flagged.size > 0) {
+    // What the script read was cleaned of hidden characters already; the model still hears why.
+    const rules = [...new Set([...flagged.values()].flatMap((found) => found.rules))];
+    shaped.result.content = [
+      { type: 'text', text: firewallNote([...flagged.keys()], { rules }) },
+      ...shaped.result.content,
+    ];
+  }
   const { result: cut, report } = truncateResult(shaped.result, ctx.settings().resultSizeLimitKb);
   const cutStructured = report.text !== undefined || report.structuredDroppedBytes !== undefined;
   const result = {

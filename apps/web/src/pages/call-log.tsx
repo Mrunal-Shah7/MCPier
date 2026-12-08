@@ -5,7 +5,6 @@ import { ChevronRightIcon, CodeIcon, Trash2Icon } from 'lucide-react';
 import {
   CALL_OUTCOME_NAMES,
   SEARCH_FOLLOWUPS,
-  splitFullToolName,
   type CallListResponse,
   type CallOutcomeName,
   type CallSummary,
@@ -48,6 +47,7 @@ import { NativeSelect } from '@/components/ui/native-select';
 import { ProfileFilter } from '@/components/profile-filter';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { ToolName } from '@/components/tool-name';
 
 export { OutcomeBadge } from '@/components/status-badge';
 
@@ -344,14 +344,13 @@ function useAtTop(): boolean {
 /** A call's tool: the server's tile and the short name (the full name for screen readers and search). */
 export function ToolCell({ call }: { call: Pick<CallSummary, 'tool' | 'server'> }) {
   const servers = useServers();
-  const short = splitFullToolName(call.tool)?.tool ?? call.tool;
   const icon = servers.data?.servers.find((server) => server.name === call.server)?.icon;
   return (
     <span className="flex min-w-0 items-center gap-2" title={call.tool}>
       {call.server ? <ServerTile name={call.server} icon={icon} size="sm" /> : null}
       <span className="sr-only">{call.tool}</span>
-      <span aria-hidden="true" className="truncate font-mono text-xs">
-        {short}
+      <span aria-hidden="true" className="flex min-w-0">
+        <ToolName fullName={call.tool} className="text-xs" />
       </span>
     </span>
   );

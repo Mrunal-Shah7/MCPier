@@ -422,7 +422,7 @@ export function ServerForm({
                 />
               </Field>
               <div className="space-y-2">
-                <span className="text-muted-foreground text-xs font-semibold">Arguments</span>
+                <span className="text-muted-foreground block text-xs font-semibold">Arguments</span>
                 {form.args.map((arg, index) => (
                   <div key={index} className="flex gap-2">
                     <Input
@@ -502,7 +502,12 @@ export function ServerForm({
           )}
 
           <details className="border-t pt-4">
-            <summary className="text-muted-foreground cursor-pointer text-sm">Advanced</summary>
+            <summary className="text-muted-foreground hover:text-foreground motion-control cursor-pointer text-sm">
+              <span>Advanced</span>
+              <span className="text-faint ml-2 text-xs">
+                Protocol, timeouts and icon. Defaults: 60 s per call, 90 s to start, protocol auto.
+              </span>
+            </summary>
             <div className="mt-4 space-y-4">
               <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
                 <Field label="Protocol" htmlFor="server-protocol" info="auto works for almost every server.">
@@ -869,6 +874,7 @@ export function AddServerPage() {
           </>
         }
         title="Add server"
+        info="Add it once here and every client connected to MCPier sees it."
         actions={
           <>
             <Button type="button" variant="outline" asChild>
@@ -885,9 +891,9 @@ export function AddServerPage() {
       />
       <Tabs value={tab} onValueChange={setTab}>
         <TabsList className="mb-4">
-          <TabsTrigger value="form">Form</TabsTrigger>
+          <TabsTrigger value="form">Fill in by hand</TabsTrigger>
           <TabsTrigger value="paste">Paste JSON</TabsTrigger>
-          <TabsTrigger value="registry">From registry</TabsTrigger>
+          <TabsTrigger value="registry">From the MCP registry</TabsTrigger>
         </TabsList>
         <TabsContent value="form">
           <RailGrid>

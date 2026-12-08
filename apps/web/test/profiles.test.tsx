@@ -134,7 +134,7 @@ describe('the Profiles page', () => {
     expect(work.getByText('14 tools')).toBeInTheDocument();
     expect(work.getByText(/Last call 3m/)).toBeInTheDocument();
     expect(work.getByRole('button', { name: 'Copy the work endpoint' })).toBeInTheDocument();
-    expect(work.getByRole('img', { name: /Calls per day through work/ })).toBeInTheDocument();
+    expect(work.getByText(/calls this week/)).toBeInTheDocument();
     expect(screen.queryByText('No profiles yet.')).toBeNull();
   });
 
@@ -188,6 +188,25 @@ describe('creating and editing a profile', () => {
       servers: ['notes'],
     });
     await waitFor(() => expect(currentLocation()).toBe('/profiles'));
+  });
+
+  it('shows what clients will see as the form changes, and Select ready checks the ready servers', async () => {
+    fakeApi(routes());
+    const user = userEvent.setup();
+    renderApp('/profiles/new');
+    const preview = await screen.findByRole('region', { name: 'What clients will see' });
+    expect(await within(preview).findByTestId('profile-endpoint')).toHaveTextContent(
+      'http://127.0.0.1:47800/mcp/p/<name>',
+    );
+    await user.type(screen.getByLabelText('Name'), 'home');
+    expect(within(preview).getByTestId('profile-endpoint')).toHaveTextContent(
+      'http://127.0.0.1:47800/mcp/p/home',
+    );
+    expect(preview).toHaveTextContent('0 tools from 0 servers');
+    await user.click(screen.getByRole('button', { name: 'Select ready' }));
+    expect(screen.getByLabelText('files')).toBeChecked();
+    expect(screen.getByLabelText('notes')).toBeChecked();
+    expect(preview).toHaveTextContent('28 tools from 2 servers');
   });
 
   it('places API problems on their field', async () => {

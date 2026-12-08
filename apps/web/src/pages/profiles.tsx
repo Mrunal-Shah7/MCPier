@@ -17,7 +17,6 @@ import {
 import { useServers } from '@/lib/queries';
 import { useUsage } from '@/lib/usage';
 import { cn } from '@/lib/utils';
-import { Sparkline } from '@/components/charts';
 import {
   ConfirmDialog,
   CopyButton,
@@ -26,7 +25,7 @@ import {
   formatRelative,
   LoadingRows,
 } from '@/components/common';
-import { EmptyLine, PageTitle, Panel, PanelBody, Stack } from '@/components/kit';
+import { EmptyLine, PageTitle, Panel, PanelBody, PanelHeader, RailGrid, Stack } from '@/components/kit';
 import { ServerTile } from '@/components/server-tile';
 import { Chip, StatusBadge } from '@/components/status-badge';
 import { useToast } from '@/components/toaster';
@@ -39,19 +38,16 @@ import { Label } from '@/components/ui/label';
 const TILE_LIMIT = 10;
 
 const PAGE_INFO =
-  'A profile is a named list of servers. A client connected to its URL sees only those servers and their tools. "default" is built in: every enabled server, at /mcp.';
+  'Give each client only the servers it needs. A client connected to a profile’s URL sees only that profile’s servers and tools. "default" is built in: every enabled server, at /mcp.';
 
+/** Calls through a profile this week, as a plain number (an unlabelled sparkline said less). */
 function ProfileCalls({ profile }: { profile: string }) {
   const week = useUsage({ range: '7d', profile });
-  const values = week.data?.series.map((point) => point.calls) ?? [];
+  const calls = week.data?.totals.calls;
   return (
-    <Sparkline
-      values={values}
-      label={`Calls per day through ${profile}, last 7 days`}
-      pointLabel={(value, index) =>
-        `${week.data ? new Date(week.data.series[index]!.start).toLocaleDateString() : ''}: ${value} calls`
-      }
-    />
+    <span>
+      {calls === undefined ? '—' : calls.toLocaleString()} {calls === 1 ? 'call' : 'calls'} this week
+    </span>
   );
 }
 
@@ -64,25 +60,29 @@ function ProfileCard({
   servers: Map<string, ServerSummary>;
   onDelete: (profile: ProfileInfo) => void;
 }) {
-  const shown = profile.servers.slice(0, TILE_LIMIT);
-  const more = profile.servers.length - shown.length;
+  // The default profile serves only enabled servers, so it counts only those.
+  const members = profile.builtIn
+    ? profile.servers.filter((name) => servers.get(name)?.enabled !== false)
+    : profile.servers;
+  const shown = members.slice(0, TILE_LIMIT);
+  const more = members.length - shown.length;
   return (
     <Panel aria-label={`Profile ${profile.name}`} data-profile={profile.name} className="flex flex-col">
       <div className="flex min-h-11 flex-wrap items-center gap-2 border-b px-3.5 py-2.5">
         <h2 className="truncate text-[13px] font-semibold">{profile.name}</h2>
         {profile.builtIn ? <Chip>Built in</Chip> : null}
         <span className="flex-1" />
-        <span className="hidden sm:inline-flex">
-          <ProfileCalls profile={profile.name} />
-        </span>
-        {profile.builtIn ? null : (
+        {profile.builtIn ? (
+          <span className="text-faint text-xs">Can’t be edited</span>
+        ) : (
           <>
-            <Button variant="ghost" size="icon-sm" asChild>
+            <Button variant="outline" size="sm" asChild>
               <Link
                 to={`/profiles/${encodeURIComponent(profile.name)}/edit`}
                 aria-label={`Edit ${profile.name}`}
               >
                 <PencilIcon aria-hidden="true" />
+                Edit
               </Link>
             </Button>
             <Button
@@ -99,17 +99,27 @@ function ProfileCard({
       <PanelBody className="flex flex-1 flex-col gap-3">
         <p className="text-muted-foreground m-0 line-clamp-1 text-[13px]" title={profile.description}>
           {profile.builtIn
-            ? 'Every enabled server'
-            : (profile.description ?? <span className="text-faint">No description</span>)}
+            ? 'Every enabled server. Clients on the plain endpoint get this.'
+            : (profile.description ?? (
+                <Link
+                  to={`/profiles/${encodeURIComponent(profile.name)}/edit`}
+                  className="text-faint hover:text-foreground underline-offset-2 hover:underline"
+                >
+                  Add a description so you remember what this is for
+                </Link>
+              ))}
         </p>
-        {profile.servers.length === 0 ? (
+        {members.length === 0 ? (
           <p className="text-faint m-0 text-[13px]">No servers yet</p>
         ) : (
           <ul className="m-0 flex list-none flex-wrap items-center gap-1.5 p-0" aria-label="Servers">
             {shown.map((name) => (
-              <li key={name} title={name} className="flex items-center">
+              <li
+                key={name}
+                className="bg-panel-2 flex items-center gap-1.5 rounded-md border py-0.5 pr-2 pl-0.5 text-xs"
+              >
                 <ServerTile name={name} icon={servers.get(name)?.icon} size="sm" />
-                <span className="sr-only">{name}</span>
+                {name}
               </li>
             ))}
             {more > 0 ? <li className="text-faint text-xs">+{more}</li> : null}
@@ -117,9 +127,10 @@ function ProfileCard({
         )}
         <div className="text-muted-foreground flex flex-wrap gap-x-3 gap-y-1 text-xs tabular-nums">
           <span>
-            {profile.servers.length} {profile.servers.length === 1 ? 'server' : 'servers'}
+            {members.length} {members.length === 1 ? 'server' : 'servers'}
           </span>
           <span>{profile.enabledTools} tools</span>
+          <ProfileCalls profile={profile.name} />
           <span>
             {profile.lastCallAt ? `Last call ${formatRelative(profile.lastCallAt)}` : 'No calls yet'}
           </span>
@@ -255,6 +266,20 @@ function ServerChecklist({
         <span className="text-faint text-xs">
           {selected.length} of {servers.length}
         </span>
+        <Button
+          type="button"
+          variant="ghost"
+          size="xs"
+          onClick={() =>
+            onChange(
+              servers
+                .filter((server) => server.enabled && server.status.state === 'ready')
+                .map((server) => server.name),
+            )
+          }
+        >
+          Select ready
+        </Button>
         <div className="relative ml-auto w-full sm:w-56">
           <SearchIcon
             aria-hidden="true"
@@ -293,6 +318,9 @@ function ServerChecklist({
                 <Label htmlFor={id} className="min-w-0 flex-1 cursor-pointer truncate font-normal">
                   {server.name}
                 </Label>
+                <span className="text-faint hidden text-xs tabular-nums sm:inline">
+                  {server.tools.enabled} {server.tools.enabled === 1 ? 'tool' : 'tools'}
+                </span>
                 {server.enabled ? <StatusBadge state={server.status.state} /> : <Chip>disabled</Chip>}
               </li>
             );
@@ -308,6 +336,42 @@ function ServerChecklist({
         </p>
       ) : null}
     </fieldset>
+  );
+}
+
+/** What a client on this profile's URL will get, updated as the form changes. */
+function ProfilePreview({ draft, servers }: { draft: ProfileDraft; servers: ServerSummary[] }) {
+  const profiles = useProfiles();
+  const base = profiles.data?.profiles.find((profile) => profile.builtIn)?.endpoint;
+  const chosen = servers.filter((server) => draft.servers.includes(server.name));
+  const tools = chosen.reduce((sum, server) => sum + server.tools.enabled, 0);
+  const endpoint = base ? `${base}/p/${draft.name || '<name>'}` : undefined;
+  return (
+    <Panel aria-labelledby="preview-title" className="self-start">
+      <PanelHeader id="preview-title" title="What clients will see" />
+      <PanelBody className="space-y-3">
+        <p className="m-0 text-sm">
+          <span className="text-2xl font-semibold tabular-nums">{tools}</span>{' '}
+          <span className="text-muted-foreground">
+            {tools === 1 ? 'tool' : 'tools'} from {chosen.length} {chosen.length === 1 ? 'server' : 'servers'}
+          </span>
+        </p>
+        {endpoint ? (
+          <div className="space-y-1.5">
+            <div className="text-muted-foreground text-xs">Endpoint</div>
+            <div className="flex min-w-0 items-center gap-2">
+              <code
+                data-testid="profile-endpoint"
+                className="bg-panel-2 min-w-0 flex-1 truncate rounded-md border px-2 py-1 font-mono text-[11.5px]"
+              >
+                {endpoint}
+              </code>
+              {draft.name ? <CopyButton text={endpoint} label="Copy the profile endpoint" /> : null}
+            </div>
+          </div>
+        ) : null}
+      </PanelBody>
+    </Panel>
   );
 }
 
@@ -342,67 +406,70 @@ function ProfileForm({ editing, initial }: { editing?: ProfileInfo; initial: Pro
         });
       }}
     >
-      <Panel>
-        <PanelBody className="space-y-4">
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-            <div className="space-y-1.5">
-              <Label htmlFor="profile-name">Name</Label>
-              <Input
-                id="profile-name"
-                value={draft.name}
-                disabled={editing !== undefined}
-                aria-invalid={Boolean((shown && nameProblem) || placed.name)}
-                aria-describedby="profile-name-note"
-                placeholder="work"
-                onChange={(event) => setDraft({ ...draft, name: event.target.value })}
-              />
-              <p
-                id="profile-name-note"
-                className={cn(
-                  'm-0 text-xs',
-                  (shown && nameProblem) || placed.name ? 'text-tone-bad-text' : 'text-faint',
-                )}
-              >
-                {placed.name
-                  ? `Name ${placed.name}`
-                  : shown && nameProblem
-                    ? `Name ${nameProblem}.`
-                    : editing
-                      ? 'The name is part of the URL clients use, so it cannot change. To rename, create a new profile and delete this one.'
-                      : `Lowercase letters, digits and hyphens. Clients connect to /mcp/p/${draft.name || '<name>'}.`}
-              </p>
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="profile-description">Description</Label>
-              <Input
-                id="profile-description"
-                value={draft.description}
-                placeholder="Optional"
-                onChange={(event) => setDraft({ ...draft, description: event.target.value })}
-              />
-            </div>
-          </div>
-          {servers.isPending ? (
-            <LoadingRows rows={2} label="Loading servers" />
-          ) : (
-            <ServerChecklist
-              servers={list}
-              selected={draft.servers}
-              onChange={(next) => setDraft({ ...draft, servers: next })}
-              problem={placed.servers}
-            />
-          )}
-          {placed.other.length > 0 ? (
-            <div role="alert" className="text-tone-bad-text space-y-1 text-sm">
-              {placed.other.map((problem) => (
-                <p key={problem} className="m-0">
-                  {problem}
+      <RailGrid>
+        <Panel className="self-start">
+          <PanelBody className="space-y-4">
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+              <div className="space-y-1.5">
+                <Label htmlFor="profile-name">Name</Label>
+                <Input
+                  id="profile-name"
+                  value={draft.name}
+                  disabled={editing !== undefined}
+                  aria-invalid={Boolean((shown && nameProblem) || placed.name)}
+                  aria-describedby="profile-name-note"
+                  placeholder="work"
+                  onChange={(event) => setDraft({ ...draft, name: event.target.value })}
+                />
+                <p
+                  id="profile-name-note"
+                  className={cn(
+                    'm-0 text-xs',
+                    (shown && nameProblem) || placed.name ? 'text-tone-bad-text' : 'text-faint',
+                  )}
+                >
+                  {placed.name
+                    ? `Name ${placed.name}`
+                    : shown && nameProblem
+                      ? `Name ${nameProblem}.`
+                      : editing
+                        ? 'The name is part of the URL clients use, so it cannot change. To rename, create a new profile and delete this one.'
+                        : `Lowercase letters, digits and hyphens. Clients connect to /mcp/p/${draft.name || '<name>'}.`}
                 </p>
-              ))}
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="profile-description">Description</Label>
+                <Input
+                  id="profile-description"
+                  value={draft.description}
+                  placeholder="Optional"
+                  onChange={(event) => setDraft({ ...draft, description: event.target.value })}
+                />
+              </div>
             </div>
-          ) : null}
-        </PanelBody>
-      </Panel>
+            {servers.isPending ? (
+              <LoadingRows rows={2} label="Loading servers" />
+            ) : (
+              <ServerChecklist
+                servers={list}
+                selected={draft.servers}
+                onChange={(next) => setDraft({ ...draft, servers: next })}
+                problem={placed.servers}
+              />
+            )}
+            {placed.other.length > 0 ? (
+              <div role="alert" className="text-tone-bad-text space-y-1 text-sm">
+                {placed.other.map((problem) => (
+                  <p key={problem} className="m-0">
+                    {problem}
+                  </p>
+                ))}
+              </div>
+            ) : null}
+          </PanelBody>
+        </Panel>
+        <ProfilePreview draft={draft} servers={list} />
+      </RailGrid>
     </form>
   );
 }

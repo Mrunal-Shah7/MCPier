@@ -1,0 +1,178 @@
+// The header's jump box (Quiet console): Ctrl K (⌘K on a Mac) or a click opens a dialog that
+// finds a page or a server by name and goes there. Arrow keys move, Enter opens, Escape closes.
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useNavigate } from 'react-router';
+import { Dialog as DialogPrimitive } from 'radix-ui';
+import { CornerDownLeftIcon, SearchIcon } from 'lucide-react';
+import { useServers } from '@/lib/queries';
+import { cn } from '@/lib/utils';
+import { ServerTile } from '@/components/server-tile';
+
+export interface JumpPage {
+  to: string;
+  label: string;
+}
+
+interface Entry {
+  key: string;
+  label: string;
+  kind: 'Page' | 'Server';
+  to: string;
+  server?: string;
+}
+
+const isMac = () => typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform);
+
+export function CommandPalette({ pages }: { pages: JumpPage[] }) {
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState('');
+  const [active, setActive] = useState(0);
+  const navigate = useNavigate();
+  const servers = useServers();
+  const listRef = useRef<HTMLUListElement>(null);
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault();
+        setOpen((value) => !value);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
+  const entries = useMemo<Entry[]>(() => {
+    const all: Entry[] = [
+      ...pages.map((page) => ({
+        key: `page:${page.to}`,
+        label: page.label,
+        kind: 'Page' as const,
+        to: page.to,
+      })),
+      ...(servers.data?.servers ?? []).map((server) => ({
+        key: `server:${server.name}`,
+        label: server.name,
+        kind: 'Server' as const,
+        to: `/servers/${encodeURIComponent(server.name)}`,
+        server: server.name,
+      })),
+    ];
+    const text = query.trim().toLowerCase();
+    return text ? all.filter((entry) => entry.label.toLowerCase().includes(text)) : all;
+  }, [pages, servers.data, query]);
+
+  const go = (entry: Entry | undefined) => {
+    if (!entry) return;
+    setOpen(false);
+    void navigate(entry.to);
+  };
+
+  const shortcut = isMac() ? '⌘K' : 'Ctrl K';
+  const icons = new Map(servers.data?.servers.map((server) => [server.name, server.icon]));
+
+  return (
+    <DialogPrimitive.Root
+      open={open}
+      onOpenChange={(next) => {
+        setOpen(next);
+        if (next) {
+          setQuery('');
+          setActive(0);
+        }
+      }}
+    >
+      <DialogPrimitive.Trigger asChild>
+        <button
+          type="button"
+          aria-label={`Jump to a page or server (${shortcut})`}
+          className="border-line-2 bg-card text-muted-foreground hover:text-foreground motion-control flex h-9 w-full max-w-80 min-w-0 items-center gap-2 rounded-lg border px-3 text-sm"
+        >
+          <SearchIcon aria-hidden="true" className="size-4 shrink-0" />
+          <span className="flex-1 truncate text-left">Jump to a page or server</span>
+          <kbd className="border-line-2 hidden rounded border px-1.5 text-[11px] sm:inline">{shortcut}</kbd>
+        </button>
+      </DialogPrimitive.Trigger>
+      <DialogPrimitive.Portal>
+        <DialogPrimitive.Overlay
+          data-slot="dialog-overlay"
+          className="data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 fixed inset-0 z-50 bg-black/50"
+        />
+        <DialogPrimitive.Content
+          data-slot="dialog-content"
+          aria-describedby={undefined}
+          className="bg-popover data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=open]:slide-in-from-top-1 fixed top-[12vh] left-1/2 z-50 w-[calc(100%-2rem)] max-w-xl -translate-x-1/2 overflow-hidden rounded-xl border shadow-lg"
+        >
+          <DialogPrimitive.Title className="sr-only">Jump to</DialogPrimitive.Title>
+          <div className="flex items-center gap-2 border-b px-4">
+            <SearchIcon aria-hidden="true" className="text-muted-foreground size-4" />
+            <input
+              autoFocus
+              role="combobox"
+              aria-expanded="true"
+              aria-controls="jump-results"
+              aria-activedescendant={entries[active] ? `jump-${entries[active].key}` : undefined}
+              aria-label="Page or server name"
+              placeholder="Type a page or server name"
+              value={query}
+              onChange={(event) => {
+                setQuery(event.target.value);
+                setActive(0);
+              }}
+              onKeyDown={(event) => {
+                if (event.key === 'ArrowDown') {
+                  event.preventDefault();
+                  setActive((index) => Math.min(index + 1, entries.length - 1));
+                } else if (event.key === 'ArrowUp') {
+                  event.preventDefault();
+                  setActive((index) => Math.max(index - 1, 0));
+                } else if (event.key === 'Enter') {
+                  event.preventDefault();
+                  go(entries[active]);
+                }
+              }}
+              className="h-12 flex-1 bg-transparent text-sm outline-none"
+            />
+          </div>
+          <ul
+            id="jump-results"
+            role="listbox"
+            aria-label="Results"
+            ref={listRef}
+            className="m-0 max-h-80 list-none overflow-y-auto p-1.5"
+          >
+            {entries.length === 0 ? (
+              <li className="text-muted-foreground px-3 py-6 text-center text-sm">
+                Nothing matches “{query}”.
+              </li>
+            ) : (
+              entries.map((entry, index) => (
+                <li
+                  key={entry.key}
+                  id={`jump-${entry.key}`}
+                  role="option"
+                  aria-selected={index === active}
+                  onMouseMove={() => setActive(index)}
+                  onClick={() => go(entry)}
+                  className={cn(
+                    'motion-control flex cursor-pointer items-center gap-3 rounded-md px-3 py-2 text-sm',
+                    index === active && 'bg-panel-3',
+                  )}
+                >
+                  {entry.server ? (
+                    <ServerTile name={entry.server} icon={icons.get(entry.server)} size="sm" />
+                  ) : null}
+                  <span className="flex-1 truncate">{entry.label}</span>
+                  <span className="text-muted-foreground text-xs">{entry.kind}</span>
+                  {index === active ? (
+                    <CornerDownLeftIcon aria-hidden="true" className="text-muted-foreground size-3.5" />
+                  ) : null}
+                </li>
+              ))
+            )}
+          </ul>
+        </DialogPrimitive.Content>
+      </DialogPrimitive.Portal>
+    </DialogPrimitive.Root>
+  );
+}

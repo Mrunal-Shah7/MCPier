@@ -116,6 +116,8 @@ Some servers send interactive cards with their results (MCP Apps), such as Asana
 
 Turn it off in Settings → Cards in the chat, or with `mcpier settings set apps.enabled false`. Clients may need to reconnect to see a change.
 
+If a card doesn't appear, check three things. The server's page should show a **Cards** badge, which means its tools declare a card. Restart the gateway after updating MCPier, because a running gateway keeps its old code. The gateway log has a `MCP client listed tools` line for each client, which says whether that client can show cards (`showsCards`) and how many card tools it got.
+
 ### Dashboard and CLI
 
 Everything works both ways. The **web dashboard** has servers with their real logos and live status, a tool catalog with per-tool toggles, a tool tester, a JSON editor for server entries, a secrets page Apply to client and copy-paste setup, and the MCP registry. The **`mcpier` CLI** does the same from a terminal, and is scriptable with `--json`.

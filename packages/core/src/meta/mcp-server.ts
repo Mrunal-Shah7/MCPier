@@ -450,7 +450,22 @@ export function createMetaServer({ meta, era, version, logger, profile }: MetaSe
   server.server.setRequestHandler('tools/list', async (request, ctx) => {
     const result = await listMetaTools(request, ctx);
     const listed = (result.tools as { name: string }[]).filter((tool) => META_TOOL_NAMES.has(tool.name));
-    if (passThrough.tools.length === 0 || !showsCards(ctx)) return { ...result, tools: listed } as never;
+    const shows = showsCards(ctx);
+    // Says in the gateway log whether a client can show cards and how many card tools it got,
+    // which is the first thing to check when a card does not appear.
+    const client = callerOf(server, ctx, era, named).client;
+    logger.info(
+      {
+        client: client.name ?? 'unknown',
+        era,
+        ...(named ? { profile: named } : {}),
+        showsCards: shows,
+        cardServers: [...passThrough.servers],
+        passedThrough: shows ? passThrough.tools.length : 0,
+      },
+      'MCP client listed tools',
+    );
+    if (passThrough.tools.length === 0 || !shows) return { ...result, tools: listed } as never;
     return {
       ...result,
       tools: [...listed, ...passThrough.tools.map((tool) => tool.definition)],

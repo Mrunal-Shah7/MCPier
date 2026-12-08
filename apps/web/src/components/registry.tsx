@@ -39,7 +39,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
-import { NativeSelect } from '@/components/ui/native-select';
+import { Select } from '@/components/ui/select';
 import { cn } from '@/lib/utils';
 
 const KIND_LABELS: Record<RegistryOptionKind, string> = { remote: 'Remote', npm: 'npm', pypi: 'PyPI' };
@@ -157,11 +157,7 @@ function Details({ name, onAdd }: { name: string; onAdd: (prefill: RegistryPrefi
       </div>
       <label className="flex items-center gap-2 text-xs">
         <span className="text-muted-foreground">Version</span>
-        <NativeSelect
-          value={version}
-          onChange={(event) => setVersion(event.target.value)}
-          aria-label="Version"
-        >
+        <Select value={version} onChange={(event) => setVersion(event.target.value)} aria-label="Version">
           <option value="latest">Latest ({server.version})</option>
           {(versions.data?.versions ?? []).map((entry) => (
             <option key={entry.version} value={entry.version}>
@@ -169,7 +165,7 @@ function Details({ name, onAdd }: { name: string; onAdd: (prefill: RegistryPrefi
               {entry.status === 'deprecated' ? ' (deprecated)' : ''}
             </option>
           ))}
-        </NativeSelect>
+        </Select>
       </label>
       {options.length > 1 ? (
         <Segmented

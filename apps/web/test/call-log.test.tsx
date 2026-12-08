@@ -10,7 +10,7 @@ import type {
   SearchListResponse,
   SearchSummary,
 } from '@mcpier/shared';
-import { currentLocation, fakeApi, renderApp, server, status, type FakeCall } from './helpers';
+import { currentLocation, fakeApi, renderApp, server, status, type FakeCall, selectOption } from './helpers';
 
 const NOW = Date.now();
 
@@ -113,13 +113,13 @@ describe('Call log: filters', () => {
     renderApp('/calls');
     await screen.findByRole('table', { name: 'Calls' });
     await user.click(screen.getByRole('button', { name: 'More filters' }));
-    await user.selectOptions(screen.getByLabelText('Outcome'), 'failed');
+    await selectOption(user, screen.getByLabelText('Outcome'), 'failed');
     await waitFor(() => expect(currentLocation()).toContain('outcome=failed'));
-    await user.selectOptions(screen.getByLabelText('Server'), 'github');
+    await selectOption(user, screen.getByLabelText('Server'), 'github');
     await user.type(screen.getByLabelText('Tool name contains'), 'issue');
     await waitFor(() => expect(currentLocation()).toContain('tool=issue'));
     expect(currentLocation()).toContain('server=github');
-    await user.selectOptions(screen.getByLabelText('Time'), 'custom');
+    await selectOption(user, screen.getByLabelText('Time'), 'custom');
     await waitFor(() => expect(currentLocation()).toContain('range=custom'));
     expect(screen.getByLabelText('From')).toBeInTheDocument();
     await waitFor(() => {
@@ -292,7 +292,7 @@ describe('Call log: Search tab', () => {
     expect(misses).toHaveTextContent('github__create_issue');
 
     await user.click(screen.getByRole('button', { name: 'More filters' }));
-    await user.selectOptions(screen.getByLabelText('Follow-up'), 'miss');
+    await selectOption(user, screen.getByLabelText('Follow-up'), 'miss');
     await waitFor(() => expect(currentLocation()).toContain('followup=miss'));
     await waitFor(() =>
       expect(calls.some((c) => c.path.startsWith('/api/searches?') && c.path.includes('outcome=miss'))).toBe(

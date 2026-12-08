@@ -14,7 +14,7 @@ import type {
   ToolInfo,
   UsageResponse,
 } from '@mcpier/shared';
-import { currentLocation, fakeApi, renderApp, server, status, type FakeCall } from './helpers';
+import { currentLocation, fakeApi, renderApp, server, status, type FakeCall, selectOption } from './helpers';
 
 const DEFAULT: ProfileInfo = {
   name: 'default',
@@ -418,7 +418,7 @@ describe('the Connect page profile picker', () => {
     const user = userEvent.setup();
     renderApp('/connect');
     expect(await screen.findByText(/"url":"http:\/\/127\.0\.0\.1:47800\/mcp"/)).toBeInTheDocument();
-    await user.selectOptions(screen.getByLabelText('Profile'), 'work');
+    await selectOption(user, screen.getByLabelText('Profile'), 'work');
     expect(await screen.findByText(/\/mcp\/p\/work"/)).toBeInTheDocument();
     // Sprint 10: /connect redirects to the Clients page, which keeps the query string.
     expect(currentLocation()).toBe('/clients?profile=work');
@@ -454,7 +454,7 @@ describe('profile filters appear only with named profiles', () => {
     const user = userEvent.setup();
     renderApp('/calls');
     await user.click(await screen.findByRole('button', { name: 'More filters' }));
-    await user.selectOptions(await screen.findByLabelText('Profile'), 'work');
+    await selectOption(user, await screen.findByLabelText('Profile'), 'work');
     await waitFor(() => expect(currentLocation()).toBe('/calls?profile=work'));
     await waitFor(() =>
       expect(
@@ -472,7 +472,7 @@ describe('profile filters appear only with named profiles', () => {
     renderApp('/usage');
     const card = await screen.findByRole('region', { name: 'By profile' });
     expect(within(card).getByText('67%')).toBeInTheDocument();
-    await user.selectOptions(screen.getByLabelText('Profile'), 'work');
+    await selectOption(user, screen.getByLabelText('Profile'), 'work');
     await waitFor(() =>
       expect(
         calls.some((call) => call.path.includes('/api/usage?') && call.path.includes('profile=work')),
@@ -493,7 +493,7 @@ describe('profile filters appear only with named profiles', () => {
     const user = userEvent.setup();
     renderApp('/servers/files?tab=activity');
     const panel = await screen.findByRole('region', { name: 'Calls of this server' });
-    await user.selectOptions(await within(panel).findByLabelText('Profile'), 'default');
+    await selectOption(user, await within(panel).findByLabelText('Profile'), 'default');
     await waitFor(() =>
       expect(
         calls.some((call) => call.path.includes('server=files') && call.path.includes('profile=default')),
@@ -528,8 +528,8 @@ describe("the Tester's profile picker", () => {
     const user = userEvent.setup();
     renderApp('/tester?tool=files__read');
     const picker = await screen.findByLabelText('As profile');
-    expect(picker).toHaveDisplayValue('default (every server)');
-    await user.selectOptions(picker, 'work');
+    expect(picker).toHaveTextContent('default (every server)');
+    await selectOption(user, picker, 'work');
     await user.click(await screen.findByRole('button', { name: 'Run' }));
     await waitFor(() => expect(calls.filter((call) => call.path.endsWith('/test'))).toHaveLength(1));
     expect(calls.find((call) => call.path.endsWith('/test'))!.body).toEqual({

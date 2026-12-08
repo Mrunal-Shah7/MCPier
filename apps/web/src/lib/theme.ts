@@ -1,9 +1,13 @@
-// The light/dark theme (Sprint 7). It follows the system until the switch in the header picks
-// one; the choice lives in memory for this page only (the dashboard never uses browser storage).
+// The light/dark theme. It follows the system unless a choice is saved in MCPier's settings
+// (`settings.theme`), so it survives reloads and `mcpier open` without browser storage.
 // The resolved theme is written on <html data-theme>, which the stylesheet and `dark:` read.
-import { useSyncExternalStore } from 'react';
+import { useEffect, useSyncExternalStore } from 'react';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { DASHBOARD_API_PATHS, type SettingsUpdateResponse, type ThemeChoice } from '@mcpier/shared';
+import { api } from '@/lib/api';
+import { queryKeys, useSettings } from '@/lib/queries';
 
-export type ThemeChoice = 'system' | 'light' | 'dark';
+export type { ThemeChoice };
 export type ResolvedTheme = 'light' | 'dark';
 
 let choice: ThemeChoice = 'system';
@@ -19,6 +23,10 @@ export function resolvedTheme(): ResolvedTheme {
   return choice === 'system' ? systemTheme() : choice;
 }
 
+export function themeChoice(): ThemeChoice {
+  return choice;
+}
+
 function apply(): void {
   if (typeof document !== 'undefined') document.documentElement.dataset.theme = resolvedTheme();
   for (const listener of listeners) listener();
@@ -32,14 +40,11 @@ export function initTheme(): void {
   });
 }
 
+/** Shows a theme now (without saving it). */
 export function setTheme(next: ThemeChoice): void {
+  if (next === choice) return;
   choice = next;
   apply();
-}
-
-/** Light ↔ dark: the switch picks the opposite of what is shown now. */
-export function toggleTheme(): void {
-  setTheme(resolvedTheme() === 'dark' ? 'light' : 'dark');
 }
 
 function subscribe(listener: () => void): () => void {
@@ -49,4 +54,35 @@ function subscribe(listener: () => void): () => void {
 
 export function useResolvedTheme(): ResolvedTheme {
   return useSyncExternalStore(subscribe, resolvedTheme, () => 'light');
+}
+
+export function useThemeChoice(): ThemeChoice {
+  return useSyncExternalStore(subscribe, themeChoice, () => 'system');
+}
+
+/** Applies the saved choice whenever the settings load or change (another tab, config.json). */
+export function useSavedTheme(): void {
+  const saved = useSettings().data?.settings.theme;
+  useEffect(() => {
+    if (saved) setTheme(saved);
+  }, [saved]);
+}
+
+/** Shows a theme at once and saves it in the settings. */
+export function useSaveTheme(): (next: ThemeChoice) => void {
+  const client = useQueryClient();
+  const save = useMutation({
+    mutationFn: (theme: ThemeChoice) =>
+      api.patch<SettingsUpdateResponse>(DASHBOARD_API_PATHS.settings, { theme }),
+    onSuccess: () => void client.invalidateQueries({ queryKey: queryKeys.settings }),
+  });
+  return (next) => {
+    setTheme(next);
+    save.mutate(next);
+  };
+}
+
+/** Light ↔ dark: the opposite of what is shown now. */
+export function oppositeTheme(): ResolvedTheme {
+  return resolvedTheme() === 'dark' ? 'light' : 'dark';
 }

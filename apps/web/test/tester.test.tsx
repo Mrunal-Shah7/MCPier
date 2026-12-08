@@ -7,7 +7,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import type { TesterCallResponse, ToolInfo, ValidateArgumentsResponse } from '@mcpier/shared';
 import { readElicitationSchema, readField, readInputSchema } from '@/lib/schema-form';
 import { HISTORY_SIZE, recordRun, resetTesterHistory } from '@/lib/tester';
-import { currentLocation, fakeApi, renderApp, server, status, type FakeCall } from './helpers';
+import { currentLocation, fakeApi, renderApp, server, status, type FakeCall, selectOption } from './helpers';
 
 const RICH_SCHEMA = {
   type: 'object',
@@ -116,6 +116,7 @@ describe('schema reading', () => {
 
 describe('Tester: form', () => {
   it('renders a control for each supported type and a JSON editor for oneOf', async () => {
+    const user = userEvent.setup();
     fakeApi(routes());
     renderApp('/tester?tool=files__write');
     expect(await screen.findByRole('heading', { name: 'files__write' })).toBeInTheDocument();
@@ -123,16 +124,16 @@ describe('Tester: form', () => {
     expect(screen.getByLabelText(/^text/)).toHaveAttribute('type', 'text');
     expect(screen.getByText(/What to write/)).toBeInTheDocument();
     const color = screen.getByLabelText(/^color/);
-    expect(
-      within(color)
-        .getAllByRole('option')
-        .map((o) => o.textContent),
-    ).toEqual(['(not set)', 'red', 'blue']);
+    await user.click(color);
+    expect(screen.getAllByRole('option').map((o) => o.textContent)).toEqual(['(not set)', 'red', 'blue']);
+    await user.keyboard('{Escape}');
     expect(screen.getByLabelText(/^when/)).toHaveAttribute('type', 'date');
     expect(screen.getByLabelText(/^count/)).toHaveAttribute('inputmode', 'numeric');
     expect(screen.getByText(/whole number · min 1 · max 10/)).toBeInTheDocument();
     expect(screen.getByLabelText(/^ratio/)).toHaveAttribute('inputmode', 'decimal');
-    expect(within(screen.getByLabelText(/^loud/)).getAllByRole('option')).toHaveLength(3);
+    await user.click(screen.getByLabelText(/^loud/));
+    expect(screen.getAllByRole('option')).toHaveLength(3);
+    await user.keyboard('{Escape}');
     expect(screen.getByRole('button', { name: 'Add item to tags' })).toBeInTheDocument();
     const address = screen.getByRole('group', { name: /address/ });
     expect(within(address).getByLabelText(/^city/)).toBeInTheDocument();
@@ -144,9 +145,9 @@ describe('Tester: form', () => {
     const user = userEvent.setup();
     renderApp('/tester?tool=files__write');
     await user.type(await screen.findByLabelText(/^text/), 'hello');
-    await user.selectOptions(screen.getByLabelText(/^color/), 'blue');
+    await selectOption(user, screen.getByLabelText(/^color/), 'blue');
     await user.type(screen.getByLabelText(/^count/), '3');
-    await user.selectOptions(screen.getByLabelText(/^loud/), 'true');
+    await selectOption(user, screen.getByLabelText(/^loud/), 'true');
     await user.click(screen.getByRole('button', { name: 'Add item to tags' }));
     expect(screen.getByRole('group', { name: /^tags/ })).toBeInTheDocument();
     await user.type(screen.getByLabelText('tags item 1'), 'one');
@@ -219,7 +220,7 @@ describe('Tester: form', () => {
     // Nothing is judged before the first edit.
     await waitFor(() => expect(screen.getByLabelText(/^color/)).toBeInTheDocument());
     expect(text).not.toHaveAttribute('aria-invalid');
-    await user.selectOptions(screen.getByLabelText(/^color/), 'red');
+    await selectOption(user, screen.getByLabelText(/^color/), 'red');
     await waitFor(() => expect(text).toHaveAttribute('aria-invalid', 'true'));
     expect(text.closest('[data-field]')).toHaveTextContent('text: is required');
     const city = within(screen.getByRole('group', { name: /address/ })).getByLabelText(/^city/);
@@ -428,7 +429,7 @@ describe('Tester: elicitation', () => {
     await user.click(screen.getByRole('button', { name: 'Run' }));
     const request = await screen.findByRole('region', { name: 'Input request confirm' });
     expect(request).toHaveTextContent('Confirm "ship"?');
-    if (button === 'Accept') await user.selectOptions(within(request).getByLabelText(/^confirm/), 'true');
+    if (button === 'Accept') await selectOption(user, within(request).getByLabelText(/^confirm/), 'true');
     await user.click(within(request).getByRole('button', { name: button }));
     await waitFor(() => expect(bodies).toHaveLength(2));
     expect(bodies[1]).toEqual({

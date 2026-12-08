@@ -21,7 +21,7 @@ import { StatusBadge, ToneBadge } from '@/components/status-badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { NativeSelect } from '@/components/ui/native-select';
+import { Select } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -40,7 +40,7 @@ function ServerFilter({
 }) {
   const servers = useServers();
   return (
-    <NativeSelect
+    <Select
       id={id}
       wrapperClassName="w-full sm:w-44"
       value={value}
@@ -52,7 +52,7 @@ function ServerFilter({
           {server.name}
         </option>
       ))}
-    </NativeSelect>
+    </Select>
   );
 }
 
@@ -155,7 +155,7 @@ function Search() {
           <Label htmlFor="tool-search-limit" className="sr-only">
             Limit
           </Label>
-          <NativeSelect
+          <Select
             id="tool-search-limit"
             wrapperClassName="w-20"
             value={limit}
@@ -166,7 +166,7 @@ function Search() {
                 {n}
               </option>
             ))}
-          </NativeSelect>
+          </Select>
           <Button type="submit">Search</Button>
         </form>
         {search.isFetching && !search.data ? <LoadingRows label="Searching" /> : null}

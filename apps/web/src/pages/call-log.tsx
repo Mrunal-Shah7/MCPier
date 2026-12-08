@@ -49,7 +49,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { NativeSelect } from '@/components/ui/native-select';
+import { Select } from '@/components/ui/select';
 import { ProfileFilter } from '@/components/profile-filter';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -137,7 +137,7 @@ function Filters({
           <Label htmlFor="log-range" className="sr-only">
             Time
           </Label>
-          <NativeSelect
+          <Select
             id="log-range"
             controlSize="sm"
             wrapperClassName={select}
@@ -156,7 +156,7 @@ function Filters({
                 {range.label}
               </option>
             ))}
-          </NativeSelect>
+          </Select>
         </div>
         {filters.range === 'custom' ? (
           <>
@@ -214,7 +214,7 @@ function Filters({
               <Label htmlFor="log-server" className="sr-only">
                 Server
               </Label>
-              <NativeSelect
+              <Select
                 id="log-server"
                 controlSize="sm"
                 wrapperClassName={select}
@@ -230,7 +230,7 @@ function Filters({
                 {filters.server && !servers.data?.servers.some((server) => server.name === filters.server) ? (
                   <option value={filters.server}>{filters.server}</option>
                 ) : null}
-              </NativeSelect>
+              </Select>
             </div>
           ) : null}
           <TextFilter
@@ -247,7 +247,7 @@ function Filters({
                 <Label htmlFor="log-kind" className="sr-only">
                   Kind
                 </Label>
-                <NativeSelect
+                <Select
                   id="log-kind"
                   controlSize="sm"
                   wrapperClassName={select}
@@ -259,13 +259,13 @@ function Filters({
                   <option value={ANY}>All</option>
                   <option value="direct">Direct calls</option>
                   <option value="script">Scripts</option>
-                </NativeSelect>
+                </Select>
               </div>
               <div>
                 <Label htmlFor="log-outcome" className="sr-only">
                   Outcome
                 </Label>
-                <NativeSelect
+                <Select
                   id="log-outcome"
                   controlSize="sm"
                   wrapperClassName={select}
@@ -280,7 +280,7 @@ function Filters({
                       {OUTCOME_LABELS[outcome]}
                     </option>
                   ))}
-                </NativeSelect>
+                </Select>
               </div>
             </>
           ) : (
@@ -288,7 +288,7 @@ function Filters({
               <Label htmlFor="log-followup" className="sr-only">
                 Follow-up
               </Label>
-              <NativeSelect
+              <Select
                 id="log-followup"
                 controlSize="sm"
                 wrapperClassName={select}
@@ -303,7 +303,7 @@ function Filters({
                     {FOLLOWUP_LABELS[followup]}
                   </option>
                 ))}
-              </NativeSelect>
+              </Select>
             </div>
           )}
         </div>

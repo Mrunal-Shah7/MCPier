@@ -55,6 +55,10 @@ export const SearchWeightsSchema = z.looseObject({
   serverDescription: searchWeight.default(1),
 });
 
+/** The dashboard theme choices (`settings.theme`). */
+export const THEME_CHOICES = ['system', 'light', 'dark'] as const;
+export type ThemeChoice = (typeof THEME_CHOICES)[number];
+
 export const SettingsSchema = z.looseObject({
   port: z
     .int({ error: 'must be a whole number' })
@@ -97,6 +101,8 @@ export const SettingsSchema = z.looseObject({
         .optional(),
     })
     .optional(),
+  /** The dashboard's colour theme. Optional; absent means it follows the system. */
+  theme: z.enum(THEME_CHOICES, { error: 'must be "system", "light" or "dark"' }).optional(),
   /** Approval before risky tools: which tool calls wait for the user's OK. Optional; absent means off. */
   approvals: ApprovalSettingsSchema.optional(),
   /**

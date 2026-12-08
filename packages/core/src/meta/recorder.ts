@@ -83,6 +83,8 @@ export interface CallEvent {
   parentId?: number;
   /** An `execute` call (a script), not a tool call. */
   script?: boolean;
+  /** The card the client was shown with the result (MCP Apps), as MCPier offered its URI. */
+  card?: string;
 }
 
 /** The size of a result as JSON, without its top-level `_meta` (UTF-8 bytes). */

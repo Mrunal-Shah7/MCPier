@@ -54,7 +54,14 @@ import {
 import { ServerActionsMenu } from '@/components/server-actions-menu';
 import { ServerTile } from '@/components/server-tile';
 import { ServerProfiles } from '@/components/server-profiles';
-import { OutcomeBadge, SecretChip, StatusBadge, ToneBadge, TransportChip } from '@/components/status-badge';
+import {
+  CardChip,
+  OutcomeBadge,
+  SecretChip,
+  StatusBadge,
+  ToneBadge,
+  TransportChip,
+} from '@/components/status-badge';
 import { useToast } from '@/components/toaster';
 import { Button } from '@/components/ui/button';
 import {
@@ -401,6 +408,14 @@ function HintBadges({ tool }: { tool: ToolInfo }) {
           destructive
         </ToneBadge>
       ) : null}
+      {tool.ui?.resourceUri ? (
+        <CardChip title={`Sends an interactive card (${tool.ui.resourceUri})`} />
+      ) : null}
+      {tool.ui?.visibility && !tool.ui.visibility.includes('model') ? (
+        <ToneBadge tone="off" dot={false}>
+          <span title="Only the server's cards call this tool; the model never sees it">card only</span>
+        </ToneBadge>
+      ) : null}
       {tool.flag ? (
         <ToneBadge tone="warn" dot={false} className="cursor-help" data-flag={tool.flag}>
           <span title={tool.flag}>flagged name</span>
@@ -715,6 +730,12 @@ export function ServerDetailPage() {
             <StatusBadge state={server.status.state} />
             {!server.enabled ? <span className="text-faint text-xs">disabled</span> : null}
             <TransportChip transport={server.transport} />
+            {server.cards ? (
+              <CardChip
+                label="Cards"
+                title={`${server.cards} ${server.cards === 1 ? 'tool sends' : 'tools send'} interactive cards, shown in clients that support them`}
+              />
+            ) : null}
             {server.protocolVersion ? (
               <span className="text-faint font-mono text-xs">{server.protocolVersion}</span>
             ) : null}

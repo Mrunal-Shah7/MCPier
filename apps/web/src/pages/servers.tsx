@@ -22,7 +22,7 @@ import {
 } from '@/components/kit';
 import { ServerActionsMenu } from '@/components/server-actions-menu';
 import { ServerTile } from '@/components/server-tile';
-import { OutcomeBadge, StatusBadge, TransportChip } from '@/components/status-badge';
+import { CardChip, OutcomeBadge, StatusBadge, TransportChip } from '@/components/status-badge';
 import { UpdateBadge } from '@/components/registry';
 import { Button } from '@/components/ui/button';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
@@ -346,6 +346,12 @@ export function ServersPage() {
                             <StatusBadge state={server.status.state} />
                             {!server.enabled ? <span className="text-faint text-xs">disabled</span> : null}
                             <UpdateBadge server={server.name} />
+                            {server.cards ? (
+                              <CardChip
+                                label="Cards"
+                                title={`${server.cards} ${server.cards === 1 ? 'tool sends' : 'tools send'} interactive cards, shown in clients that support them`}
+                              />
+                            ) : null}
                           </div>
                           {server.status.state !== 'ready' && readable(server) ? (
                             <p className="text-faint mt-1 max-w-40 truncate text-xs" title={readable(server)}>

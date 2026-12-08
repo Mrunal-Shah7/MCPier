@@ -18,7 +18,7 @@ import { cn } from '@/lib/utils';
 import { CopyButton, ErrorMessage, formatTime, LoadingRows } from '@/components/common';
 import { ErrorBlock } from '@/components/error-block';
 import { KeyValues, Panel, PanelBody, PanelHeader } from '@/components/kit';
-import { OutcomeBadge } from '@/components/status-badge';
+import { CardChip, OutcomeBadge } from '@/components/status-badge';
 import { Button } from '@/components/ui/button';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 
@@ -198,6 +198,9 @@ export function CallDetailPanel({
         title={call?.script ? `Script ${id}` : `Call ${id}`}
         actions={
           <>
+            {call?.card ? (
+              <CardChip title={`The client showed this tool's card in the chat (${call.card})`} />
+            ) : null}
             {call ? <OutcomeBadge outcome={call.outcome} /> : null}
             <Button
               type="button"

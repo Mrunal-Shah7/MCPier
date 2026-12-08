@@ -66,8 +66,8 @@ describe('migration 4', () => {
     db.prepare(
       `INSERT INTO searches (at, era, query, result_count, results, duration_ms) VALUES (1, 'modern', 'q', 0, '[]', 1)`,
     ).run();
-    expect(migrate(db)).toBe(4);
-    expect(SCHEMA_VERSION).toBe(4);
+    expect(migrate(db, 4)).toBe(4);
+    expect(SCHEMA_VERSION).toBe(5);
     expect(columns(db, 'calls')).toEqual(expect.arrayContaining(['parent_id', 'script']));
     expect(columns(db, 'searches')).toContain('parent_id');
     expect(db.prepare('SELECT DISTINCT parent_id, script FROM calls').all()).toEqual([
@@ -75,7 +75,7 @@ describe('migration 4', () => {
     ]);
     expect(db.prepare('SELECT parent_id FROM searches').all()).toEqual([{ parent_id: null }]);
     expect(indexes(db)).toEqual(expect.arrayContaining(['calls_parent', 'searches_parent']));
-    expect(migrate(db)).toBe(4);
+    expect(migrate(db, 4)).toBe(4);
   });
 
   it('a new database: a script and its calls and searches are linked; reserved ids are never taken', async () => {

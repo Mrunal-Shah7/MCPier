@@ -24,6 +24,8 @@ export interface ServerSummary {
   /** Protocol version negotiated on the current (or last) connection. */
   protocolVersion?: string;
   tools: { total: number; enabled: number };
+  /** How many enabled tools send a card (MCP Apps); absent when none do. */
+  cards?: number;
   /** Seconds since the current connection became ready (only while ready). */
   uptimeSeconds?: number;
   /** The server's cached logo (`GET /api/servers/:name/icon`). */

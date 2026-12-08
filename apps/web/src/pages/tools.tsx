@@ -17,7 +17,7 @@ import { useUsage } from '@/lib/usage';
 import { EmptyState, ErrorMessage, LoadingRows } from '@/components/common';
 import { EmptyLine, PageTitle, Panel, PanelBody, PanelHeader, RailGrid, Segmented } from '@/components/kit';
 import { ServerTile } from '@/components/server-tile';
-import { StatusBadge, ToneBadge } from '@/components/status-badge';
+import { CardChip, StatusBadge, ToneBadge } from '@/components/status-badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -59,8 +59,9 @@ function ServerFilter({
 const toolLink = (server: string, tool: string) =>
   `/servers/${encodeURIComponent(server)}?tab=tools&tool=${encodeURIComponent(tool)}`;
 
-function Hints({ tool }: { tool: Pick<ToolInfo, 'readOnlyHint' | 'destructiveHint'> }) {
-  if (!tool.readOnlyHint && !tool.destructiveHint) return <span className="text-faint">—</span>;
+function Hints({ tool }: { tool: Pick<ToolInfo, 'readOnlyHint' | 'destructiveHint' | 'ui'> }) {
+  if (!tool.readOnlyHint && !tool.destructiveHint && !tool.ui?.resourceUri)
+    return <span className="text-faint">—</span>;
   return (
     <span className="flex gap-1.5">
       {tool.readOnlyHint ? (
@@ -72,6 +73,9 @@ function Hints({ tool }: { tool: Pick<ToolInfo, 'readOnlyHint' | 'destructiveHin
         <ToneBadge tone="bad" dot={false}>
           destructive
         </ToneBadge>
+      ) : null}
+      {tool.ui?.resourceUri ? (
+        <CardChip title={`Sends an interactive card (${tool.ui.resourceUri})`} />
       ) : null}
     </span>
   );
@@ -274,7 +278,7 @@ function Catalog() {
   for (const tool of shown) grouped.set(tool.server, [...(grouped.get(tool.server) ?? []), tool]);
   const groups = [...grouped.entries()];
   // Columns that would say the same thing on every row are left out.
-  const showHints = shown.some((tool) => tool.readOnlyHint || tool.destructiveHint);
+  const showHints = shown.some((tool) => tool.readOnlyHint || tool.destructiveHint || tool.ui?.resourceUri);
   const showAvailability = shown.some((tool) => !tool.available);
   const columns = 3 + (showHints ? 1 : 0) + (showAvailability ? 1 : 0);
   return (

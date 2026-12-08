@@ -131,6 +131,7 @@ interface CallRow {
   profile?: string;
   parent_id?: number | null;
   script?: number;
+  card?: string | null;
 }
 
 interface SearchRow {
@@ -216,10 +217,10 @@ export class CallLog extends EventEmitter<{ recorded: [CallSummary] }> implement
     this.insertCall = db.prepare(
       `INSERT INTO calls (id, at, client_name, client_version, era, tool, server, duration_ms, outcome, trace_id,
          bodies_stored, arguments, arguments_truncated, result, result_truncated, error_text, result_bytes,
-         error_message, error_code, profile, parent_id, script)
+         error_message, error_code, profile, parent_id, script, card)
        VALUES (@id, @at, @client_name, @client_version, @era, @tool, @server, @duration_ms, @outcome, @trace_id,
          @bodies_stored, @arguments, @arguments_truncated, @result, @result_truncated, @error_text, @result_bytes,
-         @error_message, @error_code, @profile, @parent_id, @script)`,
+         @error_message, @error_code, @profile, @parent_id, @script, @card)`,
     );
     this.insertSearch = db.prepare(
       `INSERT INTO searches (at, client_name, client_version, era, query, server, limit_n, result_count, results,
@@ -365,6 +366,7 @@ export class CallLog extends EventEmitter<{ recorded: [CallSummary] }> implement
       profile: event.profile ?? DEFAULT_PROFILE,
       parent_id: event.parentId ?? null,
       script: event.script ? 1 : 0,
+      card: event.card ?? null,
     });
     // A script is not a tool a search led to; the tool calls inside it are, and they link.
     if (!event.script) this.link(id, at, event.tool, { ...client, era: event.era });
@@ -385,6 +387,7 @@ export class CallLog extends EventEmitter<{ recorded: [CallSummary] }> implement
       ...(event.profile && event.profile !== DEFAULT_PROFILE ? { profile: event.profile } : {}),
       ...(event.parentId !== undefined ? { parentId: event.parentId } : {}),
       ...(event.script ? { script: true, ...this.scriptFigures(id, event.resultBytes ?? null) } : {}),
+      ...(event.card ? { card: event.card } : {}),
     };
   }
 
@@ -458,6 +461,7 @@ export class CallLog extends EventEmitter<{ recorded: [CallSummary] }> implement
       ...(row.profile && row.profile !== DEFAULT_PROFILE ? { profile: row.profile } : {}),
       ...(row.parent_id !== null && row.parent_id !== undefined ? { parentId: row.parent_id } : {}),
       ...(row.script === 1 ? { script: true, ...this.scriptFigures(row.id, row.result_bytes) } : {}),
+      ...(row.card ? { card: row.card } : {}),
     };
   }
 
@@ -488,7 +492,7 @@ export class CallLog extends EventEmitter<{ recorded: [CallSummary] }> implement
     const rows = this.db
       .prepare(
         `SELECT id, at, client_name, client_version, era, tool, server, duration_ms, outcome, trace_id,
-           bodies_stored, error_text, result_bytes, error_message, error_code, profile, parent_id, script
+           bodies_stored, error_text, result_bytes, error_message, error_code, profile, parent_id, script, card
          FROM calls ${where.length ? `WHERE ${where.join(' AND ')}` : ''}
          ORDER BY id DESC LIMIT @limit`,
       )
@@ -512,7 +516,7 @@ export class CallLog extends EventEmitter<{ recorded: [CallSummary] }> implement
       const inner = this.db
         .prepare(
           `SELECT id, at, client_name, client_version, era, tool, server, duration_ms, outcome, trace_id,
-             bodies_stored, error_text, result_bytes, error_message, error_code, profile, parent_id, script
+             bodies_stored, error_text, result_bytes, error_message, error_code, profile, parent_id, script, card
            FROM calls WHERE parent_id = ? ORDER BY id`,
         )
         .all(id) as CallRow[];

@@ -103,6 +103,10 @@ const MIGRATIONS: ((db: Db) => void)[] = [
       CREATE INDEX searches_parent ON searches (parent_id);
     `);
   },
+  // 5: cards in the chat (MCP Apps). A call that showed a card keeps the card's URI.
+  (db) => {
+    db.exec('ALTER TABLE calls ADD COLUMN card TEXT;');
+  },
 ];
 
 /**

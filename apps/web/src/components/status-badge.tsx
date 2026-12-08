@@ -1,5 +1,6 @@
 // Badges and chips with one colour per meaning, used everywhere (Confirmed decision 2).
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { AppWindowIcon } from 'lucide-react';
 import type { CallOutcomeName, SearchFollowup, ServerStatus } from '@mcpier/shared';
 import { FOLLOWUP_LABELS, OUTCOME_LABELS } from '@/lib/call-log';
 import { OUTCOME_TONE, STATUS_TONE, TONE_BADGE, type Tone } from '@/lib/palette';
@@ -146,6 +147,23 @@ export function SecretChip({
       )}
     >
       {prefix}secret:{name}
+    </span>
+  );
+}
+
+/**
+ * Cards in the chat (MCP Apps), in violet: on a call, the client was shown the tool's card; on a
+ * server, its tools can send cards.
+ */
+export function CardChip({ title, label = 'Card' }: { title: string; label?: string }) {
+  return (
+    <span
+      data-card="true"
+      title={title}
+      className={cn(chip, 'border-tone-input/40 text-tone-input-text shrink-0')}
+    >
+      <AppWindowIcon aria-hidden="true" className="size-3" />
+      {label}
     </span>
   );
 }

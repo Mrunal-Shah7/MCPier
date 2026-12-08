@@ -73,6 +73,8 @@ export interface CallSummary {
   script?: boolean;
   /** A script: how many tool calls it made. */
   innerCalls?: number;
+  /** The call showed a card in the chat (MCP Apps): the card's URI, as MCPier offered it. */
+  card?: string;
   /**
    * A script: estimated tokens kept out of the model's context, the inner calls' result tokens
    * minus the `execute` result's tokens, never below zero.

@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { CheckIcon, RefreshCwIcon } from 'lucide-react';
+import { CheckIcon, ChevronDownIcon, RefreshCwIcon } from 'lucide-react';
 import {
   jsonErrorMessage,
   API_PATHS,
@@ -41,6 +41,7 @@ import { Chip, SecretChip, StatusBadge, ToneBadge, TransportChip } from '@/compo
 import { useToast } from '@/components/toaster';
 import { ValueRows } from '@/components/value-rows';
 import { Button } from '@/components/ui/button';
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select } from '@/components/ui/select';
@@ -143,7 +144,7 @@ function OAuthClientFields({
       ? [...secretNames, form.oauthExistingSecret].sort()
       : secretNames;
   return (
-    <fieldset className="space-y-4 border-t pt-4" aria-label="OAuth client">
+    <fieldset className="motion-enter space-y-4 border-t pt-4" aria-label="OAuth client">
       <legend className="sr-only">OAuth client</legend>
       <div className="flex items-center gap-2">
         <b className="text-sm">OAuth client</b>
@@ -501,63 +502,73 @@ export function ServerForm({
             </>
           )}
 
-          <details className="border-t pt-4">
-            <summary className="text-muted-foreground hover:text-foreground motion-control cursor-pointer text-sm">
+          <Collapsible className="border-t pt-4">
+            <CollapsibleTrigger className="group/adv text-muted-foreground hover:text-foreground motion-control flex cursor-pointer items-center gap-1.5 text-left text-sm">
+              <ChevronDownIcon
+                aria-hidden="true"
+                className="motion-state size-4 -rotate-90 group-data-[state=open]/adv:rotate-0"
+              />
               <span>Advanced</span>
-              <span className="text-faint ml-2 text-xs">
+              <span className="text-faint ml-1 text-xs">
                 Protocol, timeouts and icon. Defaults: 60 s per call, 90 s to start, protocol auto.
               </span>
-            </summary>
-            <div className="mt-4 space-y-4">
-              <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-                <Field label="Protocol" htmlFor="server-protocol" info="auto works for almost every server.">
-                  <Select
-                    id="server-protocol"
-                    wrapperClassName="w-full"
-                    value={form.protocol}
-                    onChange={(event) => set({ protocol: event.target.value as EntryForm['protocol'] })}
+            </CollapsibleTrigger>
+            <CollapsibleContent>
+              <div className="space-y-4 pt-4">
+                <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+                  <Field
+                    label="Protocol"
+                    htmlFor="server-protocol"
+                    info="auto works for almost every server."
                   >
-                    {PROTOCOL_MODES.map((mode) => (
-                      <option key={mode} value={mode}>
-                        {mode}
-                      </option>
-                    ))}
-                  </Select>
-                </Field>
-                <Field label="Call timeout (ms)" htmlFor="server-timeout" info="Default 60000.">
-                  <Input
-                    id="server-timeout"
-                    inputMode="numeric"
-                    placeholder="60000"
-                    value={form.timeoutMs}
-                    onChange={(event) => set({ timeoutMs: event.target.value })}
+                    <Select
+                      id="server-protocol"
+                      wrapperClassName="w-full"
+                      value={form.protocol}
+                      onChange={(event) => set({ protocol: event.target.value as EntryForm['protocol'] })}
+                    >
+                      {PROTOCOL_MODES.map((mode) => (
+                        <option key={mode} value={mode}>
+                          {mode}
+                        </option>
+                      ))}
+                    </Select>
+                  </Field>
+                  <Field label="Call timeout (ms)" htmlFor="server-timeout" info="Default 60000.">
+                    <Input
+                      id="server-timeout"
+                      inputMode="numeric"
+                      placeholder="60000"
+                      value={form.timeoutMs}
+                      onChange={(event) => set({ timeoutMs: event.target.value })}
+                    />
+                  </Field>
+                  <Field
+                    label="Startup timeout (ms)"
+                    htmlFor="server-startup"
+                    info="Default 90000; first npx/uvx runs can be slow."
+                  >
+                    <Input
+                      id="server-startup"
+                      inputMode="numeric"
+                      placeholder="90000"
+                      value={form.startupTimeoutMs}
+                      onChange={(event) => set({ startupTimeoutMs: event.target.value })}
+                    />
+                  </Field>
+                </div>
+                <IconField form={form} set={set} {...(editing ? { serverName: form.name } : {})} />
+                <div className="flex items-center gap-2">
+                  <Switch
+                    id="server-enabled"
+                    checked={form.enabled}
+                    onCheckedChange={(enabled) => set({ enabled })}
                   />
-                </Field>
-                <Field
-                  label="Startup timeout (ms)"
-                  htmlFor="server-startup"
-                  info="Default 90000; first npx/uvx runs can be slow."
-                >
-                  <Input
-                    id="server-startup"
-                    inputMode="numeric"
-                    placeholder="90000"
-                    value={form.startupTimeoutMs}
-                    onChange={(event) => set({ startupTimeoutMs: event.target.value })}
-                  />
-                </Field>
+                  <Label htmlFor="server-enabled">{editing ? 'Enabled' : 'Start it when saved'}</Label>
+                </div>
               </div>
-              <IconField form={form} set={set} {...(editing ? { serverName: form.name } : {})} />
-              <div className="flex items-center gap-2">
-                <Switch
-                  id="server-enabled"
-                  checked={form.enabled}
-                  onCheckedChange={(enabled) => set({ enabled })}
-                />
-                <Label htmlFor="server-enabled">{editing ? 'Enabled' : 'Start it when saved'}</Label>
-              </div>
-            </div>
-          </details>
+            </CollapsibleContent>
+          </Collapsible>
 
           {showProblems && problems.length > 0 ? (
             <div role="alert" className="text-tone-bad-text space-y-1 text-sm">

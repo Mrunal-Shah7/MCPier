@@ -46,10 +46,7 @@ function Body({ title, body }: { title: string; body: StoredBody | undefined }) 
       <div className="flex items-center justify-between gap-2">
         <CollapsibleTrigger asChild>
           <Button type="button" variant="ghost" size="sm" className="text-foreground px-1 font-semibold">
-            <ChevronDownIcon
-              aria-hidden="true"
-              className={cn('transition-transform', open ? '' : '-rotate-90')}
-            />
+            <ChevronDownIcon aria-hidden="true" className={cn('motion-state', open ? '' : '-rotate-90')} />
             {title}
           </Button>
         </CollapsibleTrigger>

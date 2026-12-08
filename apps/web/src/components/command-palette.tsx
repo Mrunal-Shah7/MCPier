@@ -104,7 +104,7 @@ export function CommandPalette({ pages }: { pages: JumpPage[] }) {
         <DialogPrimitive.Content
           data-slot="dialog-content"
           aria-describedby={undefined}
-          className="bg-popover data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=open]:slide-in-from-top-1 fixed top-[12vh] left-1/2 z-50 w-[calc(100%-2rem)] max-w-xl -translate-x-1/2 overflow-hidden rounded-xl border shadow-lg"
+          className="bg-popover data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=open]:zoom-in-[0.98] data-[state=closed]:zoom-out-[0.98] data-[state=open]:slide-in-from-top-1 fixed top-[12vh] left-1/2 z-50 w-[calc(100%-2rem)] max-w-xl -translate-x-1/2 overflow-hidden rounded-xl border shadow-lg"
         >
           <DialogPrimitive.Title className="sr-only">Jump to</DialogPrimitive.Title>
           <div className="flex items-center gap-2 border-b px-4">

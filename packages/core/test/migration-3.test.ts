@@ -57,7 +57,7 @@ describe('migration 3', () => {
 
     // Sprint 9 added migration 4; this test moves the database to 3 only.
     expect(migrate(db, 3)).toBe(3);
-    expect(SCHEMA_VERSION).toBe(4);
+    expect(SCHEMA_VERSION).toBe(5);
     expect(db.prepare('SELECT version FROM schema_version').get()).toEqual({ version: 3 });
     expect(db.prepare('SELECT DISTINCT profile FROM calls').all()).toEqual([{ profile: 'default' }]);
     expect(db.prepare('SELECT COUNT(*) AS n FROM calls').get()).toEqual({ n: 5 });

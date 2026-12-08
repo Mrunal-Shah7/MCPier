@@ -30,6 +30,7 @@ import type { Logger } from '../logger.js';
 import {
   callTool,
   listServers,
+  runCallTool,
   searchTools,
   SEARCH_LIMIT_DEFAULT,
   SEARCH_LIMIT_MAX,
@@ -413,7 +414,13 @@ export function createMetaServer({ meta, era, version, logger, profile }: MetaSe
               isError: true,
             };
           }
-          return callTool(meta, { name: fullName, arguments: args }, callerOf(server, ctx, era, named));
+          const card = tool.resourceUri;
+          return runCallTool(
+            meta,
+            { name: fullName, arguments: args },
+            callerOf(server, ctx, era, named),
+            card ? { card } : {},
+          ).then((run) => run.result);
         }) as never,
       );
       passed.set(tool.name, { tool: registered, fullName });

@@ -487,6 +487,8 @@ export interface CallToolOptions {
   id?: number;
   /** The script sees whole results: `resultSizeLimitKb` is not applied (`execute` cuts its own). */
   untruncated?: boolean;
+  /** The client shows this card with a successful result (MCP Apps pass-through). */
+  card?: string;
 }
 
 export async function runCallTool(
@@ -528,6 +530,7 @@ export async function runCallTool(
       ...profileField(caller),
       ...(options.parentId !== undefined ? { parentId: options.parentId } : {}),
       ...(options.id !== undefined ? { id: options.id } : {}),
+      ...(options.card && outcome === 'ok' ? { card: options.card } : {}),
     });
     return {
       result,

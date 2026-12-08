@@ -288,6 +288,8 @@ export class ServerManager extends EventEmitter<ManagerEvents> {
       tools: { total: tools.length, enabled: tools.filter((tool) => tool.enabled).length },
     };
     if (runtime.entry.description) summary.description = runtime.entry.description;
+    const cards = tools.filter((tool) => tool.enabled && tool.ui?.resourceUri).length;
+    if (cards > 0) summary.cards = cards;
     if (runtime.protocolVersion) summary.protocolVersion = runtime.protocolVersion;
     const icon = this.iconInfo?.(runtime.name);
     if (icon) summary.icon = icon;

@@ -39,7 +39,7 @@ import { CallDetailPanel, clientLabel } from '@/components/call-detail';
 import { Ring, Sparkline } from '@/components/charts';
 import { EmptyLine, KpiCard, PageTitle, Panel, PanelHeader } from '@/components/kit';
 import { ServerTile } from '@/components/server-tile';
-import { FollowupBadge, OutcomeBadge } from '@/components/status-badge';
+import { CardChip, FollowupBadge, OutcomeBadge } from '@/components/status-badge';
 import { useToast } from '@/components/toaster';
 import { Button } from '@/components/ui/button';
 import {
@@ -623,6 +623,11 @@ function CallsTab({
                         ) : (
                           <span className="flex min-w-0 items-center gap-1.5">
                             <ToolCell call={call} />
+                            {call.card ? (
+                              <CardChip
+                                title={`The client showed this tool's card in the chat (${call.card})`}
+                              />
+                            ) : null}
                             {call.parentId !== undefined ? (
                               <button
                                 type="button"

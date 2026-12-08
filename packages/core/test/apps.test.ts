@@ -105,6 +105,8 @@ describe('upstream', () => {
     expect(tools.find((tool) => tool.name === 'show_board')?.ui).toEqual({ resourceUri: CARD_URI });
     expect(tools.find((tool) => tool.name === 'move_card')?.ui).toEqual({ visibility: ['app'] });
     expect(tools.find((tool) => tool.name === 'plain_tool')?.ui).toBeUndefined();
+    expect(t.gateway.manager.summary('board').cards).toBe(1);
+    expect(t.gateway.manager.summary('plain').cards).toBeUndefined();
   });
 });
 
@@ -186,6 +188,10 @@ describe.each(MODES)('%s client', (mode) => {
     t.gateway.callLog!.flush();
     const calls = t.gateway.callLog!.listCalls({});
     expect(calls.calls.map((call) => call.tool)).toContain('board__move_card');
+    // The card the client was shown is kept with the call; a call the card made has none.
+    const card = 'ui://mcpier/board/board/view.html';
+    expect(calls.calls.find((call) => call.tool === 'board__show_board')?.card).toBe(card);
+    expect(calls.calls.find((call) => call.tool === 'board__move_card')?.card).toBeUndefined();
   });
 
   it('search_tools leaves out tools only a card may call', async () => {

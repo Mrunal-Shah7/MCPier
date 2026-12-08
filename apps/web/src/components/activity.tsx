@@ -327,13 +327,7 @@ function ActivityRail({ server }: { server: string }) {
             </span>
           ) : undefined
         }
-        chart={
-          <Sparkline
-            values={series.map((point) => point.tokens)}
-            label="Estimated tokens per hour"
-            tone="info"
-          />
-        }
+        chart={<Sparkline values={series.map((point) => point.tokens)} label="Estimated tokens per hour" />}
       />
       <KpiCard
         label="Median duration"

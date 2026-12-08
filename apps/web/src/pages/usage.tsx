@@ -1,7 +1,8 @@
 import { Link, useSearchParams } from 'react-router';
 import { splitFullToolName, USAGE_RANGES, type UsageRangeName, type UsageResponse } from '@mcpier/shared';
 import { formatRate } from '@/lib/call-log';
-import { distinctPalette, PALETTE_BG, PALETTE_FILL } from '@/lib/palette';
+import { RAMP_BG, RAMP_FILL } from '@/lib/palette';
+import { cn } from '@/lib/utils';
 import { useServers, useSettings } from '@/lib/queries';
 import { bucketLabel, formatTokens, useUsage } from '@/lib/usage';
 import { useHasNamedProfiles } from '@/lib/profiles';
@@ -31,9 +32,30 @@ const RANGE_OPTIONS: { value: UsageRangeName; label: string; days: number }[] = 
 ];
 
 /** Most series a stacked chart draws; the rest are summed as "Other". */
-const MAX_SERIES = 8;
+const MAX_SERIES = 5;
 
-function seriesBy(report: UsageResponse, by: 'server' | 'client'): BarSeries[] {
+type GroupBy = 'total' | 'server' | 'client';
+
+function seriesBy(report: UsageResponse, by: GroupBy): BarSeries[] {
+  if (by === 'total') {
+    // One green for calls that worked; red only for errors.
+    return [
+      {
+        key: 'ok',
+        label: 'Calls',
+        values: report.series.map((point) => Math.max(point.calls - point.errors, 0)),
+        fillClass: 'fill-brand',
+        swatchClass: 'bg-brand',
+      },
+      {
+        key: 'errors',
+        label: 'Errors',
+        values: report.series.map((point) => point.errors),
+        fillClass: 'fill-tone-bad',
+        swatchClass: 'bg-tone-bad',
+      },
+    ];
+  }
   const totals = new Map<string, number>();
   for (const point of report.series) {
     for (const [key, count] of Object.entries(by === 'server' ? point.byServer : point.byClient)) {
@@ -43,13 +65,12 @@ function seriesBy(report: UsageResponse, by: 'server' | 'client'): BarSeries[] {
   const keys = [...totals.entries()].sort((a, b) => b[1] - a[1]).map(([key]) => key);
   const shown = keys.slice(0, MAX_SERIES);
   const rest = keys.slice(MAX_SERIES);
-  const colour = distinctPalette(shown);
-  const series: BarSeries[] = shown.map((key) => ({
+  const series: BarSeries[] = shown.map((key, index) => ({
     key,
     label: key,
     values: report.series.map((point) => (by === 'server' ? point.byServer : point.byClient)[key] ?? 0),
-    fillClass: PALETTE_FILL[colour(key)]!,
-    swatchClass: PALETTE_BG[colour(key)]!,
+    fillClass: RAMP_FILL[index]!,
+    swatchClass: RAMP_BG[index]!,
   }));
   if (rest.length > 0) {
     series.push({
@@ -72,24 +93,28 @@ function UsageReport({
   showProfiles,
 }: {
   report: UsageResponse;
-  by: 'server' | 'client';
-  onBy: (by: 'server' | 'client') => void;
+  by: GroupBy;
+  onBy: (by: GroupBy) => void;
   /** The "By profile" card: only when named profiles exist. */
   showProfiles: boolean;
 }) {
   const servers = useServers();
   const iconOf = (name: string) => servers.data?.servers.find((server) => server.name === name)?.icon;
   const { totals, previous } = report;
-  const serverColour = distinctPalette(report.byServer.map((row) => row.server));
-  const clientColour = distinctPalette(report.byClient.map((row) => row.client));
   const byProfile = report.byProfile ?? [];
-  const profileColour = distinctPalette(byProfile.map((row) => row.profile));
   const labels = report.series.map((point) => bucketLabel(point.start, report.bucket));
   const perBucket = report.bucket === 'hour' ? 'per hour' : 'per day';
+  // Code mode's tiles only show once a script has run, so most people see four tiles.
+  const scripted = (totals.scripts ?? 0) > 0 || (previous.scripts ?? 0) > 0;
 
   return (
     <>
-      <div className="mb-4 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-6">
+      <div
+        className={cn(
+          'mb-4 grid grid-cols-1 gap-4 sm:grid-cols-2',
+          scripted ? 'xl:grid-cols-3 2xl:grid-cols-6' : 'xl:grid-cols-4',
+        )}
+      >
         <KpiCard
           label="Calls"
           value={totals.calls.toLocaleString()}
@@ -106,7 +131,6 @@ function UsageReport({
             <Sparkline
               values={report.series.map((point) => point.tokens)}
               label={`Estimated tokens ${perBucket}`}
-              tone="info"
             />
           }
         />
@@ -115,30 +139,36 @@ function UsageReport({
           value={totals.avgTokensPerCall === null ? '—' : totals.avgTokensPerCall.toLocaleString()}
           delta={<span className="text-muted-foreground">p95 {formatTokens(totals.p95TokensPerCall)}</span>}
         />
-        <KpiCard
-          label="Scripts"
-          value={(totals.scripts ?? 0).toLocaleString()}
-          delta={<Delta current={totals.scripts ?? 0} previous={previous.scripts ?? 0} suffix=" vs before" />}
-        />
-        <KpiCard
-          label={
-            <span className="inline-flex items-center gap-1">
-              Tokens kept out
-              <InfoTip label="About tokens kept out">
-                An estimate of what the model would have read had it made the tool calls inside scripts
-                itself: per script, its calls' result tokens minus the script's own result.
-              </InfoTip>
-            </span>
-          }
-          value={formatTokens(totals.keptOutTokens ?? 0)}
-          delta={
-            <Delta
-              current={totals.keptOutTokens ?? 0}
-              previous={previous.keptOutTokens ?? 0}
-              suffix=" vs before"
+        {scripted ? (
+          <>
+            <KpiCard
+              label="Scripts"
+              value={(totals.scripts ?? 0).toLocaleString()}
+              delta={
+                <Delta current={totals.scripts ?? 0} previous={previous.scripts ?? 0} suffix=" vs before" />
+              }
             />
-          }
-        />
+            <KpiCard
+              label={
+                <span className="inline-flex items-center gap-1">
+                  Tokens kept out
+                  <InfoTip label="About tokens kept out">
+                    An estimate of what the model would have read had it made the tool calls inside scripts
+                    itself: per script, its calls' result tokens minus the script's own result.
+                  </InfoTip>
+                </span>
+              }
+              value={formatTokens(totals.keptOutTokens ?? 0)}
+              delta={
+                <Delta
+                  current={totals.keptOutTokens ?? 0}
+                  previous={previous.keptOutTokens ?? 0}
+                  suffix=" vs before"
+                />
+              }
+            />
+          </>
+        ) : null}
         <KpiCard
           label="Error rate"
           value={formatRate(totals.errorRate)}
@@ -158,10 +188,11 @@ function UsageReport({
           <PanelHeader
             title={report.bucket === 'hour' ? 'Calls per hour' : 'Calls per day'}
             actions={
-              <Segmented<'server' | 'client'>
+              <Segmented<GroupBy>
                 label="Group by"
                 value={by}
                 options={[
+                  { value: 'total', label: 'Total' },
                   { value: 'server', label: 'By server' },
                   { value: 'client', label: 'By client' },
                 ]}
@@ -173,7 +204,7 @@ function UsageReport({
             <StackedBars
               labels={labels}
               series={seriesBy(report, by)}
-              title={`Calls ${perBucket} by ${by}`}
+              title={by === 'total' ? `Calls ${perBucket}` : `Calls ${perBucket} by ${by}`}
             />
           </PanelBody>
         </Panel>
@@ -198,7 +229,7 @@ function UsageReport({
                   display: row.keptOutTokens
                     ? `${formatTokens(row.tokens)} · ${formatTokens(row.keptOutTokens)} kept out`
                     : formatTokens(row.tokens),
-                  fillClass: PALETTE_FILL[serverColour(row.server)]!,
+                  fillClass: 'fill-brand',
                 }))}
               />
             )}
@@ -268,7 +299,6 @@ function UsageReport({
                         <Sparkline
                           values={row.series}
                           label={`${row.tool} tokens ${perBucket}`}
-                          tone="info"
                           width={70}
                           height={20}
                         />
@@ -295,7 +325,7 @@ function UsageReport({
                   text: row.client,
                   value: row.share,
                   display: `${Math.round(row.share * 100)}%`,
-                  fillClass: PALETTE_FILL[clientColour(row.client)]!,
+                  fillClass: 'fill-brand',
                 }))}
               />
             )}
@@ -317,7 +347,7 @@ function UsageReport({
                     text: row.profile,
                     value: row.share,
                     display: `${Math.round(row.share * 100)}%`,
-                    fillClass: PALETTE_FILL[profileColour(row.profile)]!,
+                    fillClass: 'fill-brand',
                   }))}
                 />
               )}
@@ -335,7 +365,8 @@ export function UsagePage() {
   const retention = settings.data?.settings.logRetentionDays;
   const requested = params.get('range');
   const range: UsageRangeName = requested && requested in USAGE_RANGES ? (requested as UsageRangeName) : '7d';
-  const by = params.get('by') === 'client' ? 'client' : 'server';
+  const requestedBy = params.get('by');
+  const by: GroupBy = requestedBy === 'client' || requestedBy === 'server' ? requestedBy : 'total';
   const profile = params.get('profile') || undefined;
   const hasProfiles = useHasNamedProfiles();
   const usage = useUsage({ range, ...(profile ? { profile } : {}) });
@@ -393,7 +424,7 @@ export function UsagePage() {
           <UsageReport
             report={usage.data}
             by={by}
-            onBy={(value) => update({ by: value === 'server' ? undefined : value })}
+            onBy={(value) => update({ by: value === 'total' ? undefined : value })}
             showProfiles={hasProfiles || profile !== undefined}
           />
         </>

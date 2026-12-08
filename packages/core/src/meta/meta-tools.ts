@@ -2,8 +2,10 @@
 // over the manager, so the /mcp endpoint, the admin API and tests all run the same code.
 // Every failure a model can act on is an error *result* (isError), never a protocol error.
 import {
+  approvalSettings,
   codeModeSettings,
   DEFAULT_PROFILE,
+  needsApproval,
   type ServerStatus,
   type ServerSummary,
   type Settings,
@@ -31,6 +33,7 @@ import type { ArgumentValidator } from './validation.js';
 import { profileScope, profileView, type ProfileLookup } from './profiles.js';
 import { toolSignature } from './signature.js';
 import type { CodeSandbox } from '../code/sandbox.js';
+import { argumentsHash, type ApprovalService } from '../approvals/service.js';
 
 /** The caller's profile, for the call log (only a named one is carried; absent means default). */
 const profileField = (caller: Caller) =>
@@ -50,6 +53,8 @@ export interface MetaToolContext {
   profiles?: ProfileLookup;
   /** The code-mode sandbox (`execute`); without it, `execute` answers an internal error. */
   sandbox?: CodeSandbox;
+  /** Approvals given in the dashboard; without it, no call waits for approval. */
+  approvals?: ApprovalService;
 }
 
 /** Who is calling, and what came with the request. */
@@ -70,6 +75,22 @@ export interface Caller {
   inputResponses?: Record<string, unknown>;
   /** Retry after input_required: MCPier's own state, as issued. */
   requestState?: string;
+  /**
+   * A legacy (2025) client that declared elicitation: asks it right away, over its session.
+   * Only used for MCPier's own approval question.
+   */
+  elicit?: (params: ElicitFormParams) => Promise<{ action: string; content?: Record<string, unknown> }>;
+}
+
+/** A form-mode elicitation, as MCPier asks its own questions. */
+export interface ElicitFormParams {
+  mode: 'form';
+  message: string;
+  requestedSchema: {
+    type: 'object';
+    properties: Record<string, Record<string, unknown>>;
+    required?: string[];
+  };
 }
 
 /** What `call_tool` answers with: a tool result, or MCPier's own `input_required`. */
@@ -343,6 +364,58 @@ const NEEDS_INPUT_MESSAGE =
 const INVALID_STATE_MESSAGE =
   'This request has expired or is not valid (requestState). Call the tool again without requestState and inputResponses.';
 
+/** The key of MCPier's own approval question in `inputRequests` and `inputResponses`. */
+export const APPROVAL_INPUT_KEY = 'mcpier_approval';
+
+const DENIED_MESSAGE = (tool: string) =>
+  `The user denied running ${tool}. Do not run it again unless the user asks you to.`;
+
+const AWAITING_APPROVAL_MESSAGE = (tool: string, port: number) =>
+  `${tool} needs the user's approval before it runs, and this client cannot ask them in the chat. ` +
+  `Ask the user to approve it in the MCPier dashboard (http://127.0.0.1:${port}/), then call ${tool} again ` +
+  'with the same arguments. The request stays open for 10 minutes.';
+
+/** MCPier's approval question: Approve once, Always approve, or Deny. */
+export function approvalForm(
+  tool: { fullName: string; server: string; name: string; destructiveHint?: boolean },
+  client: ClientIdentity,
+  shownArgs: unknown,
+): ElicitFormParams {
+  const json = JSON.stringify(shownArgs, null, 2);
+  const args = json.length > 1000 ? `${json.slice(0, 999)}…` : json;
+  return {
+    mode: 'form',
+    message:
+      `Allow ${client.name ?? 'this client'} to run ${tool.server} / ${tool.name}?` +
+      (tool.destructiveHint ? ' The tool says it can delete or overwrite data.' : '') +
+      (json === '{}' ? '' : `\n\nArguments:\n${args}`),
+    requestedSchema: {
+      type: 'object',
+      properties: {
+        decision: {
+          type: 'string',
+          title: 'Decision',
+          oneOf: [
+            { const: 'approve', title: 'Approve once' },
+            { const: 'always', title: `Always approve ${tool.fullName}` },
+            { const: 'deny', title: 'Deny' },
+          ],
+          default: 'approve',
+        },
+      },
+      required: ['decision'],
+    },
+  };
+}
+
+/** The user's answer to the approval question: accept without a choice counts as approve. */
+export function approvalAnswer(response: unknown): 'approve' | 'always' | 'deny' {
+  const value = response as { action?: unknown; content?: { decision?: unknown } } | undefined;
+  if (value?.action !== 'accept') return 'deny';
+  const decision = value.content?.decision;
+  return decision === 'always' || decision === 'deny' ? decision : 'approve';
+}
+
 /** A `call_tool` run with what the Tester shows besides the result. */
 export interface CallToolRun {
   result: MetaCallResult;
@@ -350,6 +423,8 @@ export interface CallToolRun {
   durationMs: number;
   /** What the result size limit cut, when it cut anything. */
   truncation?: TruncationReport;
+  /** The call is waiting for the user's approval in the dashboard. */
+  awaitingApproval?: boolean;
 }
 
 export async function callTool(
@@ -387,6 +462,7 @@ export async function runCallTool(
   const offersElicitation = caller.era !== 'legacy' && caller.elicitation !== undefined;
   let server: string | undefined;
   let truncation: TruncationReport | undefined;
+  let awaitingApproval = false;
   const finish = (outcome: CallOutcomeKind, result: MetaCallResult): CallToolRun => {
     const durationMs = Math.round(performance.now() - started);
     const traceId = traceIdOf(caller.meta?.traceparent);
@@ -408,7 +484,13 @@ export async function runCallTool(
       ...(options.parentId !== undefined ? { parentId: options.parentId } : {}),
       ...(options.id !== undefined ? { id: options.id } : {}),
     });
-    return { result, outcome, durationMs, ...(truncation ? { truncation } : {}) };
+    return {
+      result,
+      outcome,
+      durationMs,
+      ...(truncation ? { truncation } : {}),
+      ...(awaitingApproval ? { awaitingApproval } : {}),
+    };
   };
   // A named profile sees only its own servers. A tool outside it takes exactly the path of a
   // tool that does not exist: the same message, suggestions from the profile, no server recorded.
@@ -484,12 +566,98 @@ export async function runCallTool(
     );
   }
 
+  // Approval before risky tools: does this tool wait for the user's OK?
+  const approvals = ctx.approvals;
+  const gated = approvals !== undefined && needsApproval(approvalSettings(ctx.settings()), tool);
+  const argsHash = gated ? argumentsHash(args) : undefined;
+  let approved = false;
+  // The client's answers go upstream, unless they answered MCPier's own question.
+  let forwardAnswers = true;
+
   // A retry after input_required must carry MCPier's own, valid state for this tool.
   let upstreamState: string | undefined;
   if (caller.requestState !== undefined) {
     const check = ctx.signer.verify(caller.requestState, name, scope.profile);
     if (!check.ok) return finish('failed', text(INVALID_STATE_MESSAGE, true));
-    upstreamState = check.state.upstream;
+    const asked = check.state.approval;
+    if (asked) {
+      // An approval covers exactly the arguments it was asked about.
+      if (asked.args !== argumentsHash(args)) return finish('failed', text(INVALID_STATE_MESSAGE, true));
+      if (asked.approved) {
+        approved = true;
+        upstreamState = check.state.upstream;
+      } else {
+        const answer = approvalAnswer(caller.inputResponses?.[APPROVAL_INPUT_KEY]);
+        if (answer === 'deny') return finish('denied', text(DENIED_MESSAGE(name), true));
+        if (answer === 'always') approvals?.allowAlways(caller.profile, name);
+        approved = true;
+        forwardAnswers = false;
+      }
+    } else {
+      upstreamState = check.state.upstream;
+    }
+  }
+
+  if (gated && !approved && approvals) {
+    if (
+      approvals.isAlwaysApproved(caller.profile, name) ||
+      approvals.takeApproved(caller.profile, name, argsHash!)
+    ) {
+      approved = true;
+    } else {
+      const shownArgs = recordedBodies(ctx, server, args, undefined).arguments;
+      const form = approvalForm(tool, caller.client, shownArgs);
+      const formCapable =
+        offersElicitation &&
+        (Object.keys(caller.elicitation!).length === 0 || caller.elicitation!.form !== undefined);
+      if (formCapable) {
+        // Asked in the chat; the retry carries the answer and this state.
+        return finish('input_required', {
+          resultType: 'input_required',
+          inputRequests: { [APPROVAL_INPUT_KEY]: { method: 'elicitation/create', params: form } },
+          requestState: ctx.signer.sign({
+            server: tool.server,
+            tool: name,
+            profile: scope.profile,
+            approval: { args: argsHash!, approved: false },
+          }),
+        });
+      }
+      if (caller.elicit) {
+        const response = await caller.elicit(form).catch(() => undefined);
+        if (response) {
+          const answer = approvalAnswer(response);
+          if (answer === 'deny') return finish('denied', text(DENIED_MESSAGE(name), true));
+          if (answer === 'always') approvals.allowAlways(caller.profile, name);
+          approved = true;
+        }
+      }
+      if (!approved) {
+        // No way to ask in the chat: the dashboard asks, and this call waits a while for it.
+        const answer = await approvals.request(
+          {
+            tool: name,
+            server: tool.server,
+            ...(caller.profile ? { profile: caller.profile } : {}),
+            client: caller.client,
+            arguments: shownArgs as Record<string, unknown>,
+            argsHash: argsHash!,
+            ...(tool.description ? { description: shorten(tool.description, 200) } : {}),
+            destructive: tool.destructiveHint === true,
+          },
+          approvalSettings(ctx.settings()).waitSeconds * 1000,
+          caller.signal,
+        );
+        if (answer === 'denied') return finish('denied', text(DENIED_MESSAGE(name), true));
+        if (answer === 'timeout') {
+          if (caller.signal?.aborted)
+            return finish('cancelled', text(`The call to ${name} was cancelled.`, true));
+          awaitingApproval = true;
+          return finish('input_required', text(AWAITING_APPROVAL_MESSAGE(name, ctx.settings().port), true));
+        }
+        approved = true;
+      }
+    }
   }
 
   // 5. The call itself.
@@ -498,7 +666,7 @@ export async function runCallTool(
       signal: caller.signal,
       traceMeta: traceMetaOf(caller.meta),
       ...(offersElicitation ? { elicitation: caller.elicitation } : {}),
-      ...(caller.inputResponses ? { inputResponses: caller.inputResponses } : {}),
+      ...(caller.inputResponses && forwardAnswers ? { inputResponses: caller.inputResponses } : {}),
       ...(upstreamState !== undefined ? { requestState: upstreamState } : {}),
     });
     if (outcome.kind === 'input_required') {
@@ -518,6 +686,8 @@ export async function runCallTool(
           ...(outcome.inputRequired.requestState !== undefined
             ? { upstream: outcome.inputRequired.requestState }
             : {}),
+          // Approved already: the upstream's next round runs without asking again.
+          ...(gated && approved ? { approval: { args: argsHash!, approved: true } } : {}),
         }),
       });
     }

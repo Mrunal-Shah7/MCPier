@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { CODE_MODE_EXPOSURES } from './code-mode.js';
+import { ApprovalSettingsSchema } from './approvals.js';
 import { parseSecretRef, type SecretRefContext } from './secrets.js';
 import { slugProblem } from './slug.js';
 
@@ -95,6 +96,8 @@ export const SettingsSchema = z.looseObject({
         .optional(),
     })
     .optional(),
+  /** Approval before risky tools: which tool calls wait for the user's OK. Optional; absent means off. */
+  approvals: ApprovalSettingsSchema.optional(),
 });
 
 /** File types a local icon may have (the bytes are still checked when it is read). */

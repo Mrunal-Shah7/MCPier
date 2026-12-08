@@ -16,6 +16,12 @@ export interface WrappedState {
   upstream?: string;
   /** The profile the state was issued on (`default` when absent, as in states issued by 1.1.0). */
   profile?: string;
+  /**
+   * MCPier's own approval step (absent in states issued before it): the hash of the arguments
+   * the user is asked about, and whether they already approved them (then the state is the
+   * upstream's own `input_required` round, and the call runs without asking again).
+   */
+  approval?: { args: string; approved: boolean };
   /** Expiry, ms since the epoch. */
   expiresAt: number;
 }
@@ -49,6 +55,7 @@ export class RequestStateSigner {
       t: state.tool,
       u: state.upstream,
       p: profile,
+      ...(state.approval ? { a: state.approval.args, ap: state.approval.approved ? 1 : 0 } : {}),
       e: this.now() + this.ttlMs,
     };
     const body = Buffer.from(JSON.stringify(payload), 'utf8').toString('base64url');
@@ -69,7 +76,15 @@ export class RequestStateSigner {
     if (given.length !== expected.length || !timingSafeEqual(given, expected)) {
       return { ok: false, reason: 'signature' };
     }
-    let payload: { s?: unknown; t?: unknown; u?: unknown; p?: unknown; e?: unknown };
+    let payload: {
+      s?: unknown;
+      t?: unknown;
+      u?: unknown;
+      p?: unknown;
+      a?: unknown;
+      ap?: unknown;
+      e?: unknown;
+    };
     try {
       payload = JSON.parse(Buffer.from(parts[1], 'base64url').toString('utf8'));
     } catch {
@@ -89,6 +104,9 @@ export class RequestStateSigner {
         tool: payload.t,
         ...(typeof payload.u === 'string' ? { upstream: payload.u } : {}),
         profile: issuedOn,
+        ...(typeof payload.a === 'string'
+          ? { approval: { args: payload.a, approved: payload.ap === 1 } }
+          : {}),
         expiresAt: payload.e,
       },
     };

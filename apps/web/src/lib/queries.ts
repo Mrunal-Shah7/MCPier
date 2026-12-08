@@ -1,9 +1,11 @@
 // Query keys, the queries the pages share, and how live events change their data.
 import { QueryClient, useQuery, type QueryClient as Client } from '@tanstack/react-query';
 import {
+  APPROVAL_API_PATHS,
   API_PATHS,
   AUTH_API_PATHS,
   DASHBOARD_API_PATHS,
+  type ApprovalListResponse,
   type AuthStatusResponse,
   type ConnectResponse,
   type GatewayEvent,
@@ -28,6 +30,7 @@ export const queryKeys = {
   profiles: ['profiles'] as const,
   auth: (name: string) => ['auth', name] as const,
   sessions: ['sessions'] as const,
+  approvals: ['approvals'] as const,
 };
 
 export function createQueryClient(): QueryClient {
@@ -46,6 +49,11 @@ export function createQueryClient(): QueryClient {
   });
 }
 
+export const useApprovals = () =>
+  useQuery({
+    queryKey: queryKeys.approvals,
+    queryFn: () => api.get<ApprovalListResponse>(APPROVAL_API_PATHS.list),
+  });
 export const useStatus = () =>
   useQuery({ queryKey: queryKeys.status, queryFn: () => api.get<StatusResponse>(API_PATHS.status) });
 export const useServers = () =>
@@ -206,6 +214,11 @@ export function applyEvent(client: Client, event: GatewayEvent): void {
     case 'registry_updates': {
       void client.invalidateQueries({ queryKey: ['registry', 'updates'] });
       void client.invalidateQueries({ queryKey: queryKeys.servers });
+      return;
+    }
+    case 'approvals_changed': {
+      // The pending list (prompts on every page) and Settings → Approvals refetch.
+      void client.invalidateQueries({ queryKey: queryKeys.approvals });
       return;
     }
     case 'sessions_changed': {

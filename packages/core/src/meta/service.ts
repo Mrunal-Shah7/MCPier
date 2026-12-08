@@ -1,3 +1,4 @@
+import { ApprovalService } from '../approvals/service.js';
 import type { Settings } from '@mcpier/shared';
 import type { Logger } from '../logger.js';
 import type { ServerManager } from '../manager/manager.js';
@@ -77,6 +78,7 @@ export function createMetaService(options: MetaServiceOptions): MetaService {
     settings: options.settings,
     ...(options.profiles ? { profiles: options.profiles } : {}),
     sandbox,
+    approvals: new ApprovalService(options.now),
     refresh: () => search.rebuildNow(),
     close() {
       manager.off('tools', onChange);

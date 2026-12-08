@@ -33,6 +33,7 @@ import { MCP_PATH, MCP_SUBPATHS } from './mcp-endpoint.js';
 import { CALLBACK_CSS, callbackPage, LINK_INVALID_PAGE, OAUTH_PAGE_HEADERS } from './oauth-page.js';
 import { registerOAuthRoutes } from './oauth-routes.js';
 import { registerProfileRoutes } from './profile-routes.js';
+import { registerApprovalRoutes } from './approval-routes.js';
 import { serveWeb } from './web.js';
 import type { IconService } from '../icons/service.js';
 import type { UpdateChecker } from '../update.js';
@@ -271,6 +272,7 @@ export function createApp(options: AppOptions): Hono {
   registerOAuthRoutes(app, options.services, options.logger);
   registerCallLogRoutes(app, options.services, options.logger);
   registerProfileRoutes(app, options.services, options.logger);
+  registerApprovalRoutes(app, options.services, options.logger);
   registerSessionRoutes(app, options.services);
   registerClientRoutes(app, options.services);
   registerRegistryRoutes(app, options.services);

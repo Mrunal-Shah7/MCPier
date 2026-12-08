@@ -85,6 +85,15 @@ Only the tools the model searches for reach its context, whether you run 3 serve
 - **Limits:** 30 seconds and 64 MB per script, 25 tool calls per script by default (`codeMode.maxToolCalls`, up to 500), 5 calls at once, 4 scripts at once. No network, files or modules inside the sandbox.
 - **Try one:** `mcpier exec script.ts`, or the Tester's **Script** mode.
 
+### Approval before risky tools
+
+Choose which tool calls wait for your OK (Settings → Approvals, or `mcpier settings set approvals.mode destructive`):
+
+- `off` (the default), `destructive` (tools marked `destructiveHint`), `writes` (every tool not marked `readOnlyHint`) or `all`.
+- `approvals.alwaysAsk` and `approvals.neverAsk` list full tool names (`server__tool`) that override the mode.
+
+How you're asked depends on the client. One that supports MCP elicitation asks in the chat: **Approve once**, **Always approve** or **Deny**. Any other client, and code mode scripts, wait for you in the dashboard, where a card appears on every page with the tool, the client and its (redacted) arguments. The call waits `approvals.waitSeconds` (50 by default). If you answer later, the model can call again with the same arguments within 10 minutes. An approval covers exactly the arguments shown. "Always approve" lasts until MCPier restarts, and you can revoke it in Settings → Approvals.
+
 ### Dashboard and CLI
 
 Everything works both ways. The **web dashboard** has servers with their real logos and live status, a tool catalog with per-tool toggles, a tool tester, a JSON editor for server entries, a secrets page Apply to client and copy-paste setup, and the MCP registry. The **`mcpier` CLI** does the same from a terminal, and is scriptable with `--json`.
@@ -260,6 +269,7 @@ Every command has `--help`, and most accept `--json`.
 - **Encrypted OAuth tokens.** Sign-ins are stored encrypted (AES-256-GCM) with a key kept in Credential Manager.
 - **Strict dashboard.** A strict Content Security Policy with no inline scripts or styles.
 - **Sandboxed scripts.** Code mode scripts run in QuickJS with no network, file or environment access, and reach only their profile's tools.
+- **Approvals.** Risky tools can wait for your OK, in the chat or in the dashboard (Settings → Approvals).
 - Scripts can call any tool their profile can see; use a profile to limit what a client can reach.
 - MCPier changes a client's config only when you confirm it, after a backup.
 - Registry servers are published by their authors and not reviewed by MCPier.

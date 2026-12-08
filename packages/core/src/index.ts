@@ -41,6 +41,7 @@ export * from './meta/validation.js';
 export * from './meta/truncate.js';
 export * from './meta/request-state.js';
 export * from './meta/meta-tools.js';
+export * from './approvals/service.js';
 export * from './meta/profiles.js';
 export * from './meta/service.js';
 export * from './meta/mcp-server.js';

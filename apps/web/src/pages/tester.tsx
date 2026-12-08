@@ -36,6 +36,7 @@ import { cn } from '@/lib/utils';
 import { cleanErrorMessage } from '@mcpier/shared';
 import { ErrorBlock } from '@/components/error-block';
 import { InfoTip, Panel } from '@/components/kit';
+import { ToolName } from '@/components/tool-name';
 import { ProfilePicker } from '@/components/profile-filter';
 import { ServerTile } from '@/components/server-tile';
 import { ToneBadge } from '@/components/status-badge';
@@ -55,6 +56,31 @@ interface TesterLocationState {
 }
 
 // ---- Picking a tool
+
+/** Before anything is typed: every enabled tool, so there is something to pick straight away. */
+function AllTools({ onPick }: { onPick: (fullName: string) => void }) {
+  const tools = useTools();
+  const shown = (tools.data?.tools ?? []).filter((tool) => tool.enabled && tool.available);
+  if (shown.length === 0) return null;
+  return (
+    <ul aria-label="All tools" className="m-0 grid list-none grid-cols-1 gap-1 p-0 md:grid-cols-2">
+      {shown.map((tool) => (
+        <li key={tool.fullName}>
+          <button
+            type="button"
+            className="hover:bg-panel-2 motion-control w-full rounded-md px-3 py-1.5 text-left"
+            onClick={() => onPick(tool.fullName)}
+          >
+            <ToolName fullName={tool.fullName} className="block text-[13px]" />
+            {tool.description ? (
+              <span className="text-faint block truncate text-xs">{tool.description}</span>
+            ) : null}
+          </button>
+        </li>
+      ))}
+    </ul>
+  );
+}
 
 function ToolPicker({ onPick }: { onPick: (fullName: string) => void }) {
   const [params] = useSearchParams();
@@ -94,6 +120,7 @@ function ToolPicker({ onPick }: { onPick: (fullName: string) => void }) {
         </div>
       </div>
       {search.error ? <ErrorMessage error={search.error} title="Search failed" /> : null}
+      {text.trim() === '' && server === undefined ? <AllTools onPick={onPick} /> : null}
       {search.data ? (
         search.data.results.length === 0 ? (
           <p className="text-muted-foreground text-sm">No tools match "{search.data.query}".</p>

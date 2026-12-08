@@ -68,7 +68,7 @@ export function callbackPage(outcome: CallbackOutcome): string {
       'ok',
       `<p class="badge ok">Signed in</p>
 <h1>Signed in to <span class="name">${escapeHtml(outcome.server)}</span></h1>
-<p class="next">MCPier now connects to this server with your sign-in. The dashboard updates on its own.</p>
+<p class="next">MCPier now connects to this server with your sign-in. The dashboard updates on its own, and an assistant can use it right away.</p>
 <p class="close">You can close this tab.</p>`,
     );
   }
@@ -90,6 +90,15 @@ export const LINK_INVALID_PAGE = statusPage(
   'brand',
   `<h1>This sign-in link is no longer valid.</h1>
 <p class="next">Run it again in a terminal to open the dashboard:</p>
+<pre>mcpier open</pre>`,
+);
+
+/** An in-chat sign-in link that is unknown, used or expired: one page for all of them. */
+export const SIGN_IN_LINK_INVALID_PAGE = statusPage(
+  'Link no longer valid',
+  'brand',
+  `<h1>This sign-in link is no longer valid.</h1>
+<p class="next">Each link works once, for 10 minutes. Ask the assistant for a new one, or sign in from the MCPier dashboard:</p>
 <pre>mcpier open</pre>`,
 );
 

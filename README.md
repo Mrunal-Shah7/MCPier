@@ -85,6 +85,12 @@ Only the tools the model searches for reach its context, whether you run 3 serve
 - **Limits:** 30 seconds and 64 MB per script, 25 tool calls per script by default (`codeMode.maxToolCalls`, up to 500), 5 calls at once, 4 scripts at once. No network, files or modules inside the sandbox.
 - **Try one:** `mcpier exec script.ts`, or the Tester's **Script** mode.
 
+### Sign in from the chat
+
+When a server that uses OAuth needs sign-in, the model doesn't just say "fix it in MCPier". `list_servers` and `call_tool` give it a one-time sign-in link (`http://127.0.0.1:47800/auth/connect?code=…`) to hand to you. Opening it starts that server's sign-in in your browser, just like the dashboard's **Sign in** button. Each link works once and expires after 10 minutes.
+
+A client that supports URL-mode elicitation is asked directly: it opens the sign-in page, and the call runs as soon as you've signed in.
+
 ### Dashboard and CLI
 
 Everything works both ways. The **web dashboard** has servers with their real logos and live status, a tool catalog with per-tool toggles, a tool tester, a JSON editor for server entries, a secrets page Apply to client and copy-paste setup, and the MCP registry. The **`mcpier` CLI** does the same from a terminal, and is scriptable with `--json`.

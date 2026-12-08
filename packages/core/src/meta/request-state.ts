@@ -16,6 +16,11 @@ export interface WrappedState {
   upstream?: string;
   /** The profile the state was issued on (`default` when absent, as in states issued by 1.1.0). */
   profile?: string;
+  /**
+   * MCPier asked the user to sign in to the server (a URL elicitation); the retry carries no
+   * upstream state or answers (absent in states issued before in-chat sign-in).
+   */
+  signIn?: boolean;
   /** Expiry, ms since the epoch. */
   expiresAt: number;
 }
@@ -49,6 +54,7 @@ export class RequestStateSigner {
       t: state.tool,
       u: state.upstream,
       p: profile,
+      ...(state.signIn ? { si: 1 } : {}),
       e: this.now() + this.ttlMs,
     };
     const body = Buffer.from(JSON.stringify(payload), 'utf8').toString('base64url');
@@ -69,7 +75,7 @@ export class RequestStateSigner {
     if (given.length !== expected.length || !timingSafeEqual(given, expected)) {
       return { ok: false, reason: 'signature' };
     }
-    let payload: { s?: unknown; t?: unknown; u?: unknown; p?: unknown; e?: unknown };
+    let payload: { s?: unknown; t?: unknown; u?: unknown; p?: unknown; si?: unknown; e?: unknown };
     try {
       payload = JSON.parse(Buffer.from(parts[1], 'base64url').toString('utf8'));
     } catch {
@@ -89,6 +95,7 @@ export class RequestStateSigner {
         tool: payload.t,
         ...(typeof payload.u === 'string' ? { upstream: payload.u } : {}),
         profile: issuedOn,
+        ...(payload.si === 1 ? { signIn: true } : {}),
         expiresAt: payload.e,
       },
     };

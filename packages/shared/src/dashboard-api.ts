@@ -15,6 +15,11 @@ export const AUTH_PATHS = {
   handoff: '/auth/handoff',
   /** `POST`: signs the calling browser out (its session and cookie), then redirects to the dashboard root. */
   signout: '/auth/signout',
+  /**
+   * `GET ?code=<one-time code>`: a sign-in link the model handed to the user. Starts that
+   * server's OAuth sign-in (a redirect to its authorization server). No admin cookie needed.
+   */
+  connect: '/auth/connect',
 } as const;
 
 /** Dashboard routes under /api (token or admin cookie required). */

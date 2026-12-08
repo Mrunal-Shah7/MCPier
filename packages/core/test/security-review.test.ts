@@ -76,6 +76,8 @@ describe('security review: every registered route', () => {
         'GET /oauth/callback.css',
         'GET /auth/handoff',
         'POST /auth/signout',
+        // In-chat sign-in: a one-time link that starts one OAuth server's sign-in.
+        'GET /auth/connect',
         'POST /mcp',
         // Sprint 8: profile paths (/mcp/p/<name>) and the JSON-RPC 404 for anything else under /mcp/.
         'POST /mcp/*',

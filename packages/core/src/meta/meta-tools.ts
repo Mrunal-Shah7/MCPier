@@ -9,6 +9,7 @@ import {
   type Settings,
   type ToolSearchMatch,
 } from '@mcpier/shared';
+import { randomUUID } from 'node:crypto';
 import { redactDeep } from '../secrets/redact.js';
 import { CallTimeoutError, isInputRequired } from '../upstream/types.js';
 import type { CallToolResult, InputRequiredOutcome } from '../upstream/types.js';
@@ -50,6 +51,11 @@ export interface MetaToolContext {
   profiles?: ProfileLookup;
   /** The code-mode sandbox (`execute`); without it, `execute` answers an internal error. */
   sandbox?: CodeSandbox;
+  /**
+   * A one-time sign-in link for an OAuth server (in-chat sign-in), or undefined for a server
+   * that does not sign in with OAuth. Without it, the model is told to send the user to MCPier.
+   */
+  signInLink?: (server: string) => string | undefined;
 }
 
 /** Who is calling, and what came with the request. */
@@ -103,11 +109,23 @@ export function statusHint(state: ServerStatus, detail?: string): string | undef
   }
 }
 
+/** What the model tells the user when a server needs sign-in and MCPier has a link for it. */
+export function signInLinkMessage(server: string, link: string, detail?: string): string {
+  const reason = detail ? ` (${shorten(detail)})` : '';
+  return (
+    `The server "${server}" needs sign-in in MCPier${reason}. Give the user this link to sign in, as a clickable link: ${link} ` +
+    '(it opens the sign-in page in their browser, works once, and expires in 10 minutes). ' +
+    `They can also sign in on the server's page in the MCPier dashboard, or with: mcpier auth login ${server}. ` +
+    'When they say they have signed in, try again. Do not open the link yourself.'
+  );
+}
+
 /** For a call to a server that is not ready: the state and what the user should do. */
-function notReadyMessage(server: string, state: ServerStatus, detail?: string): string {
+function notReadyMessage(server: string, state: ServerStatus, detail?: string, link?: string): string {
   const reason = detail ? ` (${shorten(detail)})` : '';
   switch (state) {
     case 'needs_auth':
+      if (link) return signInLinkMessage(server, link, detail);
       // The detail names the reason: sign-in required, sign-in expired, or more permissions.
       return (
         `The server "${server}" needs sign-in in MCPier${reason}. Ask the user to sign in to "${server}" in MCPier: ` +
@@ -127,21 +145,32 @@ function notReadyMessage(server: string, state: ServerStatus, detail?: string): 
 // ---- list_servers
 
 export interface ListServersOutput {
-  servers: { name: string; description?: string; status: ServerStatus; detail?: string; tools: number }[];
+  servers: {
+    name: string;
+    description?: string;
+    status: ServerStatus;
+    detail?: string;
+    tools: number;
+    /** A one-time link the user can open to sign in (servers that need sign-in only). */
+    signInUrl?: string;
+  }[];
 }
 
 export function listServers(ctx: MetaToolContext, caller?: Pick<Caller, 'profile'>): CallToolResult {
   const profile = caller?.profile !== DEFAULT_PROFILE ? caller?.profile : undefined;
   const servers = profileView(ctx.manager, ctx.profiles, profile).servers.map((server: ServerSummary) => {
     const detail = statusHint(server.status.state, server.status.detail);
+    const signInUrl = server.status.state === 'needs_auth' ? ctx.signInLink?.(server.name) : undefined;
     return {
       name: server.name,
       ...(server.description ? { description: server.description } : {}),
       status: server.status.state,
       ...(detail ? { detail } : {}),
       tools: server.tools.enabled,
+      ...(signInUrl ? { signInUrl } : {}),
     };
   });
+  const needSignIn = servers.filter((server) => server.signInUrl);
   const lines = servers.map(
     (server) =>
       `- ${server.name} (${server.status}${server.detail && server.status !== 'ready' ? `: ${server.detail}` : ''})` +
@@ -157,7 +186,11 @@ export function listServers(ctx: MetaToolContext, caller?: Pick<Caller, 'profile
             ? profile
               ? `No servers are in the MCPier profile "${profile}" yet. Ask the user to add servers to this profile in MCPier (the Profiles page of the dashboard, or: mcpier profile add-server ${profile} <server>).`
               : 'No servers are connected through MCPier yet.'
-            : `Servers connected through MCPier:\n${lines.join('\n')}\n\nUse search_tools to find a tool, then call_tool to run it.`,
+            : `Servers connected through MCPier:\n${lines.join('\n')}\n\nUse search_tools to find a tool, then call_tool to run it.` +
+              (needSignIn.length > 0
+                ? `\n\nTo use a server that needs sign-in, give the user its sign-in link (it opens in their browser, works once and expires in 10 minutes):\n` +
+                  needSignIn.map((server) => `- ${server.name}: ${server.signInUrl}`).join('\n')
+                : ''),
       },
     ],
     structuredContent: output as unknown as Record<string, unknown>,
@@ -336,6 +369,9 @@ export interface CallToolInput {
   arguments?: Record<string, unknown>;
 }
 
+/** The key of MCPier's own sign-in request (a URL elicitation) in `inputRequests`. */
+export const SIGN_IN_INPUT_KEY = 'mcpier_sign_in';
+
 const NEEDS_INPUT_MESSAGE =
   'This tool needs input from the user (an elicitation) that this client cannot provide. ' +
   'Tell the user to run it from a client that supports MCP elicitation, or to use the server directly.';
@@ -464,10 +500,36 @@ export async function runCallTool(
     );
   }
 
-  // 3. Server not ready.
+  // 3. Server not ready. One that needs sign-in gets a sign-in link: as a URL elicitation for a
+  // client that can open one (the retry then runs the call), else in the error text.
   const status = ctx.manager.status(tool.server);
   if (status.state !== 'ready') {
-    return finish('not_ready', text(notReadyMessage(tool.server, status.state, status.detail), true));
+    const link = status.state === 'needs_auth' ? ctx.signInLink?.(tool.server) : undefined;
+    const askedBefore =
+      caller.requestState !== undefined && ctx.signer.verify(caller.requestState, name, scope.profile).ok;
+    if (link && offersElicitation && caller.elicitation?.url !== undefined && !askedBefore) {
+      return finish('input_required', {
+        resultType: 'input_required',
+        inputRequests: {
+          [SIGN_IN_INPUT_KEY]: {
+            method: 'elicitation/create',
+            params: {
+              mode: 'url',
+              message: `Sign in to ${tool.server} to let ${caller.client.name ?? 'this client'} use it.`,
+              url: link,
+              elicitationId: randomUUID(),
+            },
+          },
+        },
+        requestState: ctx.signer.sign({
+          server: tool.server,
+          tool: name,
+          profile: scope.profile,
+          signIn: true,
+        }),
+      });
+    }
+    return finish('not_ready', text(notReadyMessage(tool.server, status.state, status.detail, link), true));
   }
 
   // 4. Arguments against the input schema.
@@ -486,10 +548,13 @@ export async function runCallTool(
 
   // A retry after input_required must carry MCPier's own, valid state for this tool.
   let upstreamState: string | undefined;
+  let forwardAnswers = true;
   if (caller.requestState !== undefined) {
     const check = ctx.signer.verify(caller.requestState, name, scope.profile);
     if (!check.ok) return finish('failed', text(INVALID_STATE_MESSAGE, true));
     upstreamState = check.state.upstream;
+    // The retry after MCPier's sign-in question: the server is ready now; nothing goes upstream.
+    if (check.state.signIn) forwardAnswers = false;
   }
 
   // 5. The call itself.
@@ -498,7 +563,7 @@ export async function runCallTool(
       signal: caller.signal,
       traceMeta: traceMetaOf(caller.meta),
       ...(offersElicitation ? { elicitation: caller.elicitation } : {}),
-      ...(caller.inputResponses ? { inputResponses: caller.inputResponses } : {}),
+      ...(caller.inputResponses && forwardAnswers ? { inputResponses: caller.inputResponses } : {}),
       ...(upstreamState !== undefined ? { requestState: upstreamState } : {}),
     });
     if (outcome.kind === 'input_required') {
@@ -530,7 +595,8 @@ export async function runCallTool(
     if (error instanceof CallTimeoutError) return finish('timeout', text(error.message, true));
     if (error instanceof ConflictError && error.code === 'not_ready') {
       const now = ctx.manager.status(tool.server);
-      return finish('not_ready', text(notReadyMessage(tool.server, now.state, now.detail), true));
+      const link = now.state === 'needs_auth' ? ctx.signInLink?.(tool.server) : undefined;
+      return finish('not_ready', text(notReadyMessage(tool.server, now.state, now.detail, link), true));
     }
     if ((error as { code?: unknown }).code === -32021)
       return finish('input_required', text(NEEDS_INPUT_MESSAGE, true));

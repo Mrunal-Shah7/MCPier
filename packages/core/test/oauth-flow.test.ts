@@ -499,6 +499,10 @@ describe('call_tool messages', () => {
     );
     expect(more).toContain('mcpier auth login notion');
     expect(more).toContain("on the server's page in the MCPier dashboard");
+    // In-chat sign-in: a one-time link the model can hand to the user.
+    expect(more).toMatch(
+      /Give the user this link to sign in, as a clickable link: http:\/\/127\.0\.0\.1:\d+\/auth\/connect\?code=/,
+    );
 
     w.fixture.options.requiredScope = undefined;
     await w.signIn();

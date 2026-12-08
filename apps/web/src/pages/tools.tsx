@@ -26,6 +26,7 @@ import { NativeSelect } from '@/components/ui/native-select';
 import { Switch } from '@/components/ui/switch';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { TryTool } from '@/pages/tester';
 
 const ALL = '__all';
 
@@ -394,14 +395,15 @@ function Catalog() {
 
 export function ToolsPage() {
   const [params, setParams] = useSearchParams();
-  const tab = params.get('tab') === 'catalog' ? 'catalog' : 'search';
+  const requested = params.get('tab');
+  const tab = requested === 'catalog' || requested === 'try' ? requested : 'search';
   const tools = useTools();
   const servers = useServers();
   return (
     <>
       <PageTitle
         title="Tools"
-        info="Every tool behind MCPier, and the search clients use to find them."
+        info="Every tool your servers offer, the search clients use to find them, and a place to try one by hand."
         actions={
           tools.data ? (
             <span className="text-faint text-xs">
@@ -417,12 +419,16 @@ export function ToolsPage() {
         <TabsList className="mb-4">
           <TabsTrigger value="search">Search</TabsTrigger>
           <TabsTrigger value="catalog">Catalog</TabsTrigger>
+          <TabsTrigger value="try">Try a tool</TabsTrigger>
         </TabsList>
         <TabsContent value="search">
           <Search />
         </TabsContent>
         <TabsContent value="catalog">
           <Catalog />
+        </TabsContent>
+        <TabsContent value="try">
+          <TryTool />
         </TabsContent>
       </Tabs>
     </>

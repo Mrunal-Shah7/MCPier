@@ -6,7 +6,6 @@ import { api } from '@/lib/api';
 import {
   ChartLineIcon,
   CableIcon,
-  FlaskConicalIcon,
   KeyRoundIcon,
   LayersIcon,
   ScrollTextIcon,
@@ -40,7 +39,6 @@ const NAV: { group: string; items: NavItem[] }[] = [
       { to: '/servers', label: 'Servers', icon: ServerIcon, count: 'servers' },
       { to: '/profiles', label: 'Profiles', icon: LayersIcon },
       { to: '/tools', label: 'Tools', icon: WrenchIcon, count: 'tools' },
-      { to: '/tester', label: 'Tester', icon: FlaskConicalIcon },
     ],
   },
   {

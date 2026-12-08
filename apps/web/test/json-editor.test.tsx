@@ -158,12 +158,12 @@ describe('JSON editor', () => {
     renderApp('/servers/files/edit');
     const area = await openJson(user);
     setText(area, json({ ...stdioEntry(), description: 'Changed' }));
-    await user.click(screen.getByRole('link', { name: 'Tester' }));
+    await user.click(screen.getByRole('link', { name: 'Usage' }));
     expect(confirm).toHaveBeenCalledWith(UNSAVED_MESSAGE);
     expect(currentLocation()).toBe('/servers/files/edit');
     confirm.mockReturnValue(true);
-    await user.click(screen.getByRole('link', { name: 'Tester' }));
-    await waitFor(() => expect(currentLocation()).toBe('/tester'));
+    await user.click(screen.getByRole('link', { name: 'Usage' }));
+    await waitFor(() => expect(currentLocation()).toBe('/usage'));
   });
 
   it('does not ask when nothing changed', async () => {
@@ -172,8 +172,8 @@ describe('JSON editor', () => {
     const user = userEvent.setup();
     renderApp('/servers/files/edit');
     await openJson(user);
-    await user.click(screen.getByRole('link', { name: 'Tester' }));
-    await waitFor(() => expect(currentLocation()).toBe('/tester'));
+    await user.click(screen.getByRole('link', { name: 'Usage' }));
+    await waitFor(() => expect(currentLocation()).toBe('/usage'));
     expect(confirm).not.toHaveBeenCalled();
   });
 

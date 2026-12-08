@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useLocation, useNavigate, useSearchParams } from 'react-router';
+import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { PlayIcon, SearchIcon } from 'lucide-react';
 import {
@@ -35,7 +35,7 @@ import { CodeEditor } from '@/components/code-editor';
 import { cn } from '@/lib/utils';
 import { cleanErrorMessage } from '@mcpier/shared';
 import { ErrorBlock } from '@/components/error-block';
-import { InfoTip, PageTitle, Panel } from '@/components/kit';
+import { InfoTip, Panel } from '@/components/kit';
 import { ProfilePicker } from '@/components/profile-filter';
 import { ServerTile } from '@/components/server-tile';
 import { ToneBadge } from '@/components/status-badge';
@@ -874,7 +874,20 @@ function ModeSwitch({ mode, onChange }: { mode: PageMode; onChange: (mode: PageM
   );
 }
 
-export function TesterPage() {
+/** Where Try a tool lives now: the Tools page's third tab. */
+export const TRY_PATH = '/tools?tab=try';
+
+/** The old Tester URL: same tool, mode and prefill, on the Tools page. */
+export function TesterRedirect() {
+  const location = useLocation();
+  const next = new URLSearchParams(location.search);
+  next.delete('tab');
+  const rest = next.toString();
+  return <Navigate to={`${TRY_PATH}${rest ? `&${rest}` : ''}`} replace state={location.state} />;
+}
+
+/** Try a tool (was the Tester page): run a tool or a script by hand. */
+export function TryTool() {
   const [params, setParams] = useSearchParams();
   const location = useLocation();
   const navigate = useNavigate();
@@ -900,29 +913,27 @@ export function TesterPage() {
     if (run.kind === 'script') {
       setMode('script');
       setProfile(run.profile);
-      navigate('/tester?mode=script', { state: { runId: run.id } satisfies TesterLocationState });
+      navigate(`${TRY_PATH}&mode=script`, { state: { runId: run.id } satisfies TesterLocationState });
       return;
     }
     setMode(run.mode);
-    navigate(`/tester?tool=${encodeURIComponent(run.tool)}`, {
+    navigate(`${TRY_PATH}&tool=${encodeURIComponent(run.tool)}`, {
       state: { runId: run.id } satisfies TesterLocationState,
     });
   };
 
   return (
     <>
-      <PageTitle
-        title="Tester"
-        info="Run a tool by hand. As the model sees it: exactly as call_tool runs it, with validation, the result size limit, and input requests you can answer here. Raw: straight to the server, with no validation by MCPier, no size limit and no input requests."
-        actions={
-          <>
-            {mode === 'model' || mode === 'script' ? (
-              <ProfilePicker value={profile} onChange={setProfile} label="As profile" />
-            ) : null}
-            <ModeSwitch mode={mode} onChange={setMode} />
-          </>
-        }
-      />
+      <div className="mb-4 flex flex-wrap items-center gap-2.5">
+        <p className="text-muted-foreground m-0 min-w-0 flex-1 basis-80 text-sm">
+          Run a tool by hand. As the model sees it runs it exactly as call_tool does; Raw goes straight to the
+          server.
+        </p>
+        {mode === 'model' || mode === 'script' ? (
+          <ProfilePicker value={profile} onChange={setProfile} label="As profile" />
+        ) : null}
+        <ModeSwitch mode={mode} onChange={setMode} />
+      </div>
       {mode === 'script' ? (
         <ScriptPanel key={location.key} profile={profile} initialRun={scriptRun} onShowRun={showRun} />
       ) : !selected ? (

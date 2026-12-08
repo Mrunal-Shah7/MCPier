@@ -212,8 +212,8 @@ describe('Call log: detail', () => {
       'href',
       '/servers/files?tab=tools&tool=read_file',
     );
-    await user.click(within(panel).getByRole('button', { name: 'Open in Tester' }));
-    await waitFor(() => expect(currentLocation()).toBe('/tester?tool=files__read_file'));
+    await user.click(within(panel).getByRole('button', { name: 'Run again in Try a tool' }));
+    await waitFor(() => expect(currentLocation()).toBe('/tools?tab=try&tool=files__read_file'));
   });
 
   it('without bodies: says so and points to the setting', async () => {
@@ -228,7 +228,7 @@ describe('Call log: detail', () => {
     expect(note).toHaveTextContent('were not stored');
     expect(within(note).getByRole('link', { name: 'Settings' })).toHaveAttribute('href', '/settings');
     expect(within(panel).getByText('boom')).toBeInTheDocument();
-    expect(within(panel).queryByRole('button', { name: 'Open in Tester' })).not.toBeInTheDocument();
+    expect(within(panel).queryByRole('button', { name: 'Run again in Try a tool' })).not.toBeInTheDocument();
   });
 
   it('a body cut at 64 KB is marked, and cannot be opened in the Tester', async () => {
@@ -242,7 +242,7 @@ describe('Call log: detail', () => {
     renderApp('/calls?call=2');
     const panel = await screen.findByRole('region', { name: 'Call detail' });
     expect(await within(panel).findAllByText('Cut at 64 KB when it was stored.')).toHaveLength(1);
-    expect(within(panel).queryByRole('button', { name: 'Open in Tester' })).not.toBeInTheDocument();
+    expect(within(panel).queryByRole('button', { name: 'Run again in Try a tool' })).not.toBeInTheDocument();
   });
 });
 

@@ -556,8 +556,8 @@ function CallsTab({
         {rows.length === 0 ? (
           <EmptyLine
             action={
-              <Link to="/tester" className="text-foreground underline">
-                Open the Tester
+              <Link to="/tools?tab=try" className="text-foreground underline">
+                Try a tool
               </Link>
             }
           >

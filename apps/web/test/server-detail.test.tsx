@@ -187,7 +187,7 @@ describe('Server detail: problem banner', () => {
     renderApp('/servers/files');
     expect(await screen.findByRole('link', { name: 'Try a tool' })).toHaveAttribute(
       'href',
-      '/tester?tool=files__read_file',
+      '/tools?tab=try&tool=files__read_file',
     );
     expect(screen.queryByRole('region', { name: 'Problem' })).toBeNull();
   });

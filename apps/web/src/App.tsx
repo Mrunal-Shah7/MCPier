@@ -20,7 +20,7 @@ import { ClientsPage, ConnectRedirect } from '@/pages/clients';
 import { ClientImportPage } from '@/pages/client-import';
 import { SettingsPage } from '@/pages/settings';
 import { CallLogPage } from '@/pages/call-log';
-import { TesterPage } from '@/pages/tester';
+import { TesterRedirect } from '@/pages/tester';
 import { UsagePage } from '@/pages/usage';
 import { ProfileEditPage, ProfilesPage } from '@/pages/profiles';
 
@@ -45,7 +45,7 @@ function SignedIn({ onSignedOut }: { onSignedOut: () => void }) {
           <Route path="/tools" element={<ToolsPage />} />
           <Route path="/calls" element={<CallLogPage />} />
           <Route path="/usage" element={<UsagePage />} />
-          <Route path="/tester" element={<TesterPage />} />
+          <Route path="/tester" element={<TesterRedirect />} />
           <Route path="/secrets" element={<SecretsPage />} />
           <Route path="/clients" element={<ClientsPage />} />
           <Route path="/clients/:client/import" element={<ClientImportPage />} />

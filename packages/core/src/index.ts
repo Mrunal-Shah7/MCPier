@@ -53,6 +53,7 @@ export * from './gateway/dashboard-routes.js';
 export * from './manager/connection-test.js';
 export * from './oauth/store.js';
 export * from './oauth/pending.js';
+export * from './oauth/sign-in-links.js';
 export * from './oauth/service.js';
 export * from './store/index.js';
 export * from './icons/image-type.js';

@@ -22,6 +22,11 @@ export interface WrappedState {
    * upstream's own `input_required` round, and the call runs without asking again).
    */
   approval?: { args: string; approved: boolean };
+  /**
+   * MCPier asked the user to sign in to the server (a URL elicitation); the retry carries no
+   * upstream state or answers (absent in states issued before in-chat sign-in).
+   */
+  signIn?: boolean;
   /** Expiry, ms since the epoch. */
   expiresAt: number;
 }
@@ -56,6 +61,7 @@ export class RequestStateSigner {
       u: state.upstream,
       p: profile,
       ...(state.approval ? { a: state.approval.args, ap: state.approval.approved ? 1 : 0 } : {}),
+      ...(state.signIn ? { si: 1 } : {}),
       e: this.now() + this.ttlMs,
     };
     const body = Buffer.from(JSON.stringify(payload), 'utf8').toString('base64url');
@@ -83,6 +89,7 @@ export class RequestStateSigner {
       p?: unknown;
       a?: unknown;
       ap?: unknown;
+      si?: unknown;
       e?: unknown;
     };
     try {
@@ -107,6 +114,7 @@ export class RequestStateSigner {
         ...(typeof payload.a === 'string'
           ? { approval: { args: payload.a, approved: payload.ap === 1 } }
           : {}),
+        ...(payload.si === 1 ? { signIn: true } : {}),
         expiresAt: payload.e,
       },
     };

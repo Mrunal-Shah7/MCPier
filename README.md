@@ -104,6 +104,12 @@ MCPier reads every tool result before the model does. It looks for text written 
 
 Change it in Settings → Firewall, or with `mcpier settings set firewall.mode block`. Servers you trust can skip the scan (`firewall.trustedServers`). The rules are pattern-based and deliberately narrow: they catch common injections, not every possible one.
 
+### Sign in from the chat
+
+When a server that uses OAuth needs sign-in, the model doesn't just say "fix it in MCPier". `list_servers` and `call_tool` give it a one-time sign-in link (`http://127.0.0.1:47800/auth/connect?code=…`) to hand to you. Opening it starts that server's sign-in in your browser, just like the dashboard's **Sign in** button. Each link works once and expires after 10 minutes.
+
+A client that supports URL-mode elicitation is asked directly: it opens the sign-in page, and the call runs as soon as you've signed in.
+
 ### Dashboard and CLI
 
 Everything works both ways. The **web dashboard** has servers with their real logos and live status, a tool catalog with per-tool toggles, a tool tester, a JSON editor for server entries, a secrets page Apply to client and copy-paste setup, and the MCP registry. The **`mcpier` CLI** does the same from a terminal, and is scriptable with `--json`.

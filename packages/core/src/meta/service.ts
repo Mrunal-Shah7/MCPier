@@ -22,6 +22,8 @@ export interface MetaServiceOptions {
   now?: () => number;
   /** Named profiles in the config in use (the gateway passes the config service's). */
   profiles?: ProfileLookup;
+  /** One-time sign-in links for OAuth servers (in-chat sign-in). */
+  signInLink?: (server: string) => string | undefined;
   /** Debounce for index rebuilds. Default 100 ms. */
   debounceMs?: number;
   /** The code-mode sandbox's limits (tests shorten them). */
@@ -77,6 +79,7 @@ export function createMetaService(options: MetaServiceOptions): MetaService {
     recorder: options.recorder ?? new LogRecorder(options.logger),
     settings: options.settings,
     ...(options.profiles ? { profiles: options.profiles } : {}),
+    ...(options.signInLink ? { signInLink: options.signInLink } : {}),
     sandbox,
     approvals: new ApprovalService(options.now),
     refresh: () => search.rebuildNow(),

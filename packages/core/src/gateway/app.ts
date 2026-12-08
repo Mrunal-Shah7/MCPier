@@ -22,6 +22,7 @@ import type { Logger } from '../logger.js';
 import type { ServerManager } from '../manager/manager.js';
 import type { MetaToolContext } from '../meta/meta-tools.js';
 import type { CallbackOutcome, OAuthService } from '../oauth/service.js';
+import type { SignInLinks } from '../oauth/sign-in-links.js';
 import type { CallLog } from '../store/call-log.js';
 import type { SecretStore } from '../platform/index.js';
 import type { GatewayEventHub } from './events.js';
@@ -30,7 +31,13 @@ import { registerCallLogRoutes } from './call-log-routes.js';
 import { registerDashboardRoutes } from './dashboard-routes.js';
 import { errorToResponse, registerApiRoutes } from './routes.js';
 import { MCP_PATH, MCP_SUBPATHS } from './mcp-endpoint.js';
-import { CALLBACK_CSS, callbackPage, LINK_INVALID_PAGE, OAUTH_PAGE_HEADERS } from './oauth-page.js';
+import {
+  CALLBACK_CSS,
+  callbackPage,
+  LINK_INVALID_PAGE,
+  OAUTH_PAGE_HEADERS,
+  SIGN_IN_LINK_INVALID_PAGE,
+} from './oauth-page.js';
 import { registerOAuthRoutes } from './oauth-routes.js';
 import { registerProfileRoutes } from './profile-routes.js';
 import { registerApprovalRoutes } from './approval-routes.js';
@@ -77,6 +84,8 @@ export interface AppServices {
   handoff: HandoffCodes;
   /** OAuth sign-in for remote servers. */
   oauth: OAuthService;
+  /** One-time sign-in links handed to the user by the model (in-chat sign-in). */
+  signInLinks?: SignInLinks;
   /** The call and search log (absent when `mcpier.db` could not be used). */
   callLog?: CallLog;
   /** Server logos (the icon route and the refresh action). */
@@ -325,6 +334,36 @@ export function createApp(options: AppOptions): Hono {
       options.logger.info({ session: created.session.id }, 'Dashboard signed in');
     }
     return c.redirect(safeNextPath(c.req.query('next')), 302);
+  });
+
+  // ---- In-chat sign-in (public, outside /api; the Host/Origin checks still apply). A link the
+  // model handed to the user starts that server's sign-in, as the dashboard's Sign in does. It
+  // works once; the code is in the query string, which the request log never records.
+  app.get(AUTH_PATHS.connect, async (c) => {
+    const server = options.services.signInLinks?.consume(c.req.query('code'));
+    if (!server) return c.html(SIGN_IN_LINK_INVALID_PAGE, 400, { ...AUTH_HEADERS, ...OAUTH_PAGE_HEADERS });
+    try {
+      const started = await options.services.oauth.startSignIn(server);
+      options.logger.info({ server }, 'Sign-in started from a link in a chat');
+      return new Response(null, {
+        status: 302,
+        headers: { location: started.authorizationUrl, ...AUTH_HEADERS },
+      });
+    } catch (error) {
+      const reason = (error as Error)?.message ?? 'The sign-in could not be started.';
+      return c.html(
+        callbackPage({
+          ok: false,
+          server,
+          reason: options.services.manager.has(server)
+            ? options.services.manager.redactFor(server, reason)
+            : reason,
+          next: `Sign in from the MCPier dashboard, or with: mcpier auth login ${server}`,
+        }),
+        400,
+        { ...AUTH_HEADERS, ...OAUTH_PAGE_HEADERS },
+      );
+    }
   });
 
   // Signs the calling browser out: its session ends and its cookie is cleared. Public, so a browser

@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { Link, NavLink, useLocation } from 'react-router';
-import { Dialog as DialogPrimitive } from 'radix-ui';
+import { Dialog as DialogPrimitive } from '@animate-ui/react/primitives/radix-ui';
 import { SESSION_API_PATHS, type StatusResponse } from '@mcpier/shared';
 import { api } from '@/lib/api';
 import {

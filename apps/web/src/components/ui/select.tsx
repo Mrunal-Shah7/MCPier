@@ -1,6 +1,6 @@
 import * as React from 'react';
 import { CheckIcon, ChevronDownIcon } from 'lucide-react';
-import { Popover as PopoverPrimitive } from 'radix-ui';
+import { Popover as PopoverPrimitive } from '@animate-ui/react/primitives/radix-ui';
 import { cn } from '@/lib/utils';
 
 /**

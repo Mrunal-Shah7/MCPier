@@ -3,6 +3,7 @@
 import type { ReactNode } from 'react';
 import { InfoIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { Highlight, HighlightItem } from '@animate-ui/react/primitives/effects/highlight';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 
 /** An "i" that explains something: opens on hover and on keyboard focus. */
@@ -153,7 +154,10 @@ export function KeyValues({ rows, className }: { rows: [ReactNode, ReactNode][];
   );
 }
 
-/** A small set of mutually exclusive choices (pressed buttons, keyboard reachable). */
+/**
+ * A small set of mutually exclusive choices (pressed buttons, keyboard reachable). The chosen
+ * one sits on a soft blue pill that slides to the next choice (Animate UI Highlight).
+ */
 export function Segmented<T extends string>({
   label,
   value,
@@ -171,29 +175,34 @@ export function Segmented<T extends string>({
     <div
       role="group"
       aria-label={label}
-      className={cn(
-        'inline-flex gap-0.5 overflow-hidden rounded-full border border-line-2 bg-card p-0.5',
-        className,
-      )}
+      className={cn('border-line-2 bg-card inline-flex gap-0.5 rounded-full border p-0.5', className)}
     >
-      {options.map((option) => (
-        <button
-          key={option.value}
-          type="button"
-          aria-pressed={option.value === value}
-          disabled={option.disabled}
-          title={option.title}
-          onClick={() => onChange(option.value)}
-          className={cn(
-            'motion-control focus-visible:ring-ring/50 rounded-full px-3 py-1 text-[12.5px] whitespace-nowrap outline-none focus-visible:ring-[3px] focus-visible:ring-inset disabled:cursor-not-allowed disabled:opacity-50',
-            option.value === value
-              ? 'bg-brand-soft text-brand-text font-semibold'
-              : 'text-muted-foreground hover:text-foreground',
-          )}
-        >
-          {option.label}
-        </button>
-      ))}
+      <Highlight
+        controlledItems
+        value={value}
+        className="bg-brand-soft inset-0 rounded-full"
+        transition={{ type: 'spring', stiffness: 420, damping: 36 }}
+      >
+        {options.map((option) => (
+          <HighlightItem key={option.value} value={option.value}>
+            <button
+              type="button"
+              aria-pressed={option.value === value}
+              disabled={option.disabled}
+              title={option.title}
+              onClick={() => onChange(option.value)}
+              className={cn(
+                'motion-control focus-visible:ring-ring/50 rounded-full px-3 py-1 text-[12.5px] whitespace-nowrap outline-none focus-visible:ring-[3px] focus-visible:ring-inset disabled:cursor-not-allowed disabled:opacity-50',
+                option.value === value
+                  ? 'text-brand-text font-semibold'
+                  : 'text-muted-foreground hover:text-foreground',
+              )}
+            >
+              {option.label}
+            </button>
+          </HighlightItem>
+        ))}
+      </Highlight>
     </div>
   );
 }

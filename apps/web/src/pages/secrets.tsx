@@ -12,7 +12,7 @@ import { LockIcon, PlusIcon, Trash2Icon, TriangleAlertIcon } from 'lucide-react'
 import { api, describeError } from '@/lib/api';
 import { queryKeys, useSecrets, useServers } from '@/lib/queries';
 import { EmptyState, ErrorMessage, LoadingRows } from '@/components/common';
-import { PageTitle, Panel, PanelBody, PanelHeader, RailGrid, Stack } from '@/components/kit';
+import { PageTitle, Panel, Stack } from '@/components/kit';
 import { ServerTile } from '@/components/server-tile';
 import { SecretChip, ToneBadge } from '@/components/status-badge';
 import { useToast } from '@/components/toaster';
@@ -245,7 +245,7 @@ export function SecretsPage() {
     <>
       <PageTitle
         title="Secrets"
-        info="Tokens and keys live in Windows Credential Manager, never in config.json. Use one in a server as secret:name."
+        info="Tokens and keys live in Windows Credential Manager, never in config.json. Use one in a server's env or header as secret:name; values are redacted from results and logs. From a terminal: mcpier secret set <name>."
         meta={
           <span className="text-faint flex items-center gap-1.5 text-xs">
             <LockIcon aria-hidden="true" className="size-3.5" />
@@ -259,12 +259,12 @@ export function SecretsPage() {
       ) : secrets.error ? (
         <ErrorMessage error={secrets.error} title="Cannot load the secrets" />
       ) : (
-        <RailGrid>
+        <div className="min-w-0">
           <Stack>
             {secrets.data.missing.length > 0 ? (
               <div
                 role="alert"
-                className="border-tone-warn/35 bg-tone-warn-soft text-tone-warn-text rounded-[10px] border px-3.5 py-2.5 text-sm"
+                className="border-tone-warn/35 bg-tone-warn-soft text-tone-warn-text rounded-xl border px-3.5 py-2.5 text-sm"
               >
                 <p className="m-0 flex items-center gap-2 font-semibold">
                   <TriangleAlertIcon className="size-4" aria-hidden="true" />
@@ -346,20 +346,7 @@ export function SecretsPage() {
               </Panel>
             )}
           </Stack>
-          <Panel aria-label="How secrets work">
-            <PanelHeader title="How secrets work" />
-            <PanelBody className="text-muted-foreground space-y-2 text-sm">
-              <p className="m-0">
-                Reference one in a server's env or header as{' '}
-                <code className="text-foreground font-mono text-xs">secret:name</code>.
-              </p>
-              <p className="m-0">Values are resolved in memory and redacted from results and logs.</p>
-              <p className="m-0">
-                From a terminal: <code className="font-mono text-xs">mcpier secret set &lt;name&gt;</code>
-              </p>
-            </PanelBody>
-          </Panel>
-        </RailGrid>
+        </div>
       )}
       <SetSecretDialog open={creating} onOpenChange={setCreating} />
       <SetSecretDialog

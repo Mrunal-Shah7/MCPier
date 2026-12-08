@@ -321,16 +321,16 @@ function CodeModePanel({
           </span>
           <fieldset
             aria-labelledby="setting-exposure-label"
-            className="border-line-2 m-0 flex w-full max-w-md overflow-hidden rounded-lg border p-0"
+            className="border-line-2 bg-card m-0 flex w-full max-w-md gap-0.5 overflow-hidden rounded-full border p-0.5"
           >
             {EXPOSURES.map(([key, label, tools]) => (
               <label
                 key={key}
                 title={tools}
                 className={cn(
-                  'has-[:focus-visible]:ring-ring/50 flex-1 cursor-pointer px-3 py-1.5 text-center text-[12.5px] has-[:focus-visible]:ring-[3px] has-[:focus-visible]:ring-inset',
+                  'motion-control has-[:focus-visible]:ring-ring/50 flex-1 cursor-pointer rounded-full px-3 py-1 text-center text-[12.5px] has-[:focus-visible]:ring-[3px] has-[:focus-visible]:ring-inset',
                   form.exposure === key
-                    ? 'bg-brand-soft text-tone-ok-text font-semibold'
+                    ? 'bg-brand-soft text-brand-text font-semibold'
                     : 'text-muted-foreground hover:text-foreground',
                 )}
               >
@@ -414,15 +414,15 @@ function ApprovalsPanel({ form, set }: { form: SettingsForm; set: (change: Parti
           </span>
           <fieldset
             aria-labelledby="setting-approvals-label"
-            className="border-line-2 m-0 flex w-full max-w-md overflow-hidden rounded-lg border p-0"
+            className="border-line-2 bg-card m-0 flex w-full max-w-md gap-0.5 overflow-hidden rounded-full border p-0.5"
           >
             {APPROVAL_MODE_OPTIONS.map(([key, label]) => (
               <label
                 key={key}
                 className={cn(
-                  'has-[:focus-visible]:ring-ring/50 flex-1 cursor-pointer px-3 py-1.5 text-center text-[12.5px] has-[:focus-visible]:ring-[3px] has-[:focus-visible]:ring-inset',
+                  'motion-control has-[:focus-visible]:ring-ring/50 flex-1 cursor-pointer rounded-full px-3 py-1 text-center text-[12.5px] has-[:focus-visible]:ring-[3px] has-[:focus-visible]:ring-inset',
                   form.approvalMode === key
-                    ? 'bg-brand-soft text-tone-ok-text font-semibold'
+                    ? 'bg-brand-soft text-brand-text font-semibold'
                     : 'text-muted-foreground hover:text-foreground',
                 )}
               >
@@ -519,15 +519,15 @@ function FirewallPanel({ form, set }: { form: SettingsForm; set: (change: Partia
           </span>
           <fieldset
             aria-labelledby="setting-firewall-label"
-            className="border-line-2 m-0 flex w-full max-w-md overflow-hidden rounded-lg border p-0"
+            className="border-line-2 bg-card m-0 flex w-full max-w-md gap-0.5 overflow-hidden rounded-full border p-0.5"
           >
             {FIREWALL_MODE_OPTIONS.map(([key, label]) => (
               <label
                 key={key}
                 className={cn(
-                  'has-[:focus-visible]:ring-ring/50 flex-1 cursor-pointer px-3 py-1.5 text-center text-[12.5px] has-[:focus-visible]:ring-[3px] has-[:focus-visible]:ring-inset',
+                  'motion-control has-[:focus-visible]:ring-ring/50 flex-1 cursor-pointer rounded-full px-3 py-1 text-center text-[12.5px] has-[:focus-visible]:ring-[3px] has-[:focus-visible]:ring-inset',
                   form.firewallMode === key
-                    ? 'bg-brand-soft text-tone-ok-text font-semibold'
+                    ? 'bg-brand-soft text-brand-text font-semibold'
                     : 'text-muted-foreground hover:text-foreground',
                 )}
               >
@@ -596,7 +596,7 @@ function WeightBar({ value }: { value: string }) {
       className="mt-1.5 block h-1.5 w-full"
     >
       <rect x={0} y={0} width={100} height={8} rx={4} className="fill-panel-3" />
-      {width > 0 ? <rect x={0} y={0} width={width} height={8} rx={4} className="fill-tone-ok" /> : null}
+      {width > 0 ? <rect x={0} y={0} width={width} height={8} rx={4} className="fill-brand" /> : null}
     </svg>
   );
 }
@@ -718,6 +718,10 @@ export function SettingsPage() {
               <div>
                 <div className="flex items-center gap-2">
                   <Label htmlFor="setting-bodies">Store call bodies</Label>
+                  <InfoTip label="About storing call bodies">
+                    Arguments and results of each call, redacted and cut at 64 KB, kept for the retention
+                    period. Off: metadata only, for new calls.
+                  </InfoTip>
                   <span className="flex-1" />
                   <Switch
                     id="setting-bodies"
@@ -725,10 +729,6 @@ export function SettingsPage() {
                     onCheckedChange={(storeCallBodies) => set({ storeCallBodies })}
                   />
                 </div>
-                <p className="text-faint mt-1 text-xs">
-                  Arguments and results of each call, redacted and cut at 64 KB, kept for the retention
-                  period. Off: metadata only, for new calls.
-                </p>
               </div>
               <NumberField
                 id="setting-retention"

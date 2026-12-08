@@ -686,7 +686,7 @@ function SearchesTab({ filters }: { filters: CallFilters }) {
                 <div className="text-faint text-xs">of {totals.total} searches</div>
               </div>
             </Panel>
-            <KpiCard label="Hits" value={String(totals.hits)} valueClassName="text-tone-ok-text" />
+            <KpiCard label="Hits" value={String(totals.hits)} valueClassName="text-brand-text" />
             <KpiCard label="Misses" value={String(totals.misses)} valueClassName="text-tone-bad-text" />
             <KpiCard label="No follow-up" value={String(totals.none)} />
           </>

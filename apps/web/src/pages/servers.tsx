@@ -355,7 +355,7 @@ export function ServersPage() {
                             <Sparkline
                               values={weekly.get(server.name) ?? []}
                               label={`${server.name} calls per day, last 7 days`}
-                              tone={server.status.state === 'ready' ? 'ok' : 'warn'}
+                              tone={server.status.state === 'ready' ? undefined : 'off'}
                               width={72}
                               height={22}
                             />

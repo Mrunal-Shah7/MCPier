@@ -274,10 +274,7 @@ function ResultView({ response }: { response: TesterCallResponse }) {
     : -1;
   const errorText = errorIndex >= 0 ? (result!.content![errorIndex]!.text ?? '') : undefined;
   return (
-    <section
-      aria-label="Result"
-      className="bg-card min-w-0 space-y-3 rounded-[10px] border p-3.5 shadow-card"
-    >
+    <section aria-label="Result" className="bg-card min-w-0 space-y-3 rounded-xl border p-3.5 shadow-card">
       <div className="flex flex-wrap items-center gap-3 border-b pb-2.5 text-sm">
         <h2 className="text-[13px] font-semibold">Result</h2>
         <span className="flex-1" />
@@ -477,10 +474,7 @@ function ValidationSummary({ answer }: { answer: ValidateArgumentsResponse | und
 function History({ onShow }: { onShow: (run: TesterRun) => void }) {
   const runs = useTesterHistory();
   return (
-    <section
-      aria-label="Tester history"
-      className="bg-card min-w-0 self-start rounded-[10px] border shadow-card"
-    >
+    <section aria-label="Tester history" className="bg-card min-w-0 self-start rounded-xl border shadow-card">
       <div className="flex items-center gap-2 border-b px-3.5 py-2.5">
         <h2 className="text-[13px] font-semibold">History</h2>
         <InfoTip label="About the history">The last 20 runs, kept only while this page is open.</InfoTip>
@@ -882,7 +876,7 @@ function ModeSwitch({ mode, onChange }: { mode: PageMode; onChange: (mode: PageM
           className={cn(
             'has-[:focus-visible]:ring-ring/50 cursor-pointer px-3 py-1.5 text-[12.5px] has-[:focus-visible]:ring-[3px] has-[:focus-visible]:ring-inset',
             mode === key
-              ? 'bg-brand-soft text-tone-ok-text font-semibold'
+              ? 'bg-brand-soft text-brand-text font-semibold'
               : 'text-muted-foreground hover:text-foreground',
           )}
         >

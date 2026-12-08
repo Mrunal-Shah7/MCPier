@@ -53,9 +53,9 @@ export function ToastProvider({ children }: { children: ReactNode }) {
             key={item.id}
             onOpenChange={(open) => !open && remove(item.id)}
             className={cn(
-              'bg-popover text-popover-foreground relative grid gap-1 rounded-md border p-3 pr-8 shadow-md',
+              'bg-popover text-popover-foreground relative grid gap-1 rounded-xl border p-3.5 pr-8 shadow-lg',
               item.kind === 'error' && 'border-destructive/50',
-              item.kind === 'success' && 'border-emerald-600/40',
+              item.kind === 'success' && 'border-tone-ok/40',
             )}
           >
             <Toast.Title className="text-sm font-medium">{item.title}</Toast.Title>
@@ -68,7 +68,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
               <Toast.Action
                 altText={item.action.label}
                 onClick={item.action.onClick}
-                className="hover:bg-panel-2 justify-self-start rounded-md border px-2.5 py-1 text-xs font-medium"
+                className="hover:bg-panel-2 justify-self-start rounded-full border px-3 py-1 text-xs font-medium"
               >
                 {item.action.label}
               </Toast.Action>

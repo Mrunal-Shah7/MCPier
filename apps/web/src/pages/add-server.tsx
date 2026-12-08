@@ -903,7 +903,7 @@ export function AddServerPage() {
                 <p
                   role="note"
                   aria-label="Registry notice"
-                  className="border-tone-warn/35 bg-tone-warn-soft text-tone-warn-text wrap-anywhere m-0 rounded-[10px] border px-3.5 py-2.5 text-sm"
+                  className="border-tone-warn/35 bg-tone-warn-soft text-tone-warn-text wrap-anywhere m-0 rounded-xl border px-3.5 py-2.5 text-sm"
                 >
                   {registryNotice(form, registry.prefill.notice)}
                 </p>

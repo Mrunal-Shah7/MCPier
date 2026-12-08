@@ -196,7 +196,7 @@ function Select({
             event.preventDefault();
             document.getElementById(listId)?.focus();
           }}
-          className="bg-popover text-popover-foreground data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[side=bottom]:slide-in-from-top-1 data-[side=top]:slide-in-from-bottom-1 z-50 max-h-[min(18rem,var(--radix-popover-content-available-height))] min-w-(--radix-popover-trigger-width) origin-(--radix-popover-content-transform-origin) overflow-y-auto rounded-md border p-1 shadow-md"
+          className="bg-popover text-popover-foreground data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[side=bottom]:slide-in-from-top-1 data-[side=top]:slide-in-from-bottom-1 z-50 max-h-[min(18rem,var(--radix-popover-content-available-height))] min-w-(--radix-popover-trigger-width) origin-(--radix-popover-content-transform-origin) overflow-y-auto rounded-xl border p-1 shadow-lg"
         >
           <ul
             id={listId}
@@ -219,7 +219,7 @@ function Select({
                 data-active={index === active || undefined}
                 onPointerMove={() => !option.disabled && setActive(index)}
                 onClick={() => choose(index)}
-                className="motion-control data-[active]:bg-accent data-[active]:text-accent-foreground relative flex cursor-default items-center gap-2 rounded-sm py-1.5 pr-8 pl-2 text-sm select-none aria-disabled:pointer-events-none aria-disabled:opacity-50"
+                className="motion-control data-[active]:bg-accent data-[active]:text-accent-foreground relative flex cursor-default items-center gap-2 rounded-md py-1.5 pr-8 pl-2 text-sm select-none aria-disabled:pointer-events-none aria-disabled:opacity-50"
               >
                 <span className="min-w-0 truncate">{option.label}</span>
                 {option.value === value ? (

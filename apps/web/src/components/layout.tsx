@@ -98,7 +98,7 @@ export function ConfigProblemBanner({ problem }: { problem: StatusResponse['conf
     <div
       role="alert"
       aria-label="Config problem"
-      className="border-tone-warn/35 bg-tone-warn-soft text-tone-warn-text mb-4 flex flex-wrap items-start gap-x-2.5 gap-y-1 rounded-[10px] border px-3.5 py-2.5 text-[13px]"
+      className="border-tone-warn/35 bg-tone-warn-soft text-tone-warn-text mb-4 flex flex-wrap items-start gap-x-2.5 gap-y-1 rounded-xl border px-3.5 py-2.5 text-[13px]"
     >
       <TriangleAlertIcon aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
       <div className="min-w-0 flex-1">
@@ -124,7 +124,7 @@ export function ConfigWarningsBanner({ warnings }: { warnings: StatusResponse['c
     <div
       role="status"
       aria-label="Config warnings"
-      className="border-tone-warn/35 bg-tone-warn-soft text-tone-warn-text mb-4 flex flex-wrap items-start gap-x-2.5 gap-y-1 rounded-[10px] border px-3.5 py-2.5 text-[13px]"
+      className="border-tone-warn/35 bg-tone-warn-soft text-tone-warn-text mb-4 flex flex-wrap items-start gap-x-2.5 gap-y-1 rounded-xl border px-3.5 py-2.5 text-[13px]"
     >
       <TriangleAlertIcon aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
       <div className="min-w-0 flex-1">
@@ -239,7 +239,7 @@ function SidebarContent({
         ))}
       </nav>
       <div className="min-h-6 flex-1" />
-      <section aria-label="Your endpoint" className="bg-card flex flex-col gap-2 rounded-[10px] border p-3">
+      <section aria-label="Your endpoint" className="bg-card flex flex-col gap-2 rounded-xl border p-3">
         <span className="text-muted-foreground text-xs">Your endpoint</span>
         <code className="text-xs break-all">{endpoint}</code>
         <CopyButton text={endpoint} label="Copy the endpoint URL" />
@@ -268,7 +268,7 @@ function MobileNav({ children }: { children: ReactNode }) {
         <DialogPrimitive.Content
           data-slot="sheet-content"
           aria-describedby={undefined}
-          className="bg-sidebar data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=open]:slide-in-from-left data-[state=closed]:slide-out-to-left fixed inset-y-0 left-0 z-50 w-72 max-w-[85vw] overflow-y-auto border-r"
+          className="bg-panel data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=open]:slide-in-from-left data-[state=closed]:slide-out-to-left fixed inset-y-0 left-0 z-50 w-72 max-w-[85vw] overflow-y-auto border-r"
         >
           <DialogPrimitive.Title className="sr-only">Menu</DialogPrimitive.Title>
           {children}
@@ -297,7 +297,7 @@ export function Layout({ status, children }: { status: StatusResponse; children:
         </div>
       </aside>
       <div className="flex min-w-0 flex-col">
-        <header className="bg-background/85 sticky top-0 z-10 flex h-14 items-center gap-2 border-b px-4 backdrop-blur md:px-7">
+        <header className="bg-background/50 sticky top-0 z-10 flex h-14 items-center gap-2 border-b px-4 backdrop-blur md:px-7">
           <MobileNav>
             <SidebarContent status={status} countOf={countOf} />
           </MobileNav>

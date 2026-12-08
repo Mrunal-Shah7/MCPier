@@ -33,6 +33,7 @@ import { useLiveEvents } from '@/lib/live';
 import { useServers } from '@/lib/queries';
 import { useUsage } from '@/lib/usage';
 import { cn } from '@/lib/utils';
+import { useNewKeys } from '@/lib/motion';
 import { ConfirmDialog, ErrorMessage, formatShortTime, formatTime, LoadingRows } from '@/components/common';
 import { CallDetailPanel, clientLabel } from '@/components/call-detail';
 import { Ring, Sparkline } from '@/components/charts';
@@ -532,10 +533,15 @@ function CallsTab({
   );
   // Other filters: start counting again.
   useEffect(() => setWaiting([]), [keyText]);
+  const rows = calls.data?.pages.flatMap((page) => page.calls) ?? [];
+  // Calls that just arrived at the top glow once.
+  const newRows = useNewKeys(
+    rows.map((call) => call.id),
+    keyText,
+  );
 
   if (calls.isPending) return <LoadingRows label="Loading calls" />;
   if (calls.error) return <ErrorMessage error={calls.error} title="Cannot load the call log" />;
-  const rows = calls.data.pages.flatMap((page) => page.calls);
   return (
     <div className="min-w-0 space-y-3">
       {waiting.length > 0 ? (
@@ -583,7 +589,7 @@ function CallsTab({
                     data-call={call.id}
                     data-script={call.script ? 'true' : undefined}
                     data-state={selected === call.id ? 'selected' : undefined}
-                    className="cursor-pointer"
+                    className={cn('cursor-pointer', newRows.has(call.id) && 'motion-flash')}
                     onClick={() => onSelect(call.id)}
                   >
                     <TableCell className="text-muted-foreground font-mono text-xs whitespace-nowrap">

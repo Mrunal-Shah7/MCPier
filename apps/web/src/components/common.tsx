@@ -160,7 +160,7 @@ export function CopyButton({ text, label }: { text: string; label: string }) {
         });
       }}
     >
-      {copied ? <CheckIcon aria-hidden="true" /> : <CopyIcon aria-hidden="true" />}
+      {copied ? <CheckIcon aria-hidden="true" className="motion-settle" /> : <CopyIcon aria-hidden="true" />}
       {copied ? 'Copied' : 'Copy'}
     </Button>
   );

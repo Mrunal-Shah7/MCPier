@@ -73,8 +73,15 @@
   --dur-base: 180ms;
   --dur-slow: 240ms;
   --dur-exit: 160ms;
+  /* A success check drawing itself, a status ping. */
+  --dur-emph: 400ms;
+  /* Charts drawing in on first view. */
+  --dur-chart: 700ms;
   --ease-standard: cubic-bezier(0.2, 0, 0, 1);
   --ease-exit: cubic-bezier(0.4, 0, 1, 1);
+  /* How far things move. Reduced motion sets these to nothing and keeps the fades. */
+  --motion-rise: 6px;
+  --motion-pop: 0.96;
 }
 
 /* Dark: the system preference unless the switch chose light, or the switch chose dark. */
@@ -309,14 +316,27 @@
   [data-slot='tooltip-content'] {
     --tw-duration: var(--dur-fast);
   }
-  /* Reduce motion (a Windows setting): everything becomes an instant change. */
+  /*
+   * Reduce motion (a Windows setting): nothing moves, scales or slides, but fades and colour
+   * changes stay, because they hide jumps in layout. Transform transitions stop, the overlay
+   * keyframes lose their travel, and the motion-* utilities lose theirs.
+   */
   @media (prefers-reduced-motion: reduce) {
     *,
     ::before,
     ::after {
-      animation-duration: 1ms !important;
-      animation-iteration-count: 1 !important;
-      transition-duration: 1ms !important;
+      --motion-rise: 0px;
+      --motion-pop: 1;
+      --tw-enter-translate-x: 0 !important;
+      --tw-enter-translate-y: 0 !important;
+      --tw-enter-scale: 1 !important;
+      --tw-enter-rotate: 0 !important;
+      --tw-exit-translate-x: 0 !important;
+      --tw-exit-translate-y: 0 !important;
+      --tw-exit-scale: 1 !important;
+      --tw-exit-rotate: 0 !important;
+      transition-property:
+        color, background-color, border-color, outline-color, fill, stroke, opacity, box-shadow !important;
       scroll-behavior: auto !important;
     }
   }
@@ -373,6 +393,199 @@
   transition-property: color, background-color, border-color, box-shadow, opacity, transform, translate;
   transition-duration: var(--dur-base);
   transition-timing-function: var(--ease-standard);
+}
+
+/* A page arriving: fade in and rise; its sections follow 30 ms apart (150 ms at most). No exit. */
+@utility motion-page {
+  & > * {
+    animation: motion-enter var(--dur-slow) var(--ease-standard) both;
+  }
+  & > :nth-child(2) {
+    animation-delay: 30ms;
+  }
+  & > :nth-child(3) {
+    animation-delay: 60ms;
+  }
+  & > :nth-child(4) {
+    animation-delay: 90ms;
+  }
+  & > :nth-child(5) {
+    animation-delay: 120ms;
+  }
+  & > :nth-child(n + 6) {
+    animation-delay: 150ms;
+  }
+}
+/* The active nav link's bar grows in when the page changes. */
+@utility motion-nav-active {
+  &::before {
+    animation: motion-bar var(--dur-slow) var(--ease-standard);
+  }
+}
+/* Something in progress breathes (opacity only, so it stays under reduced motion). */
+@utility motion-breathe {
+  animation: motion-breathe 1100ms ease-in-out infinite;
+}
+/* One block arriving (a tab panel, a result, an empty state). */
+@utility motion-enter {
+  animation: motion-enter var(--dur-slow) var(--ease-standard) both;
+}
+/* A row that just appeared in a live list glows blue, then settles. */
+@utility motion-flash {
+  animation: motion-flash 1600ms var(--ease-standard);
+}
+/* A status dot sends out one ring when the status changes. */
+@utility motion-ping {
+  position: relative;
+  &::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: 9999px;
+    border: 1.5px solid currentColor;
+    opacity: 0;
+    animation: motion-ping 700ms var(--ease-standard);
+  }
+}
+/* A badge whose value just changed settles in. */
+@utility motion-settle {
+  animation: motion-settle var(--dur-base) var(--ease-standard);
+}
+@utility motion-settle-again {
+  animation: motion-settle-again var(--dur-base) var(--ease-standard);
+}
+/* An SVG path with pathLength="1" draws itself once (chart lines, check marks). */
+@utility motion-draw {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: motion-draw var(--dur-chart) var(--ease-standard) forwards;
+}
+/* Bars grow from their start. */
+@utility motion-grow {
+  transform-box: fill-box;
+  transform-origin: left;
+  animation: motion-grow var(--dur-chart) var(--ease-standard) both;
+}
+/* Columns grow up from the axis. */
+@utility motion-grow-y {
+  transform-box: fill-box;
+  transform-origin: bottom;
+  animation: motion-grow-y var(--dur-chart) var(--ease-standard) both;
+}
+/* Content that fades in after a chart draws (area fills). */
+@utility motion-fade-late {
+  animation: motion-fade var(--dur-chart) var(--ease-standard) 200ms both;
+}
+/* Loading placeholders: a soft sheen, opacity only under reduced motion. */
+@utility motion-shimmer {
+  background-image: linear-gradient(90deg, transparent 0%, var(--panel-3) 50%, transparent 100%);
+  background-size: 200% 100%;
+  background-repeat: no-repeat;
+  animation: motion-shimmer 1400ms linear infinite;
+}
+/* Radix Collapsible content opening and closing to its measured height. */
+@utility motion-collapse {
+  overflow: hidden;
+  &[data-state='open'] {
+    animation: collapsible-down var(--dur-base) var(--ease-standard);
+  }
+  &[data-state='closed'] {
+    animation: collapsible-up var(--dur-exit) var(--ease-exit);
+  }
+}
+
+@keyframes motion-enter {
+  from {
+    opacity: 0;
+    transform: translateY(var(--motion-rise));
+  }
+}
+@keyframes motion-bar {
+  from {
+    transform: scaleY(0);
+    opacity: 0;
+  }
+}
+@keyframes motion-fade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes motion-flash {
+  0%,
+  25% {
+    background-color: var(--accent-soft);
+  }
+  100% {
+    background-color: transparent;
+  }
+}
+@keyframes motion-ping {
+  0% {
+    opacity: 0.8;
+    transform: scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(3.2);
+  }
+}
+@keyframes motion-settle {
+  from {
+    opacity: 0.3;
+    transform: scale(var(--motion-pop));
+  }
+}
+@keyframes motion-settle-again {
+  from {
+    opacity: 0.3;
+    transform: scale(var(--motion-pop));
+  }
+}
+@keyframes motion-draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes motion-breathe {
+  50% {
+    opacity: 0.45;
+  }
+}
+@keyframes motion-grow {
+  from {
+    transform: scaleX(0);
+  }
+}
+@keyframes motion-grow-y {
+  from {
+    transform: scaleY(0);
+  }
+}
+@keyframes motion-shimmer {
+  from {
+    background-position: 150% 0;
+  }
+  to {
+    background-position: -50% 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .motion-draw {
+    stroke-dashoffset: 0;
+    animation: motion-fade var(--dur-base) both;
+  }
+  .motion-grow,
+  .motion-grow-y {
+    animation: motion-fade var(--dur-base) both;
+  }
+  .motion-ping::after {
+    animation: none;
+  }
+  .motion-shimmer {
+    background-image: none;
+    animation: motion-breathe 1600ms ease-in-out infinite;
+  }
 }
 
 @layer components {

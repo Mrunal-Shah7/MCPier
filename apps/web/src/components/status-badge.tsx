@@ -1,5 +1,5 @@
 // Badges and chips with one colour per meaning, used everywhere (Confirmed decision 2).
-import type { ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { CallOutcomeName, SearchFollowup, ServerStatus } from '@mcpier/shared';
 import { FOLLOWUP_LABELS, OUTCOME_LABELS } from '@/lib/call-log';
 import { OUTCOME_TONE, STATUS_TONE, TONE_BADGE, type Tone } from '@/lib/palette';
@@ -21,12 +21,17 @@ export function ToneBadge({
   children,
   dot = true,
   className,
+  dotClassName,
+  dotKey,
   ...data
 }: {
   tone: Tone;
   children: ReactNode;
   dot?: boolean;
   className?: string;
+  dotClassName?: string | undefined;
+  /** A new key replays the dot's animation. */
+  dotKey?: number;
 } & Record<`data-${string}`, string>) {
   return (
     <span
@@ -38,16 +43,47 @@ export function ToneBadge({
         className,
       )}
     >
-      {dot ? <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-current" /> : null}
+      {dot ? (
+        <span
+          key={dotKey}
+          aria-hidden="true"
+          className={cn('size-1.5 shrink-0 rounded-full bg-current', dotClassName)}
+        />
+      ) : null}
       {children}
     </span>
   );
 }
 
+/**
+ * Counts how often a value has changed since the component mounted, so a badge can replay its
+ * change animation (by key) without animating on first paint.
+ */
+export function useChangeCount<T>(value: T): number {
+  const previous = useRef(value);
+  const [count, setCount] = useState(0);
+  useEffect(() => {
+    if (previous.current !== value) {
+      previous.current = value;
+      setCount((current) => current + 1);
+    }
+  }, [value]);
+  return count;
+}
+
 export function StatusBadge({ state, className }: { state: ServerStatus; className?: string }) {
   const style = STATUS_STYLES[state];
+  const changes = useChangeCount(state);
+  // A change settles the badge in (two class names in turn replay the animation without
+  // remounting the badge) and sends one ring from its dot; "Starting" breathes.
   return (
-    <ToneBadge tone={style.tone} data-status={state} className={className}>
+    <ToneBadge
+      tone={style.tone}
+      data-status={state}
+      className={cn(changes > 0 && (changes % 2 ? 'motion-settle' : 'motion-settle-again'), className)}
+      dotKey={changes}
+      dotClassName={cn(changes > 0 && 'motion-ping', state === 'starting' && 'motion-breathe')}
+    >
       {style.label}
     </ToneBadge>
   );

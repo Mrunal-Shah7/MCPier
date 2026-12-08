@@ -7,6 +7,7 @@ import { useServerAction } from '@/lib/server-actions';
 import { STATUS_TONE, TONE_EDGE } from '@/lib/palette';
 import { formatDurationMs, formatTokens, useRecentCalls, useUsage } from '@/lib/usage';
 import { cn } from '@/lib/utils';
+import { useNewKeys } from '@/lib/motion';
 import { EmptyState, ErrorMessage, formatDuration, LoadingRows } from '@/components/common';
 import { Sparkline } from '@/components/charts';
 import {
@@ -57,14 +58,19 @@ function problemOf(server: ServerSummary): string {
 }
 
 /** One problem with its fix beside it: sign in, start, or edit and restart. */
-function AttentionRow({ server }: { server: ServerSummary }) {
+function AttentionRow({ server, fresh }: { server: ServerSummary; fresh: boolean }) {
   const signIn = useSignIn(server.name, undefined);
   const action = useServerAction();
   const state = server.status.state;
   const detail = readable(server);
   const href = `/servers/${encodeURIComponent(server.name)}`;
   return (
-    <li className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b px-4 py-3 last:border-b-0">
+    <li
+      className={cn(
+        'flex flex-wrap items-center gap-x-3 gap-y-2 border-b px-4 py-3 last:border-b-0',
+        fresh && 'motion-enter',
+      )}
+    >
       <ServerTile name={server.name} icon={server.icon} size="sm" />
       <div className="min-w-0 flex-1 basis-60">
         <div className="text-sm">
@@ -117,6 +123,7 @@ function AttentionRow({ server }: { server: ServerSummary }) {
 
 /** Problems first, above the list, each with its fix. Hidden when nothing is wrong. */
 function AttentionPanel({ servers }: { servers: ServerSummary[] }) {
+  const fresh = useNewKeys(servers.map((server) => server.name));
   if (servers.length === 0) return null;
   return (
     <Panel aria-labelledby="attention-title" className="border-tone-warn/40 mb-4">
@@ -126,7 +133,7 @@ function AttentionPanel({ servers }: { servers: ServerSummary[] }) {
       />
       <ul className="m-0 list-none p-0">
         {servers.map((server) => (
-          <AttentionRow key={server.name} server={server} />
+          <AttentionRow key={server.name} server={server} fresh={fresh.has(server.name)} />
         ))}
       </ul>
     </Panel>
@@ -145,6 +152,7 @@ function Stat({ label, value, className }: { label: string; value: string; class
 function Rail({ servers }: { servers: ServerSummary[] }) {
   const day = useUsage({ range: '24h' });
   const recent = useRecentCalls();
+  const newCalls = useNewKeys(recent.data?.calls.map((call) => call.id) ?? []);
   const byName = new Map(servers.map((server) => [server.name, server]));
   return (
     <Stack>
@@ -182,7 +190,13 @@ function Rail({ servers }: { servers: ServerSummary[] }) {
         {recent.data && recent.data.calls.length > 0 ? (
           <ul className="m-0 list-none p-0">
             {recent.data.calls.map((call) => (
-              <li key={call.id} className="flex items-center gap-2.5 border-b px-3.5 py-2 last:border-b-0">
+              <li
+                key={call.id}
+                className={cn(
+                  'flex items-center gap-2.5 border-b px-3.5 py-2 last:border-b-0',
+                  newCalls.has(call.id) && 'motion-flash',
+                )}
+              >
                 {call.server ? (
                   <ServerTile name={call.server} icon={byName.get(call.server)?.icon} size="sm" />
                 ) : null}
@@ -228,6 +242,8 @@ export function ServersPage() {
           ? server.status.state === 'stopped'
           : true;
   const shown = all.filter((server) => matches(server, filter));
+  // A server that was just added (or came back) glows once in the list.
+  const newServers = useNewKeys(all.map((server) => server.name));
   const count = (kind: Filter) => all.filter((server) => matches(server, kind)).length;
   const attention = all.filter(needsAttention);
   const ready = count('ready');
@@ -299,7 +315,10 @@ export function ServersPage() {
                       <TableRow
                         key={server.name}
                         data-server={server.name}
-                        className={TONE_EDGE[server.enabled ? STATUS_TONE[server.status.state] : 'off']}
+                        className={cn(
+                          TONE_EDGE[server.enabled ? STATUS_TONE[server.status.state] : 'off'],
+                          newServers.has(server.name) && 'motion-flash',
+                        )}
                       >
                         <TableCell className="max-w-72">
                           <div className="flex min-w-0 items-center gap-2.5">

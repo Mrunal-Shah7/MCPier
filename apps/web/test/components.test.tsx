@@ -233,6 +233,56 @@ describe('charts', () => {
     });
   });
 
+  describe('StackedBars: reading values', () => {
+    it('arrow keys move a crosshair card through the buckets; Escape hides it', async () => {
+      const user = userEvent.setup();
+      render(
+        <StackedBars
+          labels={['Mon', 'Tue']}
+          series={[
+            { key: 'a', label: 'files', values: [1, 2], fillClass: 'fill-brand', swatchClass: 'bg-brand' },
+            {
+              key: 'b',
+              label: 'notes',
+              values: [0, 3],
+              fillClass: 'fill-brand/55',
+              swatchClass: 'bg-brand/55',
+            },
+          ]}
+          title="Calls per day"
+        />,
+      );
+      const chart = screen.getByRole('img');
+      await user.tab();
+      expect(chart).toHaveFocus();
+      await user.keyboard('{ArrowRight}');
+      expect(document.querySelector('[data-chart-card]')).toHaveTextContent('Mon1 callsfiles: 1');
+      await user.keyboard('{ArrowRight}');
+      expect(document.querySelector('[data-chart-card]')).toHaveTextContent('Tue5 callsfiles: 2notes: 3');
+      await user.keyboard('{Escape}');
+      expect(document.querySelector('[data-chart-card]')).toBeNull();
+    });
+
+    it('an empty range keeps its size and says so; axis labels use round numbers', () => {
+      const { unmount } = render(<StackedBars labels={['Mon', 'Tue']} series={[]} title="Calls per day" />);
+      expect(screen.getByText('No calls in this range')).toBeInTheDocument();
+      unmount();
+      render(
+        <StackedBars
+          labels={['Mon']}
+          series={[
+            { key: 'a', label: 'files', values: [37], fillClass: 'fill-brand', swatchClass: 'bg-brand' },
+          ]}
+          title="Calls per day"
+        />,
+      );
+      expect(screen.getByText('50')).toBeInTheDocument();
+      expect(screen.getByText('25')).toBeInTheDocument();
+      // One series: no legend.
+      expect(screen.queryByRole('list', { name: 'Legend' })).toBeNull();
+    });
+  });
+
   describe('BarList', () => {
     const row = (key: string, value: number) => ({
       key,

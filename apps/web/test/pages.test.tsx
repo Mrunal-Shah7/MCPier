@@ -232,7 +232,9 @@ describe('Tools page', () => {
     renderApp('/tools');
     await user.click(await screen.findByRole('tab', { name: 'Catalog' }));
     const table = await screen.findByRole('table');
-    expect(within(table).getAllByRole('row')).toHaveLength(4);
+    // The header, one row naming the server, then its three tools.
+    expect(within(table).getAllByRole('row')).toHaveLength(5);
+    expect(table.querySelector('[data-group="files"]')).toHaveTextContent('3 tools');
     expect(within(table).getByRole('link', { name: 'files__read_file' })).toHaveAttribute(
       'href',
       '/servers/files?tab=tools&tool=read_file',
@@ -243,7 +245,7 @@ describe('Tools page', () => {
     await user.click(
       within(screen.getByRole('group', { name: 'Available' })).getByRole('button', { name: 'Unavailable' }),
     );
-    await waitFor(() => expect(within(screen.getByRole('table')).getAllByRole('row')).toHaveLength(2));
+    await waitFor(() => expect(within(screen.getByRole('table')).getAllByRole('row')).toHaveLength(3));
   });
 
   it('catalog empty state', async () => {

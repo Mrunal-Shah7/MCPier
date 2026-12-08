@@ -160,3 +160,25 @@ export function distinctPalette(names: readonly string[]): (name: string) => num
   }
   return (name) => chosen.get(name) ?? paletteIndex(name);
 }
+
+/**
+ * Quiet console charts: one hue. Series in one chart are steps of the brand green, darkest
+ * first, and errors alone are red. Written out in full for Tailwind.
+ */
+export const RAMP_FILL = [
+  'fill-brand',
+  'fill-brand/75',
+  'fill-brand/55',
+  'fill-brand/40',
+  'fill-brand/28',
+  'fill-brand/18',
+] as const;
+
+export const RAMP_BG = [
+  'bg-brand',
+  'bg-brand/75',
+  'bg-brand/55',
+  'bg-brand/40',
+  'bg-brand/28',
+  'bg-brand/18',
+] as const;

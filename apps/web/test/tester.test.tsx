@@ -256,6 +256,16 @@ describe('Tester: form', () => {
   });
 });
 
+describe('Tester moved to Tools → Try a tool', () => {
+  it('the old URL lands on the tab with its tool, and the prefill survives', async () => {
+    fakeApi(routes());
+    renderApp({ pathname: '/tester', search: '?tool=files__write', state: { arguments: { text: 'again' } } });
+    expect(await screen.findByLabelText(/^text/)).toHaveValue('again');
+    expect(currentLocation()).toBe('/tools?tab=try&tool=files__write');
+    expect(screen.getByRole('tab', { name: 'Try a tool' })).toHaveAttribute('aria-selected', 'true');
+  });
+});
+
 describe('Tester: running', () => {
   it('model mode (default) shows the result and the truncation note; raw mode sends mode raw', async () => {
     const { calls } = fakeApi(
@@ -364,7 +374,7 @@ describe('Tester: running', () => {
     renderApp('/tester');
     await user.type(await screen.findByLabelText('Find a tool'), 'write');
     await user.click(await screen.findByRole('button', { name: /files__write/ }));
-    await waitFor(() => expect(currentLocation()).toBe('/tester?tool=files__write'));
+    await waitFor(() => expect(currentLocation()).toBe('/tools?tab=try&tool=files__write'));
     expect(await screen.findByRole('heading', { name: 'files__write' })).toBeInTheDocument();
   });
 });

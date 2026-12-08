@@ -103,11 +103,26 @@ export interface BarSeries {
   swatchClass: string;
 }
 
+/** A round number at or above `value` (1, 2, 5 × 10ⁿ), so axis labels read cleanly. */
+export function niceCeiling(value: number): number {
+  if (value <= 0) return 1;
+  const power = 10 ** Math.floor(Math.log10(value));
+  const step = [1, 2, 2.5, 5, 10].find((candidate) => candidate * power >= value)!;
+  return step * power;
+}
+
+/**
+ * Bars per bucket, stacked by series (Quiet console charts): hairline gridlines at three levels
+ * with small muted labels; a legend only when there is more than one series; hover or arrow keys
+ * show a crosshair and one card with the bucket and every value; "Show as table" always; an
+ * empty range keeps the chart's size with a flat baseline and a line saying so.
+ */
 export function StackedBars({
   labels,
   series,
   title,
   unit = 'calls',
+  empty = 'No calls in this range',
 }: {
   /** One label per bucket ("Mon 14", "09:00"). */
   labels: readonly string[];
@@ -115,21 +130,98 @@ export function StackedBars({
   /** What the chart shows, for the text alternative. */
   title: string;
   unit?: string;
+  /** What the empty chart says. */
+  empty?: string;
 }) {
   const [asTable, setAsTable] = useState(false);
+  const [active, setActive] = useState<number | undefined>();
   const W = 760;
   const H = 220;
-  const pad = 28;
+  const left = 36;
+  const right = 8;
+  const top = 12;
+  const bottom = 26;
+  const plotW = W - left - right;
+  const plotH = H - top - bottom;
   const count = labels.length;
   const totals = labels.map((_, index) => series.reduce((sum, item) => sum + (item.values[index] ?? 0), 0));
-  const max = Math.max(...totals, 1);
-  const slot = count > 0 ? (W - pad * 2) / count : 0;
-  const barWidth = Math.max(Math.min(slot * 0.7, 46), 2);
+  const peak = Math.max(...totals, 0);
+  const max = niceCeiling(peak);
+  const slot = count > 0 ? plotW / count : 0;
+  const barWidth = Math.max(Math.min(slot * 0.62, 40), 2);
   const every = Math.max(1, Math.ceil(count / 10));
   const grand = totals.reduce((sum, value) => sum + value, 0);
   const summary = `${title}: ${grand} ${unit} in ${count} buckets${
-    grand > 0 ? `, most in ${labels[totals.indexOf(Math.max(...totals))]} (${Math.max(...totals)})` : ''
+    grand > 0 ? `, most in ${labels[totals.indexOf(peak)]} (${peak})` : ''
   }`;
+  const yOf = (value: number) => round(top + plotH - (value / max) * plotH);
+  const xOf = (index: number) => round(left + index * slot + (slot - barWidth) / 2);
+
+  // The card for the active bucket, kept inside the chart.
+  const card = (() => {
+    if (active === undefined || grand === 0) return null;
+    const rows = series
+      .map((item) => ({ item, value: item.values[active] ?? 0 }))
+      .filter((row) => row.value > 0 || series.length === 1);
+    const shown = rows.slice(0, 6);
+    const lines = [
+      `${labels[active]}`,
+      `${totals[active]} ${unit}`,
+      ...(series.length > 1 ? shown.map((row) => `${row.item.label}: ${row.value}`) : []),
+      ...(rows.length > shown.length ? [`+${rows.length - shown.length} more`] : []),
+    ];
+    const width = Math.max(...lines.map((line) => line.length)) * 6.6 + 20;
+    const height = lines.length * 16 + 12;
+    const centre = xOf(active) + barWidth / 2;
+    const x = round(Math.min(Math.max(centre + 12, left), W - right - width - 2));
+    const flip = centre + 12 + width > W - right ? round(Math.max(centre - 12 - width, left)) : x;
+    return (
+      <g aria-hidden="true" data-chart-card="">
+        <rect
+          x={flip}
+          y={top}
+          width={round(width)}
+          height={height}
+          rx={8}
+          className="fill-popover stroke-line-2"
+          strokeWidth={1}
+        />
+        {lines.map((line, index) => (
+          <text
+            key={index}
+            x={flip + 10}
+            y={top + 20 + index * 16}
+            fontSize={12}
+            fontWeight={index < 2 ? 600 : 400}
+            className={index === 0 ? 'fill-muted-foreground' : 'fill-foreground'}
+          >
+            {line}
+          </text>
+        ))}
+      </g>
+    );
+  })();
+
+  const pick = (event: React.MouseEvent<SVGSVGElement>) => {
+    if (count === 0) return;
+    const box = event.currentTarget.getBoundingClientRect();
+    if (box.width === 0) return;
+    const x = ((event.clientX - box.left) / box.width) * W;
+    const index = Math.floor((x - left) / slot);
+    setActive(index >= 0 && index < count ? index : undefined);
+  };
+  const keys = (event: React.KeyboardEvent<SVGSVGElement>) => {
+    if (count === 0) return;
+    if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') {
+      event.preventDefault();
+      const step = event.key === 'ArrowRight' ? 1 : -1;
+      setActive((current) =>
+        current === undefined ? (step > 0 ? 0 : count - 1) : Math.min(Math.max(current + step, 0), count - 1),
+      );
+    } else if (event.key === 'Escape') {
+      setActive(undefined);
+    }
+  };
 
   return (
     <div data-chart="stacked-bars">
@@ -164,31 +256,80 @@ export function StackedBars({
           </table>
         </div>
       ) : (
-        <svg role="img" aria-label={summary} viewBox={`0 0 ${W} ${H}`} className="block h-auto w-full">
+        <svg
+          role="img"
+          aria-label={summary}
+          viewBox={`0 0 ${W} ${H}`}
+          tabIndex={count > 0 ? 0 : undefined}
+          onMouseMove={pick}
+          onMouseLeave={() => setActive(undefined)}
+          onKeyDown={keys}
+          onBlur={() => setActive(undefined)}
+          className="block h-auto w-full rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring/60"
+        >
           <title>{summary}</title>
-          {[0, 0.25, 0.5, 0.75, 1].map((fraction) => {
-            const y = round(H - pad - (H - pad * 2) * fraction);
-            return (
+          {grand === 0 ? (
+            <>
               <line
-                key={fraction}
-                x1={pad}
-                x2={W - pad}
-                y1={y}
-                y2={y}
-                className="stroke-border"
+                x1={left}
+                x2={W - right}
+                y1={top + plotH}
+                y2={top + plotH}
+                className="stroke-line-2"
                 strokeWidth={1}
               />
-            );
-          })}
+              <text
+                x={round(left + plotW / 2)}
+                y={round(top + plotH / 2)}
+                textAnchor="middle"
+                fontSize={13}
+                className="fill-muted-foreground"
+              >
+                {empty}
+              </text>
+            </>
+          ) : (
+            [0, 0.5, 1].map((fraction) => {
+              const value = max * fraction;
+              const y = yOf(value);
+              return (
+                <g key={fraction}>
+                  <line
+                    x1={left}
+                    x2={W - right}
+                    y1={y}
+                    y2={y}
+                    className={fraction === 0 ? 'stroke-line-2' : 'stroke-border'}
+                    strokeWidth={1}
+                    strokeDasharray={fraction === 0 ? undefined : '2 4'}
+                  />
+                  <text x={left - 8} y={y + 4} textAnchor="end" fontSize={11} className="fill-faint">
+                    {formatCount(value)}
+                  </text>
+                </g>
+              );
+            })
+          )}
+          {active !== undefined && grand > 0 ? (
+            <line
+              x1={round(xOf(active) + barWidth / 2)}
+              x2={round(xOf(active) + barWidth / 2)}
+              y1={top}
+              y2={top + plotH}
+              className="stroke-muted-foreground/40"
+              strokeWidth={1}
+            />
+          ) : null}
           {labels.map((label, index) => {
-            let y = H - pad;
-            const x = round(pad + index * slot + (slot - barWidth) / 2);
+            let y = top + plotH;
+            const x = xOf(index);
+            const dim = active !== undefined && active !== index;
             return (
-              <g key={index}>
+              <g key={index} className={cn('motion-control', dim && 'opacity-45')}>
                 {series.map((item) => {
                   const value = item.values[index] ?? 0;
                   if (value === 0) return null;
-                  const height = (value / max) * (H - pad * 2);
+                  const height = (value / max) * plotH;
                   y -= height;
                   return (
                     <rect
@@ -197,7 +338,7 @@ export function StackedBars({
                       y={round(y)}
                       width={round(barWidth)}
                       height={round(Math.max(height - 1.5, 1))}
-                      rx={3}
+                      rx={2}
                       className={item.fillClass}
                     >
                       <title>{`${item.label}: ${value} ${unit} (${label})`}</title>
@@ -218,25 +359,28 @@ export function StackedBars({
               </g>
             );
           })}
+          {card}
         </svg>
       )}
       <div className="mt-2 flex flex-wrap items-center gap-x-3.5 gap-y-1 text-xs">
-        <ul className="text-muted-foreground flex flex-wrap gap-x-3.5 gap-y-1" aria-label="Legend">
-          {series.map((item) => (
-            <li key={item.key} className="inline-flex items-center gap-1.5">
-              <span
-                aria-hidden="true"
-                className={cn('inline-block size-[9px] rounded-[3px]', item.swatchClass)}
-              />
-              {item.label}
-            </li>
-          ))}
-        </ul>
+        {series.length > 1 ? (
+          <ul className="text-muted-foreground flex flex-wrap gap-x-3.5 gap-y-1" aria-label="Legend">
+            {series.map((item) => (
+              <li key={item.key} className="inline-flex items-center gap-1.5">
+                <span
+                  aria-hidden="true"
+                  className={cn('inline-block size-[9px] rounded-[3px]', item.swatchClass)}
+                />
+                {item.label}
+              </li>
+            ))}
+          </ul>
+        ) : null}
         <button
           type="button"
           aria-pressed={asTable}
           onClick={() => setAsTable((value) => !value)}
-          className="text-muted-foreground hover:text-foreground ml-auto underline-offset-2 hover:underline"
+          className="text-muted-foreground hover:text-foreground motion-control ml-auto underline-offset-2 hover:underline"
         >
           {asTable ? 'Show as chart' : 'Show as table'}
         </button>

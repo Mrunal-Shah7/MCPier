@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
 import { AlertTriangleIcon, SearchIcon } from 'lucide-react';
@@ -15,7 +15,6 @@ import { useServers, useTools } from '@/lib/queries';
 import { useToolToggle } from '@/lib/tool-toggle';
 import { useUsage } from '@/lib/usage';
 import { EmptyState, ErrorMessage, LoadingRows } from '@/components/common';
-import { Sparkline } from '@/components/charts';
 import { EmptyLine, PageTitle, Panel, PanelBody, PanelHeader, RailGrid, Segmented } from '@/components/kit';
 import { ServerTile } from '@/components/server-tile';
 import { StatusBadge, ToneBadge } from '@/components/status-badge';
@@ -26,6 +25,7 @@ import { NativeSelect } from '@/components/ui/native-select';
 import { Switch } from '@/components/ui/switch';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { TryTool } from '@/pages/tester';
 
 const ALL = '__all';
 
@@ -270,6 +270,13 @@ function Catalog() {
   );
   const calls = new Map(week.data?.heaviestTools.map((row) => [row.tool, row.callSeries]));
   const summaries = new Map(servers.data?.servers.map((item) => [item.name, item]));
+  const grouped = new Map<string, ToolInfo[]>();
+  for (const tool of shown) grouped.set(tool.server, [...(grouped.get(tool.server) ?? []), tool]);
+  const groups = [...grouped.entries()];
+  // Columns that would say the same thing on every row are left out.
+  const showHints = shown.some((tool) => tool.readOnlyHint || tool.destructiveHint);
+  const showAvailability = shown.some((tool) => !tool.available);
+  const columns = 3 + (showHints ? 1 : 0) + (showAvailability ? 1 : 0);
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-2.5">
@@ -320,67 +327,91 @@ function Catalog() {
               <TableHeader>
                 <TableRow>
                   <TableHead>Tool</TableHead>
-                  <TableHead className="hidden md:table-cell">Server</TableHead>
-                  <TableHead className="hidden lg:table-cell">Hints</TableHead>
-                  <TableHead>Availability</TableHead>
-                  <TableHead className="hidden text-right lg:table-cell">Calls · 7d</TableHead>
+                  {showHints ? <TableHead className="hidden lg:table-cell">Hints</TableHead> : null}
+                  {showAvailability ? <TableHead>Availability</TableHead> : null}
+                  <TableHead className="hidden text-right lg:table-cell">Calls, 7 days</TableHead>
                   <TableHead className="text-right">Enabled</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {shown.map((tool) => {
-                  const status = summaries.get(tool.server)?.status.state;
+                {groups.map(([group, members]) => {
+                  const status = summaries.get(group)?.status.state;
+                  const on = members.filter((tool) => tool.enabled).length;
                   return (
-                    <TableRow key={tool.fullName} data-tool={tool.fullName}>
-                      <TableCell className="max-w-72">
-                        <Link
-                          to={toolLink(tool.server, tool.name)}
-                          className="block truncate font-mono text-xs hover:underline"
-                        >
-                          <span className="sr-only">{tool.fullName}</span>
-                          <span aria-hidden="true">{tool.name}</span>
-                        </Link>
-                        {tool.description ? (
-                          <span
-                            className="text-faint block max-w-72 truncate text-xs"
-                            title={tool.description}
-                          >
-                            {tool.description}
+                    <Fragment key={group}>
+                      {/* Grouped by server, so the server name isn't repeated on every row. */}
+                      <TableRow data-group={group} className="bg-panel-2/60 hover:bg-panel-2/60">
+                        <TableCell colSpan={columns} className="py-2">
+                          <span className="flex items-center gap-2 text-sm">
+                            <ServerTile name={group} icon={summaries.get(group)?.icon} size="sm" />
+                            <Link
+                              to={`/servers/${encodeURIComponent(group)}`}
+                              className="font-semibold hover:underline"
+                            >
+                              {group}
+                            </Link>
+                            <span className="text-faint text-xs">
+                              {members.length} {members.length === 1 ? 'tool' : 'tools'} ·{' '}
+                              {on === members.length ? 'all on' : `${on} on`}
+                            </span>
+                            {status && status !== 'ready' ? <StatusBadge state={status} /> : null}
                           </span>
-                        ) : null}
-                      </TableCell>
-                      <TableCell className="hidden md:table-cell">
-                        <span className="flex items-center gap-2">
-                          <ServerTile name={tool.server} icon={summaries.get(tool.server)?.icon} size="sm" />
-                          {tool.server}
-                        </span>
-                      </TableCell>
-                      <TableCell className="hidden lg:table-cell">
-                        <Hints tool={tool} />
-                      </TableCell>
-                      <TableCell>
-                        {tool.available ? (
-                          <ToneBadge tone="ok">Available</ToneBadge>
-                        ) : status ? (
-                          <StatusBadge state={status} />
-                        ) : (
-                          <ToneBadge tone="off">Unavailable</ToneBadge>
-                        )}
-                      </TableCell>
-                      <TableCell className="hidden lg:table-cell">
-                        <div className="flex justify-end">
-                          <Sparkline
-                            values={calls.get(tool.fullName) ?? []}
-                            label={`${tool.fullName} calls per day`}
-                            width={60}
-                            height={18}
-                          />
-                        </div>
-                      </TableCell>
-                      <TableCell className="text-right">
-                        <ToolToggle fullName={tool.fullName} enabled={tool.enabled} />
-                      </TableCell>
-                    </TableRow>
+                        </TableCell>
+                      </TableRow>
+                      {members.map((tool) => {
+                        const weekly = (calls.get(tool.fullName) ?? []).reduce(
+                          (sum, value) => sum + value,
+                          0,
+                        );
+                        return (
+                          <TableRow key={tool.fullName} data-tool={tool.fullName}>
+                            <TableCell className="max-w-96 pl-4">
+                              <Link
+                                to={toolLink(tool.server, tool.name)}
+                                className="block truncate font-mono text-xs hover:underline"
+                              >
+                                <span className="sr-only">{tool.fullName}</span>
+                                <span aria-hidden="true">{tool.name}</span>
+                              </Link>
+                              {tool.description ? (
+                                <span
+                                  className="text-faint block max-w-96 truncate text-xs"
+                                  title={tool.description}
+                                >
+                                  {tool.description}
+                                </span>
+                              ) : null}
+                            </TableCell>
+                            {showHints ? (
+                              <TableCell className="hidden lg:table-cell">
+                                <Hints tool={tool} />
+                              </TableCell>
+                            ) : null}
+                            {showAvailability ? (
+                              <TableCell>
+                                {tool.available ? (
+                                  <ToneBadge tone="ok">Available</ToneBadge>
+                                ) : status ? (
+                                  <StatusBadge state={status} />
+                                ) : (
+                                  <ToneBadge tone="off">Unavailable</ToneBadge>
+                                )}
+                              </TableCell>
+                            ) : null}
+                            <TableCell className="text-muted-foreground hidden text-right text-xs tabular-nums lg:table-cell">
+                              {weekly === 0 ? (
+                                <span className="text-faint">—</span>
+                              ) : (
+                                `${weekly.toLocaleString()} ${weekly === 1 ? 'call' : 'calls'}`
+                              )}
+                            </TableCell>
+                            <TableCell className="text-right">
+                              <ToolToggle fullName={tool.fullName} enabled={tool.enabled} />
+                            </TableCell>
+                          </TableRow>
+                        );
+                      })}
+                    </Fragment>
                   );
                 })}
               </TableBody>
@@ -394,14 +425,15 @@ function Catalog() {
 
 export function ToolsPage() {
   const [params, setParams] = useSearchParams();
-  const tab = params.get('tab') === 'catalog' ? 'catalog' : 'search';
+  const requested = params.get('tab');
+  const tab = requested === 'catalog' || requested === 'try' ? requested : 'search';
   const tools = useTools();
   const servers = useServers();
   return (
     <>
       <PageTitle
         title="Tools"
-        info="Every tool behind MCPier, and the search clients use to find them."
+        info="Every tool your servers offer, the search clients use to find them, and a place to try one by hand."
         actions={
           tools.data ? (
             <span className="text-faint text-xs">
@@ -417,12 +449,16 @@ export function ToolsPage() {
         <TabsList className="mb-4">
           <TabsTrigger value="search">Search</TabsTrigger>
           <TabsTrigger value="catalog">Catalog</TabsTrigger>
+          <TabsTrigger value="try">Try a tool</TabsTrigger>
         </TabsList>
         <TabsContent value="search">
           <Search />
         </TabsContent>
         <TabsContent value="catalog">
           <Catalog />
+        </TabsContent>
+        <TabsContent value="try">
+          <TryTool />
         </TabsContent>
       </Tabs>
     </>

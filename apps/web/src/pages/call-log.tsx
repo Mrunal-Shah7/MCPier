@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { useQueryClient, type InfiniteData } from '@tanstack/react-query';
-import { ChevronRightIcon, CodeIcon, Trash2Icon } from 'lucide-react';
+import { ChevronRightIcon, CodeIcon, EllipsisIcon, SlidersHorizontalIcon, Trash2Icon } from 'lucide-react';
 import {
   CALL_OUTCOME_NAMES,
   SEARCH_FOLLOWUPS,
@@ -41,6 +41,12 @@ import { ServerTile } from '@/components/server-tile';
 import { FollowupBadge, OutcomeBadge } from '@/components/status-badge';
 import { useToast } from '@/components/toaster';
 import { Button } from '@/components/ui/button';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { NativeSelect } from '@/components/ui/native-select';
@@ -113,134 +119,74 @@ function Filters({
   const servers = useServers();
   const set = (patch: Partial<CallFilters>) => onChange({ ...filters, ...patch });
   const select = 'w-full sm:w-40';
+  // One search and the time range up front; the rest behind "More filters" (open when in use).
+  const secondary = [
+    filters.server,
+    filters.client,
+    filters.profile,
+    filters.kind,
+    filters.outcome,
+    filters.followup,
+  ];
+  const active = secondary.filter((value) => value !== undefined && value !== '').length;
+  const [more, setMore] = useState(active > 0);
   return (
-    <div className="mb-3.5 flex flex-wrap items-center gap-2.5" role="group" aria-label="Filters">
-      <div>
-        <Label htmlFor="log-range" className="sr-only">
-          Time
-        </Label>
-        <NativeSelect
-          id="log-range"
-          controlSize="sm"
-          wrapperClassName={select}
-          value={filters.range}
-          onChange={(event) => {
-            const range = event.target.value as RangeKey;
-            set(
-              range === 'custom'
-                ? { range, from: filters.from ?? new Date(Date.now() - 86_400_000).toISOString() }
-                : { range, from: undefined, to: undefined },
-            );
-          }}
-        >
-          {RANGES.map((range) => (
-            <option key={range.key} value={range.key}>
-              {range.label}
-            </option>
-          ))}
-        </NativeSelect>
-      </div>
-      {filters.range === 'custom' ? (
-        <>
-          <div className="flex items-center gap-1.5">
-            <Label htmlFor="log-from" className="text-muted-foreground text-xs">
-              From
-            </Label>
-            <Input
-              id="log-from"
-              type="datetime-local"
-              className="h-8 w-52"
-              value={toLocalInput(filters.from)}
-              onChange={(event) => set({ from: fromLocalInput(event.target.value) })}
-            />
-          </div>
-          <div className="flex items-center gap-1.5">
-            <Label htmlFor="log-to" className="text-muted-foreground text-xs">
-              To
-            </Label>
-            <Input
-              id="log-to"
-              type="datetime-local"
-              className="h-8 w-52"
-              value={toLocalInput(filters.to)}
-              onChange={(event) => set({ to: fromLocalInput(event.target.value) })}
-            />
-          </div>
-        </>
-      ) : null}
-      {tab === 'calls' ? (
+    <div className="mb-3.5 space-y-2.5" role="group" aria-label="Filters">
+      <div className="flex flex-wrap items-center gap-2.5">
         <div>
-          <Label htmlFor="log-server" className="sr-only">
-            Server
+          <Label htmlFor="log-range" className="sr-only">
+            Time
           </Label>
           <NativeSelect
-            id="log-server"
+            id="log-range"
             controlSize="sm"
             wrapperClassName={select}
-            value={filters.server ?? ANY}
-            onChange={(event) => set({ server: event.target.value || undefined })}
+            value={filters.range}
+            onChange={(event) => {
+              const range = event.target.value as RangeKey;
+              set(
+                range === 'custom'
+                  ? { range, from: filters.from ?? new Date(Date.now() - 86_400_000).toISOString() }
+                  : { range, from: undefined, to: undefined },
+              );
+            }}
           >
-            <option value={ANY}>All servers</option>
-            {servers.data?.servers.map((server) => (
-              <option key={server.name} value={server.name}>
-                {server.name}
+            {RANGES.map((range) => (
+              <option key={range.key} value={range.key}>
+                {range.label}
               </option>
             ))}
-            {filters.server && !servers.data?.servers.some((server) => server.name === filters.server) ? (
-              <option value={filters.server}>{filters.server}</option>
-            ) : null}
           </NativeSelect>
         </div>
-      ) : null}
-      <TextFilter
-        id="log-client"
-        label="Client"
-        value={filters.client}
-        placeholder="Client"
-        onChange={(client) => set({ client })}
-      />
-      <ProfileFilter value={filters.profile} onChange={(profile) => set({ profile })} />
-      {tab === 'calls' ? (
-        <>
-          <div>
-            <Label htmlFor="log-kind" className="sr-only">
-              Kind
-            </Label>
-            <NativeSelect
-              id="log-kind"
-              controlSize="sm"
-              wrapperClassName={select}
-              value={filters.kind ?? ANY}
-              onChange={(event) =>
-                set({ kind: (event.target.value || undefined) as CallFilters['kind'] | undefined })
-              }
-            >
-              <option value={ANY}>All</option>
-              <option value="direct">Direct calls</option>
-              <option value="script">Scripts</option>
-            </NativeSelect>
-          </div>
-          <div>
-            <Label htmlFor="log-outcome" className="sr-only">
-              Outcome
-            </Label>
-            <NativeSelect
-              id="log-outcome"
-              controlSize="sm"
-              wrapperClassName={select}
-              value={filters.outcome ?? ANY}
-              onChange={(event) =>
-                set({ outcome: (event.target.value || undefined) as CallOutcomeName | undefined })
-              }
-            >
-              <option value={ANY}>All outcomes</option>
-              {CALL_OUTCOME_NAMES.map((outcome) => (
-                <option key={outcome} value={outcome}>
-                  {OUTCOME_LABELS[outcome]}
-                </option>
-              ))}
-            </NativeSelect>
-          </div>
+        {filters.range === 'custom' ? (
+          <>
+            <div className="flex items-center gap-1.5">
+              <Label htmlFor="log-from" className="text-muted-foreground text-xs">
+                From
+              </Label>
+              <Input
+                id="log-from"
+                type="datetime-local"
+                className="h-8 w-52"
+                value={toLocalInput(filters.from)}
+                onChange={(event) => set({ from: fromLocalInput(event.target.value) })}
+              />
+            </div>
+            <div className="flex items-center gap-1.5">
+              <Label htmlFor="log-to" className="text-muted-foreground text-xs">
+                To
+              </Label>
+              <Input
+                id="log-to"
+                type="datetime-local"
+                className="h-8 w-52"
+                value={toLocalInput(filters.to)}
+                onChange={(event) => set({ to: fromLocalInput(event.target.value) })}
+              />
+            </div>
+          </>
+        ) : null}
+        {tab === 'calls' ? (
           <TextFilter
             id="log-tool"
             label="Tool name contains"
@@ -248,34 +194,123 @@ function Filters({
             placeholder="Tool contains"
             onChange={(tool) => set({ tool })}
           />
-        </>
-      ) : (
-        <div>
-          <Label htmlFor="log-followup" className="sr-only">
-            Follow-up
-          </Label>
-          <NativeSelect
-            id="log-followup"
-            controlSize="sm"
-            wrapperClassName={select}
-            value={filters.followup ?? ANY}
-            onChange={(event) =>
-              set({ followup: (event.target.value || undefined) as SearchFollowup | undefined })
-            }
-          >
-            <option value={ANY}>All follow-ups</option>
-            {SEARCH_FOLLOWUPS.map((followup) => (
-              <option key={followup} value={followup}>
-                {FOLLOWUP_LABELS[followup]}
-              </option>
-            ))}
-          </NativeSelect>
+        ) : null}
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          aria-expanded={more}
+          aria-controls="more-filters"
+          onClick={() => setMore((open) => !open)}
+        >
+          <SlidersHorizontalIcon aria-hidden="true" />
+          More filters{active > 0 ? ` (${active})` : ''}
+        </Button>
+      </div>
+      {more ? (
+        <div id="more-filters" className="flex flex-wrap items-center gap-2.5">
+          {tab === 'calls' ? (
+            <div>
+              <Label htmlFor="log-server" className="sr-only">
+                Server
+              </Label>
+              <NativeSelect
+                id="log-server"
+                controlSize="sm"
+                wrapperClassName={select}
+                value={filters.server ?? ANY}
+                onChange={(event) => set({ server: event.target.value || undefined })}
+              >
+                <option value={ANY}>All servers</option>
+                {servers.data?.servers.map((server) => (
+                  <option key={server.name} value={server.name}>
+                    {server.name}
+                  </option>
+                ))}
+                {filters.server && !servers.data?.servers.some((server) => server.name === filters.server) ? (
+                  <option value={filters.server}>{filters.server}</option>
+                ) : null}
+              </NativeSelect>
+            </div>
+          ) : null}
+          <TextFilter
+            id="log-client"
+            label="Client"
+            value={filters.client}
+            placeholder="Client"
+            onChange={(client) => set({ client })}
+          />
+          <ProfileFilter value={filters.profile} onChange={(profile) => set({ profile })} />
+          {tab === 'calls' ? (
+            <>
+              <div>
+                <Label htmlFor="log-kind" className="sr-only">
+                  Kind
+                </Label>
+                <NativeSelect
+                  id="log-kind"
+                  controlSize="sm"
+                  wrapperClassName={select}
+                  value={filters.kind ?? ANY}
+                  onChange={(event) =>
+                    set({ kind: (event.target.value || undefined) as CallFilters['kind'] | undefined })
+                  }
+                >
+                  <option value={ANY}>All</option>
+                  <option value="direct">Direct calls</option>
+                  <option value="script">Scripts</option>
+                </NativeSelect>
+              </div>
+              <div>
+                <Label htmlFor="log-outcome" className="sr-only">
+                  Outcome
+                </Label>
+                <NativeSelect
+                  id="log-outcome"
+                  controlSize="sm"
+                  wrapperClassName={select}
+                  value={filters.outcome ?? ANY}
+                  onChange={(event) =>
+                    set({ outcome: (event.target.value || undefined) as CallOutcomeName | undefined })
+                  }
+                >
+                  <option value={ANY}>All outcomes</option>
+                  {CALL_OUTCOME_NAMES.map((outcome) => (
+                    <option key={outcome} value={outcome}>
+                      {OUTCOME_LABELS[outcome]}
+                    </option>
+                  ))}
+                </NativeSelect>
+              </div>
+            </>
+          ) : (
+            <div>
+              <Label htmlFor="log-followup" className="sr-only">
+                Follow-up
+              </Label>
+              <NativeSelect
+                id="log-followup"
+                controlSize="sm"
+                wrapperClassName={select}
+                value={filters.followup ?? ANY}
+                onChange={(event) =>
+                  set({ followup: (event.target.value || undefined) as SearchFollowup | undefined })
+                }
+              >
+                <option value={ANY}>All follow-ups</option>
+                {SEARCH_FOLLOWUPS.map((followup) => (
+                  <option key={followup} value={followup}>
+                    {FOLLOWUP_LABELS[followup]}
+                  </option>
+                ))}
+              </NativeSelect>
+            </div>
+          )}
         </div>
-      )}
+      ) : null}
     </div>
   );
 }
-
 /** The sparkline range that fits the filter's range (none for a custom one). */
 const sparkRange = (range: RangeKey) => (range === '7d' ? '7d' : range === 'custom' ? undefined : '24h');
 
@@ -521,8 +556,8 @@ function CallsTab({
         {rows.length === 0 ? (
           <EmptyLine
             action={
-              <Link to="/tester" className="text-foreground underline">
-                Open the Tester
+              <Link to="/tools?tab=try" className="text-foreground underline">
+                Try a tool
               </Link>
             }
           >
@@ -775,15 +810,20 @@ function ClearLog() {
     : 'every recorded call and search';
   return (
     <>
-      <Button
-        type="button"
-        variant="destructive-ghost"
-        onClick={() => setOpen(true)}
-        disabled={clear.isPending}
-      >
-        <Trash2Icon aria-hidden="true" />
-        Clear log
-      </Button>
+      {/* Rarely used and destructive: kept in a menu, behind a confirmation. */}
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button type="button" variant="outline" size="icon" aria-label="More actions">
+            <EllipsisIcon aria-hidden="true" />
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end">
+          <DropdownMenuItem variant="destructive" disabled={clear.isPending} onSelect={() => setOpen(true)}>
+            <Trash2Icon aria-hidden="true" />
+            Clear log…
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
       <ConfirmDialog
         open={open}
         onOpenChange={setOpen}
@@ -828,8 +868,8 @@ export function CallLogPage() {
   return (
     <>
       <PageTitle
-        title="Call log"
-        info="Every tool call and search through MCPier, newest first. Errors show their readable message; the raw response is one click away."
+        title="Calls"
+        info="Every tool call and search through MCPier, newest first. Select a call to see its arguments and result."
         actions={<ClearLog />}
       />
       <Tabs

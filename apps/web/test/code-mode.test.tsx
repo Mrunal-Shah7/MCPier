@@ -131,6 +131,7 @@ describe('Call log', () => {
     const { calls } = fakeApi(routes());
     renderApp('/calls');
     await screen.findByRole('table', { name: 'Calls' });
+    await userEvent.click(screen.getByRole('button', { name: 'More filters' }));
     await userEvent.selectOptions(screen.getByLabelText('Kind'), 'script');
     await waitFor(() => expect(currentLocation()).toContain('kind=script'));
     expect(calls.some((call) => call.path.includes('kind=script'))).toBe(true);

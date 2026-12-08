@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useLocation, useNavigate, useSearchParams } from 'react-router';
+import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { PlayIcon, SearchIcon } from 'lucide-react';
 import {
@@ -35,7 +35,8 @@ import { CodeEditor } from '@/components/code-editor';
 import { cn } from '@/lib/utils';
 import { cleanErrorMessage } from '@mcpier/shared';
 import { ErrorBlock } from '@/components/error-block';
-import { InfoTip, PageTitle, Panel } from '@/components/kit';
+import { InfoTip, Panel } from '@/components/kit';
+import { ToolName } from '@/components/tool-name';
 import { ProfilePicker } from '@/components/profile-filter';
 import { ServerTile } from '@/components/server-tile';
 import { ToneBadge } from '@/components/status-badge';
@@ -55,6 +56,31 @@ interface TesterLocationState {
 }
 
 // ---- Picking a tool
+
+/** Before anything is typed: every enabled tool, so there is something to pick straight away. */
+function AllTools({ onPick }: { onPick: (fullName: string) => void }) {
+  const tools = useTools();
+  const shown = (tools.data?.tools ?? []).filter((tool) => tool.enabled && tool.available);
+  if (shown.length === 0) return null;
+  return (
+    <ul aria-label="All tools" className="m-0 grid list-none grid-cols-1 gap-1 p-0 md:grid-cols-2">
+      {shown.map((tool) => (
+        <li key={tool.fullName}>
+          <button
+            type="button"
+            className="hover:bg-panel-2 motion-control w-full rounded-md px-3 py-1.5 text-left"
+            onClick={() => onPick(tool.fullName)}
+          >
+            <ToolName fullName={tool.fullName} className="block text-[13px]" />
+            {tool.description ? (
+              <span className="text-faint block truncate text-xs">{tool.description}</span>
+            ) : null}
+          </button>
+        </li>
+      ))}
+    </ul>
+  );
+}
 
 function ToolPicker({ onPick }: { onPick: (fullName: string) => void }) {
   const [params] = useSearchParams();
@@ -94,6 +120,7 @@ function ToolPicker({ onPick }: { onPick: (fullName: string) => void }) {
         </div>
       </div>
       {search.error ? <ErrorMessage error={search.error} title="Search failed" /> : null}
+      {text.trim() === '' && server === undefined ? <AllTools onPick={onPick} /> : null}
       {search.data ? (
         search.data.results.length === 0 ? (
           <p className="text-muted-foreground text-sm">No tools match "{search.data.query}".</p>
@@ -874,7 +901,20 @@ function ModeSwitch({ mode, onChange }: { mode: PageMode; onChange: (mode: PageM
   );
 }
 
-export function TesterPage() {
+/** Where Try a tool lives now: the Tools page's third tab. */
+export const TRY_PATH = '/tools?tab=try';
+
+/** The old Tester URL: same tool, mode and prefill, on the Tools page. */
+export function TesterRedirect() {
+  const location = useLocation();
+  const next = new URLSearchParams(location.search);
+  next.delete('tab');
+  const rest = next.toString();
+  return <Navigate to={`${TRY_PATH}${rest ? `&${rest}` : ''}`} replace state={location.state} />;
+}
+
+/** Try a tool (was the Tester page): run a tool or a script by hand. */
+export function TryTool() {
   const [params, setParams] = useSearchParams();
   const location = useLocation();
   const navigate = useNavigate();
@@ -900,29 +940,27 @@ export function TesterPage() {
     if (run.kind === 'script') {
       setMode('script');
       setProfile(run.profile);
-      navigate('/tester?mode=script', { state: { runId: run.id } satisfies TesterLocationState });
+      navigate(`${TRY_PATH}&mode=script`, { state: { runId: run.id } satisfies TesterLocationState });
       return;
     }
     setMode(run.mode);
-    navigate(`/tester?tool=${encodeURIComponent(run.tool)}`, {
+    navigate(`${TRY_PATH}&tool=${encodeURIComponent(run.tool)}`, {
       state: { runId: run.id } satisfies TesterLocationState,
     });
   };
 
   return (
     <>
-      <PageTitle
-        title="Tester"
-        info="Run a tool by hand. As the model sees it: exactly as call_tool runs it, with validation, the result size limit, and input requests you can answer here. Raw: straight to the server, with no validation by MCPier, no size limit and no input requests."
-        actions={
-          <>
-            {mode === 'model' || mode === 'script' ? (
-              <ProfilePicker value={profile} onChange={setProfile} label="As profile" />
-            ) : null}
-            <ModeSwitch mode={mode} onChange={setMode} />
-          </>
-        }
-      />
+      <div className="mb-4 flex flex-wrap items-center gap-2.5">
+        <p className="text-muted-foreground m-0 min-w-0 flex-1 basis-80 text-sm">
+          Run a tool by hand. As the model sees it runs it exactly as call_tool does; Raw goes straight to the
+          server.
+        </p>
+        {mode === 'model' || mode === 'script' ? (
+          <ProfilePicker value={profile} onChange={setProfile} label="As profile" />
+        ) : null}
+        <ModeSwitch mode={mode} onChange={setMode} />
+      </div>
       {mode === 'script' ? (
         <ScriptPanel key={location.key} profile={profile} initialRun={scriptRun} onShowRun={showRun} />
       ) : !selected ? (

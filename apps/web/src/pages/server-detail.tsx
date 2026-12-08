@@ -277,7 +277,7 @@ function QuickActions({ server }: { server: ServerSummary }) {
         {ready ? (
           <>
             <Button asChild size="sm" variant="outline">
-              <Link to={`/tester?server=${encodeURIComponent(server.name)}`}>
+              <Link to={`/tools?tab=try&server=${encodeURIComponent(server.name)}`}>
                 <FlaskConicalIcon aria-hidden="true" />
                 Test a tool
               </Link>
@@ -524,7 +524,7 @@ function ToolsTab({
           <span className="flex-1" />
           <HintBadges tool={selected} />
           <Button asChild size="sm">
-            <Link to={`/tester?tool=${encodeURIComponent(selected.fullName)}`}>
+            <Link to={`/tools?tab=try&tool=${encodeURIComponent(selected.fullName)}`}>
               <PlayIcon aria-hidden="true" />
               Try this tool
             </Link>
@@ -728,7 +728,7 @@ export function ServerDetailPage() {
           <>
             {state === 'ready' && tryTool ? (
               <Button size="sm" asChild>
-                <Link to={`/tester?tool=${encodeURIComponent(tryTool.fullName)}`}>
+                <Link to={`/tools?tab=try&tool=${encodeURIComponent(tryTool.fullName)}`}>
                   <PlayIcon aria-hidden="true" />
                   Try a tool
                 </Link>

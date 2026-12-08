@@ -323,13 +323,13 @@ export function CallDetailPanel({
                 variant="outline"
                 size="sm"
                 onClick={() =>
-                  navigate(`/tester?tool=${encodeURIComponent(call.tool)}`, {
+                  navigate(`/tools?tab=try&tool=${encodeURIComponent(call.tool)}`, {
                     state: { arguments: testerArguments },
                   })
                 }
               >
                 <PlayIcon aria-hidden="true" />
-                Open in Tester
+                Run again in Try a tool
               </Button>
             ) : null}
           </>

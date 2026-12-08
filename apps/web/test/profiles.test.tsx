@@ -427,18 +427,25 @@ describe('the Connect page profile picker', () => {
 
 describe('profile filters appear only with named profiles', () => {
   it.each([
-    ['/calls', 'Call log'],
+    ['/calls', 'Calls'],
     ['/usage', 'Usage'],
   ])('%s', async (path) => {
+    // On Calls the profile filter sits under More filters.
+    const openMore = async () => {
+      if (path === '/calls')
+        await userEvent.click(await screen.findByRole('button', { name: 'More filters' }));
+    };
     fakeApi(routes([DEFAULT]));
     const first = renderApp(path);
     await screen.findByRole('heading', { level: 1 });
+    await openMore();
     await waitFor(() => expect(screen.queryByText('Loading usage')).toBeNull());
     expect(screen.queryByLabelText('Profile')).toBeNull();
     first.unmount();
 
     fakeApi(routes());
     renderApp(path);
+    await openMore();
     expect(await screen.findByLabelText('Profile')).toBeInTheDocument();
   });
 
@@ -446,6 +453,7 @@ describe('profile filters appear only with named profiles', () => {
     const { calls } = fakeApi(routes());
     const user = userEvent.setup();
     renderApp('/calls');
+    await user.click(await screen.findByRole('button', { name: 'More filters' }));
     await user.selectOptions(await screen.findByLabelText('Profile'), 'work');
     await waitFor(() => expect(currentLocation()).toBe('/calls?profile=work'));
     await waitFor(() =>

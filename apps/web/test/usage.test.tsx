@@ -175,9 +175,7 @@ describe('Usage page', () => {
     fakeApi(routes(() => report({}, 24, 'hour')));
     renderApp('/usage?range=24h');
     expect(await screen.findByText('Calls per hour')).toBeInTheDocument();
-    expect(
-      screen.getByRole('img', { name: /^Calls per hour by server: 96 calls in 24 buckets/ }),
-    ).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: /^Calls per hour: 96 calls in 24 buckets/ })).toBeInTheDocument();
   });
 
   it('a range longer than the retention period is disabled, with the reason', async () => {
@@ -192,11 +190,24 @@ describe('Usage page', () => {
     expect(within(range).getByRole('button', { name: '7 days' })).toBeEnabled();
   });
 
+  it('total by default: calls in green, errors in red, no legend for the one series', async () => {
+    fakeApi(routes());
+    renderApp('/usage');
+    const chart = (await screen.findByText('Calls per day')).closest('section')!;
+    expect(within(chart).getByRole('img', { name: /^Calls per day: 12 calls/ })).toBeInTheDocument();
+    const fills = new Set([...chart.querySelectorAll('rect')].map((rect) => rect.getAttribute('class')));
+    expect([...fills].every((fill) => fill === 'fill-brand' || fill === 'fill-tone-bad')).toBe(true);
+  });
+
   it('by server and by client, each with a legend and the same numbers as a table', async () => {
     fakeApi(routes());
     const user = userEvent.setup();
     renderApp('/usage');
     const chart = (await screen.findByText('Calls per day')).closest('section')!;
+    await user.click(
+      within(screen.getByRole('group', { name: 'Group by' })).getByRole('button', { name: 'By server' }),
+    );
+    expect(currentLocation()).toBe('/usage?by=server');
     expect(
       within(chart).getByRole('img', { name: /^Calls per day by server: 12 calls/ }),
     ).toBeInTheDocument();
@@ -255,7 +266,7 @@ describe('Usage page', () => {
     fakeApi(routes(() => empty()));
     renderApp('/usage');
     expect(
-      await screen.findByRole('img', { name: /^Calls per day by server: 0 calls in 3 buckets$/ }),
+      await screen.findByRole('img', { name: /^Calls per day: 0 calls in 3 buckets$/ }),
     ).toBeInTheDocument();
     expect(screen.getByText('Avg tokens per call').closest('section')).toHaveTextContent('—');
     expect(screen.getByText('Error rate').closest('section')).toHaveTextContent('no earlier data');

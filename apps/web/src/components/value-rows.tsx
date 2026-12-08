@@ -3,7 +3,7 @@ import { slugProblem } from '@mcpier/shared';
 import { newRow, refreshRow, type ValueMode, type ValueRow } from '@/lib/entry-form';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { NativeSelect } from '@/components/ui/native-select';
+import { Select } from '@/components/ui/select';
 
 /**
  * Key/value rows for env variables or headers. Each row is plain, a new secret (stored in
@@ -73,7 +73,7 @@ export function ValueRows({
                 ) : (
                   <span />
                 )}
-                <NativeSelect
+                <Select
                   aria-label={`${label} ${index + 1} secret`}
                   wrapperClassName="w-full"
                   value={row.existingSecret}
@@ -87,7 +87,7 @@ export function ValueRows({
                       {name}
                     </option>
                   ))}
-                </NativeSelect>
+                </Select>
               </div>
             ) : (
               <Input
@@ -109,7 +109,7 @@ export function ValueRows({
               <Trash2Icon />
             </Button>
             <div className="flex flex-wrap items-center gap-2 md:col-span-3">
-              <NativeSelect
+              <Select
                 aria-label={`${label} ${index + 1} storage`}
                 controlSize="sm"
                 wrapperClassName="w-56"
@@ -121,7 +121,7 @@ export function ValueRows({
                 <option value="plain">Plain value in config.json</option>
                 <option value="new-secret">Store as a secret</option>
                 <option value="existing-secret">Use an existing secret</option>
-              </NativeSelect>
+              </Select>
               {row.mode === 'new-secret' ? (
                 <label className="flex items-center gap-2 text-sm">
                   <span className="text-muted-foreground">Secret name</span>

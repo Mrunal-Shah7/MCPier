@@ -22,7 +22,7 @@ import {
 import { useDismissUpdate, useUpdateStatus } from '@/lib/update';
 import { useStreamState } from '@/lib/live';
 import { useServers } from '@/lib/queries';
-import { toggleTheme, useResolvedTheme } from '@/lib/theme';
+import { oppositeTheme, useResolvedTheme, useSavedTheme, useSaveTheme } from '@/lib/theme';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { CopyButton } from '@/components/common';
@@ -169,6 +169,8 @@ function UpdateNotice() {
 
 function ThemeSwitch() {
   const theme = useResolvedTheme();
+  const saveTheme = useSaveTheme();
+  useSavedTheme();
   const next = theme === 'dark' ? 'light' : 'dark';
   return (
     <Button
@@ -176,7 +178,7 @@ function ThemeSwitch() {
       variant="ghost"
       size="icon-sm"
       aria-label={`Switch to ${next} theme`}
-      onClick={toggleTheme}
+      onClick={() => saveTheme(oppositeTheme())}
     >
       {theme === 'dark' ? <SunIcon aria-hidden="true" /> : <MoonIcon aria-hidden="true" />}
     </Button>

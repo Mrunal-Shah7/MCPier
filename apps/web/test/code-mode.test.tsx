@@ -14,7 +14,7 @@ import {
   type UsageResponse,
   type UsageTotals,
 } from '@mcpier/shared';
-import { currentLocation, fakeApi, renderApp, server, status } from './helpers';
+import { currentLocation, fakeApi, renderApp, server, status, selectOption } from './helpers';
 
 const NOW = Date.now();
 const at = (secondsAgo: number) => new Date(NOW - secondsAgo * 1000).toISOString();
@@ -132,10 +132,10 @@ describe('Call log', () => {
     renderApp('/calls');
     await screen.findByRole('table', { name: 'Calls' });
     await userEvent.click(screen.getByRole('button', { name: 'More filters' }));
-    await userEvent.selectOptions(screen.getByLabelText('Kind'), 'script');
+    await selectOption(userEvent, screen.getByLabelText('Kind'), 'script');
     await waitFor(() => expect(currentLocation()).toContain('kind=script'));
     expect(calls.some((call) => call.path.includes('kind=script'))).toBe(true);
-    await userEvent.selectOptions(screen.getByLabelText('Kind'), 'direct');
+    await selectOption(userEvent, screen.getByLabelText('Kind'), 'direct');
     await waitFor(() => expect(calls.some((call) => call.path.includes('kind=direct'))).toBe(true));
   });
 
@@ -213,7 +213,7 @@ describe('Tester: Script mode', () => {
     const editor = await screen.findByRole('textbox', { name: 'Script' });
     await userEvent.clear(editor);
     await userEvent.type(editor, 'return [[1];'); // [[ types one [
-    await userEvent.selectOptions(await screen.findByLabelText('As profile'), 'work');
+    await selectOption(userEvent, await screen.findByLabelText('As profile'), 'work');
     await userEvent.click(screen.getByRole('button', { name: 'Run' }));
     const result = await screen.findByRole('region', { name: 'Script result' });
     const sent = calls.find((call) => call.path === '/api/code/run')!;

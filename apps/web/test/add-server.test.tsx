@@ -67,7 +67,7 @@ describe('Add server: form', () => {
     await user.click(screen.getByRole('button', { name: /Add variable/ }));
     await user.type(screen.getByLabelText('Environment variable 1 name'), 'GITHUB_TOKEN');
     // Credential-looking: "store as a secret" is chosen by default, with a proposed name.
-    expect(screen.getByLabelText('Environment variable 1 storage')).toHaveDisplayValue('Store as a secret');
+    expect(screen.getByLabelText('Environment variable 1 storage')).toHaveTextContent('Store as a secret');
     expect(screen.getByLabelText('Environment variable 1 secret name')).toHaveValue('github-github-token');
     const value = screen.getByLabelText('Environment variable 1 value');
     expect(value).toHaveAttribute('type', 'password');
@@ -278,11 +278,11 @@ describe('Edit server', () => {
     renderApp('/servers/files/edit');
     expect(await screen.findByLabelText('Name')).toBeDisabled();
     expect(screen.getByLabelText('Name')).toHaveValue('files');
-    expect(screen.getByLabelText('Environment variable 1 storage')).toHaveDisplayValue(
+    expect(screen.getByLabelText('Environment variable 1 storage')).toHaveTextContent(
       'Use an existing secret',
     );
     await waitFor(() =>
-      expect(screen.getByLabelText('Environment variable 1 secret')).toHaveDisplayValue('existing-key'),
+      expect(screen.getByLabelText('Environment variable 1 secret')).toHaveTextContent('existing-key'),
     );
     await user.clear(screen.getByLabelText('Description'));
     await user.click(screen.getByRole('button', { name: 'Save changes' }));

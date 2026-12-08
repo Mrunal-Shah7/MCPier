@@ -150,3 +150,18 @@ export function server(overrides: Partial<ServerSummary> = {}): ServerSummary {
     ...overrides,
   };
 }
+
+/** Picks an option of a dashboard Select (a combobox button and a listbox) by value or label. */
+export async function selectOption(
+  user: { click: (element: Element) => Promise<void> },
+  trigger: HTMLElement,
+  option: string,
+): Promise<void> {
+  await user.click(trigger);
+  const options = Array.from(document.querySelectorAll<HTMLElement>('[role="option"]'));
+  const match =
+    options.find((element) => element.dataset.value === option) ??
+    options.find((element) => element.textContent?.trim() === option);
+  if (!match) throw new Error(`No option "${option}" in the open list`);
+  await user.click(match);
+}

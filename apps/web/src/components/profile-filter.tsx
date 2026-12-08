@@ -4,7 +4,7 @@ import { useId } from 'react';
 import { DEFAULT_PROFILE } from '@mcpier/shared';
 import { namedProfiles, useProfiles } from '@/lib/profiles';
 import { Label } from '@/components/ui/label';
-import { NativeSelect } from '@/components/ui/native-select';
+import { Select } from '@/components/ui/select';
 
 const ANY = '';
 
@@ -27,7 +27,7 @@ export function ProfileFilter({
       <Label htmlFor={id} className="sr-only">
         Profile
       </Label>
-      <NativeSelect
+      <Select
         id={id}
         controlSize="sm"
         wrapperClassName={className}
@@ -44,7 +44,7 @@ export function ProfileFilter({
         {value && value !== DEFAULT_PROFILE && !names.includes(value) ? (
           <option value={value}>{value}</option>
         ) : null}
-      </NativeSelect>
+      </Select>
     </div>
   );
 }
@@ -71,7 +71,7 @@ export function ProfilePicker({
       <Label htmlFor={id} className="text-muted-foreground text-xs whitespace-nowrap">
         {label}
       </Label>
-      <NativeSelect
+      <Select
         id={id}
         controlSize="sm"
         wrapperClassName={className}
@@ -84,7 +84,7 @@ export function ProfilePicker({
             {profile.name}
           </option>
         ))}
-      </NativeSelect>
+      </Select>
     </div>
   );
 }

@@ -131,7 +131,9 @@ describe('Add server → From registry', () => {
     const repository = within(details).getByRole('link', { name: /Repository/ });
     expect(repository).toHaveAttribute('target', '_blank');
     expect(repository).toHaveAttribute('rel', 'noreferrer noopener');
-    expect(within(details).getByRole('option', { name: '7.3.2' })).toBeInTheDocument();
+    await user.click(within(details).getByRole('combobox', { name: 'Version' }));
+    expect(screen.getByRole('option', { name: '7.3.2' })).toBeInTheDocument();
+    await user.keyboard('{Escape}');
 
     await user.click(within(details).getByRole('button', { name: 'Add…' }));
     await waitFor(() =>

@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest';
 import type { ServerDetailResponse, Settings } from '@mcpier/shared';
 import { defaultConfig } from '@mcpier/shared';
 import { buildEntry, emptyForm, formFromEntry } from '@/lib/entry-form';
-import { fakeApi, renderApp, server, status } from './helpers';
+import { fakeApi, renderApp, server, status, selectOption } from './helpers';
 
 const CLIENT_SECRET = 'console-client-secret-9876';
 
@@ -21,7 +21,7 @@ function baseRoutes(extra: Record<string, unknown> = {}) {
 }
 
 async function choose(user: ReturnType<typeof userEvent.setup>, label: string, option: string) {
-  await user.selectOptions(screen.getByLabelText(label), option);
+  await selectOption(user, screen.getByLabelText(label), option);
 }
 
 /** Sprint 7: Transport and Sign-in are segmented controls (a group of pressed buttons). */
@@ -225,8 +225,8 @@ describe('Edit server: OAuth client', () => {
     const group = screen.getByRole('group', { name: 'OAuth client' });
     expect(within(group).getByLabelText('Client ID')).toHaveValue('from-console');
     expect(within(group).getByRole('button', { name: 'Remove scope read' })).toBeInTheDocument();
-    expect(within(group).getByLabelText('Client secret')).toHaveDisplayValue('Use an existing secret');
-    await waitFor(() => expect(within(group).getByLabelText('Secret')).toHaveDisplayValue('existing-key'));
+    expect(within(group).getByLabelText('Client secret')).toHaveTextContent('Use an existing secret');
+    await waitFor(() => expect(within(group).getByLabelText('Secret')).toHaveTextContent('existing-key'));
 
     // Saved unchanged: the same references go back.
     await user.click(screen.getByRole('button', { name: 'Save changes' }));

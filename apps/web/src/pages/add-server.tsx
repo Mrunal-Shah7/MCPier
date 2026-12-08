@@ -43,7 +43,7 @@ import { ValueRows } from '@/components/value-rows';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { NativeSelect } from '@/components/ui/native-select';
+import { Select } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Textarea } from '@/components/ui/textarea';
@@ -165,7 +165,7 @@ function OAuthClientFields({
           />
         </Field>
         <Field label="Client secret" htmlFor="oauth-secret-mode">
-          <NativeSelect
+          <Select
             id="oauth-secret-mode"
             wrapperClassName="w-full"
             value={form.oauthSecretMode}
@@ -181,7 +181,7 @@ function OAuthClientFields({
             <option value="none">None</option>
             <option value="new-secret">Store as a secret</option>
             <option value="existing-secret">Use an existing secret</option>
-          </NativeSelect>
+          </Select>
         </Field>
         {form.oauthSecretMode === 'new-secret' ? (
           <>
@@ -205,7 +205,7 @@ function OAuthClientFields({
         ) : null}
         {form.oauthSecretMode === 'existing-secret' ? (
           <Field label="Secret" htmlFor="oauth-existing-secret">
-            <NativeSelect
+            <Select
               id="oauth-existing-secret"
               wrapperClassName="w-full"
               value={form.oauthExistingSecret}
@@ -219,7 +219,7 @@ function OAuthClientFields({
                   {name}
                 </option>
               ))}
-            </NativeSelect>
+            </Select>
           </Field>
         ) : null}
       </div>
@@ -511,7 +511,7 @@ export function ServerForm({
             <div className="mt-4 space-y-4">
               <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
                 <Field label="Protocol" htmlFor="server-protocol" info="auto works for almost every server.">
-                  <NativeSelect
+                  <Select
                     id="server-protocol"
                     wrapperClassName="w-full"
                     value={form.protocol}
@@ -522,7 +522,7 @@ export function ServerForm({
                         {mode}
                       </option>
                     ))}
-                  </NativeSelect>
+                  </Select>
                 </Field>
                 <Field label="Call timeout (ms)" htmlFor="server-timeout" info="Default 60000.">
                   <Input

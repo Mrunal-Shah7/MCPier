@@ -35,9 +35,11 @@ import {
   PanelBody,
   PanelHeader,
   RailGrid,
+  Segmented,
   Stack,
 } from '@/components/kit';
 import { ToneBadge } from '@/components/status-badge';
+import { useSaveTheme, useThemeChoice, type ThemeChoice } from '@/lib/theme';
 import { SignedInBrowsers } from '@/components/signed-in-browsers';
 import { useToast } from '@/components/toaster';
 import { Button } from '@/components/ui/button';
@@ -219,6 +221,27 @@ export function settingsProblems(current: Settings, form: SettingsForm): Map<str
     }
   }
   return problems;
+}
+
+const THEME_OPTIONS: readonly { value: ThemeChoice; label: string }[] = [
+  { value: 'system', label: 'System' },
+  { value: 'light', label: 'Light' },
+  { value: 'dark', label: 'Dark' },
+];
+
+/** The dashboard theme: applied and saved at once, outside the save bar. */
+function AppearancePanel() {
+  const choice = useThemeChoice();
+  const saveTheme = useSaveTheme();
+  return (
+    <Panel aria-label="Appearance">
+      <PanelHeader title="Appearance" />
+      <PanelBody className="flex flex-wrap items-center justify-between gap-3">
+        <span className="text-muted-foreground text-xs font-semibold">Theme</span>
+        <Segmented label="Theme" value={choice} options={THEME_OPTIONS} onChange={saveTheme} />
+      </PanelBody>
+    </Panel>
+  );
 }
 
 function NumberField({
@@ -627,6 +650,7 @@ export function SettingsPage() {
             if (problems.size === 0) save.mutate(settingsPatch(form));
           }}
         >
+          <AppearancePanel />
           <Panel aria-label="General">
             <PanelHeader title="General" />
             <PanelBody className="grid grid-cols-1 gap-4 md:grid-cols-2">

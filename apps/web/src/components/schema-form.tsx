@@ -9,7 +9,7 @@ import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { NativeSelect } from '@/components/ui/native-select';
+import { Select } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 
 type Path = (string | number)[];
@@ -104,7 +104,7 @@ function NumberInput({
   }, [value]);
   if (field.enum) {
     return (
-      <NativeSelect
+      <Select
         id={id}
         wrapperClassName="w-full sm:w-64"
         value={value === undefined ? '' : String(value)}
@@ -118,7 +118,7 @@ function NumberInput({
             {option}
           </option>
         ))}
-      </NativeSelect>
+      </Select>
     );
   }
   return (
@@ -160,7 +160,7 @@ function PrimitiveInput({
 }) {
   if (field.kind === 'boolean') {
     return (
-      <NativeSelect
+      <Select
         id={id}
         wrapperClassName="w-full sm:w-40"
         value={value === true ? 'true' : value === false ? 'false' : ''}
@@ -171,7 +171,7 @@ function PrimitiveInput({
         <option value="">(not set)</option>
         <option value="true">true</option>
         <option value="false">false</option>
-      </NativeSelect>
+      </Select>
     );
   }
   if (field.kind === 'number' || field.kind === 'integer') {
@@ -189,7 +189,7 @@ function PrimitiveInput({
   if (field.kind !== 'string') return null;
   if (field.enum) {
     return (
-      <NativeSelect
+      <Select
         id={id}
         wrapperClassName="w-full sm:w-64"
         value={typeof value === 'string' ? value : ''}
@@ -203,7 +203,7 @@ function PrimitiveInput({
             {option}
           </option>
         ))}
-      </NativeSelect>
+      </Select>
     );
   }
   return (

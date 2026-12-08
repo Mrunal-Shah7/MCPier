@@ -1,10 +1,11 @@
 // Phase 4: Servers, Tools, Connect and Settings pages: loading, empty and error states,
 // main actions, and validation messages.
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { connectSnippets, defaultConfig, type ToolInfo } from '@mcpier/shared';
 import { fakeApi, renderApp, server, status } from './helpers';
+import { setTheme } from '@/lib/theme';
 
 const failing = (message: string) => () => ({
   status: 500,
@@ -359,6 +360,28 @@ describe('Settings page', () => {
     await user.click(within(bar).getByRole('button', { name: 'Discard' }));
     expect(screen.queryByRole('region', { name: 'Unsaved changes' })).toBeNull();
     expect(screen.getByLabelText('Result size limit (KB)')).toHaveValue(String(settings.resultSizeLimitKb));
+  });
+
+  it('the theme is saved in the settings, applied at once, and the saved one is used on load', async () => {
+    let patch: Record<string, unknown> | undefined;
+    fakeApi({
+      'GET /api/status': status(),
+      'GET /api/settings': { settings: { ...settings, theme: 'dark' } },
+      'PATCH /api/settings': (call) => {
+        patch = call.body as Record<string, unknown>;
+        return { body: { settings: { ...settings, theme: 'light' }, restartRequired: false, notes: [] } };
+      },
+    });
+    const user = userEvent.setup();
+    renderApp('/settings');
+    const theme = await screen.findByRole('group', { name: 'Theme' });
+    await waitFor(() => expect(document.documentElement.dataset.theme).toBe('dark'));
+    expect(within(theme).getByRole('button', { name: 'Dark' })).toHaveAttribute('aria-pressed', 'true');
+    await user.click(within(theme).getByRole('button', { name: 'Light' }));
+    expect(document.documentElement.dataset.theme).toBe('light');
+    await waitFor(() => expect(patch).toEqual({ theme: 'light' }));
+    expect(screen.queryByRole('region', { name: 'Unsaved changes' })).toBeNull();
+    act(() => setTheme('system'));
   });
 
   it('a gateway-side refusal is shown with its problems', async () => {

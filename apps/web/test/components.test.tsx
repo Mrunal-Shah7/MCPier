@@ -1,6 +1,7 @@
 // Sprint 7, Phase 4: the shared pieces of the refresh: the destructive button, the error block,
 // the server tile and the charts (empty, one point, normal, and their text alternatives).
 import { existsSync, readFileSync } from 'node:fs';
+import { useState } from 'react';
 import { join } from 'node:path';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -10,6 +11,7 @@ import { BarList, Ring, Sparkline, StackedBars, type BarSeries } from '@/compone
 import { ErrorBlock } from '@/components/error-block';
 import { ServerTile } from '@/components/server-tile';
 import { Button } from '@/components/ui/button';
+import { Select } from '@/components/ui/select';
 import { PALETTE_BG, paletteBg, paletteFill } from '@/lib/palette';
 import { setTheme } from '@/lib/theme';
 
@@ -351,5 +353,48 @@ describe('charts', () => {
       expect(screen.getByRole('img', { name: 'Hit rate: 72%' })).toHaveTextContent('72%');
       expect(screen.getByRole('img', { name: 'Share: 1 of 2' })).toHaveTextContent('1 of 2');
     });
+  });
+});
+
+describe('Select', () => {
+  function Picker() {
+    const [value, setValue] = useState('b');
+    return (
+      <Select aria-label="Fruit" value={value} onChange={(event) => setValue(event.target.value)}>
+        <option value="a">Apple</option>
+        <option value="b">Banana</option>
+        <option value="c" disabled>
+          Cherry
+        </option>
+        <option value="d">Date</option>
+      </Select>
+    );
+  }
+
+  it('is a combobox that opens a themed listbox; arrows skip disabled options and Enter picks', async () => {
+    const user = userEvent.setup();
+    render(<Picker />);
+    const trigger = screen.getByRole('combobox', { name: 'Fruit' });
+    expect(trigger).toHaveTextContent('Banana');
+    trigger.focus();
+    await user.keyboard('{ArrowDown}');
+    const list = screen.getByRole('listbox', { name: 'Fruit' });
+    expect(within(list).getByRole('option', { name: 'Banana' })).toHaveAttribute('aria-selected', 'true');
+    await user.keyboard('{ArrowDown}{Enter}');
+    expect(screen.queryByRole('listbox')).toBeNull();
+    expect(trigger).toHaveTextContent('Date');
+  });
+
+  it('type-to-find picks without opening, and Escape closes the list', async () => {
+    const user = userEvent.setup();
+    render(<Picker />);
+    const trigger = screen.getByRole('combobox', { name: 'Fruit' });
+    trigger.focus();
+    await user.keyboard('a');
+    expect(trigger).toHaveTextContent('Apple');
+    await user.click(trigger);
+    expect(screen.getByRole('listbox')).toBeInTheDocument();
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('listbox')).toBeNull();
   });
 });

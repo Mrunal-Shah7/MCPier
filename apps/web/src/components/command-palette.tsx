@@ -89,7 +89,10 @@ export function CommandPalette({ pages }: { pages: JumpPage[] }) {
           className="border-line-2 bg-card text-muted-foreground hover:text-foreground motion-control flex h-9 w-full max-w-80 min-w-0 items-center gap-2 rounded-lg border px-3 text-sm"
         >
           <SearchIcon aria-hidden="true" className="size-4 shrink-0" />
-          <span className="flex-1 truncate text-left">Jump to a page or server</span>
+          <span className="flex-1 truncate text-left">
+            <span className="sm:hidden">Jump</span>
+            <span className="hidden sm:inline">Jump to a page or server</span>
+          </span>
           <kbd className="border-line-2 hidden rounded border px-1.5 text-[11px] sm:inline">{shortcut}</kbd>
         </button>
       </DialogPrimitive.Trigger>

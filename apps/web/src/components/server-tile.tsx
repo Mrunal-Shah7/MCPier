@@ -1,9 +1,9 @@
-// A server's logo (Sprint 7): the icon the gateway cached and serves, or a coloured letter tile.
+// A server's logo (Sprint 7): the icon the gateway cached and serves, or a neutral letter tile
+// (Quiet console: colour on screen means status, so letter tiles carry none).
 // The image comes from the icon route (img-src 'self'), with `?v=<etag>` to bust the cache. A
 // broken image falls back to the tile once, so there is no error loop.
 import { useState } from 'react';
 import { API_PATHS, type ServerIconInfo } from '@mcpier/shared';
-import { paletteBg } from '@/lib/palette';
 import { useResolvedTheme } from '@/lib/theme';
 import { cn } from '@/lib/utils';
 
@@ -52,9 +52,8 @@ export function ServerTile({
       aria-hidden="true"
       data-tile="letter"
       className={cn(
-        'grid shrink-0 place-items-center font-bold text-white uppercase select-none',
+        'bg-panel-3 text-foreground border-line-2 grid shrink-0 place-items-center border font-semibold uppercase select-none',
         SIZES[size],
-        paletteBg(name),
         className,
       )}
     >

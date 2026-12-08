@@ -239,7 +239,7 @@ export function Layout({ status, children }: { status: StatusResponse; children:
         </div>
       </aside>
       <div className="flex min-w-0 flex-col">
-        <header className="bg-background/85 sticky top-0 z-10 flex flex-wrap items-center gap-2 border-b px-4 py-2.5 backdrop-blur md:px-7">
+        <header className="bg-background/85 sticky top-0 z-10 flex flex-wrap items-center gap-2 border-b px-4 py-2.5 backdrop-blur md:h-14 md:flex-nowrap md:px-7">
           <ConnectionIndicator />
           <span className={pill}>
             {status.servers.configured} {status.servers.configured === 1 ? 'server' : 'servers'} ·{' '}

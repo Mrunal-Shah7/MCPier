@@ -243,7 +243,7 @@ describe('Usage page', () => {
     });
     expect(byServer.querySelector('img[data-tile="icon"]')!.getAttribute('src')).toContain('v=n1');
     const tools = screen.getByRole('table', { name: 'Heaviest tools' });
-    const row = within(tools).getByRole('link', { name: 'read_file' });
+    const row = within(tools).getByRole('link', { name: 'read_file on files' });
     expect(row).toHaveAttribute('href', '/servers/files?tab=tools&tool=read_file');
     expect(row.closest('tr')).toHaveTextContent(/9\s*400\s*3.6k/);
     expect(
@@ -275,11 +275,9 @@ describe('Usage page', () => {
     expect(note).toHaveTextContent('Limited to the last 7 days the call log keeps.');
   });
 
-  it('the info tooltip explains the estimate', async () => {
+  it('the page header explains the estimate, in plain sight', async () => {
     fakeApi(routes());
-    const user = userEvent.setup();
     renderApp('/usage');
-    await user.hover(await screen.findByRole('button', { name: 'About Usage' }));
     expect((await screen.findAllByText(/about 4 bytes of each result/)).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/Image blocks count by their encoded size/).length).toBeGreaterThan(0);
   });

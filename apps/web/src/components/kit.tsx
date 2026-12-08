@@ -1,5 +1,5 @@
-// The Sprint 7 design's building blocks: panels, the page header with an info tooltip, the
-// main-plus-rail grid, segmented controls and KPI cards. Classes only, never inline styles.
+// The design's building blocks: panels, the page header, the main-plus-rail grid, segmented
+// controls and KPI cards. Classes only, never inline styles.
 import type { ReactNode } from 'react';
 import { InfoIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -34,7 +34,11 @@ export function InfoTip({
   );
 }
 
-/** A page title with an optional info tooltip, a breadcrumb, a leading icon and actions. No subtitle. */
+/**
+ * The one page header (Quiet console): breadcrumb, title, one plain sentence on what the page is
+ * for (`info`, shown as text so it also works on touch screens), meta and the page's actions on the
+ * right. `sticky` keeps it, actions included, at the top while a long page or form scrolls.
+ */
 export function PageTitle({
   title,
   info,
@@ -42,6 +46,7 @@ export function PageTitle({
   leading,
   meta,
   actions,
+  sticky = false,
 }: {
   title: ReactNode;
   info?: ReactNode;
@@ -49,20 +54,25 @@ export function PageTitle({
   leading?: ReactNode;
   meta?: ReactNode;
   actions?: ReactNode;
+  sticky?: boolean;
 }) {
   return (
-    <div className="mb-[18px]">
+    <div
+      data-page-header=""
+      data-sticky={sticky ? '' : undefined}
+      className={cn(
+        'mb-5',
+        sticky &&
+          'bg-background/90 z-[5] -mx-4 border-b px-4 py-3 backdrop-blur md:sticky md:top-14 md:-mx-7 md:px-7',
+      )}
+    >
       {crumb ? <div className="text-faint mb-1 text-xs">{crumb}</div> : null}
       <div className="flex flex-wrap items-center gap-3">
         {leading}
-        <div className="min-w-0">
-          <div className="flex items-center gap-2">
-            <h1 className="truncate text-xl font-semibold tracking-tight">{title}</h1>
-            {info ? (
-              <InfoTip label={`About ${typeof title === 'string' ? title : 'this page'}`}>{info}</InfoTip>
-            ) : null}
-          </div>
-          {meta ? <div className="mt-1 flex flex-wrap items-center gap-2">{meta}</div> : null}
+        <div className="min-w-0 flex-1 basis-80">
+          <h1 className="truncate text-xl font-semibold tracking-tight">{title}</h1>
+          {info ? <p className="text-muted-foreground m-0 mt-1 max-w-3xl text-sm">{info}</p> : null}
+          {meta ? <div className="mt-1.5 flex flex-wrap items-center gap-2">{meta}</div> : null}
         </div>
         {actions ? <div className="ml-auto flex flex-wrap items-center gap-2">{actions}</div> : null}
       </div>

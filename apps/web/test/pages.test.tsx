@@ -346,6 +346,21 @@ describe('Settings page', () => {
     expect(screen.getByText('4242')).toBeInTheDocument();
   });
 
+  it('the save bar appears only after a change, names it, and Discard puts it back', async () => {
+    fakeApi({ 'GET /api/status': status(), 'GET /api/settings': { settings } });
+    const user = userEvent.setup();
+    renderApp('/settings');
+    const limit = await screen.findByLabelText('Result size limit (KB)');
+    expect(screen.queryByRole('region', { name: 'Unsaved changes' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Save settings' })).toBeNull();
+    await user.type(limit, '0');
+    const bar = screen.getByRole('region', { name: 'Unsaved changes' });
+    expect(bar).toHaveTextContent('1 unsaved change: Result size limit');
+    await user.click(within(bar).getByRole('button', { name: 'Discard' }));
+    expect(screen.queryByRole('region', { name: 'Unsaved changes' })).toBeNull();
+    expect(screen.getByLabelText('Result size limit (KB)')).toHaveValue(String(settings.resultSizeLimitKb));
+  });
+
   it('a gateway-side refusal is shown with its problems', async () => {
     fakeApi({
       'GET /api/status': status(),
@@ -363,6 +378,8 @@ describe('Settings page', () => {
     });
     const user = userEvent.setup();
     renderApp('/settings');
+    const limit = await screen.findByLabelText('Result size limit (KB)');
+    await user.type(limit, '0');
     await user.click(await screen.findByRole('button', { name: 'Save settings' }));
     const alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent('Could not save the settings');

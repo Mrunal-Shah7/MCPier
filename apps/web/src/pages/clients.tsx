@@ -12,15 +12,7 @@ import {
   type ClientPlanPreview,
   type ClientStatus,
 } from '@mcpier/shared';
-import {
-  CheckIcon,
-  ChevronDownIcon,
-  DownloadIcon,
-  HistoryIcon,
-  RotateCcwIcon,
-  Undo2Icon,
-  XIcon,
-} from 'lucide-react';
+import { CheckIcon, DownloadIcon, HistoryIcon, RotateCcwIcon, Undo2Icon, XIcon } from 'lucide-react';
 import { describeError } from '@/lib/api';
 import {
   ENTRY_STATE_LABELS,
@@ -34,7 +26,6 @@ import {
   useClients,
   useConfirmPlan,
 } from '@/lib/clients';
-import { useConnect } from '@/lib/queries';
 import { ClientPreview } from '@/components/client-preview';
 import { ManualSetupSection } from '@/pages/connect';
 import { CopyButton, ErrorMessage, formatRelative, LoadingRows } from '@/components/common';
@@ -44,7 +35,6 @@ import { Chip, ToneBadge } from '@/components/status-badge';
 import { useToast } from '@/components/toaster';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import {
   Dialog,
   DialogContent,
@@ -53,7 +43,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
-import { cn } from '@/lib/utils';
 
 /** The old Connect URL opens the Clients page (with its query string). */
 export function ConnectRedirect() {
@@ -264,56 +253,24 @@ function ClientTile({ label }: { label: string }) {
   );
 }
 
-function ManualSetup({ client }: { client: ClientStatus }) {
-  const [open, setOpen] = useState(false);
-  const connect = useConnect(undefined);
-  const snippet = connect.data?.clients.find((entry) => entry.client === client.client);
-  return (
-    <Collapsible open={open} onOpenChange={setOpen}>
-      <CollapsibleTrigger asChild>
-        <button
-          type="button"
-          className="text-muted-foreground hover:text-foreground inline-flex items-center gap-1 text-xs"
-        >
-          <ChevronDownIcon
-            aria-hidden="true"
-            className={cn('size-3.5 transition-transform', open && 'rotate-180')}
-          />
-          Manual setup
-        </button>
-      </CollapsibleTrigger>
-      <CollapsibleContent className="mt-2 space-y-2">
-        {snippet ? (
-          <>
-            <pre className="wrap-anywhere bg-panel-2 m-0 rounded-lg border p-3 font-mono text-[11.5px] whitespace-pre-wrap">
-              {snippet.snippet}
-            </pre>
-            <CopyButton text={snippet.snippet} label={`Copy the ${snippet.title} snippet`} />
-          </>
-        ) : connect.error ? (
-          <ErrorMessage error={connect.error} title="Cannot load the snippet" />
-        ) : (
-          <LoadingRows rows={1} label="Loading the snippet" />
-        )}
-      </CollapsibleContent>
-    </Collapsible>
-  );
-}
-
 const DAY = 86_400_000;
 
 function ClientCard({
   client,
   onApply,
+  onManual,
   restartShown,
   onDismissRestart,
 }: {
   client: ClientStatus;
   onApply: () => void;
+  onManual: () => void;
   restartShown: boolean;
   onDismissRestart: () => void;
 }) {
   const canWrite = client.found && client.state === 'ok' && !client.blocked;
+  // An app MCPier can't find gets the one action that can work: the snippet to paste by hand.
+  const missing = client.state === 'not_found';
   return (
     <Panel data-client={client.client} aria-label={client.label}>
       <div className="flex flex-wrap items-center gap-2 border-b px-3.5 py-2.5">
@@ -327,21 +284,24 @@ function ClientCard({
           <ToneBadge tone="off">Not checked</ToneBadge>
         ) : null}
         <span className="flex-1" />
-        <Button type="button" size="sm" disabled={!canWrite} onClick={onApply}>
-          Apply…
-        </Button>
-        {canWrite && client.servers.length > 0 ? (
-          <Button type="button" size="sm" variant="outline" asChild>
-            <Link to={`/clients/${client.client}/import`}>
-              <DownloadIcon aria-hidden="true" />
-              Import…
-            </Link>
+        {missing ? (
+          <Button type="button" size="sm" variant="outline" onClick={onManual}>
+            Manual setup
           </Button>
         ) : (
-          <Button type="button" size="sm" variant="outline" disabled>
-            <DownloadIcon aria-hidden="true" />
-            Import…
-          </Button>
+          <>
+            <Button type="button" size="sm" disabled={!canWrite} onClick={onApply}>
+              Apply…
+            </Button>
+            {canWrite && client.servers.length > 0 ? (
+              <Button type="button" size="sm" variant="outline" asChild>
+                <Link to={`/clients/${client.client}/import`}>
+                  <DownloadIcon aria-hidden="true" />
+                  Import {client.servers.length} {client.servers.length === 1 ? 'server' : 'servers'}…
+                </Link>
+              </Button>
+            ) : null}
+          </>
         )}
       </div>
       <PanelBody className="space-y-3">
@@ -389,7 +349,6 @@ function ClientCard({
             </button>
           </p>
         ) : null}
-        <ManualSetup client={client} />
       </PanelBody>
     </Panel>
   );
@@ -487,6 +446,7 @@ export function ClientsPage() {
   const [plan, setPlan] = useState<PendingPlan | undefined>();
   const [dismissed, setDismissed] = useState<Set<string>>(new Set());
   const [shownFor, setShownFor] = useState<Set<string>>(new Set());
+  const [manualFor, setManualFor] = useState<string | undefined>();
   const now = Date.now();
 
   const open = async (title: string, load: () => Promise<ClientPlanPreview>) => {
@@ -521,7 +481,7 @@ export function ClientsPage() {
     <>
       <PageTitle
         title="Clients"
-        info="MCPier adds itself to a client's config when you ask: every change is previewed, backed up first, and can be undone. MCPier never restarts a client."
+        info="Point your AI apps at MCPier. Apply writes the app's config for you after showing the change and keeping a backup, and can be undone. MCPier never restarts an app."
       />
       {clients.isPending ? (
         <LoadingRows label="Loading clients" />
@@ -542,6 +502,10 @@ export function ClientsPage() {
                     key={client.client}
                     client={client}
                     onApply={() => setApplying(client)}
+                    onManual={() => {
+                      setManualFor(client.client);
+                      document.getElementById('manual-setup')?.scrollIntoView({ block: 'start' });
+                    }}
                     restartShown={restartShown}
                     onDismissRestart={() => last && setDismissed((current) => new Set([...current, last.id]))}
                   />
@@ -560,7 +524,7 @@ export function ClientsPage() {
           </Stack>
         </RailGrid>
       )}
-      <ManualSetupSection />
+      <ManualSetupSection selected={manualFor} onSelect={setManualFor} />
       {applying ? (
         <ApplyDialog
           client={applying}

@@ -163,6 +163,31 @@ function toForm(settings: Settings): SettingsForm {
 
 const number = (text: string) => (text.trim() === '' ? Number.NaN : Number(text));
 
+/** What each form field is called on the page, for the unsaved-changes bar. */
+const FIELD_LABELS: Record<keyof SettingsForm, string> = {
+  port: 'Port',
+  extraPath: 'Extra PATH folders',
+  resultSizeLimitKb: 'Result size limit',
+  logRetentionDays: 'Keep calls for',
+  storeCallBodies: 'Keep arguments and results',
+  weights: 'Search weights',
+  cimdUrl: 'Client ID metadata URL',
+  exposure: 'Code mode',
+  maxToolCalls: 'Tool calls per script',
+  firewallMode: 'Firewall',
+  trustedServers: 'Trusted servers',
+  approvalMode: 'Approvals',
+  approvalsRest: 'Approvals',
+};
+
+/** The fields that differ from what is saved, by their labels, each once. */
+function changedFields(saved: SettingsForm, form: SettingsForm): string[] {
+  const keys = (Object.keys(form) as (keyof SettingsForm)[]).filter(
+    (key) => JSON.stringify(saved[key]) !== JSON.stringify(form[key]),
+  );
+  return [...new Set(keys.map((key) => FIELD_LABELS[key]))];
+}
+
 /** The patch the gateway receives: every field, with an empty CIMD URL removed. */
 export function settingsPatch(form: SettingsForm): Record<string, unknown> {
   return {
@@ -581,19 +606,16 @@ export function SettingsPage() {
     );
   const problems = settingsProblems(settings.data!.settings, form);
   const set = (change: Partial<SettingsForm>) => setForm({ ...form, ...change });
+  const saved = toForm(settings.data!.settings);
+  const changed = changedFields(saved, form);
+  const restarts = saved.port !== form.port;
 
   return (
     <>
       <PageTitle
         sticky
         title="Settings"
-        info="Saved to config.json and applied at once, except the port."
-        actions={
-          <Button type="submit" form="settings-form" disabled={problems.size > 0 || save.isPending}>
-            <CheckIcon aria-hidden="true" />
-            Save settings
-          </Button>
-        }
+        info="How MCPier itself runs. Most people never need to change these. Saved to config.json and applied at once, except the port."
       />
       <RailGrid>
         <form
@@ -802,6 +824,29 @@ export function SettingsPage() {
           ) : null}
         </Stack>
       </RailGrid>
+      {/* Appears only when something changed, and names it; it stays on screen while you scroll. */}
+      {changed.length > 0 ? (
+        <div
+          role="region"
+          aria-label="Unsaved changes"
+          className="bg-popover/95 animate-in fade-in-0 slide-in-from-bottom-1 sticky bottom-4 z-10 mt-4 flex flex-wrap items-center gap-3 rounded-xl border px-4 py-3 shadow-lg backdrop-blur"
+        >
+          <p className="m-0 min-w-0 flex-1 text-sm">
+            <span className="font-medium">
+              {changed.length} unsaved {changed.length === 1 ? 'change' : 'changes'}:
+            </span>{' '}
+            <span className="text-muted-foreground">{changed.join(', ')}</span>
+            {restarts ? <span className="text-faint"> · changing the port restarts MCPier</span> : null}
+          </p>
+          <Button type="button" variant="ghost" onClick={() => setForm(saved)} disabled={save.isPending}>
+            Discard
+          </Button>
+          <Button type="submit" form="settings-form" disabled={problems.size > 0 || save.isPending}>
+            <CheckIcon aria-hidden="true" />
+            Save settings
+          </Button>
+        </div>
+      ) : null}
     </>
   );
 }

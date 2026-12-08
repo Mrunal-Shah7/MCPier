@@ -6,56 +6,48 @@ import { useConnect } from '@/lib/queries';
 import { ProfilePicker } from '@/components/profile-filter';
 import { CopyButton, ErrorMessage, LoadingRows } from '@/components/common';
 import { InfoTip, Panel, PanelBody } from '@/components/kit';
-import { Chip } from '@/components/status-badge';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 
-function SnippetCard({ snippet }: { snippet: ClientSnippet }) {
+/** One client's snippet: where it goes, the text, and Copy. */
+function SnippetView({ snippet }: { snippet: ClientSnippet }) {
   return (
-    <Panel data-client={snippet.client} aria-label={`${snippet.title} snippet`}>
-      <div className="flex flex-wrap items-center gap-2 border-b px-3.5 py-2.5">
-        <span
-          aria-hidden="true"
-          className="bg-panel-3 grid size-[22px] place-items-center rounded-md text-[11px] font-bold"
-        >
-          {snippet.title.charAt(0)}
-        </span>
-        <h2 className="text-[13px] font-semibold">{snippet.title}</h2>
-        <Chip>{snippet.transport === 'stdio' ? 'stdio bridge' : 'HTTP'}</Chip>
-        <span className="flex-1" />
-        <InfoTip label={`Where the ${snippet.title} snippet goes`}>
-          <span className="block space-y-1">
-            {snippet.configLocations.length > 0 ? (
-              <span className="block">
-                {snippet.configLocations.length === 1 ? 'Config file: ' : 'Config file (one of): '}
-                {snippet.configLocations.join(' · ')}
-              </span>
-            ) : null}
-            {snippet.steps.map((step) => (
-              <span key={step} className="block">
-                {step}
-              </span>
-            ))}
-          </span>
-        </InfoTip>
-      </div>
-      <PanelBody className="space-y-3">
-        <pre className="wrap-anywhere bg-panel-2 m-0 rounded-lg border p-3 font-mono text-[11.5px] whitespace-pre-wrap">
-          {snippet.snippet}
-        </pre>
+    <div
+      data-client={snippet.client}
+      aria-label={`${snippet.title} snippet`}
+      role="group"
+      className="space-y-3"
+    >
+      <p className="text-muted-foreground m-0 text-sm">
         {snippet.configLocations.length > 0 ? (
-          <ul className="text-faint wrap-anywhere m-0 list-none p-0 font-mono text-[11px]">
-            {snippet.configLocations.map((location) => (
-              <li key={location}>{location}</li>
-            ))}
-          </ul>
+          <>
+            Add this to{' '}
+            <code className="text-foreground font-mono text-[12.5px]">{snippet.configLocations[0]}</code>
+            {snippet.configLocations.length > 1 ? ' (or one of the places below)' : ''}.{' '}
+          </>
         ) : null}
-        <ol className="sr-only">
-          {snippet.steps.map((step) => (
-            <li key={step}>{step}</li>
-          ))}
-        </ol>
+        {snippet.transport === 'stdio' ? 'It uses the stdio bridge.' : 'It connects over HTTP.'}
+      </p>
+      <pre className="wrap-anywhere bg-panel-2 m-0 rounded-lg border p-3 font-mono text-[11.5px] whitespace-pre-wrap">
+        {snippet.snippet}
+      </pre>
+      <div className="flex flex-wrap items-start gap-3">
         <CopyButton text={snippet.snippet} label={`Copy the ${snippet.title} snippet`} />
-      </PanelBody>
-    </Panel>
+        <div className="min-w-0 flex-1 space-y-1">
+          {snippet.steps.map((step) => (
+            <p key={step} className="text-muted-foreground m-0 text-xs">
+              {step}
+            </p>
+          ))}
+          {snippet.configLocations.length > 1 ? (
+            <ul className="text-faint wrap-anywhere m-0 list-none p-0 font-mono text-[11px]">
+              {snippet.configLocations.map((location) => (
+                <li key={location}>{location}</li>
+              ))}
+            </ul>
+          ) : null}
+        </div>
+      </div>
+    </div>
   );
 }
 
@@ -63,7 +55,14 @@ function SnippetCard({ snippet }: { snippet: ClientSnippet }) {
  * Manual setup (the Connect page before Sprint 10, now a section of the Clients page): the
  * copy-ready snippets for each client, with this machine's paths and port, and the profile picker.
  */
-export function ManualSetupSection() {
+export function ManualSetupSection({
+  selected,
+  onSelect,
+}: {
+  /** The client whose snippet shows (default: the first). */
+  selected?: string | undefined;
+  onSelect?: (client: string) => void;
+} = {}) {
   const [params, setParams] = useSearchParams();
   const profile = params.get('profile') || DEFAULT_PROFILE;
   const connect = useConnect(profile === DEFAULT_PROFILE ? undefined : profile);
@@ -120,11 +119,39 @@ export function ManualSetupSection() {
           <p className="m-0 text-sm">
             Endpoint: <code className="font-mono">{connect.data.url}</code>
           </p>
-          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 2xl:grid-cols-3">
-            {connect.data.clients.map((snippet) => (
-              <SnippetCard key={snippet.client} snippet={snippet} />
-            ))}
-          </div>
+          {/* One panel with a tab per app, instead of six cards. */}
+          <Panel>
+            <Tabs
+              value={
+                connect.data.clients.some((snippet) => snippet.client === selected)
+                  ? selected
+                  : connect.data.clients[0]?.client
+              }
+              onValueChange={(value) => onSelect?.(value)}
+            >
+              <div className="border-b px-3.5 pt-1">
+                <TabsList aria-label="Apps" className="border-b-0">
+                  {connect.data.clients.map((snippet) => (
+                    <TabsTrigger key={snippet.client} value={snippet.client}>
+                      {snippet.title}
+                    </TabsTrigger>
+                  ))}
+                </TabsList>
+              </div>
+              <PanelBody>
+                {connect.data.clients.map((snippet) => (
+                  <TabsContent
+                    key={snippet.client}
+                    value={snippet.client}
+                    forceMount
+                    className="data-[state=inactive]:hidden"
+                  >
+                    <SnippetView snippet={snippet} />
+                  </TabsContent>
+                ))}
+              </PanelBody>
+            </Tabs>
+          </Panel>
         </div>
       )}
     </section>

@@ -100,8 +100,10 @@ describe('signed out', () => {
     const { events } = renderApp('/servers');
     await screen.findByRole('link', { name: /Servers/ });
     events.unauthorized();
-    expect(await screen.findByRole('heading', { name: 'Not signed in' })).toBeInTheDocument();
-    expect(screen.getByText('To sign this browser in, run in a terminal:')).toBeInTheDocument();
+    expect(
+      await screen.findByRole('heading', { name: 'Sign this browser in to MCPier' }),
+    ).toBeInTheDocument();
+    expect(screen.getByText('Not signed in')).toBeInTheDocument();
     expect(screen.getByText('mcpier open')).toBeInTheDocument();
   });
 

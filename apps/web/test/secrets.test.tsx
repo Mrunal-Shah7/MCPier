@@ -22,14 +22,15 @@ function routes(extra: Record<string, unknown> = {}) {
 }
 
 describe('Secrets page', () => {
-  it('lists names, last four characters, users, and highlights missing references', async () => {
+  it('lists names, that a value is stored (no characters of it), users, and highlights missing references', async () => {
     fakeApi(routes());
     renderApp('/secrets');
     const row = (await screen.findByText('github-token')).closest('tr')!;
-    // Sprint 7: masked as dots before the last four characters.
-    expect(row).toHaveTextContent('••••wxyz');
+    // Quiet console: no characters of the value are shown.
+    expect(row).toHaveTextContent('Stored');
+    expect(row).not.toHaveTextContent('wxyz');
     expect(row).toHaveTextContent('github');
-    expect(screen.getByText('unused-key').closest('tr')).toHaveTextContent('nothing');
+    expect(screen.getByText('unused-key').closest('tr')).toHaveTextContent('Not used');
     const missing = screen.getByText('Referenced but not set').closest('[role="alert"]') as HTMLElement;
     expect(missing).toHaveTextContent('notion-key');
     expect(missing).toHaveTextContent('used by notion');

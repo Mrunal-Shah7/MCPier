@@ -17,6 +17,7 @@ import { RegistryClient } from '../registry/client.js';
 import type { CommandFor } from '../registry/mapping.js';
 import { RegistryService } from '../registry/service.js';
 import { RegistryIcons } from '../registry/icons.js';
+import { BackupService } from '../backup/service.js';
 import { createClientImporter } from '../clients/import.js';
 import { AdminClient, gatewayUrl, probeHealth } from '../admin-client.js';
 import { readAdminToken, readStateKey } from '../admin-token.js';
@@ -461,6 +462,16 @@ export async function startGateway(options: GatewayOptions): Promise<RunningGate
     });
     registry.on('changed', (names) => events.registryUpdates(names));
 
+    const backup = new BackupService({
+      config: configService,
+      secrets,
+      logger,
+      version,
+      restartReferencing: (secret) => manager.restartReferencing(secret),
+      findCommand: (command, extraPath, env) =>
+        findCommand(command, buildChildEnv(process.env, extraPath, env)),
+    });
+
     const startedAt = new Date();
     let stopPromise: Promise<void> | undefined;
     let resolveStopped!: () => void;
@@ -519,6 +530,7 @@ export async function startGateway(options: GatewayOptions): Promise<RunningGate
         sessions,
         clients,
         registry,
+        backup,
         ...(store.callLog ? { callLog: store.callLog } : {}),
         heartbeatMs: options.eventHeartbeatMs ?? EVENT_HEARTBEAT_MS,
         autostart: () => readAutostartStatus(options.platform.autostart),

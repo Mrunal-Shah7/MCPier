@@ -50,6 +50,8 @@ import { registerClientRoutes } from './client-routes.js';
 import type { ClientService } from '../clients/service.js';
 import type { RegistryService } from '../registry/service.js';
 import { registerRegistryRoutes } from './registry-routes.js';
+import { registerBackupRoutes } from './backup-routes.js';
+import type { BackupService } from '../backup/service.js';
 import { setRequestSession } from './request-session.js';
 
 export interface AppOptions {
@@ -98,6 +100,8 @@ export interface AppServices {
   clients: ClientService;
   /** The MCP registry: search, prefill, pinned updates (Sprint 10). */
   registry: RegistryService;
+  /** Backup and restore of servers, profiles, settings and their secrets. */
+  backup: BackupService;
   /** Heartbeat interval on the event stream (tests shorten it). */
   heartbeatMs: number;
   /** The port the gateway listens on (for the connect snippets). */
@@ -285,6 +289,7 @@ export function createApp(options: AppOptions): Hono {
   registerSessionRoutes(app, options.services);
   registerClientRoutes(app, options.services);
   registerRegistryRoutes(app, options.services);
+  registerBackupRoutes(app, options.services);
 
   // ---- OAuth callback (public, outside /api; the Host/Origin checks still apply). A browser
   // arriving here from the authorization server is a top-level navigation: no Origin header.

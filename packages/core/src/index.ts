@@ -72,3 +72,5 @@ export * from './registry/client.js';
 export * from './registry/icons.js';
 export * from './registry/mapping.js';
 export * from './registry/service.js';
+export * from './backup/crypto.js';
+export * from './backup/service.js';

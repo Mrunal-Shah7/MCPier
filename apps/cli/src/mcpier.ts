@@ -22,6 +22,7 @@ import { stdioCommand } from './commands/stdio.js';
 import { toolsCall, toolsList, toolsSearch, toolsToggle } from './commands/tools.js';
 import { connectCommand } from './commands/connect.js';
 import { registryAdd, registrySearch, registryShow, serverUpdate } from './commands/registry.js';
+import { backupCommand, restoreCommand } from './commands/backup.js';
 import {
   applyCommand,
   clientsHistory,
@@ -790,6 +791,73 @@ registry
         json?: boolean;
       },
     ) => run(() => registryAdd(name, { ...options, version: options.registryVersion ?? options.version })),
+  );
+
+// ---- backup and restore
+
+program
+  .command('backup [file]')
+  .description(
+    'save servers, their profiles and their secrets (encrypted with a passphrase) to a file for another computer',
+  )
+  .option('--server <name>', 'back up only this server, repeatable (default: all)', collect)
+  .option('--settings', 'also save the settings (the port is never restored)')
+  .option('--force', 'replace the file if it exists')
+  .option('--json', 'print machine-readable JSON')
+  .addHelpText(
+    'after',
+    examples(
+      'mcpier backup',
+      'mcpier backup ~/Documents/mcpier-work.json --server github --server files --settings',
+    ) + '\nThe passphrase is asked without echoing, or read from standard input when piped.',
+  )
+  .action(
+    (
+      file: string | undefined,
+      options: { server?: string[]; settings?: boolean; force?: boolean; json?: boolean },
+    ) => run(() => backupCommand(file, options)),
+  );
+
+program
+  .command('restore <file>')
+  .description('restore a backup: shows what clashes with servers here, then asks before changing anything')
+  .option('--on-conflict <choice>', 'for servers already here: skip (default), replace or keep-both')
+  .option('--replace <name>', "replace the server here with the backup's, repeatable", collect)
+  .option('--keep-both <name>', 'restore it under a new name next to the one here, repeatable', collect)
+  .option('--skip <name>', 'do not restore this server, repeatable', collect)
+  .option(
+    '--overwrite-secret <name>',
+    "overwrite this secret here with the backup's value, repeatable",
+    collect,
+  )
+  .option('--overwrite-secrets', "overwrite every secret already here with the backup's value")
+  .option('--settings', "restore the backup's settings (all but the port)")
+  .option('--dry-run', 'show the preview without changing anything')
+  .option('--yes', 'confirm without a question (needed when not in a terminal)')
+  .option('--json', 'print machine-readable JSON')
+  .addHelpText(
+    'after',
+    examples(
+      'mcpier restore mcpier-backup-2026-12-10.json --dry-run',
+      'mcpier restore backup.json --keep-both github --overwrite-secret gh-token',
+    ),
+  )
+  .action(
+    (
+      file: string,
+      options: {
+        onConflict?: string;
+        replace?: string[];
+        keepBoth?: string[];
+        skip?: string[];
+        overwriteSecret?: string[];
+        overwriteSecrets?: boolean;
+        settings?: boolean;
+        dryRun?: boolean;
+        yes?: boolean;
+        json?: boolean;
+      },
+    ) => run(() => restoreCommand(file, options)),
   );
 
 // ---- connect

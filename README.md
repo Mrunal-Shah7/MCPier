@@ -43,6 +43,11 @@ Clients add MCPier once, at `http://127.0.0.1:47800/mcp` or through the stdio br
 - **Apply to client and Import:** `mcpier apply <client>` (or **Apply** on the Clients page) adds MCPier to Claude Desktop, Cursor, VS Code, Codex or Claude Code after a preview and a backup, and Undo puts it back; `mcpier import-client <client>` brings a client's own servers into MCPier, secrets into Credential Manager.
 - **The MCP registry:** search the official MCP registry (or browse what was updated lately) and add a server from it (npm, PyPI or remote), pinned to its version, with a notice when a newer one is published. Results show each server's icon and which ones you already added; **More details** opens inside the row, the arrow keys move between results, and **Load more** brings the next page. The gateway fetches the icons, so the dashboard still loads nothing from other sites; a server's website favicon is fetched only when you open its details, and the icon carries over when you add it.
 
+### Backup and restore
+
+- **Move to another computer:** Settings → **Backup & restore** (or `mcpier backup` and `mcpier restore`) saves your servers, the profiles that list them and, if you like, your settings to one file. The secrets those servers use go with them, encrypted with a passphrase you choose (scrypt and AES-256-GCM); sign-ins stay on this computer, so OAuth servers sign in again.
+- **Restore with a preview:** before anything changes you see which servers clash with ones already here (skip, replace, or keep both under a new name), which secrets exist already (keep or overwrite), the paths that move from the old user folder to this one, and any command not found on this computer. Profiles with the same name are merged; the port always stays this computer's.
+
 ### Profiles
 
 - **Profiles:** give each client only the servers it needs. A profile is a named list of servers; a client connected to `http://127.0.0.1:47800/mcp/p/<name>` (or the stdio bridge with `--profile <name>`) sees only that profile's servers and tools, while `/mcp` still sees everything.
@@ -263,6 +268,13 @@ Every command has `--help`, and most accept `--json`.
 | `mcpier registry search <query>`  | Search the official MCP registry (`registry show <name>` for the details)                    |
 | `mcpier registry add <name>`      | Add a registry server, pinned (`--var KEY=value`, a secret as `KEY=secret:<name>`)           |
 | `mcpier server update <name>`     | Move a registry server to a newer version (`--to <version>`)                                 |
+
+**Backup and restore**
+
+| Command                 | What it does                                                                                                                                              |
+| ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `mcpier backup [file]`  | Save servers, their profiles and their secrets (encrypted) to a file (`--server`, `--settings`)                                                           |
+| `mcpier restore <file>` | Restore after a preview (`--dry-run`, `--on-conflict skip\|replace\|keep-both`, `--keep-both <name>`, `--overwrite-secret <name>`, `--settings`, `--yes`) |
 
 **Tools, secrets and sign-ins**
 

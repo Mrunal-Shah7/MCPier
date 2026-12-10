@@ -61,9 +61,15 @@ export interface RegistryResult {
   kinds: RegistryOptionKind[];
   /** Why it is hidden (no way MCPier can run it). */
   hidden?: string;
+  /** The registry entry names an icon: the gateway serves it at `REGISTRY_API_PATHS.icon`. */
+  icon?: boolean;
+  /** When this version was last updated in the registry (ISO time). */
+  updatedAt?: string;
 }
 
 export interface RegistrySearchResponse {
+  /** Recently updated servers, newest first (an empty search with `recent=1`). */
+  recent?: boolean;
   results: RegistryResult[];
   /** Results MCPier cannot run, shown only on request (disabled, with their reason). */
   hidden: RegistryResult[];
@@ -162,6 +168,8 @@ export const REGISTRY_NOTICE = "Registry servers are published by their authors.
 
 export const REGISTRY_API_PATHS = {
   search: '/api/registry/search',
+  /** A registry server's icon, fetched and served by the gateway (`?name=&version=&theme=&website=1`). */
+  icon: '/api/registry/icon',
   server: '/api/registry/server',
   versions: '/api/registry/versions',
   prefill: '/api/registry/prefill',

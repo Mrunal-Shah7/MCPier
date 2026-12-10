@@ -16,6 +16,7 @@ import { findCommand } from '../find-command.js';
 import { RegistryClient } from '../registry/client.js';
 import type { CommandFor } from '../registry/mapping.js';
 import { RegistryService } from '../registry/service.js';
+import { RegistryIcons } from '../registry/icons.js';
 import { createClientImporter } from '../clients/import.js';
 import { AdminClient, gatewayUrl, probeHealth } from '../admin-client.js';
 import { readAdminToken, readStateKey } from '../admin-token.js';
@@ -349,9 +350,10 @@ export async function startGateway(options: GatewayOptions): Promise<RunningGate
     sessions.on('changed', (change) => events.sessionsChanged(change.ids, change.removed));
 
     // Server logos, fetched in the background: never with the server's headers or tokens.
+    const iconFetcher = new IconFetcher({ userAgent: `MCPier/${version}`, ...options.icons });
     const icons = new IconService({
       dir: paths.iconsDir,
-      fetcher: new IconFetcher({ userAgent: `MCPier/${version}`, ...options.icons }),
+      fetcher: iconFetcher,
       logger,
       ...(options.now ? { now: options.now } : {}),
     });
@@ -451,6 +453,11 @@ export async function startGateway(options: GatewayOptions): Promise<RunningGate
           registryUrl !== undefined),
       ...(options.registry?.now ? { now: options.registry.now } : {}),
       ...(options.registry?.commandFor ? { commandFor: options.registry.commandFor } : {}),
+      icons: new RegistryIcons({
+        fetcher: iconFetcher,
+        logger,
+        ...(options.now ? { now: options.now } : {}),
+      }),
     });
     registry.on('changed', (names) => events.registryUpdates(names));
 

@@ -41,7 +41,7 @@ Clients add MCPier once, at `http://127.0.0.1:47800/mcp` or through the stdio br
 ### Apply to client, Import and the MCP registry
 
 - **Apply to client and Import:** `mcpier apply <client>` (or **Apply** on the Clients page) adds MCPier to Claude Desktop, Cursor, VS Code, Codex or Claude Code after a preview and a backup, and Undo puts it back; `mcpier import-client <client>` brings a client's own servers into MCPier, secrets into Credential Manager.
-- **The MCP registry:** search the official MCP registry and add a server from it (npm, PyPI or remote), pinned to its version, with a notice when a newer one is published.
+- **The MCP registry:** search the official MCP registry (or browse what was updated lately) and add a server from it (npm, PyPI or remote), pinned to its version, with a notice when a newer one is published. Results show each server's icon and which ones you already added; **More details** opens inside the row, the arrow keys move between results, and **Load more** brings the next page. The gateway fetches the icons, so the dashboard still loads nothing from other sites; a server's website favicon is fetched only when you open its details, and the icon carries over when you add it.
 
 ### Profiles
 

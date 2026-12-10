@@ -8,7 +8,7 @@ import {
   type RegistryUpdateRequest,
   type ServerResponse,
 } from '@mcpier/shared';
-import { ConflictError, InvalidRequestError } from '../manager/errors.js';
+import { ConflictError, InvalidRequestError, NotFoundError } from '../manager/errors.js';
 import type { ServerManager } from '../manager/manager.js';
 import type { RegistryService } from '../registry/service.js';
 
@@ -58,8 +58,39 @@ export function registerRegistryRoutes(
   };
 
   app.get(REGISTRY_API_PATHS.search, async (c) =>
-    c.json(await registry.search(c.req.query('q') ?? '', c.req.query('cursor') || undefined)),
+    c.json(
+      await registry.search(c.req.query('q') ?? '', c.req.query('cursor') || undefined, {
+        recent: c.req.query('recent') === '1',
+      }),
+    ),
   );
+
+  // The gateway fetches registry icons (the CSP's img-src 'self' allows them from here only).
+  app.get(REGISTRY_API_PATHS.icon, async (c) => {
+    const theme = c.req.query('theme');
+    if (theme !== undefined && theme !== 'light' && theme !== 'dark') {
+      throw new InvalidRequestError('"theme" must be "light" or "dark".');
+    }
+    const version = text(c.req.query('version'), 'version') ?? 'latest';
+    const icon = await registry.icon(name(c), version, {
+      ...(theme ? { theme } : {}),
+      website: c.req.query('website') === '1',
+    });
+    if (!icon) throw new NotFoundError('No icon for that registry server.');
+    const headers: Record<string, string> = {
+      'content-type': icon.contentType,
+      'x-content-type-options': 'nosniff',
+      'cache-control': 'private, max-age=3600',
+      etag: icon.etag,
+      'x-icon-source': icon.source,
+    };
+    // An SVG opened on its own can never run script in MCPier's origin.
+    if (icon.contentType === 'image/svg+xml') {
+      headers['content-security-policy'] = "default-src 'none'; style-src 'unsafe-inline'; sandbox";
+    }
+    if (c.req.header('if-none-match') === icon.etag) return c.body(null, 304, headers);
+    return c.body(new Uint8Array(icon.bytes), 200, headers);
+  });
 
   app.get(REGISTRY_API_PATHS.server, async (c) =>
     c.json(await registry.server(name(c), c.req.query('version') || 'latest')),

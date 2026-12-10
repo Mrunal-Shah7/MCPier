@@ -23,6 +23,7 @@ import {
 
 let host: RegistryHost;
 let t: TestGateway;
+const SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1 1"><rect width="1" height="1"/></svg>';
 
 async function call<T>(method: string, path: string, body?: unknown): Promise<{ status: number; json: T }> {
   const response = await fetch(`http://127.0.0.1:${t.port}${path}`, {
@@ -42,6 +43,13 @@ beforeAll(async () => {
   t = await startTestGateway({
     timing: FAST_TIMING,
     extra: {
+      // Registry icons through a fake network: one SVG, nothing else.
+      icons: {
+        fetchFn: async (url: string) =>
+          url === 'https://icons.example/logo.svg'
+            ? new Response(SVG, { headers: { 'content-type': 'image/svg+xml' } })
+            : new Response('no', { status: 404 }),
+      },
       registry: {
         url: host.base,
         commandFor: (_kind, _identifier, version) => ({
@@ -60,6 +68,51 @@ afterAll(async () => {
 });
 
 describe('registry routes', () => {
+  it('icons: served by the gateway with their validator, a sandboxed SVG, 404 when there is none', async () => {
+    const echo = echoEntry('1.0.0');
+    host.publish({
+      ...echo,
+      server: {
+        ...echo.server,
+        name: 'io.github.mcpier-fixture/iconic',
+        icons: [{ src: 'https://icons.example/logo.svg', mimeType: 'image/svg+xml' }],
+      },
+    });
+    try {
+      const icon = await fetch(
+        `http://127.0.0.1:${t.port}${REGISTRY_API_PATHS.icon}?name=io.github.mcpier-fixture/iconic&version=1.0.0`,
+        { headers: { authorization: `Bearer ${t.token}` } },
+      );
+      expect(icon.status).toBe(200);
+      expect(icon.headers.get('content-type')).toBe('image/svg+xml');
+      expect(icon.headers.get('content-security-policy')).toContain('sandbox');
+      expect(icon.headers.get('x-content-type-options')).toBe('nosniff');
+      expect(await icon.text()).toBe(SVG);
+      const again = await fetch(
+        `http://127.0.0.1:${t.port}${REGISTRY_API_PATHS.icon}?name=io.github.mcpier-fixture/iconic&version=1.0.0`,
+        { headers: { authorization: `Bearer ${t.token}`, 'if-none-match': icon.headers.get('etag')! } },
+      );
+      expect(again.status).toBe(304);
+      const none = await call(
+        'GET',
+        `${REGISTRY_API_PATHS.icon}?name=io.github.mcpier-fixture/echo&version=1.0.0`,
+      );
+      expect(none.status).toBe(404);
+      const badTheme = await call(
+        'GET',
+        `${REGISTRY_API_PATHS.icon}?name=io.github.mcpier-fixture/echo&theme=x`,
+      );
+      expect(badTheme.status).toBe(400);
+      // Like every /api route, it needs the token (or a signed-in browser).
+      const anonymous = await fetch(
+        `http://127.0.0.1:${t.port}${REGISTRY_API_PATHS.icon}?name=io.github.mcpier-fixture/iconic&version=1.0.0`,
+      );
+      expect(anonymous.status).toBe(401);
+    } finally {
+      host.unpublish('io.github.mcpier-fixture/iconic');
+    }
+  });
+
   it('search, details and versions', async () => {
     const search = await call<RegistrySearchResponse>('GET', `${REGISTRY_API_PATHS.search}?q=echo`);
     expect(search.json.results.map((result) => result.name)).toEqual(['io.github.mcpier-fixture/echo']);

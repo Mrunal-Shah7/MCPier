@@ -55,6 +55,8 @@ export interface RegistryServerJson {
   version: string;
   websiteUrl?: string;
   repository?: { url?: string };
+  /** The server's icons (`src` is `https:` or a `data:` URI), as in `serverInfo.icons`. */
+  icons?: { src?: string; mimeType?: string; sizes?: string[]; theme?: string }[] | null;
   packages?: RegistryPackage[] | null;
   remotes?: RegistryRemote[] | null;
 }
@@ -64,7 +66,13 @@ export interface RegistryEntry {
   server: RegistryServerJson;
   _meta?: Record<
     string,
-    { status?: RegistryStatus; statusMessage?: string; isLatest?: boolean; publishedAt?: string }
+    {
+      status?: RegistryStatus;
+      statusMessage?: string;
+      isLatest?: boolean;
+      publishedAt?: string;
+      updatedAt?: string;
+    }
   >;
 }
 
@@ -420,6 +428,31 @@ export function optionsOf(
 }
 
 /** A search row or details header. */
+/** The entry's icons MCPier may fetch: `https:` URLs and `data:` URIs, with a known theme or none. */
+export function registryIcons(server: RegistryServerJson): {
+  src: string;
+  mimeType?: string;
+  sizes?: string[];
+  theme?: 'light' | 'dark';
+}[] {
+  if (!Array.isArray(server.icons)) return [];
+  return server.icons.flatMap((icon) => {
+    if (!icon || typeof icon.src !== 'string') return [];
+    const src = icon.src.trim();
+    if (!/^(https:\/\/|data:image\/)/i.test(src)) return [];
+    return [
+      {
+        src,
+        ...(typeof icon.mimeType === 'string' ? { mimeType: icon.mimeType } : {}),
+        ...(Array.isArray(icon.sizes)
+          ? { sizes: icon.sizes.filter((size) => typeof size === 'string') }
+          : {}),
+        ...(icon.theme === 'light' || icon.theme === 'dark' ? { theme: icon.theme } : {}),
+      },
+    ];
+  });
+}
+
 export function resultOf(
   entry: RegistryEntry,
   kinds: RegistryOptionKind[],
@@ -436,6 +469,8 @@ export function resultOf(
     version: server.version,
     status: meta.status ?? 'active',
     ...(meta.statusMessage ? { statusMessage: meta.statusMessage } : {}),
+    ...(registryIcons(server).length > 0 ? { icon: true } : {}),
+    ...((meta.updatedAt ?? meta.publishedAt) ? { updatedAt: meta.updatedAt ?? meta.publishedAt } : {}),
     kinds,
     ...(kinds.length === 0
       ? {

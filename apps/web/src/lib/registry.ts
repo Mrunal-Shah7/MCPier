@@ -1,6 +1,6 @@
 // The MCP registry in the dashboard (Sprint 10): the gateway fetches; the dashboard only asks the
 // gateway. Search, details, versions, prefilling the Add server form, and update state.
-import { useQuery } from '@tanstack/react-query';
+import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import {
   proposedSecretName,
   REGISTRY_API_PATHS,
@@ -16,6 +16,7 @@ import { emptyForm, newRow, type EntryForm, type ValueRow } from './entry-form';
 
 export const registryKeys = {
   search: (query: string, cursor?: string) => ['registry', 'search', query, cursor ?? ''] as const,
+  list: (query: string) => ['registry', 'list', query] as const,
   server: (name: string, version: string) => ['registry', 'server', name, version] as const,
   versions: (name: string) => ['registry', 'versions', name] as const,
   updates: ['registry', 'updates'] as const,
@@ -31,6 +32,42 @@ export const useRegistrySearch = (query: string, cursor?: string) =>
     enabled: query.trim().length === 0 || query.trim().length >= 3,
     retry: false,
   });
+
+/**
+ * The From registry list: the search's pages, or recently updated servers while the box is empty.
+ * "Load more" asks for the next page with the cursor the last one gave.
+ */
+export const useRegistryList = (query: string) =>
+  useInfiniteQuery({
+    queryKey: registryKeys.list(query),
+    initialPageParam: undefined as string | undefined,
+    queryFn: ({ pageParam }) =>
+      api.get<RegistrySearchResponse>(
+        `${REGISTRY_API_PATHS.search}?${new URLSearchParams({
+          q: query,
+          ...(query.trim() ? {} : { recent: '1' }),
+          ...(pageParam ? { cursor: pageParam } : {}),
+        })}`,
+      ),
+    getNextPageParam: (last) => last.nextCursor,
+    enabled: query.trim().length === 0 || query.trim().length >= 3,
+    retry: false,
+  });
+
+/** Where the gateway serves a registry server's icon (`website`: its favicon when it names none). */
+export function registryIconUrl(
+  name: string,
+  version: string,
+  theme: 'light' | 'dark',
+  website = false,
+): string {
+  return `${REGISTRY_API_PATHS.icon}?${new URLSearchParams({
+    name,
+    version,
+    theme,
+    ...(website ? { website: '1' } : {}),
+  })}`;
+}
 
 export const useRegistryServer = (name: string | undefined, version = 'latest') =>
   useQuery({
@@ -82,6 +119,7 @@ export function formFromPrefill(prefill: RegistryPrefillResponse): { form: Entry
     command?: string;
     args?: string[];
     url?: string;
+    icon?: string;
     env?: Record<string, string>;
     headers?: Record<string, string>;
   };
@@ -104,6 +142,7 @@ export function formFromPrefill(prefill: RegistryPrefillResponse): { form: Entry
     ...emptyForm(),
     name,
     description: entry.description ?? '',
+    icon: entry.icon ?? '',
     transport: entry.transport,
     command: entry.command ?? '',
     args: entry.args ?? [],

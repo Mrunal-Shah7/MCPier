@@ -2,6 +2,9 @@ import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { createAdaptorServer } from '@hono/node-server';
 import {
+  accountConnectionName,
+  DEFAULT_ACCOUNT,
+  findAccount,
   AUTH_PATHS,
   connectSnippet,
   EVENT_HEARTBEAT_MS,
@@ -16,6 +19,8 @@ import { findCommand } from '../find-command.js';
 import { RegistryClient } from '../registry/client.js';
 import type { CommandFor } from '../registry/mapping.js';
 import { RegistryService } from '../registry/service.js';
+import { RegistryIcons } from '../registry/icons.js';
+import { BackupService } from '../backup/service.js';
 import { createClientImporter } from '../clients/import.js';
 import { AdminClient, gatewayUrl, probeHealth } from '../admin-client.js';
 import { readAdminToken, readStateKey } from '../admin-token.js';
@@ -312,11 +317,13 @@ export async function startGateway(options: GatewayOptions): Promise<RunningGate
 
     // In-chat sign-in: links the model hands to the user, for OAuth servers only.
     const signInLinks = new SignInLinks(options.now);
-    const signInLink = (server: string): string | undefined => {
+    const signInLink = (server: string, account: string = DEFAULT_ACCOUNT): string | undefined => {
       if (!manager.has(server)) return undefined;
       const entry = manager.entry(server);
       if (entry.transport !== 'http' || entry.auth !== 'oauth') return undefined;
-      const code = signInLinks.issue(server);
+      if (account !== DEFAULT_ACCOUNT && !findAccount(entry, account)) return undefined;
+      // An account signs in on its own: the link names its connection (`server@account`).
+      const code = signInLinks.issue(accountConnectionName(server, account));
       return `http://127.0.0.1:${port}${AUTH_PATHS.connect}?${new URLSearchParams({ code })}`;
     };
     const meta = createMetaService({
@@ -349,9 +356,10 @@ export async function startGateway(options: GatewayOptions): Promise<RunningGate
     sessions.on('changed', (change) => events.sessionsChanged(change.ids, change.removed));
 
     // Server logos, fetched in the background: never with the server's headers or tokens.
+    const iconFetcher = new IconFetcher({ userAgent: `MCPier/${version}`, ...options.icons });
     const icons = new IconService({
       dir: paths.iconsDir,
-      fetcher: new IconFetcher({ userAgent: `MCPier/${version}`, ...options.icons }),
+      fetcher: iconFetcher,
       logger,
       ...(options.now ? { now: options.now } : {}),
     });
@@ -451,8 +459,23 @@ export async function startGateway(options: GatewayOptions): Promise<RunningGate
           registryUrl !== undefined),
       ...(options.registry?.now ? { now: options.registry.now } : {}),
       ...(options.registry?.commandFor ? { commandFor: options.registry.commandFor } : {}),
+      icons: new RegistryIcons({
+        fetcher: iconFetcher,
+        logger,
+        ...(options.now ? { now: options.now } : {}),
+      }),
     });
     registry.on('changed', (names) => events.registryUpdates(names));
+
+    const backup = new BackupService({
+      config: configService,
+      secrets,
+      logger,
+      version,
+      restartReferencing: (secret) => manager.restartReferencing(secret),
+      findCommand: (command, extraPath, env) =>
+        findCommand(command, buildChildEnv(process.env, extraPath, env)),
+    });
 
     const startedAt = new Date();
     let stopPromise: Promise<void> | undefined;
@@ -512,6 +535,7 @@ export async function startGateway(options: GatewayOptions): Promise<RunningGate
         sessions,
         clients,
         registry,
+        backup,
         ...(store.callLog ? { callLog: store.callLog } : {}),
         heartbeatMs: options.eventHeartbeatMs ?? EVENT_HEARTBEAT_MS,
         autostart: () => readAutostartStatus(options.platform.autostart),

@@ -57,7 +57,7 @@ export interface DiscoverInput {
 /** Most links tried from one page, so a page full of icon tags cannot keep the fetcher busy. */
 const MAX_PAGE_LINKS = 4;
 
-class Attempts {
+export class IconAttempts {
   readonly list: IconAttempt[] = [];
   add(source: IconSource, url: string, result: string, bytes?: number): void {
     this.list.push({
@@ -70,7 +70,7 @@ class Attempts {
 }
 
 /** Reads and checks one image from a URL or a `data:` URI. Throws `IconFetchError` with the reason. */
-async function fetchImage(fetcher: IconFetcher, url: string): Promise<IconVariant> {
+export async function fetchImage(fetcher: IconFetcher, url: string): Promise<IconVariant> {
   if (url.startsWith('data:')) {
     const decoded = decodeDataUri(url, ICON_IMAGE_LIMIT);
     if (!decoded) throw new IconFetchError('a malformed or oversized data: URI');
@@ -157,7 +157,7 @@ function rank(icon: UpstreamIcon): [number, number, number] {
   return [sizeRank[0], sizeRank[1], typeRank];
 }
 
-function ordered(icons: UpstreamIcon[]): UpstreamIcon[] {
+export function orderedIcons(icons: UpstreamIcon[]): UpstreamIcon[] {
   return icons
     .map((icon, index) => ({ icon, key: [...rank(icon), index] }))
     .sort((a, b) => {
@@ -235,11 +235,11 @@ export function pageIconLinks(html: string, pageUrl: string): string[] {
 }
 
 /** The favicon of one site: its page's icon links, then `/favicon.ico`. */
-async function siteFavicon(
+export async function siteFavicon(
   fetcher: IconFetcher,
   pageUrl: string,
   source: IconSource,
-  attempts: Attempts,
+  attempts: IconAttempts,
 ): Promise<IconVariant | undefined> {
   let page: URL;
   try {
@@ -294,7 +294,7 @@ export function domainBases(serverUrl: string): string[] {
 /** Finds the icon for a server (see the module comment). Never throws. */
 export async function discoverIcon(input: DiscoverInput, fetcher: IconFetcher): Promise<IconDiscovery> {
   const { entry, serverInfo } = input;
-  const attempts = new Attempts();
+  const attempts = new IconAttempts();
 
   // 1. The override.
   if (entry.icon === 'none') return { kind: 'disabled', attempts: attempts.list };
@@ -323,7 +323,7 @@ export async function discoverIcon(input: DiscoverInput, fetcher: IconFetcher): 
   });
   if (icons.length > 0) {
     const pick = async (list: UpstreamIcon[]): Promise<IconVariant | undefined> => {
-      for (const icon of ordered(list)) {
+      for (const icon of orderedIcons(list)) {
         try {
           const image = await fetchImage(fetcher, icon.src);
           attempts.add('server', icon.src, 'ok', image.bytes.byteLength);

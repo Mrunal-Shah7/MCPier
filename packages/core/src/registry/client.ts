@@ -99,6 +99,22 @@ export class RegistryClient {
     return { entries, ...(answer.metadata?.nextCursor ? { nextCursor: answer.metadata.nextCursor } : {}) };
   }
 
+  /** The latest version of each server updated since a time (ISO), 100 a page, by name. */
+  async updatedSince(
+    since: string,
+    cursor?: string,
+  ): Promise<{ entries: RegistryEntry[]; nextCursor?: string }> {
+    const params = new URLSearchParams({ version: 'latest', limit: '100', updated_since: since });
+    if (cursor) params.set('cursor', cursor);
+    const answer = await this.get<{ servers?: RegistryEntry[]; metadata?: { nextCursor?: string } }>(
+      `/servers?${params}`,
+    );
+    const entries = Array.isArray(answer.servers)
+      ? answer.servers.filter((entry) => entry?.server?.name)
+      : [];
+    return { entries, ...(answer.metadata?.nextCursor ? { nextCursor: answer.metadata.nextCursor } : {}) };
+  }
+
   /** One version (`latest` for the newest). */
   async version(name: string, version = 'latest', fresh = false): Promise<RegistryEntry> {
     const entry = await this.get<RegistryEntry>(

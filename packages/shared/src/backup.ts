@@ -1,0 +1,178 @@
+// Backup and restore: moving servers (and profiles, and optionally settings) from one computer to
+// another. A backup is one JSON file. Secret values the servers use travel with it, encrypted with
+// a passphrase the user chooses (scrypt, then AES-256-GCM); their names stay readable, as they are
+// in config.json. OAuth sign-ins never travel: they are tied to the computer, so each OAuth server
+// signs in again after a restore.
+
+export const BACKUP_FORMAT = 'mcpier-backup';
+export const BACKUP_VERSION = 1;
+/** Shortest passphrase accepted for a backup that holds secret values. */
+export const BACKUP_PASSPHRASE_MIN_LENGTH = 8;
+/** The file name the dashboard and CLI suggest (the date is added). */
+export const BACKUP_FILE_PREFIX = 'mcpier-backup';
+
+/** Secret values, encrypted with the backup's passphrase. */
+export interface BackupSecrets {
+  cipher: 'aes-256-gcm';
+  kdf: 'scrypt';
+  /** scrypt cost parameters. */
+  N: number;
+  r: number;
+  p: number;
+  /** base64 */
+  salt: string;
+  iv: string;
+  tag: string;
+  /** base64 of the encrypted JSON object `{ "<name>": "<value>" }`. */
+  data: string;
+  /** The names inside, readable without the passphrase. */
+  names: string[];
+}
+
+export interface BackupProfile {
+  name: string;
+  description?: string;
+  servers: string[];
+}
+
+/** The backup file. */
+export interface BackupFile {
+  format: typeof BACKUP_FORMAT;
+  version: typeof BACKUP_VERSION;
+  createdAt: string;
+  /** The MCPier version that made it. */
+  mcpierVersion: string;
+  /** The user folder of the computer that made it, so paths under it can move to this one's. */
+  home?: string;
+  /** Server entries as config.json holds them. */
+  servers: Record<string, unknown>[];
+  profiles: BackupProfile[];
+  /** Present only when settings were included. */
+  settings?: Record<string, unknown>;
+  /** Present when the servers use secrets that were stored. */
+  secrets?: BackupSecrets;
+  /** Secrets the servers use that were not stored on the computer that made the backup. */
+  missingSecrets?: string[];
+}
+
+export interface BackupExportRequest {
+  /** The servers to include (default: all). */
+  servers?: string[];
+  /** Include settings (the port is never restored). */
+  settings?: boolean;
+  /** Needed when the servers use stored secrets. */
+  passphrase?: string;
+}
+
+/** What to do with a server from the backup. `add` is for a name not used here yet. */
+export type RestoreServerChoice = 'add' | 'skip' | 'replace' | 'rename';
+/** What to do with a secret that already exists here. */
+export type RestoreSecretChoice = 'keep' | 'overwrite';
+
+export interface BackupPathChange {
+  /** Where in the entry: `command`, `args[1]`, `cwd`, `env.ROOT`, `icon` or `settings.extraPath[0]`. */
+  field: string;
+  from: string;
+  to: string;
+}
+
+export interface BackupPreviewServer {
+  name: string;
+  transport: 'stdio' | 'http';
+  /** The command line or URL, paths already moved to this computer. */
+  summary: string;
+  /** A server with this name is already here. */
+  exists: boolean;
+  /** The name "Keep both" gives it. */
+  renameTo: string;
+  /** Paths under the old user folder, moved to this computer's. */
+  paths: BackupPathChange[];
+  /** The command is not found on this computer (as it would be run). */
+  commandMissing?: string;
+  secrets: string[];
+  /** It signs in with OAuth: it needs signing in again. */
+  oauth: boolean;
+  /** Why this entry cannot be restored (it is not a valid server entry). */
+  problem?: string;
+}
+
+export interface BackupPreviewSecret {
+  name: string;
+  /** A secret with this name is already stored here. */
+  exists: boolean;
+  /** The backup holds its value (false: it was not stored where the backup was made). */
+  included: boolean;
+  usedBy: string[];
+}
+
+export interface BackupPreview {
+  createdAt: string;
+  mcpierVersion: string;
+  servers: BackupPreviewServer[];
+  secrets: BackupPreviewSecret[];
+  profiles: { name: string; exists: boolean; servers: string[] }[];
+  /** The backup holds settings that can be restored. */
+  settings: boolean;
+  /** The old and new user folders, when they differ. */
+  home?: { from: string; to: string };
+  settingsPaths: BackupPathChange[];
+}
+
+export interface BackupPreviewRequest {
+  backup: BackupFile;
+  /** Needed when the backup holds secret values. */
+  passphrase?: string;
+}
+
+export interface BackupRestoreRequest extends BackupPreviewRequest {
+  /** By server name in the backup (default: `add` for a new name, `skip` for one already here). */
+  servers?: Record<string, RestoreServerChoice>;
+  /** By secret name, for secrets already stored here (default: `keep`). */
+  secrets?: Record<string, RestoreSecretChoice>;
+  /** Restore the backup's settings (all but the port). */
+  settings?: boolean;
+}
+
+export interface BackupRestoreResponse {
+  added: string[];
+  replaced: string[];
+  /** Restored under another name ("Keep both"). */
+  renamed: { from: string; to: string }[];
+  skipped: string[];
+  secretsStored: string[];
+  secretsKept: string[];
+  /** Secrets the restored servers use that are still not stored here. */
+  secretsMissing: string[];
+  profilesCreated: string[];
+  profilesUpdated: string[];
+  settings: boolean;
+  /** Restored servers that sign in with OAuth: sign in again. */
+  signIn: string[];
+  /** Servers restarted because a secret they use was overwritten. */
+  restarted: string[];
+}
+
+export const BACKUP_API_PATHS = {
+  export: '/api/backup/export',
+  preview: '/api/backup/preview',
+  restore: '/api/backup/restore',
+} as const;
+
+/** `mcpier-backup-2026-12-10.json` */
+export function backupFileName(date = new Date()): string {
+  return `${BACKUP_FILE_PREFIX}-${date.toISOString().slice(0, 10)}.json`;
+}
+
+/** Why a value is not a backup file this MCPier reads, or undefined. */
+export function backupFileProblem(value: unknown): string | undefined {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return 'It is not an MCPier backup.';
+  const file = value as Partial<BackupFile>;
+  if (file.format !== BACKUP_FORMAT) return 'It is not an MCPier backup.';
+  if (typeof file.version !== 'number' || file.version > BACKUP_VERSION) {
+    return 'It was made by a newer MCPier. Update MCPier to restore it.';
+  }
+  if (!Array.isArray(file.servers) || !Array.isArray(file.profiles ?? [])) {
+    return 'The backup is damaged: it has no list of servers.';
+  }
+  return undefined;
+}

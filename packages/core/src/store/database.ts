@@ -107,6 +107,10 @@ const MIGRATIONS: ((db: Db) => void)[] = [
   (db) => {
     db.exec('ALTER TABLE calls ADD COLUMN card TEXT;');
   },
+  // 6: several accounts per server. A call made with another account than "default" keeps its name.
+  (db) => {
+    db.exec('ALTER TABLE calls ADD COLUMN account TEXT;');
+  },
 ];
 
 /**

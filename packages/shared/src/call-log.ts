@@ -75,6 +75,8 @@ export interface CallSummary {
   innerCalls?: number;
   /** The call showed a card in the chat (MCP Apps): the card's URI, as MCPier offered it. */
   card?: string;
+  /** The server's account the call used; absent for "default" (the server's own credentials). */
+  account?: string;
   /**
    * A script: estimated tokens kept out of the model's context, the inner calls' result tokens
    * minus the `execute` result's tokens, never below zero.
@@ -269,6 +271,8 @@ export const TesterCallRequestSchema = z.object({
    * ignores profiles.
    */
   profile: z.string().optional(),
+  /** The server's account to call with (default: as a client's call would choose). */
+  account: z.string().optional(),
 });
 export type TesterCallRequest = z.input<typeof TesterCallRequestSchema>;
 

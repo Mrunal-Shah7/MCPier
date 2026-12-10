@@ -136,6 +136,8 @@ export interface ToolResponse {
 /** `POST /api/tools/:fullName/call` */
 export const CallToolRequestSchema = z.object({
   arguments: z.record(z.string(), z.unknown()).default({}),
+  /** The server's account to call with (default: "default"). */
+  account: z.string().optional(),
 });
 
 export interface ToolCallResponse {

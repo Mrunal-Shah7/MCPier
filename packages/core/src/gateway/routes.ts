@@ -2,6 +2,8 @@ import { readFileSync } from 'node:fs';
 import type { Context, Hono } from 'hono';
 import { streamSSE } from 'hono/streaming';
 import {
+  DEFAULT_ACCOUNT,
+  serverDefaultAccount,
   API_PATHS,
   apiError,
   CLIENT_NAME_HEADER,
@@ -164,12 +166,14 @@ export async function rawToolCall(
   services: Pick<AppServices, 'manager' | 'meta'>,
   fullName: string,
   args: Record<string, unknown>,
-  options: { client: string; signal?: AbortSignal },
+  options: { client: string; signal?: AbortSignal; account?: string },
 ): Promise<RawCallRun> {
   const { manager, meta } = services;
   const started = performance.now();
   const parts = splitFullToolName(fullName);
   const server = parts && manager.has(parts.server) ? parts.server : undefined;
+  // No account named: the server's default one.
+  const account = options.account ?? (server ? serverDefaultAccount(manager.entry(server)) : DEFAULT_ACCOUNT);
   const elapsed = () => Math.round(performance.now() - started);
   const record = (outcome: CallOutcomeKind, result: unknown, errorText?: string) =>
     meta.recorder.toolCalled({
@@ -178,10 +182,11 @@ export async function rawToolCall(
       era: 'admin',
       tool: fullName,
       ...(server ? { server } : {}),
+      ...(account !== DEFAULT_ACCOUNT ? { account } : {}),
       durationMs: elapsed(),
       outcome,
-      ...recordedBodies(meta, server, args, result),
-      ...(errorText ? { errorText: server ? manager.redactFor(server, errorText) : errorText } : {}),
+      ...recordedBodies(meta, server, args, result, account),
+      ...(errorText ? { errorText: server ? manager.redactFor(server, errorText, account) : errorText } : {}),
     });
   const refused = (outcome: CallOutcomeKind, error: unknown): RawCallRun => {
     const message = (error as Error)?.message ?? String(error);
@@ -190,13 +195,13 @@ export async function rawToolCall(
       ok: false,
       outcome,
       durationMs: elapsed(),
-      message: server ? manager.redactFor(server, message) : message,
+      message: server ? manager.redactFor(server, message, account) : message,
       upstream: false,
       error,
     };
   };
   try {
-    const outcome = await manager.callTool(fullName, args, { signal: options.signal });
+    const outcome = await manager.callTool(fullName, args, { signal: options.signal, account });
     const result = (outcome.kind === 'result' ? outcome.result : outcome.inputRequired) as unknown as Record<
       string,
       unknown
@@ -224,7 +229,7 @@ export async function rawToolCall(
     }
     // An error from the upstream server (bad arguments, unknown tool, transport failure).
     const name = parts?.server ?? '';
-    const redacted = manager.redactFor(name, (error as Error)?.message ?? String(error));
+    const redacted = manager.redactFor(name, (error as Error)?.message ?? String(error), account);
     record('failed', undefined, redacted);
     return {
       ok: false,
@@ -323,6 +328,12 @@ export function registerApiRoutes(app: Hono, services: AppServices, logger: Logg
         const newTransport = patch.data.transport;
         if (typeof newTransport === 'string' && newTransport !== stored.transport) {
           for (const field of newTransport === 'http' ? STDIO_ONLY : HTTP_ONLY) delete merged[field];
+          // Accounts keep their names and labels; their env or header values belonged to the old transport.
+          if (Array.isArray(merged.accounts)) {
+            merged.accounts = (merged.accounts as Record<string, unknown>[]).map(
+              ({ env: _env, headers: _headers, ...account }) => account,
+            );
+          }
         }
         for (const [key, value] of Object.entries(patch.data)) {
           if (value === null) delete merged[key];
@@ -589,6 +600,7 @@ export function registerApiRoutes(app: Hono, services: AppServices, logger: Logg
     const run = await rawToolCall(services, fullName, request.data.arguments, {
       client: c.req.header(CLIENT_NAME_HEADER) || 'admin-api',
       signal: c.req.raw.signal,
+      ...(request.data.account ? { account: request.data.account } : {}),
     });
     if (run.ok) return c.json({ result: run.result, durationMs: run.durationMs } satisfies ToolCallResponse);
     if (run.upstream) return c.json(apiError('upstream_error', run.message), 502);

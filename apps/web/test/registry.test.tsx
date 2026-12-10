@@ -119,10 +119,11 @@ describe('Add server → From registry', () => {
     expect(screen.getByText(/1 hidden: MCPier can't run it/)).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Show' }));
     const hidden = screen.getByRole('list', { name: 'Hidden results' });
-    expect(within(hidden).getByRole('button')).toBeDisabled();
+    // A result MCPier cannot run has no details to open.
+    expect(within(hidden).queryByRole('button')).toBeNull();
     expect(within(hidden).getByText('Runs in Docker, which MCPier does not run')).toBeInTheDocument();
 
-    await user.click(within(results).getByText('2kw.ai'));
+    await user.click(within(results).getByRole('button', { name: 'More details: 2kw.ai' }));
     const details = await screen.findByRole('region', { name: 'Registry server details' });
     expect(
       await within(details).findByText('npx -y @2kw/ai-mcp-server@8.0.3', {}, { timeout: 5000 }),
@@ -145,6 +146,94 @@ describe('Add server → From registry', () => {
     );
     expect(screen.getByLabelText('Name')).toHaveValue('mcp-server');
     expect(screen.getByDisplayValue('AI_2KW_API_KEY')).toBeInTheDocument();
+  });
+
+  it('an empty box lists recently updated servers, with icons, the Added marker, Load more and arrow keys', async () => {
+    const recent = (names: string[], cursor?: string): RegistrySearchResponse => ({
+      recent: true,
+      results: names.map((name, index) => ({
+        name: `io.example/${name}`,
+        namespace: 'io.example',
+        title: name,
+        version: '1.0.0',
+        status: 'active',
+        kinds: ['npm'],
+        updatedAt: new Date(Date.now() - (index + 1) * 3_600_000).toISOString(),
+        ...(name === 'alpha' ? { icon: true } : {}),
+      })),
+      hidden: [],
+      ...(cursor ? { nextCursor: cursor } : {}),
+    });
+    const { calls } = fakeApi({
+      'GET /api/status': status(),
+      'GET /api/servers': { servers: [] },
+      'GET /api/registry/updates': {
+        enabled: true,
+        servers: [
+          {
+            server: 'beta',
+            registry: { name: 'io.example/beta', version: '1.0.0', option: 'npm' },
+            available: false,
+          },
+        ],
+      } satisfies RegistryUpdatesResponse,
+      'GET /api/registry/search': (call: FakeCall) => ({
+        body: call.path.includes('cursor=recent%3A30')
+          ? recent(['gamma'])
+          : recent(['alpha', 'beta'], 'recent:30'),
+      }),
+      'GET /api/registry/server': {
+        ...DETAILS,
+        server: { ...DETAILS.server, name: 'io.example/beta', title: 'beta' },
+      },
+      'GET /api/registry/versions': { name: 'io.example/beta', versions: [] },
+    });
+    const user = userEvent.setup();
+    renderApp('/servers/new?tab=registry');
+    const results = await screen.findByRole('list', { name: 'Registry results' });
+    expect(screen.getByRole('heading', { name: 'Recently updated' })).toBeInTheDocument();
+    expect(calls.find((call) => call.path.startsWith('/api/registry/search'))?.path).toContain('recent=1');
+    expect(within(results).getByText('Updated 1 h ago')).toBeInTheDocument();
+
+    // The icon the registry names comes from the gateway; a server without one has the letter tile.
+    const alpha = results.querySelector('[data-registry-result="io.example/alpha"]')!;
+    expect(alpha.querySelector('img')?.getAttribute('src')).toMatch(
+      /^\/api\/registry\/icon\?name=io\.example%2Falpha&version=1\.0\.0&theme=(light|dark)$/,
+    );
+    const beta = results.querySelector('[data-registry-result="io.example/beta"]')!;
+    expect(beta.querySelector('img')).toBeNull();
+    expect(beta.querySelector('[data-tile="letter"]')).not.toBeNull();
+    // Added: already a server here (from the registry).
+    expect(await within(beta as HTMLElement).findByText('Added')).toBeInTheDocument();
+    expect(within(alpha as HTMLElement).queryByText('Added')).toBeNull();
+
+    // The arrow keys move between rows; Enter opens the details inside the row.
+    await user.click(screen.getByLabelText('Search the MCP registry'));
+    await user.keyboard('{ArrowDown}');
+    expect(screen.getByRole('button', { name: 'More details: alpha' })).toHaveFocus();
+    await user.keyboard('{ArrowDown}');
+    const more = screen.getByRole('button', { name: 'More details: beta' });
+    expect(more).toHaveFocus();
+    await user.keyboard('{Enter}');
+    expect(more).toHaveAttribute('aria-expanded', 'true');
+    const details = await within(beta as HTMLElement).findByRole('region', {
+      name: 'Registry server details',
+    });
+    expect(await within(details).findByText('npx -y @2kw/ai-mcp-server@8.0.3')).toBeInTheDocument();
+    // Opening the details asks for the website's favicon of a server without its own icon.
+    expect(beta.querySelector('img')?.getAttribute('src')).toContain('website=1');
+    await user.keyboard('{Escape}');
+    expect(more).toHaveAttribute('aria-expanded', 'false');
+
+    await user.click(screen.getByRole('button', { name: 'Load more' }));
+    // The new rows arrive and focus moves to the first of them; Home goes back to the top.
+    const gamma = await within(results).findByRole('button', { name: 'More details: gamma' });
+    await waitFor(() => expect(gamma).toHaveFocus());
+    expect(screen.queryByRole('button', { name: 'Load more' })).toBeNull();
+    await user.keyboard('{Home}');
+    expect(screen.getByRole('button', { name: 'More details: alpha' })).toHaveFocus();
+    await user.keyboard('{End}');
+    expect(gamma).toHaveFocus();
   });
 
   it('a registry that cannot be reached shows the short error with Retry', async () => {

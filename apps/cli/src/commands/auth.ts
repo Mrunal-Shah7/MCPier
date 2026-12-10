@@ -60,12 +60,22 @@ function printStatus(status: AuthStatus): void {
     rows.push(['Last refresh', `${status.lastRefreshAt} (${relative(status.lastRefreshAt)})`]);
   if (status.signedInAt) rows.push(['Signed in', `${status.signedInAt} (${relative(status.signedInAt)})`]);
   if (status.pending) rows.push(['Sign-in waiting', `until ${status.pending.expiresAt}`]);
-  console.log(status.server);
+  console.log(status.account ? `${status.server} (account ${status.account})` : status.server);
   for (const [label, value] of rows) console.log(`  ${`${label}:`.padEnd(17)}${value}`);
 }
 
-async function authStatusOf(api: Api, server: string): Promise<AuthStatus> {
-  return (await api.request<AuthStatusResponse>('GET', AUTH_API_PATHS.status(server))).status;
+/** An auth route for the server's own sign-in, or one of its accounts' (`?account=`). */
+const forAccount = (path: string, account?: string) =>
+  account ? `${path}?${new URLSearchParams({ account })}` : path;
+
+/** "notion", or "notion (account work)". */
+const label = (server: string, account?: string) => (account ? `${server} (account ${account})` : server);
+const loginHint = (server: string, account?: string) =>
+  `mcpier auth login ${server}${account ? ` --account ${account}` : ''}`;
+
+async function authStatusOf(api: Api, server: string, account?: string): Promise<AuthStatus> {
+  return (await api.request<AuthStatusResponse>('GET', forAccount(AUTH_API_PATHS.status(server), account)))
+    .status;
 }
 
 /**
@@ -75,18 +85,22 @@ async function authStatusOf(api: Api, server: string): Promise<AuthStatus> {
  */
 export async function authLogin(
   server: string,
-  options: { printUrl?: boolean; open?: (url: string) => Promise<void> } = {},
+  options: { printUrl?: boolean; account?: string; open?: (url: string) => Promise<void> } = {},
 ): Promise<number> {
   const api = await connectApi();
-  const before = await authStatusOf(api, server);
-  const started = await api.request<SignInStartResponse>('POST', AUTH_API_PATHS.login(server));
+  const { account } = options;
+  const before = await authStatusOf(api, server, account);
+  const started = await api.request<SignInStartResponse>(
+    'POST',
+    forAccount(AUTH_API_PATHS.login(server), account),
+  );
   for (const warning of started.warnings) console.error(`Warning: ${warning}`);
   if (options.printUrl) {
     console.log(started.authorizationUrl);
     console.error('This link starts your sign-in. Open it in a browser on this computer; do not share it.');
   } else {
     await (options.open ?? ((url: string) => cliContext().platform.openUrl(url)))(started.authorizationUrl);
-    console.log(`Opened the sign-in page for ${server} in your browser.`);
+    console.log(`Opened the sign-in page for ${label(server, account)} in your browser.`);
   }
   console.log(
     `Waiting for the sign-in to finish (up to ${PENDING_SIGN_IN_TTL_SECONDS / 60} minutes; Ctrl+C stops waiting)…`,
@@ -95,9 +109,9 @@ export async function authLogin(
   const deadline = Date.parse(started.expiresAt);
   for (;;) {
     await sleep(LOGIN_POLL_MS);
-    const now = await authStatusOf(api, server);
+    const now = await authStatusOf(api, server, account);
     if (now.signedIn && now.signedInAt !== before.signedInAt) {
-      console.log(`Signed in to ${server}.`);
+      console.log(`Signed in to ${label(server, account)}.`);
       const scopes = now.grantedScopes.length > 0 ? ` Scopes: ${now.grantedScopes.join(' ')}.` : '';
       const expiry = now.accessTokenExpiresAt
         ? ` The access token expires ${relative(now.accessTokenExpiresAt)}.`
@@ -107,15 +121,18 @@ export async function authLogin(
     }
     if (!now.pending) {
       // The browser came back, but the sign-in did not succeed (the page there says why).
-      throw new CliError(`The sign-in to ${server} did not finish. ${now.message ?? ''}`.trim(), {
-        hint: `The browser tab shows the reason. Try again with: mcpier auth login ${server}`,
-      });
+      throw new CliError(
+        `The sign-in to ${label(server, account)} did not finish. ${now.message ?? ''}`.trim(),
+        {
+          hint: `The browser tab shows the reason. Try again with: ${loginHint(server, account)}`,
+        },
+      );
     }
     if (Date.now() > deadline) {
       throw new CliError(
-        `The sign-in to ${server} was not finished within ${PENDING_SIGN_IN_TTL_SECONDS / 60} minutes.`,
+        `The sign-in to ${label(server, account)} was not finished within ${PENDING_SIGN_IN_TTL_SECONDS / 60} minutes.`,
         {
-          hint: `Start it again with: mcpier auth login ${server}`,
+          hint: `Start it again with: ${loginHint(server, account)}`,
         },
       );
     }
@@ -123,10 +140,13 @@ export async function authLogin(
 }
 
 /** `mcpier auth status [server] [--json]` */
-export async function authStatus(server: string | undefined, options: { json?: boolean }): Promise<number> {
+export async function authStatus(
+  server: string | undefined,
+  options: { json?: boolean; account?: string },
+): Promise<number> {
   const api = await connectApi();
   if (server) {
-    const status = await authStatusOf(api, server);
+    const status = await authStatusOf(api, server, options.account);
     if (options.json) printJson(status);
     else printStatus(status);
     return 0;
@@ -140,11 +160,19 @@ export async function authStatus(server: string | undefined, options: { json?: b
     console.log('No server uses OAuth. Add one with: mcpier server add <name> --url <url> --oauth');
     return 0;
   }
+  const accounts = servers.some((status) => status.account !== undefined);
   console.log(
     table(
-      ['SERVER', 'STATUS', 'REGISTRATION', 'TOKEN EXPIRES', 'SCOPES'],
+      [
+        ...(accounts ? ['SERVER', 'ACCOUNT'] : ['SERVER']),
+        'STATUS',
+        'REGISTRATION',
+        'TOKEN EXPIRES',
+        'SCOPES',
+      ],
       servers.map((status) => [
         status.server,
+        ...(accounts ? [status.account ?? 'default'] : []),
         statusWord(status),
         status.registration?.method ?? '',
         status.accessTokenExpiresAt ? relative(status.accessTokenExpiresAt) : '',
@@ -156,28 +184,36 @@ export async function authStatus(server: string | undefined, options: { json?: b
 }
 
 /** `mcpier auth refresh <server>` */
-export async function authRefresh(server: string): Promise<number> {
+export async function authRefresh(server: string, options: { account?: string } = {}): Promise<number> {
   const api = await connectApi();
-  const { status } = await api.request<AuthStatusResponse>('POST', AUTH_API_PATHS.refresh(server));
+  const { status } = await api.request<AuthStatusResponse>(
+    'POST',
+    forAccount(AUTH_API_PATHS.refresh(server), options.account),
+  );
+  const name = label(server, options.account);
   if (status.accessTokenExpiresAt) {
     console.log(
-      `Refreshed ${server}: the access token now expires at ${status.accessTokenExpiresAt} (${relative(status.accessTokenExpiresAt)}).`,
+      `Refreshed ${name}: the access token now expires at ${status.accessTokenExpiresAt} (${relative(status.accessTokenExpiresAt)}).`,
     );
   } else {
-    console.log(`Refreshed ${server}: the server did not say when the new access token expires.`);
+    console.log(`Refreshed ${name}: the server did not say when the new access token expires.`);
   }
   return 0;
 }
 
 /** `mcpier auth logout <server> [--forget-client]` */
-export async function authLogout(server: string, options: { forgetClient?: boolean }): Promise<number> {
+export async function authLogout(
+  server: string,
+  options: { forgetClient?: boolean; account?: string },
+): Promise<number> {
   const api = await connectApi();
   const path = options.forgetClient ? AUTH_API_PATHS.forget(server) : AUTH_API_PATHS.logout(server);
-  await api.request<AuthStatusResponse>('POST', path);
+  await api.request<AuthStatusResponse>('POST', forAccount(path, options.account));
+  const name = label(server, options.account);
   console.log(
     options.forgetClient
-      ? `Signed out of ${server} and forgot its registration; the next sign-in registers MCPier again.`
-      : `Signed out of ${server}. Sign in again with: mcpier auth login ${server}`,
+      ? `Signed out of ${name} and forgot its registration; the next sign-in registers MCPier again.`
+      : `Signed out of ${name}. Sign in again with: ${loginHint(server, options.account)}`,
   );
   return 0;
 }

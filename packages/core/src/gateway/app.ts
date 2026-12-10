@@ -1,6 +1,8 @@
 import { Hono, type Context, type MiddlewareHandler } from 'hono';
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
 import {
+  DEFAULT_ACCOUNT,
+  parseConnectionName,
   ADMIN_COOKIE_NAME,
   AUTH_PATHS,
   apiError,
@@ -50,6 +52,9 @@ import { registerClientRoutes } from './client-routes.js';
 import type { ClientService } from '../clients/service.js';
 import type { RegistryService } from '../registry/service.js';
 import { registerRegistryRoutes } from './registry-routes.js';
+import { registerBackupRoutes } from './backup-routes.js';
+import { registerAccountRoutes } from './account-routes.js';
+import type { BackupService } from '../backup/service.js';
 import { setRequestSession } from './request-session.js';
 
 export interface AppOptions {
@@ -98,6 +103,8 @@ export interface AppServices {
   clients: ClientService;
   /** The MCP registry: search, prefill, pinned updates (Sprint 10). */
   registry: RegistryService;
+  /** Backup and restore of servers, profiles, settings and their secrets. */
+  backup: BackupService;
   /** Heartbeat interval on the event stream (tests shorten it). */
   heartbeatMs: number;
   /** The port the gateway listens on (for the connect snippets). */
@@ -285,6 +292,8 @@ export function createApp(options: AppOptions): Hono {
   registerSessionRoutes(app, options.services);
   registerClientRoutes(app, options.services);
   registerRegistryRoutes(app, options.services);
+  registerBackupRoutes(app, options.services);
+  registerAccountRoutes(app, options.services);
 
   // ---- OAuth callback (public, outside /api; the Host/Origin checks still apply). A browser
   // arriving here from the authorization server is a top-level navigation: no Origin header.
@@ -351,14 +360,17 @@ export function createApp(options: AppOptions): Hono {
       });
     } catch (error) {
       const reason = (error as Error)?.message ?? 'The sign-in could not be started.';
+      // The link may be for one of the server's accounts (`server@account`).
+      const parsed = parseConnectionName(server);
+      const login = `mcpier auth login ${parsed.server}${parsed.account === DEFAULT_ACCOUNT ? '' : ` --account ${parsed.account}`}`;
       return c.html(
         callbackPage({
           ok: false,
           server,
-          reason: options.services.manager.has(server)
-            ? options.services.manager.redactFor(server, reason)
+          reason: options.services.manager.has(parsed.server)
+            ? options.services.manager.redactFor(parsed.server, reason, parsed.account)
             : reason,
-          next: `Sign in from the MCPier dashboard, or with: mcpier auth login ${server}`,
+          next: `Sign in from the MCPier dashboard, or with: ${login}`,
         }),
         400,
         { ...AUTH_HEADERS, ...OAUTH_PAGE_HEADERS },

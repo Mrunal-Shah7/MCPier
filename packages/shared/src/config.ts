@@ -157,8 +157,34 @@ const registryProvenance = z.looseObject({
   option: z.enum(['npm', 'pypi', 'remote'], { error: 'must be "npm", "pypi" or "remote"' }),
 });
 
+/** The account a server's own credentials make (its env or headers, its own sign-in). */
+export const DEFAULT_ACCOUNT = 'default';
+
+/**
+ * Another account of the same server: its own values for some env variables (stdio) or headers
+ * (http), and, for an OAuth server, its own sign-in. Anything it does not set comes from the
+ * server entry. `name` is a slug, unique in the server, and never "default".
+ */
+export const ServerAccountSchema = z.looseObject({
+  name: slug.superRefine((value, ctx) => {
+    if (value === DEFAULT_ACCOUNT) {
+      ctx.addIssue({
+        code: 'custom',
+        message: `"${DEFAULT_ACCOUNT}" is the account of the server's own credentials; choose another name`,
+      });
+    }
+  }),
+  label: z.string().max(80, { error: 'must be at most 80 characters' }).optional(),
+  env: stringMap('env').optional(),
+  headers: stringMap('header').optional(),
+});
+
 const serverCommon = {
   registry: registryProvenance.optional(),
+  /** More accounts of this server (the entry itself is the "default" account). */
+  accounts: z.array(ServerAccountSchema).optional(),
+  /** The account calls use when none is named (default: "default"). */
+  defaultAccount: slug.optional(),
   name: slug,
   description: z.string().optional(),
   /**
@@ -279,9 +305,58 @@ export function unknownEntryKeys(entry: Record<string, unknown>): string[] {
   return unknown;
 }
 
-export const ServerEntrySchema = z.discriminatedUnion('transport', [StdioServerSchema, HttpServerSchema], {
-  error: 'must be "stdio" or "http"',
-});
+/** Account names unique, `defaultAccount` one of them, and values only where the transport uses them. */
+function checkAccounts(
+  entry: {
+    transport: string;
+    accounts?: { name: string; env?: unknown; headers?: unknown }[];
+    defaultAccount?: string;
+  },
+  ctx: z.RefinementCtx,
+): void {
+  const seen = new Map<string, number>();
+  (entry.accounts ?? []).forEach((account, index) => {
+    const earlier = seen.get(account.name);
+    if (earlier !== undefined) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['accounts', index, 'name'],
+        message: `duplicates the name of accounts[${earlier}] ("${account.name}"); account names must be unique`,
+      });
+    } else seen.set(account.name, index);
+    if (entry.transport === 'stdio' && account.headers !== undefined) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['accounts', index, 'headers'],
+        message: 'is for http servers; a stdio account sets "env"',
+      });
+    }
+    if (entry.transport === 'http' && account.env !== undefined) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['accounts', index, 'env'],
+        message: 'is for stdio servers; an http account sets "headers"',
+      });
+    }
+  });
+  if (
+    entry.defaultAccount !== undefined &&
+    entry.defaultAccount !== DEFAULT_ACCOUNT &&
+    !seen.has(entry.defaultAccount)
+  ) {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['defaultAccount'],
+      message: `must be "${DEFAULT_ACCOUNT}" or the name of one of the server's accounts`,
+    });
+  }
+}
+
+export const ServerEntrySchema = z
+  .discriminatedUnion('transport', [StdioServerSchema, HttpServerSchema], {
+    error: 'must be "stdio" or "http"',
+  })
+  .superRefine(checkAccounts);
 
 export const ConfigSchema = z.looseObject({
   settings: SettingsSchema.prefault({}),
@@ -317,6 +392,7 @@ export type StdioServerEntry = z.output<typeof StdioServerSchema>;
 export type HttpServerEntry = z.output<typeof HttpServerSchema>;
 export type OAuthClientConfig = z.output<typeof OAuthClientSchema>;
 export type ServerEntry = z.output<typeof ServerEntrySchema>;
+export type ServerAccount = z.output<typeof ServerAccountSchema>;
 export type McpierConfig = z.output<typeof ConfigSchema>;
 /** The config as written by hand: every defaulted field optional. */
 export type McpierConfigInput = z.input<typeof ConfigSchema>;

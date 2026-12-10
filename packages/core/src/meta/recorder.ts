@@ -85,6 +85,8 @@ export interface CallEvent {
   script?: boolean;
   /** The card the client was shown with the result (MCP Apps), as MCPier offered its URI. */
   card?: string;
+  /** The server's account the call used, when it was not "default". */
+  account?: string;
 }
 
 /** The size of a result as JSON, without its top-level `_meta` (UTF-8 bytes). */

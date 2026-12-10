@@ -22,6 +22,14 @@ import { stdioCommand } from './commands/stdio.js';
 import { toolsCall, toolsList, toolsSearch, toolsToggle } from './commands/tools.js';
 import { connectCommand } from './commands/connect.js';
 import { registryAdd, registrySearch, registryShow, serverUpdate } from './commands/registry.js';
+import { backupCommand, restoreCommand } from './commands/backup.js';
+import {
+  accountAdd,
+  accountDefault,
+  accountList,
+  accountRemove,
+  profileAccounts,
+} from './commands/account.js';
 import {
   applyCommand,
   clientsHistory,
@@ -260,6 +268,54 @@ server
 
 // ---- profile
 
+const account = server
+  .command('account')
+  .description('a server\'s other accounts: its own credentials are the "default" account')
+  .addHelpText(
+    'after',
+    `
+Each account sets its own values for some env variables (stdio) or headers (http), and an
+OAuth server's account signs in on its own. Clients choose one with "account" in call_tool.
+${examples(
+  'mcpier server account list github',
+  'mcpier secret set github-work-token',
+  'mcpier server account add github work --label "Work" --header "Authorization=Bearer secret:github-work-token"',
+  'mcpier server account add notion work && mcpier auth login notion --account work',
+  'mcpier server account default github work',
+)}`,
+  );
+
+account
+  .command('list <server>')
+  .description("a server's accounts, which is the default, and whether each is connected")
+  .option('--json', 'print machine-readable JSON')
+  .action((serverName: string, options: { json?: boolean }) => run(() => accountList(serverName, options)));
+
+account
+  .command('add <server> <account>')
+  .description('add an account; it connects the first time a call uses it')
+  .option('--label <text>', 'a name to show for it')
+  .option('--env <KEY=value>', 'its own value for an env variable (stdio), repeatable', collect)
+  .option('--header <KEY=value>', 'its own value for a header (http), repeatable', collect)
+  .option('--json', 'print machine-readable JSON')
+  .action(
+    (
+      serverName: string,
+      accountName: string,
+      options: { label?: string; env?: string[]; header?: string[]; json?: boolean },
+    ) => run(() => accountAdd(serverName, accountName, options)),
+  );
+
+account
+  .command('remove <server> <account>')
+  .description('remove an account (and its sign-in)')
+  .action((serverName: string, accountName: string) => run(() => accountRemove(serverName, accountName)));
+
+account
+  .command('default <server> <account>')
+  .description('the account calls use when they name none ("default" for the server\'s own)')
+  .action((serverName: string, accountName: string) => run(() => accountDefault(serverName, accountName)));
+
 const profile = program
   .command('profile')
   .description('named lists of servers: a client on a profile sees only its servers')
@@ -320,6 +376,24 @@ profile
   .addHelpText('after', examples('mcpier profile add-server work notes'))
   .action((name: string, serverName: string, options: { json?: boolean }) =>
     run(() => profileServer('add', name, serverName, options)),
+  );
+
+profile
+  .command('accounts <profile> <server>')
+  .description("which of a server's accounts this profile's clients use by default, and may use")
+  .option('--default <account>', 'the account calls through this profile use when they name none')
+  .option('--only <account>', 'allow only this account through this profile, repeatable', collect)
+  .option('--clear', "drop the profile's rule for this server")
+  .addHelpText(
+    'after',
+    examples(
+      'mcpier profile accounts work github --default work --only work',
+      'mcpier profile accounts work github --clear',
+    ),
+  )
+  .action(
+    (name: string, serverName: string, options: { default?: string; only?: string[]; clear?: boolean }) =>
+      run(() => profileAccounts(name, serverName, options)),
   );
 
 profile
@@ -391,6 +465,7 @@ tools
   .command('call <full-name>')
   .description('call a tool and print its result')
   .option('--args <json>', 'arguments as a JSON object')
+  .option('--account <name>', "call with one of the server's accounts (default: its own)")
   .option('--json', 'print the raw result')
   .addHelpText(
     'after',
@@ -399,7 +474,7 @@ Examples (Git Bash):
   mcpier tools call files__list_directory --args '{"path":"C:\\\\Users\\\\me\\\\mcpier-test"}'
   mcpier tools call github__get_me --json`,
   )
-  .action((fullName: string, options: { args?: string; json?: boolean }) =>
+  .action((fullName: string, options: { args?: string; json?: boolean; account?: string }) =>
     run(() => toolsCall(fullName, options)),
   );
 
@@ -465,29 +540,44 @@ auth
   .command('login <server>')
   .description('sign in to an OAuth server in your browser, then wait until it is done')
   .option('--print-url', 'print the sign-in link instead of opening a browser')
-  .addHelpText('after', examples('mcpier auth login notion', 'mcpier auth login notion --print-url'))
-  .action((server: string, options: { printUrl?: boolean }) => run(() => authLogin(server, options)));
+  .option('--account <name>', "sign in one of the server's accounts (default: its own)")
+  .addHelpText(
+    'after',
+    examples(
+      'mcpier auth login notion',
+      'mcpier auth login notion --print-url',
+      'mcpier auth login notion --account work',
+    ),
+  )
+  .action((server: string, options: { printUrl?: boolean; account?: string }) =>
+    run(() => authLogin(server, options)),
+  );
 
 auth
   .command('status [server]')
   .description('show the sign-in of one OAuth server, or a table of all of them')
+  .option('--account <name>', "one of the server's accounts (default: its own)")
   .option('--json', 'print machine-readable JSON')
   .addHelpText('after', examples('mcpier auth status', 'mcpier auth status notion --json'))
-  .action((server: string | undefined, options: { json?: boolean }) =>
+  .action((server: string | undefined, options: { json?: boolean; account?: string }) =>
     run(() => authStatus(server, options)),
   );
 
 auth
   .command('refresh <server>')
   .description("refresh a server's access token now")
-  .action((server: string) => run(() => authRefresh(server)));
+  .option('--account <name>', "one of the server's accounts (default: its own)")
+  .action((server: string, options: { account?: string }) => run(() => authRefresh(server, options)));
 
 auth
   .command('logout <server>')
   .description('sign out (revokes the refresh token when the server allows it)')
   .option('--forget-client', 'also forget the registration, so the next sign-in registers again')
+  .option('--account <name>', "sign out one of the server's accounts (default: its own)")
   .addHelpText('after', examples('mcpier auth logout notion', 'mcpier auth logout notion --forget-client'))
-  .action((server: string, options: { forgetClient?: boolean }) => run(() => authLogout(server, options)));
+  .action((server: string, options: { forgetClient?: boolean; account?: string }) =>
+    run(() => authLogout(server, options)),
+  );
 
 auth
   .command('cimd-document')
@@ -790,6 +880,73 @@ registry
         json?: boolean;
       },
     ) => run(() => registryAdd(name, { ...options, version: options.registryVersion ?? options.version })),
+  );
+
+// ---- backup and restore
+
+program
+  .command('backup [file]')
+  .description(
+    'save servers, their profiles and their secrets (encrypted with a passphrase) to a file for another computer',
+  )
+  .option('--server <name>', 'back up only this server, repeatable (default: all)', collect)
+  .option('--settings', 'also save the settings (the port is never restored)')
+  .option('--force', 'replace the file if it exists')
+  .option('--json', 'print machine-readable JSON')
+  .addHelpText(
+    'after',
+    examples(
+      'mcpier backup',
+      'mcpier backup ~/Documents/mcpier-work.json --server github --server files --settings',
+    ) + '\nThe passphrase is asked without echoing, or read from standard input when piped.',
+  )
+  .action(
+    (
+      file: string | undefined,
+      options: { server?: string[]; settings?: boolean; force?: boolean; json?: boolean },
+    ) => run(() => backupCommand(file, options)),
+  );
+
+program
+  .command('restore <file>')
+  .description('restore a backup: shows what clashes with servers here, then asks before changing anything')
+  .option('--on-conflict <choice>', 'for servers already here: skip (default), replace or keep-both')
+  .option('--replace <name>', "replace the server here with the backup's, repeatable", collect)
+  .option('--keep-both <name>', 'restore it under a new name next to the one here, repeatable', collect)
+  .option('--skip <name>', 'do not restore this server, repeatable', collect)
+  .option(
+    '--overwrite-secret <name>',
+    "overwrite this secret here with the backup's value, repeatable",
+    collect,
+  )
+  .option('--overwrite-secrets', "overwrite every secret already here with the backup's value")
+  .option('--settings', "restore the backup's settings (all but the port)")
+  .option('--dry-run', 'show the preview without changing anything')
+  .option('--yes', 'confirm without a question (needed when not in a terminal)')
+  .option('--json', 'print machine-readable JSON')
+  .addHelpText(
+    'after',
+    examples(
+      'mcpier restore mcpier-backup-2026-12-10.json --dry-run',
+      'mcpier restore backup.json --keep-both github --overwrite-secret gh-token',
+    ),
+  )
+  .action(
+    (
+      file: string,
+      options: {
+        onConflict?: string;
+        replace?: string[];
+        keepBoth?: string[];
+        skip?: string[];
+        overwriteSecret?: string[];
+        overwriteSecrets?: boolean;
+        settings?: boolean;
+        dryRun?: boolean;
+        yes?: boolean;
+        json?: boolean;
+      },
+    ) => run(() => restoreCommand(file, options)),
   );
 
 // ---- connect

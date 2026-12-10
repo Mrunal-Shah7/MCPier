@@ -1,5 +1,6 @@
 import { EventEmitter } from 'node:events';
 import {
+  DEFAULT_ACCOUNT,
   DEFAULT_PROFILE,
   CALL_BODY_LIMIT_BYTES,
   CALL_PAGE_SIZE_MAX,
@@ -88,6 +89,8 @@ export interface CallFilter {
   tool?: string;
   /** Only calls through this profile (`default` for /mcp). */
   profile?: string;
+  /** Only calls made with this account (`default`: a server's own credentials). */
+  account?: string;
   /**
    * `all` (default): top-level rows (tool calls and scripts; the calls inside a script are listed
    * too when a server or tool filter is given); `direct`: tool calls not made by a script;
@@ -132,6 +135,7 @@ interface CallRow {
   parent_id?: number | null;
   script?: number;
   card?: string | null;
+  account?: string | null;
 }
 
 interface SearchRow {
@@ -217,10 +221,10 @@ export class CallLog extends EventEmitter<{ recorded: [CallSummary] }> implement
     this.insertCall = db.prepare(
       `INSERT INTO calls (id, at, client_name, client_version, era, tool, server, duration_ms, outcome, trace_id,
          bodies_stored, arguments, arguments_truncated, result, result_truncated, error_text, result_bytes,
-         error_message, error_code, profile, parent_id, script, card)
+         error_message, error_code, profile, parent_id, script, card, account)
        VALUES (@id, @at, @client_name, @client_version, @era, @tool, @server, @duration_ms, @outcome, @trace_id,
          @bodies_stored, @arguments, @arguments_truncated, @result, @result_truncated, @error_text, @result_bytes,
-         @error_message, @error_code, @profile, @parent_id, @script, @card)`,
+         @error_message, @error_code, @profile, @parent_id, @script, @card, @account)`,
     );
     this.insertSearch = db.prepare(
       `INSERT INTO searches (at, client_name, client_version, era, query, server, limit_n, result_count, results,
@@ -367,6 +371,7 @@ export class CallLog extends EventEmitter<{ recorded: [CallSummary] }> implement
       parent_id: event.parentId ?? null,
       script: event.script ? 1 : 0,
       card: event.card ?? null,
+      account: event.account ?? null,
     });
     // A script is not a tool a search led to; the tool calls inside it are, and they link.
     if (!event.script) this.link(id, at, event.tool, { ...client, era: event.era });
@@ -388,6 +393,7 @@ export class CallLog extends EventEmitter<{ recorded: [CallSummary] }> implement
       ...(event.parentId !== undefined ? { parentId: event.parentId } : {}),
       ...(event.script ? { script: true, ...this.scriptFigures(id, event.resultBytes ?? null) } : {}),
       ...(event.card ? { card: event.card } : {}),
+      ...(event.account ? { account: event.account } : {}),
     };
   }
 
@@ -462,6 +468,7 @@ export class CallLog extends EventEmitter<{ recorded: [CallSummary] }> implement
       ...(row.parent_id !== null && row.parent_id !== undefined ? { parentId: row.parent_id } : {}),
       ...(row.script === 1 ? { script: true, ...this.scriptFigures(row.id, row.result_bytes) } : {}),
       ...(row.card ? { card: row.card } : {}),
+      ...(row.account ? { account: row.account } : {}),
     };
   }
 
@@ -484,6 +491,9 @@ export class CallLog extends EventEmitter<{ recorded: [CallSummary] }> implement
     if (filter.outcome) add('outcome = @outcome', 'outcome', filter.outcome);
     if (filter.tool) add("tool LIKE @tool ESCAPE '\\'", 'tool', likeContains(filter.tool));
     if (filter.profile) add('profile = @profile', 'profile', filter.profile);
+    // "default" is stored as no account.
+    if (filter.account === DEFAULT_ACCOUNT) where.push('account IS NULL');
+    else if (filter.account) add('account = @account', 'account', filter.account);
     const kind = filter.kind ?? 'all';
     if (kind === 'script') where.push('script = 1');
     else if (kind === 'direct') where.push('script = 0 AND parent_id IS NULL');
@@ -492,7 +502,7 @@ export class CallLog extends EventEmitter<{ recorded: [CallSummary] }> implement
     const rows = this.db
       .prepare(
         `SELECT id, at, client_name, client_version, era, tool, server, duration_ms, outcome, trace_id,
-           bodies_stored, error_text, result_bytes, error_message, error_code, profile, parent_id, script, card
+           bodies_stored, error_text, result_bytes, error_message, error_code, profile, parent_id, script, card, account
          FROM calls ${where.length ? `WHERE ${where.join(' AND ')}` : ''}
          ORDER BY id DESC LIMIT @limit`,
       )
@@ -516,7 +526,7 @@ export class CallLog extends EventEmitter<{ recorded: [CallSummary] }> implement
       const inner = this.db
         .prepare(
           `SELECT id, at, client_name, client_version, era, tool, server, duration_ms, outcome, trace_id,
-             bodies_stored, error_text, result_bytes, error_message, error_code, profile, parent_id, script, card
+             bodies_stored, error_text, result_bytes, error_message, error_code, profile, parent_id, script, card, account
            FROM calls WHERE parent_id = ? ORDER BY id`,
         )
         .all(id) as CallRow[];

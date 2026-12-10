@@ -67,7 +67,7 @@ describe('migration 4', () => {
       `INSERT INTO searches (at, era, query, result_count, results, duration_ms) VALUES (1, 'modern', 'q', 0, '[]', 1)`,
     ).run();
     expect(migrate(db, 4)).toBe(4);
-    expect(SCHEMA_VERSION).toBe(5);
+    expect(SCHEMA_VERSION).toBe(6);
     expect(columns(db, 'calls')).toEqual(expect.arrayContaining(['parent_id', 'script']));
     expect(columns(db, 'searches')).toContain('parent_id');
     expect(db.prepare('SELECT DISTINCT parent_id, script FROM calls').all()).toEqual([

@@ -41,7 +41,18 @@ Clients add MCPier once, at `http://127.0.0.1:47800/mcp` or through the stdio br
 ### Apply to client, Import and the MCP registry
 
 - **Apply to client and Import:** `mcpier apply <client>` (or **Apply** on the Clients page) adds MCPier to Claude Desktop, Cursor, VS Code, Codex or Claude Code after a preview and a backup, and Undo puts it back; `mcpier import-client <client>` brings a client's own servers into MCPier, secrets into Credential Manager.
-- **The MCP registry:** search the official MCP registry and add a server from it (npm, PyPI or remote), pinned to its version, with a notice when a newer one is published.
+- **The MCP registry:** search the official MCP registry (or browse what was updated lately) and add a server from it (npm, PyPI or remote), pinned to its version, with a notice when a newer one is published. Results show each server's icon and which ones you already added; **More details** opens inside the row, the arrow keys move between results, and **Load more** brings the next page. The gateway fetches the icons, so the dashboard still loads nothing from other sites; a server's website favicon is fetched only when you open its details, and the icon carries over when you add it.
+
+### Several accounts per server
+
+- **One server, several logins:** a server's own credentials are its `default` account. Add more on the server's page (**Accounts**) or with `mcpier server account add`. Each account sets its own values for some env variables (stdio) or headers (http), and an OAuth server's account signs in on its own (`mcpier auth login <server> --account <name>`).
+- **The model chooses:** `list_servers` names each server's accounts and its default; `call_tool` takes `"account"`, and a script passes `{ account }` after the arguments. A call that names none uses the default. An account other than `default` connects the first time a call uses it. A setup without accounts sees exactly the same tools as before.
+- **Per profile:** a profile can choose a server's default account and limit which accounts its clients may use. The call log records the account of each call and filters by it; firewall and approval rules apply to every account alike.
+
+### Backup and restore
+
+- **Move to another computer:** Settings → **Backup & restore** (or `mcpier backup` and `mcpier restore`) saves your servers, the profiles that list them and, if you like, your settings to one file. The secrets those servers use go with them, encrypted with a passphrase you choose (scrypt and AES-256-GCM); sign-ins stay on this computer, so OAuth servers sign in again.
+- **Restore with a preview:** before anything changes you see which servers clash with ones already here (skip, replace, or keep both under a new name), which secrets exist already (keep or overwrite), the paths that move from the old user folder to this one, and any command not found on this computer. Profiles with the same name are merged; the port always stays this computer's.
 
 ### Profiles
 
@@ -263,6 +274,24 @@ Every command has `--help`, and most accept `--json`.
 | `mcpier registry search <query>`  | Search the official MCP registry (`registry show <name>` for the details)                    |
 | `mcpier registry add <name>`      | Add a registry server, pinned (`--var KEY=value`, a secret as `KEY=secret:<name>`)           |
 | `mcpier server update <name>`     | Move a registry server to a newer version (`--to <version>`)                                 |
+
+**Accounts**
+
+| Command                                            | What it does                                                                                           |
+| -------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| `mcpier server account list <server>`              | A server's accounts, which is the default, and whether each is connected                               |
+| `mcpier server account add <server> <account>`     | Add an account (`--label`, `--env KEY=value`, `--header KEY=value`)                                    |
+| `mcpier server account default <server> <account>` | The account calls use when they name none (`remove` takes one away)                                    |
+| `mcpier profile accounts <profile> <server>`       | A profile's default account for a server, and the only ones allowed (`--default`, `--only`, `--clear`) |
+| `mcpier auth login <server> --account <name>`      | Sign in one account of an OAuth server (also `status`, `refresh`, `logout`)                            |
+| `mcpier tools call <full-name> --account <name>`   | Call a tool with one of its server's accounts                                                          |
+
+**Backup and restore**
+
+| Command                 | What it does                                                                                                                                              |
+| ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `mcpier backup [file]`  | Save servers, their profiles and their secrets (encrypted) to a file (`--server`, `--settings`)                                                           |
+| `mcpier restore <file>` | Restore after a preview (`--dry-run`, `--on-conflict skip\|replace\|keep-both`, `--keep-both <name>`, `--overwrite-secret <name>`, `--settings`, `--yes`) |
 
 **Tools, secrets and sign-ins**
 

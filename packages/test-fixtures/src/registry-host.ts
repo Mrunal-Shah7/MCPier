@@ -66,6 +66,8 @@ export interface RegistryHost extends RunningFixture {
   mode: { delayMs?: number; fail?: 'error' | 'invalid' };
   /** Adds a version; it becomes the latest. */
   publish(entry: Entry): void;
+  /** Takes every version of a server away (undoes `publish`). */
+  unpublish(name: string): void;
   /** Marks a server deprecated (or removes it: `deleted`). */
   setStatus(name: string, status: 'deprecated' | 'deleted' | 'active', message?: string): void;
 }
@@ -104,12 +106,16 @@ export async function startRegistryHost(): Promise<RegistryHost> {
     const visible = (entry: Entry) => official(entry).status !== 'deleted';
     if (path === '/servers') {
       const search = url.searchParams.get('search')?.toLowerCase() ?? '';
+      const since = url.searchParams.get('updated_since');
+      const updated = (entry: Entry) =>
+        Date.parse(String(official(entry).updatedAt ?? official(entry).publishedAt ?? '')) || 0;
       const limit = Number(url.searchParams.get('limit') ?? 30);
       const names = [...new Set(all.map((entry) => entry.server.name))].sort();
       const rows = names
         .map((name) => latest(name))
         .filter((entry): entry is Entry => entry !== undefined && visible(entry))
-        .filter((entry) => entry.server.name.toLowerCase().includes(search));
+        .filter((entry) => entry.server.name.toLowerCase().includes(search))
+        .filter((entry) => !since || updated(entry) >= Date.parse(since));
       const start = Number(url.searchParams.get('cursor') ?? 0);
       const page = rows.slice(start, start + limit);
       const next = start + limit < rows.length ? String(start + limit) : undefined;
@@ -138,6 +144,11 @@ export async function startRegistryHost(): Promise<RegistryHost> {
     publish(entry) {
       for (const known of all) if (known.server.name === entry.server.name) official(known).isLatest = false;
       all.push(entry);
+    },
+    unpublish(name) {
+      for (let index = all.length - 1; index >= 0; index--) {
+        if (all[index]!.server.name === name) all.splice(index, 1);
+      }
     },
     setStatus(name, status, message) {
       for (const entry of all) {

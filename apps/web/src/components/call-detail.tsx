@@ -250,6 +250,7 @@ export function CallDetailPanel({
                   </>,
                 ],
                 ...(call.profile ? ([['Profile', call.profile]] as [string, string][]) : []),
+                ...(call.account ? ([['Account', call.account]] as [string, string][]) : []),
                 ...(call.parentId !== undefined
                   ? ([
                       [

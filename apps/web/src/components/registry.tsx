@@ -1,10 +1,12 @@
 // The MCP registry in the dashboard (Sprint 10, decisions 14 to 17 and 20): the From registry tab
-// (search, results, the hidden count, details with links that open in a new tab, Add), the
+// (search or recently updated servers, results with their icon and an Added marker, More details
+// opening inside the row with links that open in a new tab, Add, Load more, the hidden count), the
 // provenance line and update note on Server detail, the update badge, and the Update dialog.
-// Nothing here loads anything from the registry or a server's site: the gateway answers.
-import { useEffect, useState } from 'react';
+// Nothing here loads anything from the registry or a server's site: the gateway answers, icons
+// included.
+import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { ArrowUpCircleIcon, ExternalLinkIcon, SearchIcon } from 'lucide-react';
+import { ArrowUpCircleIcon, ChevronDownIcon, ExternalLinkIcon, SearchIcon } from 'lucide-react';
 import {
   API_PATHS,
   REGISTRY_API_PATHS,
@@ -19,14 +21,16 @@ import { queryKeys } from '@/lib/queries';
 import {
   planRegistryUpdate,
   prefillFromRegistry,
+  registryIconUrl,
   registryKeys,
-  useRegistrySearch,
+  useRegistryList,
   useRegistryServer,
   useRegistryUpdates,
   useRegistryVersions,
 } from '@/lib/registry';
 import { ErrorMessage, LoadingRows } from '@/components/common';
-import { EmptyLine, Panel, PanelBody, PanelHeader, RailGrid, Segmented, Stack } from '@/components/kit';
+import { EmptyLine, Panel, PanelBody, PanelHeader, Segmented } from '@/components/kit';
+import { ServerTile } from '@/components/server-tile';
 import { Chip, ToneBadge } from '@/components/status-badge';
 import { useToast } from '@/components/toaster';
 import { Button } from '@/components/ui/button';
@@ -40,6 +44,7 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
+import { useResolvedTheme } from '@/lib/theme';
 import { cn } from '@/lib/utils';
 
 const KIND_LABELS: Record<RegistryOptionKind, string> = { remote: 'Remote', npm: 'npm', pypi: 'PyPI' };
@@ -61,43 +66,142 @@ export function RegistryName({ name, className }: { name: string; className?: st
   );
 }
 
+/**
+ * A registry server's logo, served by the gateway: the icon its registry entry names (with
+ * `website`, its website's favicon when it names none), or the letter tile.
+ */
+function RegistryIcon({
+  result,
+  website = false,
+  size = 'md',
+}: {
+  result: RegistryResult;
+  website?: boolean;
+  size?: 'sm' | 'md' | 'lg';
+}) {
+  const theme = useResolvedTheme();
+  const src =
+    result.icon || website ? registryIconUrl(result.name, result.version, theme, website) : undefined;
+  // Remember which URL failed, so asking for the website's favicon later is tried again.
+  const [failed, setFailed] = useState<string | undefined>();
+  if (src && failed !== src) {
+    return (
+      <img
+        src={src}
+        alt=""
+        data-tile="icon"
+        className={cn(
+          'shrink-0 bg-white object-contain p-0.5',
+          size === 'lg'
+            ? 'size-11 rounded-[11px]'
+            : size === 'sm'
+              ? 'size-[22px] rounded-md'
+              : 'size-[30px] rounded-lg',
+        )}
+        onError={() => setFailed(src)}
+      />
+    );
+  }
+  return <ServerTile name={resultLabel(result)} size={size} />;
+}
+
+/** "just now", "5 min ago", "3 h ago", "2 days ago": a list for browsing needs no seconds. */
+export function updatedAgo(iso: string, now = Date.now()): string {
+  const minutes = Math.floor((now - Date.parse(iso)) / 60_000);
+  if (!Number.isFinite(minutes)) return iso;
+  if (minutes < 1) return 'just now';
+  if (minutes < 60) return `${minutes} min ago`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `${hours} h ago`;
+  const days = Math.floor(hours / 24);
+  return `${days} ${days === 1 ? 'day' : 'days'} ago`;
+}
+
+const resultLabel = (result: RegistryResult) => result.title ?? result.name.split('/').pop() ?? result.name;
+
 function ResultRow({
   result,
-  selected,
-  onSelect,
+  added,
+  open,
+  onToggle,
+  onAdd,
+  onKeyDown,
+  buttonRef,
+  recent,
   disabled,
 }: {
   result: RegistryResult;
-  selected: boolean;
-  onSelect: () => void;
+  added?: boolean;
+  open?: boolean;
+  onToggle?: () => void;
+  onAdd?: (prefill: RegistryPrefillResponse) => void;
+  onKeyDown?: (event: KeyboardEvent<HTMLButtonElement>) => void;
+  buttonRef?: (element: HTMLButtonElement | null) => void;
+  recent?: boolean;
   disabled?: boolean;
 }) {
+  const detailsId = useId();
   return (
-    <li>
-      <button
-        type="button"
-        disabled={disabled}
-        onClick={onSelect}
-        aria-pressed={selected}
-        className={cn(
-          'flex w-full min-w-0 flex-col gap-1 px-3.5 py-2.5 text-left text-[13px] outline-none disabled:cursor-not-allowed disabled:opacity-60',
-          selected ? 'bg-brand-soft' : 'hover:bg-panel-2',
+    <li data-registry-result={result.name} className={cn(open && 'bg-panel-2/60')}>
+      <div className={cn('flex min-w-0 items-start gap-3 px-3.5 py-3 text-[13px]', disabled && 'opacity-60')}>
+        {/* The website's favicon is asked for only once the details are open. */}
+        <RegistryIcon result={result} website={open === true && !result.icon} />
+        <div className="min-w-0 flex-1 space-y-1">
+          <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+            <span className="font-semibold">{resultLabel(result)}</span>
+            <span className="text-faint font-mono text-xs">{result.version}</span>
+            {added ? (
+              <ToneBadge tone="ok" data-added="true">
+                Added
+              </ToneBadge>
+            ) : null}
+            {result.status === 'deprecated' ? <ToneBadge tone="warn">Deprecated</ToneBadge> : null}
+            {result.kinds.map((kind) => (
+              <Chip key={kind}>{KIND_LABELS[kind]}</Chip>
+            ))}
+          </div>
+          <RegistryName name={result.name} className="wrap-anywhere block text-xs" />
+          {result.description ? (
+            <p className={cn('text-muted-foreground m-0 text-xs', !open && 'line-clamp-2')}>
+              {result.description}
+            </p>
+          ) : null}
+          {result.hidden ? <p className="text-tone-warn-text m-0 text-xs">{result.hidden}</p> : null}
+          {recent && result.updatedAt ? (
+            <p className="text-faint m-0 text-xs">Updated {updatedAgo(result.updatedAt)}</p>
+          ) : null}
+        </div>
+        {disabled ? null : (
+          <Button
+            ref={buttonRef}
+            type="button"
+            variant="ghost"
+            size="sm"
+            className="shrink-0"
+            aria-expanded={open === true}
+            aria-controls={open ? detailsId : undefined}
+            aria-label={`More details: ${resultLabel(result)}`}
+            onClick={onToggle}
+            onKeyDown={onKeyDown}
+          >
+            More details
+            <ChevronDownIcon
+              aria-hidden="true"
+              className={cn('motion-state size-3.5', open && 'rotate-180')}
+            />
+          </Button>
         )}
-      >
-        <span className="flex min-w-0 flex-wrap items-center gap-2">
-          <span className="font-semibold">{result.title ?? result.name.split('/').pop()}</span>
-          <span className="text-faint font-mono text-xs">{result.version}</span>
-          {result.status === 'deprecated' ? <ToneBadge tone="warn">Deprecated</ToneBadge> : null}
-          {result.kinds.map((kind) => (
-            <Chip key={kind}>{KIND_LABELS[kind]}</Chip>
-          ))}
-        </span>
-        <RegistryName name={result.name} className="wrap-anywhere text-xs" />
-        {result.description ? (
-          <span className="text-muted-foreground line-clamp-1 text-xs">{result.description}</span>
-        ) : null}
-        {result.hidden ? <span className="text-tone-warn-text text-xs">{result.hidden}</span> : null}
-      </button>
+      </div>
+      {open && onAdd ? (
+        <div
+          id={detailsId}
+          role="region"
+          aria-label="Registry server details"
+          className="motion-enter border-t px-3.5 py-3 sm:pl-[3.6rem]"
+        >
+          <Details name={result.name} onAdd={onAdd} />
+        </div>
+      ) : null}
     </li>
   );
 }
@@ -122,18 +226,13 @@ function Details({ name, onAdd }: { name: string; onAdd: (prefill: RegistryPrefi
     options[0];
   return (
     <div className="space-y-3 text-[13px]">
-      <div>
-        <h3 className="m-0 text-[15px] font-semibold">{server.title ?? server.name}</h3>
-        <RegistryName name={server.name} className="wrap-anywhere text-xs" />
-        <p className="text-faint m-0 text-xs">Published by {server.namespace}</p>
-      </div>
+      <p className="text-faint m-0 text-xs">Published by {server.namespace}</p>
       {server.status === 'deprecated' ? (
         <p className="text-tone-warn-text m-0">
           Deprecated{server.statusMessage ? `: ${server.statusMessage}` : ''}
         </p>
       ) : null}
-      {server.description ? <p className="m-0">{server.description}</p> : null}
-      <div className="flex flex-wrap gap-3 text-xs">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs">
         {details.data.repositoryUrl ? (
           <a
             href={details.data.repositoryUrl}
@@ -154,19 +253,19 @@ function Details({ name, onAdd }: { name: string; onAdd: (prefill: RegistryPrefi
             Website <ExternalLinkIcon aria-hidden="true" className="size-3" />
           </a>
         ) : null}
+        <label className="flex items-center gap-2">
+          <span className="text-muted-foreground">Version</span>
+          <Select value={version} onChange={(event) => setVersion(event.target.value)} aria-label="Version">
+            <option value="latest">Latest ({server.version})</option>
+            {(versions.data?.versions ?? []).map((entry) => (
+              <option key={entry.version} value={entry.version}>
+                {entry.version}
+                {entry.status === 'deprecated' ? ' (deprecated)' : ''}
+              </option>
+            ))}
+          </Select>
+        </label>
       </div>
-      <label className="flex items-center gap-2 text-xs">
-        <span className="text-muted-foreground">Version</span>
-        <Select value={version} onChange={(event) => setVersion(event.target.value)} aria-label="Version">
-          <option value="latest">Latest ({server.version})</option>
-          {(versions.data?.versions ?? []).map((entry) => (
-            <option key={entry.version} value={entry.version}>
-              {entry.version}
-              {entry.status === 'deprecated' ? ' (deprecated)' : ''}
-            </option>
-          ))}
-        </Select>
-      </label>
       {options.length > 1 ? (
         <Segmented
           label="How to run it"
@@ -189,7 +288,7 @@ function Details({ name, onAdd }: { name: string; onAdd: (prefill: RegistryPrefi
             <p className="text-tone-warn-text m-0 text-xs">{chosen.unavailable}</p>
           ) : null}
           {chosen.variables.length > 0 ? (
-            <ul className="m-0 list-none space-y-1.5 p-0" aria-label="Variables">
+            <ul className="m-0 grid list-none gap-1.5 p-0 sm:grid-cols-2" aria-label="Variables">
               {chosen.variables.map((variable) => (
                 <li key={variable.id} className="text-xs">
                   <span className="font-mono">{variable.key}</span>{' '}
@@ -246,122 +345,181 @@ function Details({ name, onAdd }: { name: string; onAdd: (prefill: RegistryPrefi
   );
 }
 
-/** The From registry tab: search, results, details, Add (which fills the form). */
+/**
+ * The From registry tab: a search box, then the results (recently updated servers while the box
+ * is empty), each with More details opening inside its row, Add in the details (which fills the
+ * form), and Load more. The arrow keys move between rows; Home and End go to the first and last.
+ */
 export function RegistryBrowser({ onAdd }: { onAdd: (prefill: RegistryPrefillResponse) => void }) {
   const [text, setText] = useState('');
   const [query, setQuery] = useState('');
-  const [selected, setSelected] = useState<string | undefined>();
+  const [open, setOpen] = useState<string | undefined>();
   const [showHidden, setShowHidden] = useState(false);
+  const buttons = useRef<(HTMLButtonElement | null)[]>([]);
   useEffect(() => {
     const timer = setTimeout(() => setQuery(text.trim()), 300);
     return () => clearTimeout(timer);
   }, [text]);
   const short = query.length > 0 && query.length < 3;
-  const search = useRegistrySearch(short ? '' : query);
+  const list = useRegistryList(short ? '' : query);
+  const updates = useRegistryUpdates();
+  const added = new Set((updates.data?.servers ?? []).map((entry) => entry.registry.name));
+  const pages = list.data?.pages ?? [];
+  // A server can move between pages while the registry changes: each is listed once.
+  const results = [
+    ...new Map(pages.flatMap((page) => page.results).map((result) => [result.name, result])).values(),
+  ];
+  const hidden = [
+    ...new Map(pages.flatMap((page) => page.hidden).map((result) => [result.name, result])).values(),
+  ];
+  const recent = pages[0]?.recent === true;
+  // After Load more, focus moves to the first new row (the button may be gone).
+  const focusAfterLoad = useRef<number | undefined>(undefined);
+  useEffect(() => {
+    const index = focusAfterLoad.current;
+    if (index !== undefined && index < results.length) {
+      focusAfterLoad.current = undefined;
+      buttons.current[index]?.focus();
+    }
+  }, [results.length]);
+  const focusRow = (index: number) => {
+    const count = results.length;
+    if (count === 0) return;
+    buttons.current[Math.max(0, Math.min(count - 1, index))]?.focus();
+  };
+  const rowKeys = (index: number) => (event: KeyboardEvent<HTMLButtonElement>) => {
+    const moves: Record<string, number> = {
+      ArrowDown: index + 1,
+      ArrowUp: index - 1,
+      Home: 0,
+      End: results.length - 1,
+    };
+    if (event.key in moves) {
+      event.preventDefault();
+      focusRow(moves[event.key]!);
+    } else if (event.key === 'Escape' && open === results[index]?.name) {
+      event.preventDefault();
+      setOpen(undefined);
+    }
+  };
   return (
-    <RailGrid>
-      <Stack>
-        <Panel aria-labelledby="registry-search">
-          <PanelHeader
-            id="registry-search"
-            title="The MCP registry"
-            info="Servers published to the official MCP registry. MCPier pins the version you add and tells you when a newer one is out."
+    <Panel aria-labelledby="registry-search" className="mx-auto w-full max-w-4xl">
+      <PanelHeader
+        id="registry-search"
+        title="The MCP registry"
+        info="Servers published to the official MCP registry. MCPier pins the version you add and tells you when a newer one is out. Use the arrow keys to move between results."
+      />
+      <PanelBody className="space-y-2">
+        <label className="relative block">
+          <SearchIcon aria-hidden="true" className="text-faint absolute top-2.5 left-2.5 size-4" />
+          <Input
+            aria-label="Search the MCP registry"
+            placeholder="Search by name"
+            value={text}
+            onChange={(event) => setText(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === 'ArrowDown') {
+                event.preventDefault();
+                focusRow(0);
+              }
+            }}
+            className="pl-8"
           />
-          <PanelBody className="space-y-3">
-            <label className="relative block">
-              <SearchIcon aria-hidden="true" className="text-faint absolute top-2.5 left-2.5 size-4" />
-              <Input
-                aria-label="Search the MCP registry"
-                placeholder="Search by name"
-                value={text}
-                onChange={(event) => setText(event.target.value)}
-                className="pl-8"
-              />
-            </label>
-            {short ? <p className="text-faint m-0 text-xs">Type at least 3 characters.</p> : null}
-          </PanelBody>
-          {search.isPending ? (
+        </label>
+        {short ? <p className="text-faint m-0 text-xs">Type at least 3 characters.</p> : null}
+      </PanelBody>
+      {list.isPending ? (
+        <PanelBody>
+          <LoadingRows rows={3} label="Searching the registry" />
+        </PanelBody>
+      ) : list.error && pages.length === 0 ? (
+        <PanelBody>
+          <ErrorMessage error={list.error} title="Couldn't reach the MCP registry" />
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="mt-2"
+            onClick={() => void list.refetch()}
+          >
+            Retry
+          </Button>
+        </PanelBody>
+      ) : (
+        <>
+          <h3 className="text-muted-foreground m-0 border-t px-3.5 pt-3 pb-1 text-xs font-medium">
+            {recent ? 'Recently updated' : 'Results'}
+          </h3>
+          {results.length === 0 ? (
             <PanelBody>
-              <LoadingRows rows={3} label="Searching the registry" />
+              <EmptyLine>
+                {recent
+                  ? 'Nothing was updated in the registry lately.'
+                  : 'No server in the registry matches.'}
+              </EmptyLine>
             </PanelBody>
-          ) : search.error ? (
-            <PanelBody>
-              <ErrorMessage error={search.error} title="Couldn't reach the MCP registry" />
+          ) : (
+            <ul aria-label="Registry results" className="m-0 list-none divide-y p-0">
+              {results.map((result, index) => (
+                <ResultRow
+                  key={result.name}
+                  result={result}
+                  added={added.has(result.name)}
+                  open={open === result.name}
+                  recent={recent}
+                  onToggle={() => setOpen((current) => (current === result.name ? undefined : result.name))}
+                  onAdd={onAdd}
+                  onKeyDown={rowKeys(index)}
+                  buttonRef={(element) => {
+                    buttons.current[index] = element;
+                  }}
+                />
+              ))}
+            </ul>
+          )}
+          {list.hasNextPage || list.isFetchNextPageError ? (
+            <div className="flex flex-wrap items-center justify-center gap-2 border-t px-3.5 py-3">
+              {list.isFetchNextPageError ? (
+                <span className="text-tone-bad-text text-xs">Couldn't load more. Try again.</span>
+              ) : null}
               <Button
                 type="button"
                 variant="outline"
                 size="sm"
-                className="mt-2"
-                onClick={() => void search.refetch()}
+                disabled={list.isFetchingNextPage}
+                onClick={() => {
+                  focusAfterLoad.current = results.length;
+                  void list.fetchNextPage();
+                }}
               >
-                Retry
+                {list.isFetchingNextPage ? 'Loading…' : 'Load more'}
               </Button>
-            </PanelBody>
-          ) : (
-            <>
-              {search.data.results.length === 0 ? (
-                <PanelBody>
-                  <EmptyLine>No server in the registry matches.</EmptyLine>
-                </PanelBody>
-              ) : (
-                <ul aria-label="Registry results" className="m-0 list-none divide-y border-t p-0">
-                  {search.data.results.map((result) => (
-                    <ResultRow
-                      key={result.name}
-                      result={result}
-                      selected={selected === result.name}
-                      onSelect={() => setSelected(result.name)}
-                    />
+            </div>
+          ) : null}
+          {hidden.length > 0 ? (
+            <div className="border-t px-3.5 py-2.5 text-xs">
+              <span className="text-muted-foreground">
+                {hidden.length} hidden: MCPier can't run {hidden.length === 1 ? 'it' : 'them'}.
+              </span>{' '}
+              <button
+                type="button"
+                className="text-foreground underline"
+                onClick={() => setShowHidden((value) => !value)}
+              >
+                {showHidden ? 'Hide' : 'Show'}
+              </button>
+              {showHidden ? (
+                <ul aria-label="Hidden results" className="m-0 mt-2 list-none divide-y rounded-lg border p-0">
+                  {hidden.map((result) => (
+                    <ResultRow key={result.name} result={result} disabled />
                   ))}
                 </ul>
-              )}
-              {search.data.hidden.length > 0 ? (
-                <div className="border-t px-3.5 py-2.5 text-xs">
-                  <span className="text-muted-foreground">
-                    {search.data.hidden.length} hidden: MCPier can't run{' '}
-                    {search.data.hidden.length === 1 ? 'it' : 'them'}.
-                  </span>{' '}
-                  <button
-                    type="button"
-                    className="text-foreground underline"
-                    onClick={() => setShowHidden((value) => !value)}
-                  >
-                    {showHidden ? 'Hide' : 'Show'}
-                  </button>
-                  {showHidden ? (
-                    <ul
-                      aria-label="Hidden results"
-                      className="m-0 mt-2 list-none divide-y rounded-lg border p-0"
-                    >
-                      {search.data.hidden.map((result) => (
-                        <ResultRow
-                          key={result.name}
-                          result={result}
-                          selected={false}
-                          onSelect={() => {}}
-                          disabled
-                        />
-                      ))}
-                    </ul>
-                  ) : null}
-                </div>
               ) : null}
-            </>
-          )}
-        </Panel>
-      </Stack>
-      <Stack>
-        <Panel aria-label="Registry server details">
-          <PanelBody>
-            {selected ? (
-              <Details name={selected} onAdd={onAdd} />
-            ) : (
-              <EmptyLine>Pick a result to see how it runs.</EmptyLine>
-            )}
-          </PanelBody>
-        </Panel>
-      </Stack>
-    </RailGrid>
+            </div>
+          ) : null}
+        </>
+      )}
+    </Panel>
   );
 }
 

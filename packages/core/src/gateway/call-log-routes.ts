@@ -96,6 +96,14 @@ function profileParam(c: Context): string | undefined {
   return value;
 }
 
+/** `account`: an account name (`default` for calls made with a server's own credentials). */
+function accountParam(c: Context): string | undefined {
+  const value = textParam(c, 'account');
+  if (value !== undefined && slugProblem(value))
+    throw new InvalidRequestError('"account" must be an account name.');
+  return value;
+}
+
 const iso = (ms: number | undefined) => (ms === undefined ? undefined : new Date(ms).toISOString());
 
 export function registerCallLogRoutes(app: Hono, services: AppServices, _logger: Logger): void {
@@ -147,6 +155,7 @@ export function registerCallLogRoutes(app: Hono, services: AppServices, _logger:
       ...(textParam(c, 'client') ? { client: textParam(c, 'client') } : {}),
       ...(textParam(c, 'tool') ? { tool: textParam(c, 'tool') } : {}),
       ...(profileParam(c) ? { profile: profileParam(c) } : {}),
+      ...(accountParam(c) ? { account: accountParam(c) } : {}),
       ...(textParam(c, 'cursor') ? { cursor: textParam(c, 'cursor') } : {}),
     };
     return c.json(log().listCalls(filter) satisfies CallListResponse);
@@ -295,7 +304,7 @@ export function registerCallLogRoutes(app: Hono, services: AppServices, _logger:
         'The body must be { "mode": "model" | "raw", "arguments": { … }, "inputResponses"?: { … }, "requestState"?: "…" }.',
       );
     }
-    const { mode, arguments: args, inputResponses, requestState, profile } = request.data;
+    const { mode, arguments: args, inputResponses, requestState, profile, account } = request.data;
 
     if (mode === 'raw') {
       if (inputResponses !== undefined || requestState !== undefined) {
@@ -304,6 +313,7 @@ export function registerCallLogRoutes(app: Hono, services: AppServices, _logger:
       const run = await rawToolCall(services, fullName, args, {
         client: TESTER_CLIENT_NAME,
         signal: c.req.raw.signal,
+        ...(account ? { account } : {}),
       });
       const body: TesterCallResponse = run.ok
         ? {
@@ -328,7 +338,7 @@ export function registerCallLogRoutes(app: Hono, services: AppServices, _logger:
     const named = profile !== undefined && profile !== DEFAULT_PROFILE ? profile : undefined;
     const run = await runCallTool(
       meta,
-      { name: fullName, arguments: args },
+      { name: fullName, arguments: args, ...(account ? { account } : {}) },
       {
         era: 'admin',
         client: { name: TESTER_CLIENT_NAME },

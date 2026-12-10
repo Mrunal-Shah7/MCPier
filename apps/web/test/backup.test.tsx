@@ -1,0 +1,194 @@
+// Settings → Backup & restore: Back up asks for a passphrase only when a chosen server uses a
+// stored secret, sends the chosen servers and saves the file; Restore reads a file, asks for its
+// passphrase, previews it with a choice per clashing server and per existing secret, and sends
+// those choices.
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { defaultConfig, type BackupFile, type BackupPreview } from '@mcpier/shared';
+import { fakeApi, renderApp, server, status, type FakeCall } from './helpers';
+
+const BACKUP: BackupFile = {
+  format: 'mcpier-backup',
+  version: 1,
+  createdAt: '2026-12-01T10:00:00.000Z',
+  mcpierVersion: '2.0.0',
+  home: 'C:\\Users\\alice',
+  servers: [
+    { name: 'github', transport: 'http', url: 'https://api.github.example/mcp' },
+    { name: 'files', transport: 'stdio', command: 'node', args: ['C:\\Users\\alice\\files.js'] },
+  ],
+  profiles: [{ name: 'work', servers: ['github'] }],
+  settings: { logRetentionDays: 7 },
+  secrets: {
+    cipher: 'aes-256-gcm',
+    kdf: 'scrypt',
+    N: 32768,
+    r: 8,
+    p: 1,
+    salt: 'c2FsdA==',
+    iv: 'aXY=',
+    tag: 'dGFn',
+    data: 'ZGF0YQ==',
+    names: ['gh-token'],
+  },
+};
+
+const PREVIEW: BackupPreview = {
+  createdAt: BACKUP.createdAt,
+  mcpierVersion: '2.0.0',
+  home: { from: 'C:\\Users\\alice', to: 'C:\\Users\\bob' },
+  servers: [
+    {
+      name: 'github',
+      transport: 'http',
+      summary: 'https://api.github.example/mcp',
+      exists: true,
+      renameTo: 'github-2',
+      paths: [],
+      secrets: ['gh-token'],
+      oauth: false,
+    },
+    {
+      name: 'files',
+      transport: 'stdio',
+      summary: 'node C:\\Users\\bob\\files.js',
+      exists: false,
+      renameTo: 'files',
+      paths: [{ field: 'args[0]', from: 'C:\\Users\\alice\\files.js', to: 'C:\\Users\\bob\\files.js' }],
+      commandMissing: 'node',
+      secrets: [],
+      oauth: false,
+    },
+  ],
+  secrets: [{ name: 'gh-token', exists: true, included: true, usedBy: ['github'] }],
+  profiles: [{ name: 'work', exists: false, servers: ['github'] }],
+  settings: true,
+  settingsPaths: [],
+};
+
+afterEach(() => vi.unstubAllGlobals());
+
+function routes(posts: FakeCall[]) {
+  return {
+    'GET /api/status': status(),
+    'GET /api/settings': { settings: defaultConfig().settings },
+    'GET /api/autostart': {
+      status: { enabled: false, taskName: 'MCPier' },
+      commands: { enable: '', disable: '' },
+    },
+    'GET /api/servers': { servers: [server({ name: 'github' }), server({ name: 'files' })] },
+    'GET /api/secrets': { secrets: [{ name: 'gh-token', usedBy: ['github'] }], missing: [] },
+    'POST /api/backup/export': (call: FakeCall) => {
+      posts.push(call);
+      return { body: BACKUP };
+    },
+    'POST /api/backup/preview': (call: FakeCall) => {
+      posts.push(call);
+      return { body: PREVIEW };
+    },
+    'POST /api/backup/restore': (call: FakeCall) => {
+      posts.push(call);
+      return {
+        body: {
+          added: ['files'],
+          replaced: [],
+          renamed: [{ from: 'github', to: 'github-2' }],
+          skipped: [],
+          secretsStored: ['gh-token'],
+          secretsKept: [],
+          secretsMissing: [],
+          profilesCreated: ['work'],
+          profilesUpdated: [],
+          settings: false,
+          signIn: [],
+          restarted: [],
+        },
+      };
+    },
+  } as Record<string, object>;
+}
+
+describe('Settings: Backup & restore', () => {
+  it('Back up: a passphrase only for servers with secrets, the chosen servers, a downloaded file', async () => {
+    const posts: FakeCall[] = [];
+    fakeApi(routes(posts));
+    const created = vi.fn(() => 'blob:backup');
+    vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: created, revokeObjectURL: vi.fn() }));
+    const user = userEvent.setup();
+    renderApp('/settings');
+    const panel = await screen.findByRole('region', { name: 'Backup and restore' });
+    await user.click(within(panel).getByRole('button', { name: 'Back up…' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Back up' });
+    const save = within(dialog).getByRole('button', { name: 'Save backup' });
+    // github uses a stored secret: a passphrase (twice) is needed.
+    expect(await within(dialog).findByLabelText('Passphrase')).toBeInTheDocument();
+    expect(save).toBeDisabled();
+    // Without github, nothing secret goes: no passphrase.
+    await user.click(within(dialog).getByRole('checkbox', { name: 'github' }));
+    expect(within(dialog).queryByLabelText('Passphrase')).toBeNull();
+    await user.click(within(dialog).getByRole('checkbox', { name: 'github' }));
+    await user.type(within(dialog).getByLabelText('Passphrase'), 'a long passphrase');
+    await user.type(within(dialog).getByLabelText('Passphrase again'), 'a long passphras');
+    expect(within(dialog).getByRole('alert')).toHaveTextContent('The two passphrases differ.');
+    await user.type(within(dialog).getByLabelText('Passphrase again'), 'e');
+    await user.click(within(dialog).getByRole('checkbox', { name: 'Include settings' }));
+    await user.click(save);
+    await waitFor(() => expect(created).toHaveBeenCalled());
+    expect(posts[0]?.body).toEqual({ settings: true, passphrase: 'a long passphrase' });
+    expect(await screen.findByText('Backup saved: 2 servers')).toBeInTheDocument();
+  });
+
+  it('Restore: the file, its passphrase, the preview with choices, then the restore', async () => {
+    const posts: FakeCall[] = [];
+    fakeApi(routes(posts));
+    const user = userEvent.setup();
+    renderApp('/settings');
+    const panel = await screen.findByRole('region', { name: 'Backup and restore' });
+    await user.click(within(panel).getByRole('button', { name: 'Restore…' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Restore a backup' });
+    await user.upload(
+      within(dialog).getByLabelText('Backup file'),
+      new File(['{"hello": 1}'], 'other.json', { type: 'application/json' }),
+    );
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('It is not an MCPier backup.');
+    await user.upload(
+      within(dialog).getByLabelText('Backup file'),
+      new File([JSON.stringify(BACKUP)], 'backup.json', { type: 'application/json' }),
+    );
+    expect(
+      await within(dialog).findByText(/2 servers, 1 profiles, settings, 1 encrypted secrets/),
+    ).toBeInTheDocument();
+    const preview = within(dialog).getByRole('button', { name: 'Preview' });
+    expect(preview).toBeDisabled();
+    await user.type(within(dialog).getByLabelText('Passphrase'), 'a long passphrase');
+    await user.click(preview);
+    expect(posts[0]?.body).toEqual({ backup: BACKUP, passphrase: 'a long passphrase' });
+
+    const servers = await within(dialog).findByRole('region', { name: 'Servers in the backup' });
+    expect(within(servers).getByText('Already here')).toBeInTheDocument();
+    expect(
+      within(servers).getByText(/is not found on this computer/),
+    ).toBeInTheDocument();
+    // The moved path is listed under the server.
+    const moved = within(servers).getByRole('list', { name: 'Paths moved for files' });
+    expect(moved).toHaveTextContent('args[0]: C:\\Users\\bob\\files.js');
+    // A clashing server is skipped unless chosen otherwise; a new one is restored.
+    expect(within(dialog).getByRole('button', { name: 'Restore 1 server' })).toBeInTheDocument();
+    await user.click(within(servers).getByRole('combobox', { name: 'What to do with github' }));
+    await user.click(screen.getByRole('option', { name: 'Keep both (as github-2)' }));
+    await user.click(within(dialog).getByRole('combobox', { name: 'What to do with the secret gh-token' }));
+    await user.click(screen.getByRole('option', { name: "Overwrite with the backup's" }));
+    await user.click(within(dialog).getByRole('button', { name: 'Restore 2 servers' }));
+    await waitFor(() =>
+      expect(posts[1]?.body).toEqual({
+        backup: BACKUP,
+        passphrase: 'a long passphrase',
+        servers: { github: 'rename', files: 'add' },
+        secrets: { 'gh-token': 'overwrite' },
+        settings: false,
+      }),
+    );
+    expect(await screen.findByText('Restored 2 servers')).toBeInTheDocument();
+  });
+});

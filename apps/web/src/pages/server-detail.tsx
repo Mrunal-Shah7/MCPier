@@ -36,6 +36,7 @@ import type { RegistryProvenance } from '@mcpier/shared';
 import { ConfirmDialog, CopyButton, ErrorMessage, formatDuration, LoadingRows } from '@/components/common';
 import { ActivityTab } from '@/components/activity';
 import { AuthorizationSection } from '@/components/authorization';
+import { AccountsPanel } from '@/components/accounts';
 import { Sparkline } from '@/components/charts';
 import { ErrorBlock } from '@/components/error-block';
 import {
@@ -387,6 +388,7 @@ function Overview({ detail }: { detail: ServerDetailResponse }) {
         {config.transport === 'http' && config.auth === 'oauth' ? (
           <AuthorizationSection server={server.name} />
         ) : null}
+        <AccountsPanel detail={detail} />
       </Stack>
       <OverviewRail server={server} />
     </RailGrid>

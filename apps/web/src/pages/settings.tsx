@@ -43,6 +43,7 @@ import { ToneBadge } from '@/components/status-badge';
 import { Highlight, HighlightItem } from '@animate-ui/react/primitives/effects/highlight';
 import { useSaveTheme, useThemeChoice, type ThemeChoice } from '@/lib/theme';
 import { SignedInBrowsers } from '@/components/signed-in-browsers';
+import { BackupPanel } from '@/components/backup';
 import { useToast } from '@/components/toaster';
 import { Button } from '@/components/ui/button';
 import {
@@ -824,6 +825,7 @@ export function SettingsPage() {
         </form>
 
         <Stack>
+          <BackupPanel />
           <SignedInBrowsers />
           <AutostartSection />
           <Panel aria-label="CIMD">

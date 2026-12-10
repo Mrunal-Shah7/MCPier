@@ -2,6 +2,9 @@
 // over the manager, so the /mcp endpoint, the admin API and tests all run the same code.
 // Every failure a model can act on is an error *result* (isError), never a protocol error.
 import {
+  accountNames,
+  chooseAccount,
+  DEFAULT_ACCOUNT,
   approvalSettings,
   codeModeSettings,
   DEFAULT_PROFILE,
@@ -61,7 +64,7 @@ export interface MetaToolContext {
    * A one-time sign-in link for an OAuth server (in-chat sign-in), or undefined for a server
    * that does not sign in with OAuth. Without it, the model is told to send the user to MCPier.
    */
-  signInLink?: (server: string) => string | undefined;
+  signInLink?: (server: string, account?: string) => string | undefined;
 }
 
 /** Who is calling, and what came with the request. */
@@ -131,27 +134,47 @@ export function statusHint(state: ServerStatus, detail?: string): string | undef
   }
 }
 
+/** `"github"`, or `"github" (account "work")` for another account. */
+const named = (server: string, account = DEFAULT_ACCOUNT) =>
+  account === DEFAULT_ACCOUNT ? `"${server}"` : `"${server}" (account "${account}")`;
+const loginCommand = (server: string, account = DEFAULT_ACCOUNT) =>
+  `mcpier auth login ${server}${account === DEFAULT_ACCOUNT ? '' : ` --account ${account}`}`;
+
 /** What the model tells the user when a server needs sign-in and MCPier has a link for it. */
-export function signInLinkMessage(server: string, link: string, detail?: string): string {
+export function signInLinkMessage(
+  server: string,
+  link: string,
+  detail?: string,
+  account: string = DEFAULT_ACCOUNT,
+): string {
   const reason = detail ? ` (${shorten(detail)})` : '';
   return (
-    `The server "${server}" needs sign-in in MCPier${reason}. Give the user this link to sign in, as a clickable link: ${link} ` +
+    `The server ${named(server, account)} needs sign-in in MCPier${reason}. Give the user this link to sign in, as a clickable link: ${link} ` +
     '(it opens the sign-in page in their browser, works once, and expires in 10 minutes). ' +
-    `They can also sign in on the server's page in the MCPier dashboard, or with: mcpier auth login ${server}. ` +
+    `They can also sign in on the server's page in the MCPier dashboard, or with: ${loginCommand(server, account)}. ` +
     'When they say they have signed in, try again. Do not open the link yourself.'
   );
 }
 
 /** For a call to a server that is not ready: the state and what the user should do. */
-function notReadyMessage(server: string, state: ServerStatus, detail?: string, link?: string): string {
+function notReadyMessage(
+  server: string,
+  state: ServerStatus,
+  detail?: string,
+  link?: string,
+  account: string = DEFAULT_ACCOUNT,
+): string {
   const reason = detail ? ` (${shorten(detail)})` : '';
+  if (account !== DEFAULT_ACCOUNT && state !== 'needs_auth') {
+    return `The server ${named(server, account)} is ${state === 'starting' ? 'still starting' : `not working right now${reason}`}. Try again in a moment, or ask the user to check the account in MCPier.`;
+  }
   switch (state) {
     case 'needs_auth':
-      if (link) return signInLinkMessage(server, link, detail);
+      if (link) return signInLinkMessage(server, link, detail, account);
       // The detail names the reason: sign-in required, sign-in expired, or more permissions.
       return (
-        `The server "${server}" needs sign-in in MCPier${reason}. Ask the user to sign in to "${server}" in MCPier: ` +
-        `on the server's page in the MCPier dashboard, or with: mcpier auth login ${server}. Then try again.`
+        `The server ${named(server, account)} needs sign-in in MCPier${reason}. Ask the user to sign in to ${named(server, account)} in MCPier: ` +
+        `on the server's page in the MCPier dashboard, or with: ${loginCommand(server, account)}. Then try again.`
       );
     case 'crashed':
       return `The server "${server}" crashed${reason}. Ask the user to restart it in MCPier (mcpier server restart ${server}).`;
@@ -175,7 +198,50 @@ export interface ListServersOutput {
     tools: number;
     /** A one-time link the user can open to sign in (servers that need sign-in only). */
     signInUrl?: string;
+    /** Its accounts this client may use (servers with more than one only), and which is the default. */
+    accounts?: string[];
+    defaultAccount?: string;
   }[];
+}
+
+/** A server's accounts as `chooseAccount` reads them, from its summary. */
+function accountShape(server: ServerSummary): {
+  name: string;
+  accounts?: { name: string }[];
+  defaultAccount?: string;
+} {
+  const accounts = server.accounts?.filter((account) => account.name !== DEFAULT_ACCOUNT);
+  const preferred = server.accounts?.find((account) => account.default)?.name;
+  return {
+    name: server.name,
+    ...(accounts?.length ? { accounts: accounts.map((account) => ({ name: account.name })) } : {}),
+    ...(preferred ? { defaultAccount: preferred } : {}),
+  };
+}
+
+/** One account's status: the server's own for "default". */
+function statusOf(ctx: MetaToolContext, server: string, account: string) {
+  return account === DEFAULT_ACCOUNT
+    ? ctx.manager.status(server)
+    : ctx.manager.accountStatus(server, account);
+}
+
+/**
+ * The accounts of a server a client on this profile may use, and its default for them; undefined
+ * for a server with only its own ("default") account.
+ */
+export function accountsFor(
+  ctx: MetaToolContext,
+  server: ServerSummary,
+  profile: string | undefined,
+): { names: string[]; default: string } | undefined {
+  const entry = accountShape(server);
+  if (!entry.accounts?.length) return undefined;
+  const rule = profile ? ctx.profiles?.(profile)?.accounts?.[server.name] : undefined;
+  const names = accountNames(entry).filter((name) => !rule?.only?.length || rule.only.includes(name));
+  const chosen = chooseAccount(entry, undefined, rule);
+  if (names.length === 0 || 'problem' in chosen) return undefined;
+  return { names, default: chosen.account };
 }
 
 export function listServers(ctx: MetaToolContext, caller?: Pick<Caller, 'profile'>): CallToolResult {
@@ -183,6 +249,7 @@ export function listServers(ctx: MetaToolContext, caller?: Pick<Caller, 'profile
   const servers = profileView(ctx.manager, ctx.profiles, profile).servers.map((server: ServerSummary) => {
     const detail = statusHint(server.status.state, server.status.detail);
     const signInUrl = server.status.state === 'needs_auth' ? ctx.signInLink?.(server.name) : undefined;
+    const accounts = accountsFor(ctx, server, profile);
     return {
       name: server.name,
       ...(server.description ? { description: server.description } : {}),
@@ -190,13 +257,17 @@ export function listServers(ctx: MetaToolContext, caller?: Pick<Caller, 'profile
       ...(detail ? { detail } : {}),
       tools: server.tools.enabled,
       ...(signInUrl ? { signInUrl } : {}),
+      ...(accounts ? { accounts: accounts.names, defaultAccount: accounts.default } : {}),
     };
   });
   const needSignIn = servers.filter((server) => server.signInUrl);
   const lines = servers.map(
     (server) =>
       `- ${server.name} (${server.status}${server.detail && server.status !== 'ready' ? `: ${server.detail}` : ''})` +
-      `${server.description ? `: ${server.description}` : ''} — ${server.tools} tools`,
+      `${server.description ? `: ${server.description}` : ''} — ${server.tools} tools` +
+      (server.accounts
+        ? `; accounts: ${server.accounts.join(', ')} (default: ${server.defaultAccount}; pass "account" to call_tool to choose)`
+        : ''),
   );
   const output: ListServersOutput = { servers };
   return {
@@ -354,8 +425,13 @@ export function searchTools(
 
 // ---- call_tool
 
-function redactFor(ctx: MetaToolContext, server: string | undefined, text: string): string {
-  return server ? ctx.manager.redactFor(server, text) : text;
+function redactFor(
+  ctx: MetaToolContext,
+  server: string | undefined,
+  text: string,
+  account: string = DEFAULT_ACCOUNT,
+): string {
+  return server ? ctx.manager.redactFor(server, text, account) : text;
 }
 
 /** The first text block of a result (an error message), for the call log. */
@@ -374,9 +450,10 @@ export function recordedBodies(
   server: string | undefined,
   args: Record<string, unknown>,
   result: unknown,
+  account: string = DEFAULT_ACCOUNT,
 ): { arguments: unknown; result: unknown; resultBytes: number } {
   const redact = (value: unknown) =>
-    server ? redactDeep(value, (text) => ctx.manager.redactFor(server, text)) : value;
+    server ? redactDeep(value, (text) => ctx.manager.redactFor(server, text, account)) : value;
   const shown = isInputRequired(result)
     ? { resultType: result.resultType, inputRequests: result.inputRequests }
     : result;
@@ -389,6 +466,8 @@ export function recordedBodies(
 export interface CallToolInput {
   name: string;
   arguments?: Record<string, unknown>;
+  /** One of the server's accounts (default: the profile's, else the server's default account). */
+  account?: string;
 }
 
 /** The key of MCPier's own sign-in request (a URL elicitation) in `inputRequests`. */
@@ -502,6 +581,8 @@ export async function runCallTool(
   const args = input.arguments ?? {};
   const offersElicitation = caller.era !== 'legacy' && caller.elicitation !== undefined;
   let server: string | undefined;
+  /** The account the call uses, once it is chosen ("default" until then). */
+  let account: string = DEFAULT_ACCOUNT;
   let truncation: TruncationReport | undefined;
   let awaitingApproval = false;
   let firewall: FirewallReport | undefined;
@@ -520,13 +601,14 @@ export async function runCallTool(
       era: caller.era,
       tool: name,
       ...(server ? { server } : {}),
+      ...(account !== DEFAULT_ACCOUNT ? { account } : {}),
       durationMs,
       outcome,
       ...(traceId ? { traceId } : {}),
       // Bodies for the call log: redacted here, before they are stored. Never inputResponses
       // or answers (they are not in `args`), and never requestState (stripped below).
-      ...recordedBodies(ctx, server, args, recorded ?? result),
-      ...(errorText ? { errorText: redactFor(ctx, server, errorText) } : {}),
+      ...recordedBodies(ctx, server, args, recorded ?? result, account),
+      ...(errorText ? { errorText: redactFor(ctx, server, errorText, account) } : {}),
       ...profileField(caller),
       ...(options.parentId !== undefined ? { parentId: options.parentId } : {}),
       ...(options.id !== undefined ? { id: options.id } : {}),
@@ -595,11 +677,27 @@ export async function runCallTool(
     );
   }
 
-  // 3. Server not ready. One that needs sign-in gets a sign-in link: as a URL elicitation for a
+  // 3. The account: the one the call names, else the profile's default for this server, else the
+  // server's. An account other than "default" starts the first time a call uses it.
+  const rule =
+    scope.profile !== DEFAULT_PROFILE ? ctx.profiles?.(scope.profile)?.accounts?.[tool.server] : undefined;
+  const chosen = chooseAccount(accountShape(ctx.manager.summary(tool.server)), input.account, rule);
+  if ('problem' in chosen) return finish('validation_error', text(chosen.problem, true));
+  account = chosen.account;
+  if (account !== DEFAULT_ACCOUNT) {
+    try {
+      await ctx.manager.useAccount(tool.server, account);
+    } catch (error) {
+      if (!(error instanceof ConflictError)) throw error;
+      return finish('not_ready', text(error.message, true));
+    }
+  }
+
+  // 4. Server not ready. One that needs sign-in gets a sign-in link: as a URL elicitation for a
   // client that can open one (the retry then runs the call), else in the error text.
-  const status = ctx.manager.status(tool.server);
+  const status = statusOf(ctx, tool.server, account);
   if (status.state !== 'ready') {
-    const link = status.state === 'needs_auth' ? ctx.signInLink?.(tool.server) : undefined;
+    const link = status.state === 'needs_auth' ? ctx.signInLink?.(tool.server, account) : undefined;
     const askedBefore =
       caller.requestState !== undefined && ctx.signer.verify(caller.requestState, name, scope.profile).ok;
     if (link && offersElicitation && caller.elicitation?.url !== undefined && !askedBefore) {
@@ -610,7 +708,7 @@ export async function runCallTool(
             method: 'elicitation/create',
             params: {
               mode: 'url',
-              message: `Sign in to ${tool.server} to let ${caller.client.name ?? 'this client'} use it.`,
+              message: `Sign in to ${tool.server}${account === DEFAULT_ACCOUNT ? '' : ` (account ${account})`} to let ${caller.client.name ?? 'this client'} use it.`,
               url: link,
               elicitationId: randomUUID(),
             },
@@ -624,10 +722,13 @@ export async function runCallTool(
         }),
       });
     }
-    return finish('not_ready', text(notReadyMessage(tool.server, status.state, status.detail, link), true));
+    return finish(
+      'not_ready',
+      text(notReadyMessage(tool.server, status.state, status.detail, link, account), true),
+    );
   }
 
-  // 4. Arguments against the input schema.
+  // 5. Arguments against the input schema.
   const validation = ctx.validator.validate(name, tool.inputSchema, args);
   if (!validation.ok) {
     return finish(
@@ -682,7 +783,7 @@ export async function runCallTool(
     ) {
       approved = true;
     } else {
-      const shownArgs = recordedBodies(ctx, server, args, undefined).arguments;
+      const shownArgs = recordedBodies(ctx, server, args, undefined, account).arguments;
       const form = approvalForm(tool, caller.client, shownArgs);
       const formCapable =
         offersElicitation &&
@@ -737,9 +838,10 @@ export async function runCallTool(
     }
   }
 
-  // 5. The call itself.
+  // 6. The call itself.
   try {
     const outcome = await ctx.manager.callTool(name, args, {
+      ...(account !== DEFAULT_ACCOUNT ? { account } : {}),
       signal: caller.signal,
       traceMeta: traceMetaOf(caller.meta),
       ...(offersElicitation ? { elicitation: caller.elicitation } : {}),
@@ -783,13 +885,16 @@ export async function runCallTool(
     if (caller.signal?.aborted) return finish('cancelled', text(`The call to ${name} was cancelled.`, true));
     if (error instanceof CallTimeoutError) return finish('timeout', text(error.message, true));
     if (error instanceof ConflictError && error.code === 'not_ready') {
-      const now = ctx.manager.status(tool.server);
-      const link = now.state === 'needs_auth' ? ctx.signInLink?.(tool.server) : undefined;
-      return finish('not_ready', text(notReadyMessage(tool.server, now.state, now.detail, link), true));
+      const now = statusOf(ctx, tool.server, account);
+      const link = now.state === 'needs_auth' ? ctx.signInLink?.(tool.server, account) : undefined;
+      return finish(
+        'not_ready',
+        text(notReadyMessage(tool.server, now.state, now.detail, link, account), true),
+      );
     }
     if ((error as { code?: unknown }).code === -32021)
       return finish('input_required', text(NEEDS_INPUT_MESSAGE, true));
-    const message = ctx.manager.redactFor(tool.server, (error as Error)?.message ?? String(error));
+    const message = ctx.manager.redactFor(tool.server, (error as Error)?.message ?? String(error), account);
     return finish('failed', text(`The call to ${name} failed: ${message}`, true));
   }
 }

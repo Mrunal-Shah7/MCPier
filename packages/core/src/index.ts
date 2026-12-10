@@ -69,5 +69,8 @@ export * from './code/prepare.js';
 export * from './clients/index.js';
 export * from './find-command.js';
 export * from './registry/client.js';
+export * from './registry/icons.js';
 export * from './registry/mapping.js';
 export * from './registry/service.js';
+export * from './backup/crypto.js';
+export * from './backup/service.js';

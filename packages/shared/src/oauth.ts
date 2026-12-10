@@ -90,6 +90,8 @@ export function needsAuthDetail(reason: NeedsAuthReason, scopes: readonly string
 /** What one OAuth server's sign-in looks like. Never carries a token or secret value. */
 export interface AuthStatus {
   server: string;
+  /** The account this sign-in belongs to; absent for the server's own ("default"). */
+  account?: string;
   signedIn: boolean;
   /** Set when not signed in. */
   reason?: NeedsAuthReason;

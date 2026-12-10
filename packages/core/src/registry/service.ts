@@ -28,13 +28,21 @@ import type { Logger } from '../logger.js';
 import { InvalidRequestError, NotFoundError } from '../manager/errors.js';
 import { compareVersions } from '../update.js';
 import { withSuffix } from '../clients/import.js';
-import { RegistryNotFoundError, type RegistryClient } from './client.js';
+import { RegistryNotFoundError, REGISTRY_PAGE_SIZE, type RegistryClient } from './client.js';
+import {
+  preferredIconUrl,
+  type RegistryIconImage,
+  type RegistryIconRequest,
+  type RegistryIcons,
+  type RegistryIconSource,
+} from './icons.js';
 import {
   buildEntry,
   describeOption,
   noticeFor,
   officialMeta,
   optionsOf,
+  registryIcons,
   resultOf,
   valuesFromEntry,
   type BuiltOption,
@@ -44,6 +52,19 @@ import {
 } from './mapping.js';
 
 export const REGISTRY_CHECK_INTERVAL_MS = 24 * 60 * 60_000;
+
+/**
+ * The windows tried for "recently updated" (an empty search in the dashboard). The registry lists
+ * by name, so a window is read whole (at most `RECENT_MAX_PAGES` pages of 100) and sorted here: a
+ * window too busy to read whole is narrowed, one too quiet is widened.
+ */
+export const RECENT_WINDOWS_MS = { first: 2 * 3_600_000, busy: 30 * 60_000, quiet: 24 * 3_600_000 };
+export const RECENT_MAX_PAGES = 3;
+/** The start of a window is rounded down to this, so repeated asks hit the client's cache. */
+const RECENT_ROUND_MS = 10 * 60_000;
+const RECENT_CURSOR = /^recent:(\d+)$/;
+/** Most registry entries remembered for their icons (from searches), so an icon needs no lookup. */
+const SEEN_LIMIT = 1000;
 
 interface StoredState {
   checkedAt?: string;
@@ -65,6 +86,8 @@ export interface RegistryServiceOptions {
   now?: () => number;
   /** Tests: what a package runs (a local fixture instead of a real package). */
   commandFor?: CommandFor;
+  /** Registry icons for the dashboard (absent: no icon is ever fetched). */
+  icons?: RegistryIcons;
 }
 
 const ORDER: RegistryOptionKind[] = ['remote', 'npm', 'pypi'];
@@ -72,6 +95,8 @@ const ORDER: RegistryOptionKind[] = ['remote', 'npm', 'pypi'];
 export class RegistryService extends EventEmitter<{ changed: [string[]] }> {
   private state: StoredState;
   private timer: NodeJS.Timeout | undefined;
+  /** Icons and website of entries seen in searches, by `<name>@<version>`. */
+  private readonly seen = new Map<string, RegistryIconSource>();
   private readonly now: () => number;
 
   constructor(private readonly options: RegistryServiceOptions) {
@@ -103,15 +128,25 @@ export class RegistryService extends EventEmitter<{ changed: [string[]] }> {
 
   // ---- Search and details
 
-  async search(text: string, cursor?: string): Promise<RegistrySearchResponse> {
+  async search(
+    text: string,
+    cursor?: string,
+    options: { recent?: boolean } = {},
+  ): Promise<RegistrySearchResponse> {
     if (text.trim().length > 0 && text.trim().length < 3) {
       throw new InvalidRequestError('Type at least 3 characters to search the MCP registry.');
     }
+    if (options.recent && text.trim().length === 0) return this.recent(cursor);
     const { entries, nextCursor } = await this.options.client.search(text, cursor);
+    return { ...this.sorted(entries), ...(nextCursor ? { nextCursor } : {}) };
+  }
+
+  private sorted(entries: RegistryEntry[]): Pick<RegistrySearchResponse, 'results' | 'hidden'> {
     const results: RegistrySearchResponse['results'] = [];
     const hidden: RegistrySearchResponse['hidden'] = [];
     for (const entry of entries) {
       if (officialMeta(entry).status === 'deleted') continue;
+      this.see(entry);
       const { options, hidden: notOffered } = this.options_(entry);
       const result = resultOf(
         entry,
@@ -120,7 +155,81 @@ export class RegistryService extends EventEmitter<{ changed: [string[]] }> {
       );
       (options.length > 0 ? results : hidden).push(result);
     }
-    return { results, hidden, ...(nextCursor ? { nextCursor } : {}) };
+    return { results, hidden };
+  }
+
+  private see(entry: RegistryEntry): void {
+    const key = `${entry.server.name}@${entry.server.version}`;
+    this.seen.delete(key);
+    this.seen.set(key, {
+      icons: registryIcons(entry.server),
+      ...(entry.server.websiteUrl ? { websiteUrl: entry.server.websiteUrl } : {}),
+    });
+    if (this.seen.size > SEEN_LIMIT) {
+      const oldest = this.seen.keys().next().value;
+      if (oldest !== undefined) this.seen.delete(oldest);
+    }
+  }
+
+  /** Recently updated servers, newest first, 30 a page (the cursor is `recent:<offset>`). */
+  private async recent(cursor?: string): Promise<RegistrySearchResponse> {
+    let offset = 0;
+    if (cursor !== undefined) {
+      const match = RECENT_CURSOR.exec(cursor);
+      if (!match) throw new InvalidRequestError('That cursor is not one MCPier gave for recent servers.');
+      offset = Number(match[1]);
+    }
+    const now = Math.floor(this.now() / RECENT_ROUND_MS) * RECENT_ROUND_MS;
+    const read = async (windowMs: number) => {
+      const since = new Date(now - windowMs).toISOString();
+      const entries: RegistryEntry[] = [];
+      let next: string | undefined;
+      for (let page = 0; page < RECENT_MAX_PAGES; page++) {
+        const answer = await this.options.client.updatedSince(since, next);
+        entries.push(...answer.entries);
+        next = answer.nextCursor;
+        if (!next) break;
+      }
+      return { entries, complete: next === undefined };
+    };
+    let window = await read(RECENT_WINDOWS_MS.first);
+    if (!window.complete) window = await read(RECENT_WINDOWS_MS.busy);
+    else if (window.entries.length < REGISTRY_PAGE_SIZE) {
+      const quiet = await read(RECENT_WINDOWS_MS.quiet);
+      if (quiet.entries.length > window.entries.length) window = quiet;
+    }
+    const time = (entry: RegistryEntry) => {
+      const meta = officialMeta(entry);
+      return Date.parse(meta.updatedAt ?? meta.publishedAt ?? '') || 0;
+    };
+    const { results } = this.sorted([...window.entries].sort((a, b) => time(b) - time(a)));
+    const page = results.slice(offset, offset + REGISTRY_PAGE_SIZE);
+    const end = offset + REGISTRY_PAGE_SIZE;
+    // Results MCPier cannot run are left out here: this list is for browsing, not for searching.
+    return {
+      recent: true,
+      results: page,
+      hidden: [],
+      ...(end < results.length ? { nextCursor: `recent:${end}` } : {}),
+    };
+  }
+
+  /** A registry server's icon (the website's favicon too with `website`), or undefined. */
+  async icon(
+    name: string,
+    version: string,
+    request: RegistryIconRequest = {},
+  ): Promise<RegistryIconImage | undefined> {
+    const icons = this.options.icons;
+    if (!icons) return undefined;
+    const source = async (): Promise<RegistryIconSource> => {
+      const known = this.seen.get(`${name}@${version}`);
+      if (known) return known;
+      const entry = await this.entry(name, version);
+      this.see(entry);
+      return this.seen.get(`${entry.server.name}@${entry.server.version}`)!;
+    };
+    return icons.get(name, version, source, request);
   }
 
   async server(name: string, version = 'latest'): Promise<RegistryServerResponse> {
@@ -238,10 +347,12 @@ export class RegistryService extends EventEmitter<{ changed: [string[]] }> {
       name = request.as;
     }
     const registry = { name: entry.server.name, version: entry.server.version, option: built.option.kind };
+    const icon = this.iconUrlFor(entry);
     return {
       entry: {
         name,
         ...(entry.server.description ? { description: entry.server.description } : {}),
+        ...(icon ? { icon } : {}),
         // URL and argument parts still without a value stay visible (`{name}`, `<hint>`), never dropped.
         ...buildEntry(built, values, true),
         registry,
@@ -251,6 +362,25 @@ export class RegistryService extends EventEmitter<{ changed: [string[]] }> {
       notice: noticeFor(built, values),
       missing: this.missing(built, values),
     };
+  }
+
+  /**
+   * The icon a new entry carries: the registry entry's own (chosen without fetching), else the
+   * website favicon the dashboard already showed for it. Never fetched here.
+   */
+  private iconUrlFor(entry: RegistryEntry): string | undefined {
+    const own = preferredIconUrl(registryIcons(entry.server));
+    if (own) return own;
+    const icons = this.options.icons;
+    if (!icons) return undefined;
+    for (const theme of [undefined, 'light', 'dark'] as const) {
+      const cached = icons.cached(entry.server.name, entry.server.version, {
+        website: true,
+        ...(theme ? { theme } : {}),
+      });
+      if (cached?.url) return cached.url;
+    }
+    return undefined;
   }
 
   // ---- Updates (decision 17)

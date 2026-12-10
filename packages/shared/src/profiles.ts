@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { formatConfigPath } from './config.js';
 import { slugProblem } from './slug.js';
+import type { ProfileAccountRule } from './accounts.js';
 
 /** The built-in profile: every enabled server. Never stored in config. */
 export const DEFAULT_PROFILE = 'default';
@@ -32,12 +33,24 @@ export interface ProfileEntry {
   name: string;
   description?: string;
   servers: string[];
+  /** By server name: the account its calls use by default, and the only ones they may use. */
+  accounts?: Record<string, ProfileAccountRule>;
 }
 
 const profileName = z.string({ error: 'is required' }).superRefine((value, ctx) => {
   const problem = profileNameProblem(value);
   if (problem) ctx.addIssue({ code: 'custom', message: problem });
 });
+
+const accountRules = z
+  .record(
+    z.string(),
+    z.object({
+      default: z.string({ error: 'must be an account name' }).optional(),
+      only: z.array(z.string({ error: 'must be account names' })).optional(),
+    }),
+  )
+  .optional();
 
 /** A profile sent to the admin API (create). Unknown server names are checked by the route. */
 export const ProfileCreateRequestSchema = z.object({
@@ -47,6 +60,8 @@ export const ProfileCreateRequestSchema = z.object({
     .max(500, { error: 'must be at most 500 characters' })
     .optional(),
   servers: z.array(z.string({ error: 'must be server names' })).default([]),
+  /** By server name: its default account in this profile, and the only accounts allowed. */
+  accounts: accountRules,
 });
 export type ProfileCreateRequest = z.input<typeof ProfileCreateRequestSchema>;
 
@@ -58,6 +73,8 @@ export const ProfileReplaceRequestSchema = z.object({
     .max(500, { error: 'must be at most 500 characters' })
     .optional(),
   servers: z.array(z.string({ error: 'must be server names' })),
+  /** Left out: the profile keeps its account rules. */
+  accounts: accountRules,
 });
 export type ProfileReplaceRequest = z.input<typeof ProfileReplaceRequestSchema>;
 
@@ -128,15 +145,57 @@ export function resolveProfiles(raw: unknown, serverNames: readonly string[]): R
         );
       } else if (!kept.includes(server)) kept.push(server);
     });
+    const accounts = profileAccounts(entry.accounts, kept, (...path) => at('accounts', ...path), problems);
     profiles.push({
       name: entry.name,
       ...(typeof entry.description === 'string' && entry.description !== ''
         ? { description: entry.description }
         : {}),
       servers: kept,
+      ...(accounts ? { accounts } : {}),
     });
   });
   return { profiles, problems };
+}
+
+/**
+ * A profile's account rules, kept for servers it lists. A rule in the wrong shape is ignored with
+ * a problem (the rest of the profile stays); account names are checked when a call uses them.
+ */
+function profileAccounts(
+  raw: unknown,
+  servers: readonly string[],
+  at: (...path: (string | number)[]) => string,
+  problems: string[],
+): Record<string, ProfileAccountRule> | undefined {
+  if (raw === undefined) return undefined;
+  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) {
+    problems.push(`${at()}: must be an object of rules by server name; the rules are ignored`);
+    return undefined;
+  }
+  const rules: Record<string, ProfileAccountRule> = {};
+  for (const [server, value] of Object.entries(raw as Record<string, unknown>)) {
+    if (!servers.includes(server)) {
+      problems.push(`${at(server)}: the profile does not list "${server}"; this rule is ignored`);
+      continue;
+    }
+    const rule = value as { default?: unknown; only?: unknown } | null;
+    const okDefault = rule?.default === undefined || typeof rule.default === 'string';
+    const okOnly =
+      rule?.only === undefined ||
+      (Array.isArray(rule.only) && rule.only.every((name) => typeof name === 'string'));
+    if (typeof rule !== 'object' || rule === null || Array.isArray(rule) || !okDefault || !okOnly) {
+      problems.push(
+        `${at(server)}: must be { "default": "<account>", "only": ["<account>", …] }; this rule is ignored`,
+      );
+      continue;
+    }
+    rules[server] = {
+      ...(typeof rule.default === 'string' ? { default: rule.default } : {}),
+      ...(Array.isArray(rule.only) && rule.only.length > 0 ? { only: [...(rule.only as string[])] } : {}),
+    };
+  }
+  return Object.keys(rules).length > 0 ? rules : undefined;
 }
 
 /**
@@ -178,6 +237,8 @@ export interface ProfileInfo {
   endpoint: string;
   /** The last call recorded through this profile (ISO 8601), if the call log has one. */
   lastCallAt?: string;
+  /** Its account rules, by server name. */
+  accounts?: Record<string, ProfileAccountRule>;
 }
 
 /** `GET /api/profiles` */

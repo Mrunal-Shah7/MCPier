@@ -72,6 +72,7 @@ const OLD_CONFIG: McpierConfigInput = {
       command: 'node',
       args: ['C:\\Users\\alice\\mcp\\files.js', '--root=C:/Users/alice/Documents', 'plain'],
       env: { TOKEN: 'secret:files-token', HOME_DIR: 'C:\\Users\\alice' },
+      accounts: [{ name: 'work', env: { HOME_DIR: 'C:\\Users\\alice\\work' } }],
     },
     {
       name: 'github',
@@ -170,6 +171,11 @@ describe('restore', () => {
       { field: 'args[0]', from: 'C:\\Users\\alice\\mcp\\files.js', to: 'D:\\Profiles\\bob\\mcp\\files.js' },
       { field: 'args[1]', from: '--root=C:/Users/alice/Documents', to: '--root=D:\\Profiles\\bob/Documents' },
       { field: 'env.HOME_DIR', from: 'C:\\Users\\alice', to: 'D:\\Profiles\\bob' },
+      {
+        field: 'accounts[0].env.HOME_DIR',
+        from: 'C:\\Users\\alice\\work',
+        to: 'D:\\Profiles\\bob\\work',
+      },
     ]);
     expect(byName.files!.summary).toContain('D:\\Profiles\\bob\\mcp\\files.js');
     expect(byName.tool).toMatchObject({ commandMissing: 'D:\\Profiles\\bob\\bin\\tool.exe' });

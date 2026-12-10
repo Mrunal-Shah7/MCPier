@@ -1,5 +1,6 @@
 import type { ServerEntry } from './config.js';
 import type { ToolUi } from './apps.js';
+import type { AccountSummary } from './accounts.js';
 
 /** Server statuses, as in SPEC section 6.3. */
 export const SERVER_STATUSES = ['starting', 'ready', 'needs_auth', 'error', 'crashed', 'stopped'] as const;
@@ -35,6 +36,8 @@ export interface ServerSummary {
    * default profile includes every server and is not listed).
    */
   profiles?: string[];
+  /** Its accounts, "default" first; absent while it has only the default one. */
+  accounts?: AccountSummary[];
 }
 
 /**

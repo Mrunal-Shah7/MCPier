@@ -2,6 +2,9 @@ import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { createAdaptorServer } from '@hono/node-server';
 import {
+  accountConnectionName,
+  DEFAULT_ACCOUNT,
+  findAccount,
   AUTH_PATHS,
   connectSnippet,
   EVENT_HEARTBEAT_MS,
@@ -314,11 +317,13 @@ export async function startGateway(options: GatewayOptions): Promise<RunningGate
 
     // In-chat sign-in: links the model hands to the user, for OAuth servers only.
     const signInLinks = new SignInLinks(options.now);
-    const signInLink = (server: string): string | undefined => {
+    const signInLink = (server: string, account: string = DEFAULT_ACCOUNT): string | undefined => {
       if (!manager.has(server)) return undefined;
       const entry = manager.entry(server);
       if (entry.transport !== 'http' || entry.auth !== 'oauth') return undefined;
-      const code = signInLinks.issue(server);
+      if (account !== DEFAULT_ACCOUNT && !findAccount(entry, account)) return undefined;
+      // An account signs in on its own: the link names its connection (`server@account`).
+      const code = signInLinks.issue(accountConnectionName(server, account));
       return `http://127.0.0.1:${port}${AUTH_PATHS.connect}?${new URLSearchParams({ code })}`;
     };
     const meta = createMetaService({

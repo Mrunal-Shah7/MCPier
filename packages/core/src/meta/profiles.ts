@@ -2,11 +2,13 @@
 // sees every enabled server; a named profile only the servers it lists. Every meta-tool, the
 // Tester and the endpoint go through `profileScope`/`profileView`, so a profile's limits are
 // decided in one place.
-import { DEFAULT_PROFILE, type ServerSummary, type ToolInfo } from '@mcpier/shared';
+import { DEFAULT_PROFILE, type ProfileAccountRule, type ServerSummary, type ToolInfo } from '@mcpier/shared';
 import type { ServerManager } from '../manager/manager.js';
 
 /** Finds a named profile's servers in the config in use (undefined: no such profile). */
-export type ProfileLookup = (name: string) => { servers: readonly string[] } | undefined;
+export type ProfileLookup = (
+  name: string,
+) => { servers: readonly string[]; accounts?: Record<string, ProfileAccountRule> } | undefined;
 
 /** Which servers one profile reaches. */
 export interface ProfileScope {

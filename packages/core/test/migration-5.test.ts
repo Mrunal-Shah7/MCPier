@@ -54,10 +54,10 @@ describe('migration 5', () => {
     db.prepare(
       `INSERT INTO calls (at, era, tool, server, duration_ms, outcome) VALUES (1, 'modern', 't', 's', 1, 'ok')`,
     ).run();
-    expect(migrate(db)).toBe(5);
-    expect(SCHEMA_VERSION).toBe(5);
+    expect(migrate(db, 5)).toBe(5);
+    expect(SCHEMA_VERSION).toBe(6);
     expect(db.prepare('SELECT card FROM calls').all()).toEqual([{ card: null }]);
-    expect(migrate(db)).toBe(5);
+    expect(migrate(db, 5)).toBe(5);
   });
 
   it('a call that showed a card keeps it, in the list and the detail', () => {

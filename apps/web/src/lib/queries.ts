@@ -28,7 +28,9 @@ export const queryKeys = {
   settings: ['settings'] as const,
   connect: ['connect'] as const,
   profiles: ['profiles'] as const,
-  auth: (name: string) => ['auth', name] as const,
+  /** A server's own sign-in, or one of its accounts'. */
+  auth: (name: string, account?: string) =>
+    account ? (['auth', name, account] as const) : (['auth', name] as const),
   sessions: ['sessions'] as const,
   approvals: ['approvals'] as const,
 };
@@ -194,7 +196,12 @@ export function applyEvent(client: Client, event: GatewayEvent): void {
       return;
     }
     case 'auth_status': {
-      client.setQueryData<AuthStatusResponse>(queryKeys.auth(event.data.server), { status: event.data });
+      // An account's sign-in is its own; the server's Accounts panel shows its new state.
+      client.setQueryData<AuthStatusResponse>(queryKeys.auth(event.data.server, event.data.account), {
+        status: event.data,
+      });
+      if (event.data.account)
+        void client.invalidateQueries({ queryKey: queryKeys.server(event.data.server) });
       return;
     }
     case 'call_recorded': {

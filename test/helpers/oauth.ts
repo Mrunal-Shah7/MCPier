@@ -14,7 +14,7 @@ export interface CallToolResult {
 }
 
 /** One 2026-07-28 request to /mcp (no handshake), answered as JSON or as one SSE message. */
-async function mcpRequest(url: string, method: string, name: string, params: Record<string, unknown>) {
+export async function mcpRequest(url: string, method: string, name: string, params: Record<string, unknown>) {
   const response = await fetch(url, {
     method: 'POST',
     headers: {

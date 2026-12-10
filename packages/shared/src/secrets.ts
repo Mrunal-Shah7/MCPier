@@ -57,18 +57,24 @@ export function makeSecretRef(name: string, scheme?: string): string {
   return scheme ? `${scheme} ${SECRET_REF_PREFIX}${name}` : `${SECRET_REF_PREFIX}${name}`;
 }
 
-/** Every secret name a server entry references, in `env`, `headers` and the OAuth client secret. */
+/**
+ * Every secret name a server entry references, in `env`, `headers`, the OAuth client secret and
+ * its accounts' own `env` and `headers`.
+ */
 export function referencedSecretNames(entry: {
   env?: Record<string, string>;
   headers?: Record<string, string>;
   oauth?: { clientSecret?: string };
+  accounts?: { env?: Record<string, string>; headers?: Record<string, string> }[];
 }): string[] {
   const names = new Set<string>();
-  for (const value of Object.values(entry.env ?? {})) {
+  const envs = [entry.env, ...(entry.accounts ?? []).map((account) => account.env)];
+  const headers = [entry.headers, ...(entry.accounts ?? []).map((account) => account.headers)];
+  for (const value of envs.flatMap((map) => Object.values(map ?? {}))) {
     const name = secretRefName(value, 'env');
     if (name) names.add(name);
   }
-  for (const value of Object.values(entry.headers ?? {})) {
+  for (const value of headers.flatMap((map) => Object.values(map ?? {}))) {
     const name = secretRefName(value, 'header');
     if (name) names.add(name);
   }

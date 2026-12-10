@@ -1,6 +1,9 @@
-import type { Hono } from 'hono';
+import type { Context, Hono } from 'hono';
 import {
+  accountConnectionName,
   AUTH_API_PATHS,
+  DEFAULT_ACCOUNT,
+  isSlug,
   cimdDocument,
   oauthRedirectUri,
   type AuthListResponse,
@@ -9,7 +12,7 @@ import {
   type SignInStartResponse,
 } from '@mcpier/shared';
 import type { Logger } from '../logger.js';
-import { ConflictError } from '../manager/errors.js';
+import { ConflictError, InvalidRequestError } from '../manager/errors.js';
 import type { AppServices } from './app.js';
 
 /**
@@ -41,27 +44,37 @@ export function registerOAuthRoutes(app: Hono, services: AppServices, logger: Lo
     } satisfies CimdDocumentResponse);
   });
 
+  // `?account=<name>`: that account's own sign-in (absent: the server's, the default account).
+  const signInName = (c: Context) => {
+    const server = c.req.param('name') ?? '';
+    const account = c.req.query('account');
+    if (account !== undefined && !isSlug(account)) {
+      throw new InvalidRequestError(`"${account}" is not an account name.`);
+    }
+    return accountConnectionName(server, account || DEFAULT_ACCOUNT);
+  };
+
   app.get('/api/servers/:name/auth', async (c) =>
-    c.json({ status: await oauth.status(c.req.param('name')) } satisfies AuthStatusResponse),
+    c.json({ status: await oauth.status(signInName(c)) } satisfies AuthStatusResponse),
   );
 
   app.post('/api/servers/:name/auth/login', async (c) => {
-    const started: SignInStartResponse = await oauth.startSignIn(c.req.param('name'));
+    const started: SignInStartResponse = await oauth.startSignIn(signInName(c));
     c.header('cache-control', 'no-store');
     return c.json(started);
   });
 
   app.post('/api/servers/:name/auth/refresh', async (c) =>
-    c.json({ status: await oauth.refreshNow(c.req.param('name')) } satisfies AuthStatusResponse),
+    c.json({ status: await oauth.refreshNow(signInName(c)) } satisfies AuthStatusResponse),
   );
 
   app.post('/api/servers/:name/auth/logout', async (c) => {
-    const status = await oauth.signOut(c.req.param('name'));
-    logger.info({ server: status.server }, 'Signed out through the admin API');
+    const status = await oauth.signOut(signInName(c));
+    logger.info({ server: status.server, account: status.account }, 'Signed out through the admin API');
     return c.json({ status } satisfies AuthStatusResponse);
   });
 
   app.post('/api/servers/:name/auth/forget', async (c) =>
-    c.json({ status: await oauth.forget(c.req.param('name')) } satisfies AuthStatusResponse),
+    c.json({ status: await oauth.forget(signInName(c)) } satisfies AuthStatusResponse),
   );
 }

@@ -121,6 +121,15 @@ function moveEntryPaths(
       if (typeof value === 'string' && isSecretRef(value, 'env')) continue;
       move(formatConfigPath(['env', key]), value, (next) => (env![key] = next));
     }
+    // Each account's own env values too.
+    const accounts = Array.isArray(moved.accounts) ? (moved.accounts as Record<string, unknown>[]) : [];
+    accounts.forEach((account, index) => {
+      const own = account.env as Record<string, unknown> | undefined;
+      for (const [key, value] of Object.entries(own ?? {})) {
+        if (typeof value === 'string' && isSecretRef(value, 'env')) continue;
+        move(formatConfigPath(['accounts', index, 'env', key]), value, (next) => (own![key] = next));
+      }
+    });
   }
   move('icon', moved.icon, (next) => (moved.icon = next));
   return { entry: moved, paths };

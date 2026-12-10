@@ -67,7 +67,7 @@ interface ContentBlock {
 
 export async function toolsCall(
   fullName: string,
-  options: { args?: string; json?: boolean },
+  options: { args?: string; json?: boolean; account?: string },
 ): Promise<number> {
   let args: unknown = {};
   if (options.args !== undefined) {
@@ -85,6 +85,7 @@ export async function toolsCall(
   const api = await connectApi();
   const response = await api.request<ToolCallResponse>('POST', API_PATHS.toolAction(fullName, 'call'), {
     arguments: args,
+    ...(options.account ? { account: options.account } : {}),
   });
   if (options.json) {
     printJson(response);

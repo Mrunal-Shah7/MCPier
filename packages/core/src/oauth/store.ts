@@ -2,7 +2,7 @@ import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto';
 import { promises as fs } from 'node:fs';
 import { join } from 'node:path';
 import type { AuthorizationServerMetadata } from '@modelcontextprotocol/client';
-import { isSlug, type NeedsAuthReason, type RegistrationMethod } from '@mcpier/shared';
+import { isConnectionName, type NeedsAuthReason, type RegistrationMethod } from '@mcpier/shared';
 import type { Logger } from '../logger.js';
 import type { InternalSecretStore } from '../platform/index.js';
 
@@ -139,7 +139,8 @@ export class OAuthStore {
   ) {}
 
   fileOf(server: string): string {
-    if (!isSlug(server)) throw new Error(`"${server}" is not a server name.`);
+    // A server's own sign-in, or one of its accounts' (`server@account`).
+    if (!isConnectionName(server)) throw new Error(`"${server}" is not a server name.`);
     return join(this.dir, `${server}.json`);
   }
 
@@ -365,7 +366,7 @@ export class OAuthStore {
       names = (await fs.readdir(this.dir))
         .filter((file) => file.endsWith('.json'))
         .map((file) => file.slice(0, -'.json'.length))
-        .filter(isSlug);
+        .filter(isConnectionName);
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code === 'ENOENT') return [];
       throw error;

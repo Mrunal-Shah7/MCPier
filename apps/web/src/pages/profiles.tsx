@@ -5,7 +5,12 @@
 import { useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { CheckIcon, PencilIcon, PlusIcon, SearchIcon, Trash2Icon } from 'lucide-react';
-import { profileNameProblem, type ProfileInfo, type ServerSummary } from '@mcpier/shared';
+import {
+  profileNameProblem,
+  type ProfileAccountRule,
+  type ProfileInfo,
+  type ServerSummary,
+} from '@mcpier/shared';
 import { describeError } from '@/lib/api';
 import {
   namedProfiles,
@@ -33,6 +38,7 @@ import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Select } from '@/components/ui/select';
 
 /** Server tiles shown on a card before "+N". */
 const TILE_LIMIT = 10;
@@ -375,6 +381,88 @@ function ProfilePreview({ draft, servers }: { draft: ProfileDraft; servers: Serv
   );
 }
 
+/**
+ * For each server in the profile that has several accounts: the account this profile's calls use
+ * when they name none, and which accounts they may use (all ticked: no limit).
+ */
+function AccountRules({
+  servers,
+  rules,
+  onChange,
+}: {
+  servers: ServerSummary[];
+  rules: Record<string, ProfileAccountRule>;
+  onChange: (next: Record<string, ProfileAccountRule>) => void;
+}) {
+  if (servers.length === 0) return null;
+  const set = (server: string, rule: ProfileAccountRule) => onChange({ ...rules, [server]: rule });
+  return (
+    <fieldset className="m-0 space-y-3 border-0 p-0" aria-label="Accounts in this profile">
+      <legend className="mb-1 text-sm font-medium">Accounts</legend>
+      {servers.map((server) => {
+        const accounts = server.accounts ?? [];
+        const rule = rules[server.name] ?? {};
+        const allowed = rule.only?.length ? rule.only : accounts.map((account) => account.name);
+        const toggle = (name: string, on: boolean) => {
+          const next = on ? [...new Set([...allowed, name])] : allowed.filter((entry) => entry !== name);
+          const only = next.length === accounts.length ? undefined : next;
+          const keepDefault =
+            rule.default && (!only || only.includes(rule.default)) ? rule.default : undefined;
+          set(server.name, { ...(keepDefault ? { default: keepDefault } : {}), ...(only ? { only } : {}) });
+        };
+        return (
+          <div
+            key={server.name}
+            className="space-y-2 rounded-lg border p-3"
+            data-profile-accounts={server.name}
+          >
+            <div className="flex flex-wrap items-center gap-2 text-[13px]">
+              <span className="font-mono font-semibold">{server.name}</span>
+              <span className="text-muted-foreground">uses by default</span>
+              <Select
+                controlSize="sm"
+                aria-label={`Default account of ${server.name} in this profile`}
+                value={rule.default ?? ''}
+                onChange={(event) =>
+                  set(server.name, {
+                    ...(event.target.value ? { default: event.target.value } : {}),
+                    ...(rule.only ? { only: rule.only } : {}),
+                  })
+                }
+              >
+                <option value="">
+                  Its own default ({accounts.find((account) => account.default)?.name ?? 'default'})
+                </option>
+                {accounts
+                  .filter((account) => allowed.includes(account.name))
+                  .map((account) => (
+                    <option key={account.name} value={account.name}>
+                      {account.name}
+                    </option>
+                  ))}
+              </Select>
+            </div>
+            <div className="flex flex-wrap gap-x-4 gap-y-1.5 text-[13px]">
+              <span className="text-muted-foreground">May use:</span>
+              {accounts.map((account) => (
+                <label key={account.name} className="flex items-center gap-1.5">
+                  <Checkbox
+                    checked={allowed.includes(account.name)}
+                    disabled={allowed.length === 1 && allowed.includes(account.name)}
+                    onCheckedChange={(on) => toggle(account.name, on === true)}
+                    aria-label={`${server.name} may use ${account.name}`}
+                  />
+                  <span className="font-mono">{account.name}</span>
+                </label>
+              ))}
+            </div>
+          </div>
+        );
+      })}
+    </fieldset>
+  );
+}
+
 function ProfileForm({ editing, initial }: { editing?: ProfileInfo; initial: ProfileDraft }) {
   const navigate = useNavigate();
   const servers = useServers();
@@ -457,6 +545,13 @@ function ProfileForm({ editing, initial }: { editing?: ProfileInfo; initial: Pro
                 problem={placed.servers}
               />
             )}
+            <AccountRules
+              servers={list.filter(
+                (server) => draft.servers.includes(server.name) && (server.accounts?.length ?? 0) > 1,
+              )}
+              rules={draft.accounts ?? {}}
+              onChange={(accounts) => setDraft({ ...draft, accounts })}
+            />
             {placed.other.length > 0 ? (
               <div role="alert" className="text-tone-bad-text space-y-1 text-sm">
                 {placed.other.map((problem) => (
@@ -534,7 +629,12 @@ export function ProfileEditPage() {
         <ProfileForm
           key={editing.name}
           editing={editing}
-          initial={{ name: editing.name, description: editing.description ?? '', servers: editing.servers }}
+          initial={{
+            name: editing.name,
+            description: editing.description ?? '',
+            servers: editing.servers,
+            ...(editing.accounts ? { accounts: editing.accounts } : {}),
+          }}
         />
       )}
     </>

@@ -36,6 +36,8 @@ export interface CallFilters {
   tool?: string;
   /** Only calls and searches through this profile (`default` for /mcp). */
   profile?: string;
+  /** Calls tab: only calls made with this account (`default`: a server's own credentials). */
+  account?: string;
   /** Search tab only. */
   followup?: SearchFollowup;
   /** Calls tab: direct tool calls or scripts only (absent: both, with a script's calls nested). */
@@ -52,6 +54,7 @@ const FILTER_KEYS = [
   'outcome',
   'tool',
   'profile',
+  'account',
   'followup',
   'kind',
 ] as const;
@@ -76,6 +79,7 @@ export function filtersFromParams(params: URLSearchParams): CallFilters {
       : {}),
     ...(text('tool') ? { tool: text('tool') } : {}),
     ...(text('profile') ? { profile: text('profile') } : {}),
+    ...(text('account') ? { account: text('account') } : {}),
     ...(followup && (SEARCH_FOLLOWUPS as readonly string[]).includes(followup)
       ? { followup: followup as SearchFollowup }
       : {}),
@@ -94,7 +98,16 @@ export function withFilters(params: URLSearchParams, filters: CallFilters): URLS
     if (filters.from) next.set('from', filters.from);
     if (filters.to) next.set('to', filters.to);
   }
-  for (const key of ['server', 'client', 'outcome', 'tool', 'profile', 'followup', 'kind'] as const) {
+  for (const key of [
+    'server',
+    'client',
+    'outcome',
+    'tool',
+    'profile',
+    'account',
+    'followup',
+    'kind',
+  ] as const) {
     const value = filters[key];
     if (value) next.set(key, value);
   }
@@ -125,7 +138,7 @@ export const PAGE_SIZE = 50;
 
 export function callsPath(filters: CallFilters, cursor?: string, now = Date.now()): string {
   const params = timeParams(filters, now);
-  for (const key of ['server', 'client', 'outcome', 'tool', 'profile', 'kind'] as const) {
+  for (const key of ['server', 'client', 'outcome', 'tool', 'profile', 'account', 'kind'] as const) {
     const value = filters[key];
     if (value) params.set(key, value);
   }
@@ -163,6 +176,8 @@ export function matchesFilters(call: CallSummary, filters: CallFilters, now = Da
   if (filters.tool && !call.tool.toLowerCase().includes(filters.tool.toLowerCase())) return false;
   // A call through the default profile carries no profile.
   if (filters.profile && (call.profile ?? 'default') !== filters.profile) return false;
+  // A call made with a server's own credentials carries no account.
+  if (filters.account && (call.account ?? 'default') !== filters.account) return false;
   // A call made inside a script is nested under it, except in a server's or a tool's list.
   if (filters.kind === 'script' && !call.script) return false;
   if (filters.kind === 'direct' && (call.script || call.parentId !== undefined)) return false;

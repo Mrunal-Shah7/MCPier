@@ -77,7 +77,8 @@ export const EXECUTE_DESCRIPTION =
   'only what the script returns. Write the body of an async function (await works; return gives the result), ' +
   'or one async () => { … } function. Inside: tools.server__tool(args) for each tool (tools["name"] when the ' +
   'name has a hyphen), each returning its structured result, or its text parsed as JSON when it is JSON, else ' +
-  'the text; mcp.call(name, args); mcp.search(query, { limit, server }); mcp.listServers(); console.log. A ' +
+  'the text; mcp.call(name, args); mcp.search(query, { limit, server }); mcp.listServers(); console.log. For a ' +
+  'server with several accounts, add { account } after the arguments: tools.server__tool(args, { account: "work" }). A ' +
   'failing call throws a ToolError with name, code and message, which you can catch. No network, files or ' +
   `modules. Limits: ${CODE_MODE_LIMITS.timeoutMs / 1000} seconds, ${CODE_MODE_LIMITS.memoryBytes / 1024 / 1024} MB, ` +
   'and a limited number of tool calls per script. A tool that needs input from the user cannot run in a ' +
@@ -121,6 +122,8 @@ const listServersOutput = z.looseObject({
       status: statusEnum,
       detail: z.string().optional(),
       tools: z.number().int(),
+      // `accounts` and `defaultAccount` (a server with several accounts) pass as extra keys, so
+      // the declared shape stays 1.2.0's.
     }),
   ),
 });
@@ -270,6 +273,9 @@ export function createMetaServer({ meta, era, version, logger, profile }: MetaSe
     },
   );
 
+  /** A server has more accounts than its own: call_tool offers `account`. */
+  const withAccounts = () => meta.manager.hasAccounts();
+
   /** A tool handler never throws: anything unexpected becomes an error result. */
   const guarded =
     <A>(tool: string, run: (args: A, ctx: ServerContext) => unknown) =>
@@ -326,20 +332,42 @@ export function createMetaServer({ meta, era, version, logger, profile }: MetaSe
         ) as never,
       ),
     call_tool: () =>
+      // `account` is offered only while a server has more than one account, so a setup without
+      // any lists call_tool exactly as before (classic stays 1.2.0's).
       server.registerTool(
         'call_tool',
-        {
-          title: 'Call a tool',
-          description:
-            'Runs a tool found with search_tools. Pass its full name (server__tool) and arguments matching its input schema.',
-          inputSchema: z.object({
-            name: z.string().describe('Full tool name from search_tools, like server__tool'),
-            arguments: z.record(z.string(), z.unknown()).optional().describe('Arguments for the tool'),
-          }),
-          annotations: { readOnlyHint: false, openWorldHint: true },
-        },
-        guarded('call_tool', (args: { name: string; arguments?: Record<string, unknown> }, ctx) =>
-          callTool(meta, args, callerOf(server, ctx, era, named)),
+        withAccounts()
+          ? {
+              title: 'Call a tool',
+              description:
+                'Runs a tool found with search_tools. Pass its full name (server__tool) and arguments matching its input schema. ' +
+                'For a server with several accounts (list_servers shows them), pass "account" to choose one; without it the default account is used.',
+              inputSchema: z.object({
+                name: z.string().describe('Full tool name from search_tools, like server__tool'),
+                arguments: z.record(z.string(), z.unknown()).optional().describe('Arguments for the tool'),
+                account: z
+                  .string()
+                  .optional()
+                  .describe(
+                    "Which of the server's accounts to use (from list_servers); default: its default account",
+                  ),
+              }),
+              annotations: { readOnlyHint: false, openWorldHint: true },
+            }
+          : {
+              title: 'Call a tool',
+              description:
+                'Runs a tool found with search_tools. Pass its full name (server__tool) and arguments matching its input schema.',
+              inputSchema: z.object({
+                name: z.string().describe('Full tool name from search_tools, like server__tool'),
+                arguments: z.record(z.string(), z.unknown()).optional().describe('Arguments for the tool'),
+              }),
+              annotations: { readOnlyHint: false, openWorldHint: true },
+            },
+        guarded(
+          'call_tool',
+          (args: { name: string; arguments?: Record<string, unknown>; account?: string }, ctx) =>
+            callTool(meta, args, callerOf(server, ctx, era, named)),
         ) as never,
       ),
     execute: () =>
@@ -364,22 +392,25 @@ export function createMetaServer({ meta, era, version, logger, profile }: MetaSe
       ),
   };
 
-  // What is registered now, and for which exposure (search_tools' shape depends on it).
-  const registered = new Map<string, { tool: RegisteredTool; mode: CodeModeExposure }>();
+  // What is registered now, for which exposure (search_tools' shape depends on it), and whether
+  // call_tool offered `account` (it does while a server has several accounts).
+  const registered = new Map<string, { tool: RegisteredTool; mode: CodeModeExposure; accounts: boolean }>();
   const apply = () => {
     const mode = exposure();
     const wanted = exposedMetaTools(mode);
+    const accounts = withAccounts();
     for (const [name, entry] of registered) {
       const stale =
         !wanted.includes(name) ||
-        (name === 'search_tools' && (entry.mode === 'classic') !== (mode === 'classic'));
+        (name === 'search_tools' && (entry.mode === 'classic') !== (mode === 'classic')) ||
+        (name === 'call_tool' && entry.accounts !== accounts);
       if (stale) {
         entry.tool.remove();
         registered.delete(name);
       }
     }
     for (const name of wanted) {
-      if (!registered.has(name)) registered.set(name, { tool: register[name]!(mode), mode });
+      if (!registered.has(name)) registered.set(name, { tool: register[name]!(mode), mode, accounts });
     }
   };
   // Passed-through tools (cards): registered so tools/call finds them, listed only to clients
@@ -465,7 +496,11 @@ export function createMetaServer({ meta, era, version, logger, profile }: MetaSe
       },
       'MCP client listed tools',
     );
-    if (passThrough.tools.length === 0 || !shows) return { ...result, tools: listed } as never;
+    // While accounts exist, call_tool's schema follows them: fresh for a minute, not a day.
+    const accountHint =
+      era === 'modern' && withAccounts() ? { ttlMs: CARD_TOOLS_LIST_TTL_MS, cacheScope: 'private' } : {};
+    if (passThrough.tools.length === 0 || !shows)
+      return { ...result, tools: listed, ...accountHint } as never;
     return {
       ...result,
       tools: [...listed, ...passThrough.tools.map((tool) => tool.definition)],

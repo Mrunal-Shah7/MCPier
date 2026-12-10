@@ -25,3 +25,4 @@ export * from './approvals.js';
 export * from './firewall.js';
 export * from './apps.js';
 export * from './backup.js';
+export * from './accounts.js';

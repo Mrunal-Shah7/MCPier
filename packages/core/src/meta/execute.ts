@@ -125,6 +125,7 @@ export async function runExecute(
       payload.arguments && typeof payload.arguments === 'object' && !Array.isArray(payload.arguments)
         ? (payload.arguments as Record<string, unknown>)
         : {};
+    const account = typeof payload.account === 'string' ? payload.account : undefined;
     calls++;
     if (calls > maxToolCalls) {
       return toolError(
@@ -136,11 +137,16 @@ export async function runExecute(
     const started = performance.now();
     const innerId = ctx.recorder.reserveCallId();
     const answer = await inFlight(async (): Promise<HostAnswer> => {
-      const run = await runCallTool(ctx, { name, arguments: args }, inner(signal), {
-        parentId: callId,
-        id: innerId,
-        untruncated: true,
-      });
+      const run = await runCallTool(
+        ctx,
+        { name, arguments: args, ...(account ? { account } : {}) },
+        inner(signal),
+        {
+          parentId: callId,
+          id: innerId,
+          untruncated: true,
+        },
+      );
       const result = run.result;
       if (run.firewall?.mode === 'warn' && !flagged.has(name)) flagged.set(name, run.firewall);
       switch (run.outcome) {

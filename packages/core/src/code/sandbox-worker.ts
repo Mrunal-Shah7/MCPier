@@ -74,9 +74,12 @@ const ask = async (op, payload) => {
   if (answer.ok) return answer.value;
   throw new ToolError(answer.error.name, answer.error.code, answer.error.message);
 };
-const call = (name, args) => ask("call", { name: String(name), arguments: args === undefined ? {} : args });
+const call = (name, args, options) => {
+  const account = options && typeof options === "object" && options.account !== undefined ? String(options.account) : undefined;
+  return ask("call", { name: String(name), arguments: args === undefined ? {} : args, ...(account === undefined ? {} : { account }) });
+};
 const tools = Object.create(null);
-for (const name of globalThis.__toolNames) tools[name] = (args) => call(name, args);
+for (const name of globalThis.__toolNames) tools[name] = (args, options) => call(name, args, options);
 delete globalThis.__toolNames;
 const show = (value) => {
   if (typeof value === "string") return value;

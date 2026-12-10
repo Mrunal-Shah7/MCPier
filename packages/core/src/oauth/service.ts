@@ -25,8 +25,14 @@ import {
   type OAuthTokens,
 } from '@modelcontextprotocol/client';
 import {
+  accountConnectionName,
+  accountEntry,
+  accountNames,
+  DEFAULT_ACCOUNT,
+  findAccount,
   needsAuthDetail,
   oauthRedirectUri,
+  parseConnectionName,
   OAUTH_CLIENT_NAME,
   secretRefName,
   splitScopes,
@@ -262,9 +268,18 @@ export class OAuthService extends EventEmitter<OAuthServiceEvents> {
     return this.options.config().settings;
   }
 
+  /**
+   * The entry a sign-in belongs to: a server's own (its name), or one of its accounts'
+   * (`server@account`, the server's entry under that name, with the account's headers).
+   */
   private entry(name: string): HttpServerEntry {
-    const entry = this.options.config().servers.find((server) => server.name === name);
-    if (!entry) throw new OAuthFlowError('not_oauth', `No server named "${name}".`);
+    const { server, account } = parseConnectionName(name);
+    const base = this.options.config().servers.find((candidate) => candidate.name === server);
+    if (base && account !== DEFAULT_ACCOUNT && !findAccount(base, account)) {
+      throw new OAuthFlowError('not_oauth', `Server "${server}" has no account named "${account}".`);
+    }
+    const entry = base ? accountEntry(base, account) : undefined;
+    if (!entry) throw new OAuthFlowError('not_oauth', `No server named "${server}".`);
     if (!isOAuthEntry(entry)) {
       throw new OAuthFlowError(
         'not_oauth',
@@ -294,15 +309,17 @@ export class OAuthService extends EventEmitter<OAuthServiceEvents> {
     const pending = this.pending.forServer(name);
     const tokens = record?.tokens;
     const reason = this.reasonOf(entry, record);
+    const { server, account } = parseConnectionName(name);
     const status: AuthStatus = {
-      server: name,
+      server,
+      ...(account !== DEFAULT_ACCOUNT ? { account } : {}),
       signedIn: reason === undefined,
       grantedScopes: tokens ? [...(record?.grantedScopes ?? [])] : [],
       hasRefreshToken: Boolean(tokens?.refreshToken),
     };
     if (reason) {
       status.reason = reason;
-      status.message = `${needsAuthDetail(reason, record?.stepUpScopes)}. Sign in on the server page in the MCPier dashboard, or with: mcpier auth login ${name}`;
+      status.message = `${needsAuthDetail(reason, record?.stepUpScopes)}. Sign in on the server page in the MCPier dashboard, or with: mcpier auth login ${server}${account !== DEFAULT_ACCOUNT ? ` --account ${account}` : ''}`;
     }
     if (record?.issuer) status.issuer = record.issuer;
     const registration = record?.registration;
@@ -353,12 +370,12 @@ export class OAuthService extends EventEmitter<OAuthServiceEvents> {
     return { scopes: [], source: 'decided_at_sign_in' };
   }
 
-  /** Every OAuth server's status. */
+  /** Every OAuth server's status, and each of its accounts' (`server@account`). */
   async statuses(): Promise<AuthStatus[]> {
     const names = this.options
       .config()
       .servers.filter(isOAuthEntry)
-      .map((entry) => entry.name)
+      .flatMap((entry) => accountNames(entry).map((account) => accountConnectionName(entry.name, account)))
       .sort();
     return Promise.all(names.map((name) => this.status(name)));
   }
@@ -385,7 +402,9 @@ export class OAuthService extends EventEmitter<OAuthServiceEvents> {
   }
 
   private async announce(name: string, change: OAuthChange): Promise<void> {
-    if (!isOAuthEntry(this.options.config().servers.find((server) => server.name === name))) return;
+    // `name` may be one of the server's accounts (`server@account`).
+    const { server } = parseConnectionName(name);
+    if (!isOAuthEntry(this.options.config().servers.find((entry) => entry.name === server))) return;
     try {
       this.emit('changed', name, change, await this.status(name));
     } catch (error) {
@@ -1422,7 +1441,12 @@ export class OAuthService extends EventEmitter<OAuthServiceEvents> {
 
   /** Deletes records of servers that are gone, changed URL or changed manual client. */
   async reconcile(config: McpierConfig): Promise<void> {
-    const entries = config.servers.filter(isOAuthEntry);
+    // Each account signs in on its own: its record is kept while the account is configured.
+    const entries = config.servers
+      .filter(isOAuthEntry)
+      .flatMap((entry) =>
+        accountNames(entry).map((account) => accountEntry(entry, account) as HttpServerEntry),
+      );
     const names = new Set(entries.map((entry) => entry.name));
     for (const name of [...this.transientProblems.keys()])
       if (!names.has(name)) this.transientProblems.delete(name);

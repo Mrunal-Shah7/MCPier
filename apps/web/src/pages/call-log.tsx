@@ -39,7 +39,7 @@ import { CallDetailPanel, clientLabel } from '@/components/call-detail';
 import { Ring, Sparkline } from '@/components/charts';
 import { EmptyLine, KpiCard, PageTitle, Panel, PanelHeader } from '@/components/kit';
 import { ServerTile } from '@/components/server-tile';
-import { CardChip, FollowupBadge, OutcomeBadge } from '@/components/status-badge';
+import { CardChip, Chip, FollowupBadge, OutcomeBadge } from '@/components/status-badge';
 import { useToast } from '@/components/toaster';
 import { Button } from '@/components/ui/button';
 import {
@@ -120,9 +120,19 @@ function Filters({
   const servers = useServers();
   const set = (patch: Partial<CallFilters>) => onChange({ ...filters, ...patch });
   const select = 'w-full sm:w-40';
+  // Accounts other than the servers' own, from the servers shown (or the one filtered on).
+  const accountNames = [
+    ...new Set(
+      (servers.data?.servers ?? [])
+        .filter((server) => !filters.server || server.name === filters.server)
+        .flatMap((server) => (server.accounts ?? []).map((account) => account.name))
+        .filter((name) => name !== 'default'),
+    ),
+  ];
   // One search and the time range up front; the rest behind "More filters" (open when in use).
   const secondary = [
     filters.server,
+    filters.account,
     filters.client,
     filters.profile,
     filters.kind,
@@ -231,6 +241,29 @@ function Filters({
                 {filters.server && !servers.data?.servers.some((server) => server.name === filters.server) ? (
                   <option value={filters.server}>{filters.server}</option>
                 ) : null}
+              </Select>
+            </div>
+          ) : null}
+          {tab === 'calls' && (accountNames.length > 0 || filters.account) ? (
+            <div>
+              <Label htmlFor="log-account" className="sr-only">
+                Account
+              </Label>
+              <Select
+                id="log-account"
+                controlSize="sm"
+                wrapperClassName={select}
+                value={filters.account ?? ANY}
+                onChange={(event) => set({ account: event.target.value || undefined })}
+              >
+                <option value={ANY}>All accounts</option>
+                {[
+                  ...new Set(['default', ...accountNames, ...(filters.account ? [filters.account] : [])]),
+                ].map((name) => (
+                  <option key={name} value={name}>
+                    {name === 'default' ? "Each server's own" : name}
+                  </option>
+                ))}
               </Select>
             </div>
           ) : null}
@@ -378,7 +411,7 @@ function useAtTop(): boolean {
 }
 
 /** A call's tool: the server's tile and the short name (the full name for screen readers and search). */
-export function ToolCell({ call }: { call: Pick<CallSummary, 'tool' | 'server'> }) {
+export function ToolCell({ call }: { call: Pick<CallSummary, 'tool' | 'server' | 'account'> }) {
   const servers = useServers();
   const icon = servers.data?.servers.find((server) => server.name === call.server)?.icon;
   return (
@@ -388,6 +421,13 @@ export function ToolCell({ call }: { call: Pick<CallSummary, 'tool' | 'server'> 
       <span aria-hidden="true" className="flex min-w-0">
         <ToolName fullName={call.tool} className="text-xs" />
       </span>
+      {/* Made with another account than the server's own. */}
+      {call.account ? (
+        <Chip className="shrink-0">
+          <span className="sr-only">account </span>
+          {call.account}
+        </Chip>
+      ) : null}
     </span>
   );
 }

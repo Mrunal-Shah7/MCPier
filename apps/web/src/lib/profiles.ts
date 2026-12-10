@@ -3,6 +3,7 @@
 // built-in default profile (every enabled server) is listed first and never changed.
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
+  type ProfileAccountRule,
   PROFILE_PATHS,
   type ProfileInfo,
   type ProfileListResponse,
@@ -32,6 +33,8 @@ export interface ProfileDraft {
   name: string;
   description: string;
   servers: string[];
+  /** By server: its default account in this profile, and the only accounts it may use. */
+  accounts?: Record<string, ProfileAccountRule>;
 }
 
 function refresh(client: ReturnType<typeof useQueryClient>) {
@@ -44,9 +47,20 @@ export function useSaveProfile(editing: string | undefined) {
   const client = useQueryClient();
   return useMutation({
     mutationFn: (draft: ProfileDraft) => {
+      // Rules only for servers the profile lists, and only ones that say something. Sent only when
+      // the profile has rules or was given some (left out, the gateway keeps what it has).
+      const accounts =
+        draft.accounts === undefined
+          ? undefined
+          : Object.fromEntries(
+              Object.entries(draft.accounts).filter(
+                ([server, rule]) => draft.servers.includes(server) && (rule.default || rule.only?.length),
+              ),
+            );
       const body = {
         ...(draft.description.trim() ? { description: draft.description.trim() } : {}),
         servers: draft.servers,
+        ...(accounts ? { accounts } : {}),
       };
       return editing
         ? api.put<ProfileResponse>(PROFILE_PATHS.one(editing), body)

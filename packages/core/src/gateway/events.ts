@@ -74,6 +74,7 @@ export class GatewayEventHub extends EventEmitter<{ event: [GatewayEvent] }> {
           ...(call.resultBytes !== undefined ? { resultBytes: call.resultBytes } : {}),
           ...(call.estimatedTokens !== undefined ? { estimatedTokens: call.estimatedTokens } : {}),
           ...(call.profile !== undefined ? { profile: call.profile } : {}),
+          ...(call.account !== undefined ? { account: call.account } : {}),
           ...(call.parentId !== undefined ? { parentId: call.parentId } : {}),
           ...(call.script ? { script: true } : {}),
           ...(call.innerCalls !== undefined ? { innerCalls: call.innerCalls } : {}),
@@ -82,13 +83,19 @@ export class GatewayEventHub extends EventEmitter<{ event: [GatewayEvent] }> {
       });
     callLog?.on('recorded', onRecorded);
     if (callLog) this.unsubscribe.push(() => callLog.off('recorded', onRecorded));
+    // Another account's connection changed: the server's summary (its accounts) is new.
+    const onAccountStatus = (name: string) => {
+      if (manager.has(name)) this.publish({ type: 'server_edited', data: { name } });
+    };
     manager.on('status', onStatus);
+    manager.on('accountStatus', onAccountStatus);
     manager.on('tools', onTools);
     config.on('applied', onApplied);
     config.on('problem', onProblem);
     config.on('warnings', onWarnings);
     this.unsubscribe.push(
       () => manager.off('status', onStatus),
+      () => manager.off('accountStatus', onAccountStatus),
       () => manager.off('tools', onTools),
       () => config.off('applied', onApplied),
       () => config.off('problem', onProblem),

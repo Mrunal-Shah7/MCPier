@@ -46,6 +46,7 @@ import { StatusBadge } from '@/components/status-badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Select } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
 import { OutcomeBadge } from '@/pages/call-log';
 
@@ -694,6 +695,9 @@ function ToolPanel({
   const [rawJson, setRawJson] = useState(field.kind !== 'object');
   const [response, setResponse] = useState<TesterCallResponse | undefined>(initialRun?.response);
   const [round, setRound] = useState(0);
+  // A server with several accounts: which one to call with (empty: as a client's call would choose).
+  const [account, setAccount] = useState('');
+  const accounts = server?.accounts ?? [];
   const validation = useLiveValidation(tool.fullName, value, true);
   const problems: ArgumentProblem[] =
     touched && validation.answer?.result === 'invalid' ? validation.answer.problems : [];
@@ -706,6 +710,7 @@ function ToolPanel({
         arguments: value,
         // Raw mode ignores profiles; a retry keeps the profile its state was issued on.
         ...((mode === 'model' || extra.requestState) && profile !== DEFAULT_PROFILE ? { profile } : {}),
+        ...(account ? { account } : {}),
         ...extra,
       }),
     onSuccess: (answer) => {
@@ -747,6 +752,26 @@ function ToolPanel({
             <p className="text-muted-foreground wrap-anywhere m-0 text-sm whitespace-pre-line">
               {tool.description}
             </p>
+          ) : null}
+          {accounts.length > 1 ? (
+            <label className="flex flex-wrap items-center gap-2 text-sm">
+              <span className="text-muted-foreground">Account</span>
+              <Select
+                value={account}
+                onChange={(event) => setAccount(event.target.value)}
+                aria-label="Account"
+              >
+                <option value="">
+                  The default ({accounts.find((entry) => entry.default)?.name ?? 'default'})
+                </option>
+                {accounts.map((entry) => (
+                  <option key={entry.name} value={entry.name}>
+                    {entry.name}
+                    {entry.label ? ` (${entry.label})` : ''}
+                  </option>
+                ))}
+              </Select>
+            </label>
           ) : null}
           {unavailable ? (
             <div className="flex flex-wrap items-center gap-2 text-sm" role="note">

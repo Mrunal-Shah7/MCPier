@@ -1,8 +1,15 @@
 import { EventEmitter } from 'node:events';
 import { isDeepStrictEqual } from 'node:util';
 import {
+  accountEntry,
+  accountNames,
+  DEFAULT_ACCOUNT,
+  findAccount,
+  parseConnectionName,
   referencedSecretNames,
+  serverDefaultAccount,
   splitFullToolName,
+  type AccountSummary,
   type McpierConfig,
   type ServerEntry,
   type ServerIconInfo,
@@ -33,6 +40,8 @@ import { DEFAULT_TIMING, ServerRuntime, type ManagerTiming } from './runtime.js'
 
 export interface ManagerEvents {
   status: [server: string, info: ServerStatusInfo];
+  /** One of a server's other accounts changed status ("default" is the server's own `status`). */
+  accountStatus: [server: string, account: string, info: ServerStatusInfo];
   tools: [server: string];
   log: [line: ServerLogLine];
   retry: [server: string, delayMs: number, attempt: number];
@@ -77,7 +86,12 @@ export type CallOutcome =
   | { kind: 'input_required'; inputRequired: InputRequiredOutcome; durationMs: number };
 
 /** Per-call options beyond the arguments (all optional). */
-export type ManagerCallOptions = Omit<CallOptions, 'timeoutMs'>;
+export type ManagerCallOptions = Omit<CallOptions, 'timeoutMs'> & {
+  /** The server's account to call with (default: "default", the server's own credentials). */
+  account?: string;
+};
+
+const STOPPED: ServerStatusInfo = { state: 'stopped', since: new Date(0).toISOString() };
 
 /**
  * Owns one runtime per configured server, applies config to them as differences, and holds
@@ -85,6 +99,11 @@ export type ManagerCallOptions = Omit<CallOptions, 'timeoutMs'>;
  */
 export class ServerManager extends EventEmitter<ManagerEvents> {
   private readonly runtimes = new Map<string, ServerRuntime>();
+  /**
+   * The other accounts' connections, by server then account. One is made the first time a call
+   * uses that account, and lives until the account, or its server, is removed or disabled.
+   */
+  private readonly accountRuntimes = new Map<string, Map<string, ServerRuntime>>();
   private settings: Settings | undefined;
   private readonly timing: ManagerTiming;
   private readonly connectionTests: ConnectionTests;
@@ -104,7 +123,11 @@ export class ServerManager extends EventEmitter<ManagerEvents> {
     // A finished sign-in restarts the server; a sign-out, an expired sign-in or a step-up
     // moves it to needs_auth.
     options.oauth?.on('changed', (name, change) => {
-      const runtime = this.runtimes.get(name);
+      const { server, account } = parseConnectionName(name);
+      const runtime =
+        account === DEFAULT_ACCOUNT
+          ? this.runtimes.get(server)
+          : this.accountRuntimes.get(server)?.get(account);
       if (!runtime) return;
       void runtime
         .authChanged(change)
@@ -115,6 +138,25 @@ export class ServerManager extends EventEmitter<ManagerEvents> {
           ),
         );
     });
+  }
+
+  /** A connection for one of a server's other accounts: its own log, status and sign-in. */
+  private createAccountRuntime(server: string, account: string, entry: ServerEntry): ServerRuntime {
+    const log = new ServerLog(entry.name, serverLogPath(this.options.logsDir, entry.name), (line) =>
+      this.emit('log', line),
+    );
+    const runtime = new ServerRuntime(entry, log, {
+      platform: this.options.platform,
+      secrets: this.options.secrets,
+      baseEnv: this.options.baseEnv ?? process.env,
+      settings: () => this.settings!,
+      timing: this.timing,
+      logger: this.options.logger,
+      guard: this.options.guard,
+      ...(this.options.oauth ? { oauth: this.options.oauth } : {}),
+    });
+    runtime.on('status', (info) => this.emit('accountStatus', server, account, info));
+    return runtime;
   }
 
   private createRuntime(entry: ServerEntry): ServerRuntime {
@@ -155,6 +197,7 @@ export class ServerManager extends EventEmitter<ManagerEvents> {
       !isDeepStrictEqual(previousSettings.extraPath, config.settings.extraPath);
 
     const wanted = new Map(config.servers.map((entry) => [entry.name, entry]));
+    this.applyAccounts(wanted, extraPathChanged);
     for (const [name, runtime] of this.runtimes) {
       if (!wanted.has(name)) {
         this.runtimes.delete(name);
@@ -196,6 +239,107 @@ export class ServerManager extends EventEmitter<ManagerEvents> {
     }
   }
 
+  /**
+   * Keeps the other accounts' connections in step with the config: a removed account (or
+   * server) ends, a disabled server stops them, and a changed connection restarts a running one.
+   */
+  private applyAccounts(wanted: ReadonlyMap<string, ServerEntry>, extraPathChanged: boolean): void {
+    for (const [server, accounts] of this.accountRuntimes) {
+      const entry = wanted.get(server);
+      for (const [account, runtime] of accounts) {
+        if (!entry || !findAccount(entry, account)) {
+          accounts.delete(account);
+          void runtime.dispose();
+          this.options.logger.info({ server, account }, 'Account removed');
+          continue;
+        }
+        const previous = runtime.entry;
+        const next = accountEntry(entry, account);
+        runtime.entry = next;
+        if (!entry.enabled) {
+          void runtime.stop();
+          continue;
+        }
+        const running = runtime.status.state !== 'stopped';
+        const changed = !isDeepStrictEqual(connectionOf(previous), connectionOf(next));
+        if (running && (changed || (next.transport === 'stdio' && extraPathChanged))) {
+          this.options.logger.info({ server, account }, 'Account settings changed; restarting it');
+          void runtime.restart();
+        }
+      }
+      if (accounts.size === 0) this.accountRuntimes.delete(server);
+    }
+  }
+
+  /**
+   * One account's connection, started if it is not running (the first call that uses an account
+   * starts it), once its start has settled. "default" is the server's own.
+   */
+  async useAccount(server: string, account: string = DEFAULT_ACCOUNT): Promise<ServerRuntime> {
+    const base = this.runtime(server);
+    if (account === DEFAULT_ACCOUNT) return base;
+    if (!findAccount(base.entry, account)) {
+      throw new NotFoundError(`Server "${server}" has no account named "${account}".`);
+    }
+    if (!base.entry.enabled) {
+      throw new ConflictError(`Server "${server}" is disabled. Enable it to use it.`, 'disabled');
+    }
+    let accounts = this.accountRuntimes.get(server);
+    if (!accounts) {
+      accounts = new Map();
+      this.accountRuntimes.set(server, accounts);
+    }
+    let runtime = accounts.get(account);
+    if (!runtime) {
+      runtime = this.createAccountRuntime(server, account, accountEntry(base.entry, account));
+      accounts.set(account, runtime);
+      this.options.logger.info({ server, account }, 'Starting an account on first use');
+    }
+    if (runtime.status.state === 'stopped') await runtime.start();
+    else await runtime.settled();
+    return runtime;
+  }
+
+  /** Whether any server has accounts besides its own ("default"). */
+  hasAccounts(): boolean {
+    return [...this.runtimes.values()].some((runtime) => (runtime.entry.accounts?.length ?? 0) > 0);
+  }
+
+  /** An account's status; "stopped" for one no call has used yet. */
+  accountStatus(server: string, account: string = DEFAULT_ACCOUNT): ServerStatusInfo {
+    if (account === DEFAULT_ACCOUNT) return this.status(server);
+    const base = this.runtime(server);
+    if (!findAccount(base.entry, account)) {
+      throw new NotFoundError(`Server "${server}" has no account named "${account}".`);
+    }
+    return this.accountRuntimes.get(server)?.get(account)?.status ?? STOPPED;
+  }
+
+  /** Stops one of a server's other accounts (it starts again on its next use). */
+  async stopAccount(server: string, account: string): Promise<void> {
+    await this.accountRuntimes.get(server)?.get(account)?.stop();
+  }
+
+  /** What the dashboard shows of each account: "default" first, then the entry's order. */
+  accounts(server: string): AccountSummary[] {
+    const runtime = this.runtime(server);
+    const entry = runtime.entry;
+    const preferred = serverDefaultAccount(entry);
+    const oauth = entry.transport === 'http' && entry.auth === 'oauth';
+    return accountNames(entry).map((name) => {
+      const settings = findAccount(entry, name);
+      const overrides = Object.keys((entry.transport === 'stdio' ? settings?.env : settings?.headers) ?? {});
+      return {
+        name,
+        ...(settings?.label ? { label: settings.label } : {}),
+        default: name === preferred,
+        status: name === DEFAULT_ACCOUNT ? runtime.status : this.accountStatus(server, name),
+        oauth,
+        overrides,
+      };
+    });
+  }
+
   private runtime(name: string): ServerRuntime {
     const runtime = this.runtimes.get(name);
     if (!runtime) throw new NotFoundError(`No server named "${name}".`);
@@ -220,7 +364,8 @@ export class ServerManager extends EventEmitter<ManagerEvents> {
   }
 
   async stop(name: string): Promise<void> {
-    await this.runtime(name).stop();
+    const accounts = [...(this.accountRuntimes.get(name)?.values() ?? [])];
+    await Promise.all([this.runtime(name).stop(), ...accounts.map((runtime) => runtime.stop())]);
   }
 
   async restart(name: string): Promise<void> {
@@ -235,15 +380,27 @@ export class ServerManager extends EventEmitter<ManagerEvents> {
     await this.runtime(name).refreshTools();
   }
 
-  /** Restarts every enabled server whose env or headers reference this secret. */
+  /**
+   * Restarts every enabled server whose env or headers reference this secret, and every running
+   * account connection that uses it.
+   */
   async restartReferencing(secret: string): Promise<string[]> {
     const names = this.serversReferencing(secret);
-    await Promise.all(
-      names.map((name) => {
+    const accounts = [...this.accountRuntimes.values()].flatMap((map) =>
+      [...map.values()].filter(
+        (runtime) =>
+          runtime.status.state !== 'stopped' &&
+          runtime.entry.enabled &&
+          referencedSecretNames(runtime.entry).includes(secret),
+      ),
+    );
+    await Promise.all([
+      ...names.map((name) => {
         const runtime = this.runtimes.get(name)!;
         return runtime.entry.enabled ? runtime.restart() : Promise.resolve();
       }),
-    );
+      ...accounts.map((runtime) => runtime.restart()),
+    ]);
     return names;
   }
 
@@ -295,6 +452,7 @@ export class ServerManager extends EventEmitter<ManagerEvents> {
     if (icon) summary.icon = icon;
     const uptime = runtime.uptimeSeconds;
     if (uptime !== undefined) summary.uptimeSeconds = uptime;
+    if (runtime.entry.accounts?.length) summary.accounts = this.accounts(runtime.name);
     return summary;
   }
 
@@ -346,9 +504,14 @@ export class ServerManager extends EventEmitter<ManagerEvents> {
     if (!tool.enabled) {
       throw new ConflictError(`The tool "${fullName}" is disabled. Enable it to call it.`, 'disabled');
     }
-    const runtime = this.runtime(tool.server);
+    const { account, ...callOptions } = options;
+    // No account named: the server's default one.
+    const runtime = await this.useAccount(
+      tool.server,
+      account ?? serverDefaultAccount(this.runtime(tool.server).entry),
+    );
     const started = performance.now();
-    const result = await runtime.callTool(tool.name, args, options);
+    const result = await runtime.callTool(tool.name, args, callOptions);
     const durationMs = Math.round(performance.now() - started);
     return isInputRequired(result)
       ? { kind: 'input_required', inputRequired: result, durationMs }
@@ -360,9 +523,11 @@ export class ServerManager extends EventEmitter<ManagerEvents> {
     return this.runtime(server).readResource(uri, signal);
   }
 
-  /** Secret-free text for an error raised while calling a server's tool. */
-  redactFor(server: string, text: string): string {
-    return this.runtimes.get(server)?.redactText(text) ?? text;
+  /** Secret-free text for an error raised while calling a server's tool (with that account). */
+  redactFor(server: string, text: string, account: string = DEFAULT_ACCOUNT): string {
+    const base = this.runtimes.get(server)?.redactText(text) ?? text;
+    if (account === DEFAULT_ACCOUNT) return base;
+    return this.accountRuntimes.get(server)?.get(account)?.redactText(base) ?? base;
   }
 
   /**
@@ -375,6 +540,7 @@ export class ServerManager extends EventEmitter<ManagerEvents> {
 
   /** Stops every server cleanly (gateway shutdown). */
   async stopAll(): Promise<void> {
-    await Promise.all([...this.runtimes.values()].map((runtime) => runtime.dispose()));
+    const accounts = [...this.accountRuntimes.values()].flatMap((map) => [...map.values()]);
+    await Promise.all([...this.runtimes.values(), ...accounts].map((runtime) => runtime.dispose()));
   }
 }

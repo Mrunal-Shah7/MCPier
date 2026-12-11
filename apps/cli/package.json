@@ -1,6 +1,6 @@
 {
   "name": "@mcpier/cli",
-  "version": "2.1.1",
+  "version": "2.1.2",
   "private": true,
   "description": "The mcpier command-line interface.",
   "type": "module",

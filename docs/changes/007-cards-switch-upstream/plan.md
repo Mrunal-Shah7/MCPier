@@ -1,6 +1,6 @@
 # Plan: The cards setting also stops MCPier claiming cards to servers
 
-**Status:** Built
+**Status:** Merged (PR 25)
 **Triage:** [TR-040](../../triage.md) · **Spec:** [spec.md](spec.md) · **Branch:** `fix/cards-switch-upstream` from `main`
 **EGM review:** skipped (owner, 2026-12-12): the owner agreed the plan without one
 

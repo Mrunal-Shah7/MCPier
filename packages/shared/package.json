@@ -1,6 +1,6 @@
 {
   "name": "@mcpier/shared",
-  "version": "2.1.1",
+  "version": "2.1.2",
   "private": true,
   "description": "Types and zod schemas shared by core, cli and web.",
   "type": "module",

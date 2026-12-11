@@ -1,6 +1,6 @@
 # Build note: The cards setting also stops MCPier claiming cards to servers (TR-040)
 
-Branch `fix/cards-switch-upstream`, from `main` at `61e7b29`. Built 2026-12-12.
+Branch `fix/cards-switch-upstream`, from `main` at `61e7b29`. Built 2026-12-12. Merged as PR 25 (merge `bca6397`).
 
 ## Problem
 

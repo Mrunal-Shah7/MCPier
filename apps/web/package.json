@@ -1,6 +1,6 @@
 {
   "name": "@mcpier/web",
-  "version": "2.1.1",
+  "version": "2.1.2",
   "private": true,
   "description": "The MCPier dashboard.",
   "type": "module",

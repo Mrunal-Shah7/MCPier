@@ -1,6 +1,6 @@
 # Build note: Set up the development cycle (TR-001)
 
-Branch `chore/sdlc-setup`, from `main`. Built 2026-12-10.
+Branch `chore/sdlc-setup`, from `main`. Built 2026-12-10. Merged as PR 18 (merge `fb7b541`).
 
 ## Problem
 

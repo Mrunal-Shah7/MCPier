@@ -39,6 +39,9 @@ export interface ExecuteRun {
 export const NEEDS_INPUT_IN_SCRIPT =
   'This tool needs input from the user, which a script cannot ask for. Call it with call_tool instead.';
 
+/** How long before the script's deadline a call waiting for approval gives up, so the script hears why. */
+const APPROVAL_ANSWER_MARGIN_MS = 1_000;
+
 const toolError = (name: string, code: ToolErrorCode, message: string): HostAnswer => ({
   ok: false,
   error: { name, code, message },
@@ -119,7 +122,11 @@ export async function runExecute(
   // Tools whose results the firewall flagged (warn mode): the script's own result gets one note.
   const flagged = new Map<string, FirewallReport>();
 
-  const call = async (payload: Record<string, unknown>, signal: AbortSignal): Promise<HostAnswer> => {
+  const call = async (
+    payload: Record<string, unknown>,
+    signal: AbortSignal,
+    deadline: number,
+  ): Promise<HostAnswer> => {
     const name = typeof payload.name === 'string' ? payload.name : '';
     const args =
       payload.arguments && typeof payload.arguments === 'object' && !Array.isArray(payload.arguments)
@@ -145,6 +152,9 @@ export async function runExecute(
           parentId: callId,
           id: innerId,
           untruncated: true,
+          // A call waiting for approval in the dashboard gives up in time for the script to hear
+          // why, instead of the script hitting its time limit.
+          approvalWaitMs: Math.max(0, deadline - Date.now() - APPROVAL_ANSWER_MARGIN_MS),
         },
       );
       const result = run.result;
@@ -199,8 +209,9 @@ export async function runExecute(
     op: string,
     payload: Record<string, unknown>,
     signal: AbortSignal,
+    deadline: number,
   ): Promise<HostAnswer> => {
-    if (op === 'call') return call(payload, signal);
+    if (op === 'call') return call(payload, signal, deadline);
     if (op === 'search') {
       const result = searchTools(
         ctx,

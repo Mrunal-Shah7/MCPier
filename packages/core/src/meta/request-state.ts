@@ -21,7 +21,7 @@ export interface WrappedState {
    * the user is asked about, and whether they already approved them (then the state is the
    * upstream's own `input_required` round, and the call runs without asking again).
    */
-  approval?: { args: string; approved: boolean };
+  approval?: { args: string; approved: boolean; round?: string };
   /**
    * MCPier asked the user to sign in to the server (a URL elicitation); the retry carries no
    * upstream state or answers (absent in states issued before in-chat sign-in).
@@ -60,7 +60,13 @@ export class RequestStateSigner {
       t: state.tool,
       u: state.upstream,
       p: profile,
-      ...(state.approval ? { a: state.approval.args, ap: state.approval.approved ? 1 : 0 } : {}),
+      ...(state.approval
+        ? {
+            a: state.approval.args,
+            ap: state.approval.approved ? 1 : 0,
+            ...(state.approval.round ? { ar: state.approval.round } : {}),
+          }
+        : {}),
       ...(state.signIn ? { si: 1 } : {}),
       e: this.now() + this.ttlMs,
     };
@@ -89,6 +95,7 @@ export class RequestStateSigner {
       p?: unknown;
       a?: unknown;
       ap?: unknown;
+      ar?: unknown;
       si?: unknown;
       e?: unknown;
     };
@@ -112,7 +119,13 @@ export class RequestStateSigner {
         ...(typeof payload.u === 'string' ? { upstream: payload.u } : {}),
         profile: issuedOn,
         ...(typeof payload.a === 'string'
-          ? { approval: { args: payload.a, approved: payload.ap === 1 } }
+          ? {
+              approval: {
+                args: payload.a,
+                approved: payload.ap === 1,
+                ...(typeof payload.ar === 'string' ? { round: payload.ar } : {}),
+              },
+            }
           : {}),
         ...(payload.si === 1 ? { signIn: true } : {}),
         expiresAt: payload.e,

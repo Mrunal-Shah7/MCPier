@@ -110,7 +110,7 @@ walks, `.dev-home/` holds a working config; clean up by stopping the gateway and
 | Tests without build | `pnpm test:only` | Not run separately |
 | End-to-end tests | Part of `pnpm test`: `test/e2e/dashboard.test.ts` drives installed Edge | **Fails**, see above |
 | Lint | `pnpm lint` | **Fails:** 2 `no-empty` errors in `scripts/check-docs.mjs`, the cycle kit's own script (TR-004) |
-| Format | `pnpm format:check` | Fails (197 files); not a gate (decided 2026-12-10, TR-005) |
+| Format | `pnpm format:check` | Fails on 197 files here because of CRLF checkouts (`core.autocrlf=true`); the committed files pass (TR-005) |
 | Package | `pnpm package:pack` | Not run in this session |
 | Hands-on | By checklist, see [testing.md](testing.md) | Smoke checklist: 16 of 16 pass ([run](runs/2026-12-10-smoke.md)), 2 YOU rows open |
 

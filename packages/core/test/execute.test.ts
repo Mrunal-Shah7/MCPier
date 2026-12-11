@@ -151,6 +151,38 @@ describe('the script API', () => {
   });
 });
 
+describe('approvals inside a script (TR-011)', () => {
+  const settings = (approvals: unknown) =>
+    api('/api/settings', {
+      method: 'PATCH',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ approvals }),
+    });
+
+  it('a gated tool answers needs_input before the script time limit, pointing at the dashboard', async () => {
+    // The wait setting is longer than the script may run: the script must still get the answer.
+    await settings({ mode: 'destructive', waitSeconds: 50 });
+    try {
+      const started = Date.now();
+      const { value } = await execute(
+        'try { await tools.alpha__echo({ text: "x" }); return "ran"; } catch (error) { return { code: error.code, message: error.message }; }',
+      );
+      expect(Date.now() - started).toBeLessThan(2_500);
+      expect(value).toMatchObject({ code: 'needs_input' });
+      expect((value as { message: string }).message).toContain('MCPier dashboard');
+    } finally {
+      const pending = await api<{ pending: { id: string }[] }>('/api/approvals');
+      for (const { id } of pending.pending)
+        await api(`/api/approvals/${id}`, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ decision: 'deny' }),
+        });
+      await settings(null);
+    }
+  });
+});
+
 describe('ToolError codes', () => {
   const codeOf = async (call: string, path = '/mcp') =>
     (

@@ -15,11 +15,15 @@ import type { HostAnswerMessage, RunMessage, WorkerMessage } from './sandbox-wor
 export type HostAnswer =
   { ok: true; value: unknown } | { ok: false; error: { name: string; code: string; message: string } };
 
-/** Runs one host call (`call`, `search`, `listServers`); `signal` aborts when the script stops. */
+/**
+ * Runs one host call (`call`, `search`, `listServers`); `signal` aborts when the script stops,
+ * which is at `deadline` (ms since the epoch) at the latest.
+ */
 export type HostHandler = (
   op: string,
   payload: Record<string, unknown>,
   signal: AbortSignal,
+  deadline: number,
 ) => Promise<HostAnswer>;
 
 export interface SandboxJob {
@@ -213,7 +217,7 @@ export class CodeSandbox {
             payload = {};
           }
           void job
-            .host(message.op, payload, calls.signal)
+            .host(message.op, payload, calls.signal, deadline)
             .catch((error: unknown): HostAnswer => ({
               ok: false,
               error: {

@@ -46,6 +46,12 @@ prompt injection before the model sees it (firewall).
   `override`, `role_markup`, `concealment`, `tool_steering`, `exfiltration`; pattern-based and deliberately
   narrow [code].
 
+- **One approval, one call:** Approve once with several identical calls waiting releases one of them; the others
+  keep waiting on the same request. "Always approve" releases all [tested: `approvals.test.ts`, TR-012].
+- **Upstream rounds:** when an approved call's server asks a question of its own, MCPier's signed state carries a
+  one-time ticket (`grantRound`, memory only, at most 1,000); the retry uses it up, and a replayed state is
+  refused [tested: `meta-tools.test.ts`, TR-013].
+
 ## Rules it enforces
 
 - Every tool call goes through approvals and the firewall, whatever the path (`call_tool`, a script, a card)
@@ -57,7 +63,9 @@ prompt injection before the model sees it (firewall).
 
 | # | Problem | Status |
 |---|---|---|
-| — | None yet | |
+| 1 | One dashboard approval runs every identical call that joined the request [code] (TR-012) | fixed, change 002 |
+| 2 | An approved call's signed state can be replayed for 15 minutes [code] (TR-013) | fixed, change 002 |
+| 3 | An approval's 10 minutes count from the request, not from the approval [code] (TR-015) | open |
 
 ## Questions
 

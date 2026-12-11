@@ -392,6 +392,8 @@ export class BackupService {
     const secretsKept: string[] = [];
     const secretsMissing: string[] = [];
     const overwritten: string[] = [];
+    /** What each stored secret held before (undefined: it did not exist), to put back on failure. */
+    const before = new Map<string, string | undefined>();
     for (const name of needed) {
       const value = values[name];
       if (value === undefined) {
@@ -402,6 +404,7 @@ export class BackupService {
         secretsKept.push(name);
         continue;
       }
+      before.set(name, stored.has(name) ? await this.options.secrets.get(name) : undefined);
       await this.options.secrets.set(name, value);
       secretsStored.push(name);
       if (stored.has(name)) overwritten.push(name);
@@ -418,52 +421,62 @@ export class BackupService {
     const profilesCreated: string[] = [];
     const profilesUpdated: string[] = [];
     const { settings } = this.settingsPaths(backup, this.home());
-    await this.options.config.update((draft) => {
-      for (const { item, choice, to } of restoring) {
-        const entry = { ...item.entry, name: to } as unknown as ServerEntry;
-        const index = draft.servers.findIndex((server) => server.name === to);
-        if (choice === 'replace' && index !== -1) draft.servers[index] = entry;
-        else draft.servers.push(entry);
-      }
-      const serverNames = draft.servers.map((server) => server.name);
-      const raw = Array.isArray(draft.profiles) ? [...(draft.profiles as unknown[])] : [];
-      const existing = resolveProfiles(raw, serverNames).profiles;
-      for (const profile of backup.profiles ?? []) {
-        // A profile lists the servers it had that are restored here (or kept under their name).
-        const servers = profile.servers
-          .map((server) => finalName(server))
-          .filter((server) => restoredNames.has(server) || serverNames.includes(server));
-        const known = existing.find((entry) => entry.name === profile.name);
-        if (known) {
-          const added = servers.filter((server) => !known.servers.includes(server));
-          if (added.length === 0) continue;
-          const index = raw.findIndex(
-            (entry) =>
-              typeof entry === 'object' &&
-              entry !== null &&
-              (entry as { name?: unknown }).name === profile.name,
-          );
-          raw[index] = { ...(raw[index] as object), servers: [...known.servers, ...added] };
-          profilesUpdated.push(profile.name);
-        } else {
-          raw.push({
-            name: profile.name,
-            ...(profile.description ? { description: profile.description } : {}),
-            servers,
-          });
-          profilesCreated.push(profile.name);
+    try {
+      await this.options.config.update((draft) => {
+        for (const { item, choice, to } of restoring) {
+          const entry = { ...item.entry, name: to } as unknown as ServerEntry;
+          const index = draft.servers.findIndex((server) => server.name === to);
+          if (choice === 'replace' && index !== -1) draft.servers[index] = entry;
+          else draft.servers.push(entry);
         }
+        const serverNames = draft.servers.map((server) => server.name);
+        const raw = Array.isArray(draft.profiles) ? [...(draft.profiles as unknown[])] : [];
+        const existing = resolveProfiles(raw, serverNames).profiles;
+        for (const profile of backup.profiles ?? []) {
+          // A profile lists the servers it had that are restored here (or kept under their name).
+          const servers = profile.servers
+            .map((server) => finalName(server))
+            .filter((server) => restoredNames.has(server) || serverNames.includes(server));
+          const known = existing.find((entry) => entry.name === profile.name);
+          if (known) {
+            const added = servers.filter((server) => !known.servers.includes(server));
+            if (added.length === 0) continue;
+            const index = raw.findIndex(
+              (entry) =>
+                typeof entry === 'object' &&
+                entry !== null &&
+                (entry as { name?: unknown }).name === profile.name,
+            );
+            raw[index] = { ...(raw[index] as object), servers: [...known.servers, ...added] };
+            profilesUpdated.push(profile.name);
+          } else {
+            raw.push({
+              name: profile.name,
+              ...(profile.description ? { description: profile.description } : {}),
+              servers,
+            });
+            profilesCreated.push(profile.name);
+          }
+        }
+        if (raw.length > 0 || draft.profiles !== undefined) draft.profiles = raw;
+        if (request.settings && settings) {
+          // The port stays this computer's: changing it here would cut the dashboard off.
+          draft.settings = {
+            ...draft.settings,
+            ...settings,
+            port: draft.settings.port,
+          } as McpierConfig['settings'];
+        }
+      });
+    } catch (error) {
+      // The config was not saved: the secrets go back to what they were, so a failed restore
+      // changes nothing.
+      for (const [name, value] of before) {
+        if (value === undefined) await this.options.secrets.delete(name).catch(() => false);
+        else await this.options.secrets.set(name, value).catch(() => {});
       }
-      if (raw.length > 0 || draft.profiles !== undefined) draft.profiles = raw;
-      if (request.settings && settings) {
-        // The port stays this computer's: changing it here would cut the dashboard off.
-        draft.settings = {
-          ...draft.settings,
-          ...settings,
-          port: draft.settings.port,
-        } as McpierConfig['settings'];
-      }
-    });
+      throw error;
+    }
 
     const restarted: string[] = [];
     for (const name of overwritten) {

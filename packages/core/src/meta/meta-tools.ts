@@ -29,7 +29,7 @@ import {
   type ClientIdentity,
   type Recorder,
 } from './recorder.js';
-import type { RequestStateSigner } from './request-state.js';
+import { REQUEST_STATE_TTL_MS, type RequestStateSigner } from './request-state.js';
 import { schemaForSearch } from './schema.js';
 import type { SearchIndex } from './search.js';
 import { truncateResult, type TruncationReport } from './truncate.js';
@@ -568,6 +568,8 @@ export interface CallToolOptions {
   untruncated?: boolean;
   /** The client shows this card with a successful result (MCP Apps pass-through). */
   card?: string;
+  /** The longest a call may wait for approval in the dashboard (a script's remaining time). */
+  approvalWaitMs?: number;
 }
 
 export async function runCallTool(
@@ -760,6 +762,9 @@ export async function runCallTool(
       // An approval covers exactly the arguments it was asked about.
       if (asked.args !== argumentsHash(args)) return finish('failed', text(INVALID_STATE_MESSAGE, true));
       if (asked.approved) {
+        // The approved round runs once: a replayed state would run the tool again unasked.
+        if (asked.round === undefined || !approvals?.useRound(asked.round))
+          return finish('failed', text(INVALID_STATE_MESSAGE, true));
         approved = true;
         upstreamState = check.state.upstream;
       } else {
@@ -823,7 +828,10 @@ export async function runCallTool(
             ...(tool.description ? { description: shorten(tool.description, 200) } : {}),
             destructive: tool.destructiveHint === true,
           },
-          approvalSettings(ctx.settings()).waitSeconds * 1000,
+          Math.min(
+            approvalSettings(ctx.settings()).waitSeconds * 1000,
+            options.approvalWaitMs ?? Number.POSITIVE_INFINITY,
+          ),
           caller.signal,
         );
         if (answer === 'denied') return finish('denied', text(DENIED_MESSAGE(name), true));
@@ -866,7 +874,15 @@ export async function runCallTool(
             ? { upstream: outcome.inputRequired.requestState }
             : {}),
           // Approved already: the upstream's next round runs without asking again.
-          ...(gated && approved ? { approval: { args: argsHash!, approved: true } } : {}),
+          ...(gated && approved
+            ? {
+                approval: {
+                  args: argsHash!,
+                  approved: true,
+                  round: approvals!.grantRound(REQUEST_STATE_TTL_MS),
+                },
+              }
+            : {}),
         }),
       });
     }

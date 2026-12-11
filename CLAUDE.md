@@ -25,7 +25,7 @@ Run from the repository root, in Git Bash or PowerShell. Each exits non-zero on 
 | Build | `pnpm build` | no errors |
 | Type check | `pnpm typecheck` | only the script lines, no errors |
 | Lint | `pnpm lint` | no output after `eslint .` (fails today: TR-004) |
-| Format | `pnpm format:check` | not a gate: format the files a change touches (`pnpm prettier --write <files>`); 197 files are unformatted today (TR-005) |
+| Format | `pnpm format:check` | `All matched files use Prettier code style!`; fails on this machine only because files are checked out with CRLF (TR-005): until that is fixed, run `pnpm exec prettier --write` on the files a change touches |
 | Unit, integration and end-to-end tests | `pnpm test` (builds first; `pnpm test:only` skips the build) | `Tests  … passed` with no failures, about 5.5 min (8 fail today: TR-002, TR-003) |
 | Run locally | `MCPIER_HOME=<temp> MCPIER_PORT=47801 node apps/cli/dist/mcpier.js start --no-open` | `MCPier started (pid …)` |
 | Package | `pnpm package:pack` | `dist/mcpier-gateway-<version>.tgz` |

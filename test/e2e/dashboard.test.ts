@@ -691,9 +691,13 @@ describe.runIf(edgeInstalled && built)('dashboard in Edge', () => {
     // While signed out (the first visit, and after signing out) /api/status answers 401 by
     // design, and the browser logs every failed request as a console error. So does a registry
     // result's icon that does not exist (`/api/registry/icon` answers 404 by design, and the row
-    // shows its letter tile), on the registry tab only. Nothing else may.
+    // shows its letter tile), on the registry tab only. So does a registry icon still being
+    // fetched after 2.5 s: `/api/registry/icon` answers 503 with retry-after by design (TR-019),
+    // and under load that answer can land after the walk has left the registry tab (TR-039). The
+    // dashboard reaches no other 503. Nothing else may.
     const expected = (problem: string) =>
       problem.includes('status of 401 (Unauthorized)') ||
+      problem.includes('status of 503 (Service Unavailable)') ||
       (problem.includes('status of 404 (Not Found)') && problem.includes('/servers/new?tab=registry'));
     expect(
       problems.filter((problem) => !expected(problem)),

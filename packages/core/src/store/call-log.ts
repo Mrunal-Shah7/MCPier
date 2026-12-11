@@ -610,16 +610,24 @@ export class CallLog extends EventEmitter<{ recorded: [CallSummary] }> implement
       stale: this.now() - SEARCH_FOLLOWUP_WINDOW_MS,
       profile: range.profile ?? null,
     };
-    const calls = this.db
+    // As on the Usage page: "calls" are tool calls, direct or inside a script; a script itself is
+    // not one (its tool calls are counted). Tokens are what reached the model: direct calls'
+    // results and scripts' results, never a call inside a script.
+    const rows = this.db
       .prepare(
-        'SELECT server, outcome, duration_ms, result_bytes FROM calls WHERE at >= @from AND at <= @to AND (@profile IS NULL OR profile = @profile)',
+        'SELECT server, outcome, duration_ms, result_bytes, parent_id, script FROM calls WHERE at >= @from AND at <= @to AND (@profile IS NULL OR profile = @profile)',
       )
       .all(params) as {
       server: string | null;
       outcome: CallOutcomeName;
       duration_ms: number;
       result_bytes: number | null;
+      parent_id: number | null;
+      script: number;
     }[];
+    const calls = rows.filter((row) => row.script !== 1);
+    let scriptTokens = 0;
+    for (const row of rows) if (row.script === 1) scriptTokens += estimateTokens(row.result_bytes) ?? 0;
     const byOutcome: Partial<Record<CallOutcomeName, number>> = {};
     const perServer = new Map<string, { durations: number[]; errors: number; tokens: number }>();
     const all: number[] = [];
@@ -631,14 +639,15 @@ export class CallLog extends EventEmitter<{ recorded: [CallSummary] }> implement
       const failed = isErrorOutcome(call.outcome);
       if (failed) errors++;
       all.push(call.duration_ms);
-      const callTokens = estimateTokens(call.result_bytes);
+      const inScript = call.parent_id !== null;
+      const callTokens = inScript ? 0 : estimateTokens(call.result_bytes);
       if (callTokens === undefined) withoutSize++;
       else tokens += callTokens;
       const key = call.server ?? '(unknown)';
       const entry = perServer.get(key) ?? { durations: [], errors: 0, tokens: 0 };
       entry.durations.push(call.duration_ms);
       if (failed) entry.errors++;
-      entry.tokens += callTokens ?? 0;
+      entry.tokens += estimateTokens(call.result_bytes) ?? 0;
       perServer.set(key, entry);
     }
     all.sort((a, b) => a - b);
@@ -683,7 +692,7 @@ export class CallLog extends EventEmitter<{ recorded: [CallSummary] }> implement
         p95Ms: all.length > 0 ? percentile(all, 0.95) : null,
         byOutcome,
         byServer,
-        tokens,
+        tokens: tokens + scriptTokens,
         callsWithoutSize: withoutSize,
       },
       searches: {

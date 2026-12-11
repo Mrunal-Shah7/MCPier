@@ -29,6 +29,11 @@ import {
   type McpierConfig,
   type RestoreServerChoice,
   type ServerEntry,
+  approvalSettings,
+  APPROVAL_MODES,
+  firewallSettings,
+  FIREWALL_MODES,
+  profileNameProblem,
 } from '@mcpier/shared';
 import type { ConfigService } from '../config-service.js';
 import type { Logger } from '../logger.js';
@@ -147,6 +152,28 @@ interface Planned {
   preview: BackupPreviewServer;
 }
 
+/**
+ * The approvals and firewall a restore leaves in place: this computer's, when the backup's mode is
+ * weaker (`off` < `destructive` < `writes` < `all`; `off` < `warn` < `block`). A backup made with
+ * approvals off must not switch them off here without anyone seeing it.
+ */
+export function keepStricter(
+  current: McpierConfig['settings'],
+  restored: Partial<McpierConfig['settings']>,
+): Partial<McpierConfig['settings']> {
+  const kept: Partial<McpierConfig['settings']> = {};
+  const approvalRank = (settings: Partial<McpierConfig['settings']>) =>
+    APPROVAL_MODES.indexOf(approvalSettings(settings).mode);
+  const firewallRank = (settings: Partial<McpierConfig['settings']>) =>
+    FIREWALL_MODES.indexOf(firewallSettings(settings).mode);
+  if (approvalRank(restored) < approvalRank(current)) {
+    kept.approvals = current.approvals ?? { mode: approvalSettings(current).mode };
+  }
+  if (firewallRank(restored) < firewallRank(current)) {
+    kept.firewall = current.firewall ?? { mode: firewallSettings(current).mode };
+  }
+  return kept;
+}
 export class BackupService {
   private readonly home: () => string;
   private readonly now: () => Date;
@@ -433,6 +460,14 @@ export class BackupService {
         const raw = Array.isArray(draft.profiles) ? [...(draft.profiles as unknown[])] : [];
         const existing = resolveProfiles(raw, serverNames).profiles;
         for (const profile of backup.profiles ?? []) {
+          // A name the config would refuse is left out, not stored as a broken profile (TR-015).
+          if (profileNameProblem(profile.name)) {
+            this.options.logger.warn(
+              { profile: profile.name },
+              'Backup profile with an unusable name left out',
+            );
+            continue;
+          }
           // A profile lists the servers it had that are restored here (or kept under their name).
           const servers = profile.servers
             .map((server) => finalName(server))
@@ -465,6 +500,8 @@ export class BackupService {
             ...draft.settings,
             ...settings,
             port: draft.settings.port,
+            // A restore never weakens this computer's approvals or firewall unseen (TR-015).
+            ...keepStricter(draft.settings, settings as Partial<McpierConfig['settings']>),
           } as McpierConfig['settings'];
         }
       });

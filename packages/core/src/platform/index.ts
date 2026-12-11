@@ -2,6 +2,7 @@ import type { Platform } from './types.js';
 import { windowsPlatform } from './windows/index.js';
 
 export type * from './types.js';
+export { CommandNotFoundError, commandNotFoundMessage } from './errors.js';
 export { buildChildEnv } from './env.js';
 export {
   buildTaskXml,

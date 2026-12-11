@@ -9,7 +9,23 @@ entry before anything else. This file keeps the latest five entries; older ones 
 _One line per open branch: `` `branch` `` (TR-nnn, change NNN): what is left. Added when the branch is cut,
 removed after it merges._
 
-- `chore/release-2.1.0` (TR-017, change 004): pack, smoke test, pull request; then the owner publishes.
+- `fix/ui-review` (TR-019 to TR-034, TR-007 to TR-010, TR-015; change 005): built; pull request next. Release 2.1.0 is merged; the owner publishes `dist/mcpier-gateway-2.1.0.tgz`.
+
+## 2026-12-11 - Fixing the dashboard review's findings (TR-019 to TR-035, change 005)
+
+- **Done:** reviewed every dashboard screen (TR-018, [run](runs/2026-12-11-ui-review.md)); fixed TR-019 to TR-034
+  with the open TR-007 to TR-010 and TR-015 on `fix/ui-review` (change 005: intent, spec, plan, build note); walked
+  them ([run](runs/2026-12-11-ui-review-fixes.md)); full suite green (1644 passed). Also fixed two tests broken
+  since the 2.1.0 release (they expected 2.0.0).
+- **Left for the owner:** the assumptions A-1 to A-6 in `changes/005-ui-review-fixes/spec.md` (written without
+  the owner); an EGM review of that spec and plan if wanted; merging the pull request; publishing 2.1.0.
+- **Next:** TR-035 (an unexplained browser-side stall), TR-016 and TR-003 (flaky tests).
+- **Still running:** nothing. The test gateway, fixtures and walk folder are gone; Chrome's tab is closed.
+- **Settings changed and not put back:** none.
+- **Slowed down by:**
+  - The test guard also refuses Credential Manager for Paste JSON's preview, so its rename could not be walked.
+  - `pnpm test` was not run after the version bump in PR 21, so two version tests sat broken on `main`.
+  - The Chrome tab was lost mid-walk (a new sign-in was needed).
 
 ## 2026-12-10 - Setting up the development cycle (TR-001)
 

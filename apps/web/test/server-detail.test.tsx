@@ -146,7 +146,11 @@ describe('Server detail: problem banner', () => {
       'GET /api/status': status(),
       'GET /api/servers/files': detail({
         server: server({
-          status: { state: 'crashed', since: 'x', detail: 'spawn does-not-exist-xyz ENOENT' },
+          status: {
+            state: 'crashed',
+            since: 'x',
+            detail: 'The server process exited with code 1 before it was ready.',
+          },
         }),
       }),
       'POST /api/servers/files/restart': () => {
@@ -161,10 +165,6 @@ describe('Server detail: problem banner', () => {
     expect(within(banner).getByRole('link', { name: 'Edit server' })).toHaveAttribute(
       'href',
       '/servers/files/edit',
-    );
-    expect(within(banner).getByRole('link', { name: 'Add a PATH folder' })).toHaveAttribute(
-      'href',
-      '/settings',
     );
     // Restart in the header only shows while something is running.
     expect(screen.queryByRole('button', { name: 'Restart' })).toBeNull();
@@ -182,14 +182,41 @@ describe('Server detail: problem banner', () => {
     expect(within(banner).getByRole('button', { name: 'Sign in to files' })).toBeInTheDocument();
   });
 
-  it('a ready server shows no banner and offers Try a tool', async () => {
+  it('a command that is not found: no "crashed", no Try again, the PATH setting offered (TR-023)', async () => {
+    fakeApi({
+      'GET /api/status': status(),
+      'GET /api/servers/files': detail({
+        server: server({
+          status: {
+            state: 'error',
+            since: 'x',
+            detail:
+              'The command "does-not-exist-xyz" was not found. Check the spelling, or add its folder to the "extraPath" setting.',
+          },
+        }),
+      }),
+    });
+    renderApp('/servers/files');
+    const banner = await screen.findByRole('region', { name: 'Problem' });
+    expect(banner).toHaveTextContent('files could not start: its command was not found.');
+    expect(within(banner).getByRole('link', { name: 'Edit server' })).toBeInTheDocument();
+    expect(within(banner).getByRole('link', { name: 'Add a PATH folder' })).toHaveAttribute(
+      'href',
+      '/settings',
+    );
+    expect(within(banner).queryByRole('button', { name: 'Try again' })).toBeNull();
+  });
+
+  it('a ready server shows no banner and offers Try a tool once (TR-031)', async () => {
     fakeApi({ 'GET /api/status': status(), 'GET /api/servers/files': detail() });
     renderApp('/servers/files');
     expect(await screen.findByRole('link', { name: 'Try a tool' })).toHaveAttribute(
       'href',
-      '/tools?tab=try&tool=files__read_file',
+      '/tools?tab=try&server=files',
     );
     expect(screen.queryByRole('region', { name: 'Problem' })).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Quick actions' })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Test a tool' })).toBeNull();
   });
 });
 

@@ -11,6 +11,7 @@ import {
 import { ConflictError, InvalidRequestError, NotFoundError } from '../manager/errors.js';
 import type { ServerManager } from '../manager/manager.js';
 import type { RegistryService } from '../registry/service.js';
+import { REGISTRY_ICON_WAIT_MS } from '../registry/icons.js';
 
 async function body(c: Context): Promise<Record<string, unknown>> {
   const text = await c.req.text();
@@ -72,10 +73,20 @@ export function registerRegistryRoutes(
       throw new InvalidRequestError('"theme" must be "light" or "dark".');
     }
     const version = text(c.req.query('version'), 'version') ?? 'latest';
-    const icon = await registry.icon(name(c), version, {
-      ...(theme ? { theme } : {}),
-      website: c.req.query('website') === '1',
-    });
+    let timer: NodeJS.Timeout | undefined;
+    const icon = await Promise.race([
+      registry.icon(name(c), version, {
+        ...(theme ? { theme } : {}),
+        website: c.req.query('website') === '1',
+      }),
+      new Promise<'pending'>((resolve) => {
+        timer = setTimeout(() => resolve('pending'), REGISTRY_ICON_WAIT_MS);
+      }),
+    ]).finally(() => clearTimeout(timer));
+    if (icon === 'pending') {
+      // Still fetching (and cached once found): ask again in a moment.
+      return c.body(null, 503, { 'retry-after': '3', 'cache-control': 'no-store' });
+    }
     if (!icon) throw new NotFoundError('No icon for that registry server.');
     const headers: Record<string, string> = {
       'content-type': icon.contentType,

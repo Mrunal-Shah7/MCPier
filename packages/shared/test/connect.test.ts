@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
+  bridgeOverrides,
   CONNECT_CLIENTS,
   connectSnippet,
   connectSnippets,
   isConnectClient,
   tomlString,
+  withBridge,
 } from '../src/index.js';
 
 const INPUTS = {
@@ -83,5 +85,25 @@ describe('tomlString', () => {
     ['tab\there', '"tab\\there"'],
   ])('%j', (input, expected) => {
     expect(tomlString(input)).toBe(expected);
+  });
+});
+
+describe('a gateway started with MCPIER_HOME or MCPIER_PORT (TR-009)', () => {
+  it('the bridge is told the same data folder and port; none without the variables', () => {
+    expect(bridgeOverrides({}, 'C:\\data', 47801)).toBeUndefined();
+    const bridge = bridgeOverrides({ MCPIER_HOME: 'C:\\data', MCPIER_PORT: '47801' }, 'C:\\data', 47801);
+    expect(bridge).toEqual({ home: 'C:\\data', port: 47801 });
+    const snippet = connectSnippet('claude-desktop', { ...INPUTS, ...withBridge(bridge), profile: 'work' });
+    expect(JSON.parse(snippet.snippet).mcpServers['mcpier-work'].args).toEqual([
+      INPUTS.cliEntry,
+      'stdio',
+      '--home',
+      'C:\\data',
+      '--port',
+      '47801',
+      '--profile',
+      'work',
+    ]);
+    expect(bridgeOverrides({ MCPIER_PORT: '47801' }, 'C:\\data', 47801)).toEqual({ port: 47801 });
   });
 });

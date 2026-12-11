@@ -77,3 +77,9 @@ export function useDeleteServer(onDeleted?: (name: string) => void) {
     },
   });
 }
+
+/**
+ * A server whose command was not found (TR-023): restarting cannot help until the entry or the
+ * PATH changes, so only Edit (and the PATH setting) is offered.
+ */
+export const commandNotFound = (text: string) => /ENOENT|not found|not recognized/i.test(text);

@@ -6,7 +6,7 @@ _2026-12-10. Made from the code, SPEC.md (2.0.0, 3.3 and 8) and README.md. Marks
 
 | Change | Kind | What will change | Triage | State |
 |---|---|---|---|---|
-| — | | None yet | | |
+| [005](../changes/005-ui-review-fixes/spec.md) | full | Calls stats leave the script row out, as Usage does | TR-008, TR-026 | built (`fix/ui-review`) |
 
 ## What it is for
 
@@ -50,11 +50,17 @@ A record of every tool call and search, and the views over it: the Call log, Usa
 - Events never carry arguments, results or error text [code].
 - Without a usable `mcpier.db` the call log routes answer 409 [code; SPEC.md 8].
 
+## Counting (change 005)
+
+- The Calls page's figures count tool calls, direct or inside a script; a script row is not a call, as on the
+  Usage page; tokens are what reached the model [tested: `call-log.test.ts`, TR-026].
+
 ## Problems found
 
 | # | Problem | Status |
 |---|---|---|
-| 1 | "Calls per server" on the Calls page lists an `execute` script as "(unknown)" [observed] (TR-008) | open |
+| 1 | "Calls per server" on the Calls page lists an `execute` script as "(unknown)" [observed] (TR-008) | fixed, change 005 |
+| 2 | Calls and Usage count the same calls differently (TR-026) [observed] | fixed, change 005 |
 
 ## Questions
 

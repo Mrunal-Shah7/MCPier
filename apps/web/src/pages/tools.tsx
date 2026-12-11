@@ -6,6 +6,7 @@ import {
   API_PATHS,
   CALL_LOG_PATHS,
   type CallStatsResponse,
+  type ServerSummary,
   type ToolInfo,
   type ToolSearchResponse,
 } from '@mcpier/shared';
@@ -110,23 +111,84 @@ function HitRate() {
   );
 }
 
-/** Exactly what the meta-tool search_tools returns for the same query, limit and server. */
+/** One tool in a list: its server's logo, its name (to its page), description, hints and availability. */
+function ToolRow({
+  index,
+  server,
+  name,
+  fullName,
+  description,
+  hints,
+  available,
+  serverStatus,
+  icon,
+}: {
+  index?: number;
+  server: string;
+  name: string;
+  fullName: string;
+  description?: string | undefined;
+  hints: Pick<ToolInfo, 'readOnlyHint' | 'destructiveHint' | 'ui'>;
+  available: boolean;
+  serverStatus?: ServerSummary['status']['state'] | undefined;
+  icon: ServerSummary['icon'] | undefined;
+}) {
+  return (
+    <li className="flex items-center gap-2.5 border-b px-3.5 py-2.5 last:border-b-0">
+      {index !== undefined ? (
+        <span className="text-faint w-5 shrink-0 text-right tabular-nums">{index}</span>
+      ) : null}
+      <ServerTile name={server} icon={icon} size="sm" />
+      <div className="min-w-0 flex-1">
+        <Link to={toolLink(server, name)} className="font-mono text-[13px] hover:underline">
+          {fullName}
+        </Link>
+        {description ? (
+          <p className="text-faint m-0 truncate text-xs" title={description}>
+            {description}
+          </p>
+        ) : null}
+      </div>
+      <Hints tool={hints} />
+      {available ? (
+        <span className="sr-only">available</span>
+      ) : (
+        <>
+          <span className="sr-only">unavailable:</span>
+          {serverStatus ? (
+            <StatusBadge state={serverStatus} />
+          ) : (
+            <ToneBadge tone="off">Unavailable</ToneBadge>
+          )}
+        </>
+      )}
+    </li>
+  );
+}
+
+/**
+ * Exactly what the meta-tool search_tools returns for the same query, limit and server. Before a
+ * search (or with the box cleared), every tool is listed, narrowed by the server filter.
+ */
 function Search() {
   const servers = useServers();
+  const tools = useTools();
   const [text, setText] = useState('');
   const [limit, setLimit] = useState('5');
   const [server, setServer] = useState(ALL);
-  const [submitted, setSubmitted] = useState<{ q: string; limit: string; server: string } | undefined>();
+  const [submitted, setSubmitted] = useState<{ q: string; limit: string } | undefined>();
+  const searching = submitted !== undefined && submitted.q.trim() !== '';
   const search = useQuery({
-    queryKey: ['search', submitted],
-    enabled: submitted !== undefined,
+    queryKey: ['search', submitted, server],
+    enabled: searching,
     queryFn: () => {
       const params = new URLSearchParams({ q: submitted!.q, limit: submitted!.limit });
-      if (submitted!.server !== ALL) params.set('server', submitted!.server);
+      if (server !== ALL) params.set('server', server);
       return api.get<ToolSearchResponse>(`${API_PATHS.toolSearch}?${params}`);
     },
   });
-  const iconOf = (name: string) => servers.data?.servers.find((item) => item.name === name)?.icon;
+  const summaries = new Map(servers.data?.servers.map((item) => [item.name, item]));
+  const everyTool = (tools.data?.tools ?? []).filter((tool) => server === ALL || tool.server === server);
 
   return (
     <RailGrid>
@@ -135,7 +197,7 @@ function Search() {
           className="flex flex-wrap items-center gap-2.5"
           onSubmit={(event) => {
             event.preventDefault();
-            setSubmitted({ q: text, limit, server });
+            setSubmitted({ q: text, limit });
           }}
         >
           <div className="bg-panel-2 border-input focus-within:border-ring focus-within:ring-ring/50 flex h-10 min-w-48 flex-1 items-center gap-2 rounded-md border px-3 focus-within:ring-[3px]">
@@ -149,7 +211,11 @@ function Search() {
               placeholder="What do you want to do?"
               className="min-w-0 flex-1 bg-transparent text-sm outline-none"
               value={text}
-              onChange={(event) => setText(event.target.value)}
+              onChange={(event) => {
+                setText(event.target.value);
+                // A cleared box goes back to every tool.
+                if (event.target.value.trim() === '') setSubmitted(undefined);
+              }}
             />
           </div>
           <Label htmlFor="tool-search-server" className="sr-only">
@@ -173,48 +239,65 @@ function Search() {
           </Select>
           <Button type="submit">Search</Button>
         </form>
-        {search.isFetching && !search.data ? <LoadingRows label="Searching" /> : null}
-        {search.error ? <ErrorMessage error={search.error} title="Search failed" /> : null}
-        {search.data ? (
+        {!searching ? (
+          tools.isPending ? (
+            <LoadingRows label="Loading tools" />
+          ) : tools.error ? (
+            <ErrorMessage error={tools.error} title="Cannot load the tools" />
+          ) : (
+            <Panel>
+              <div className="text-faint border-b px-3.5 py-2 text-xs">
+                {everyTool.length} {everyTool.length === 1 ? 'tool' : 'tools'}
+                {server === ALL ? '' : ` on ${server}`}. Search to see how search_tools ranks them.
+              </div>
+              {everyTool.length === 0 ? (
+                <EmptyLine>
+                  {server === ALL
+                    ? 'No tools yet: they appear once a server is ready.'
+                    : `${server} has no tools.`}
+                </EmptyLine>
+              ) : (
+                <ul className="m-0 list-none p-0" aria-label="All tools">
+                  {everyTool.map((tool) => (
+                    <ToolRow
+                      key={tool.fullName}
+                      server={tool.server}
+                      name={tool.name}
+                      fullName={tool.fullName}
+                      description={tool.description}
+                      hints={tool}
+                      available={tool.available}
+                      serverStatus={summaries.get(tool.server)?.status.state}
+                      icon={summaries.get(tool.server)?.icon}
+                    />
+                  ))}
+                </ul>
+              )}
+            </Panel>
+          )
+        ) : null}
+        {searching && search.isFetching && !search.data ? <LoadingRows label="Searching" /> : null}
+        {searching && search.error ? <ErrorMessage error={search.error} title="Search failed" /> : null}
+        {searching && search.data ? (
           <Panel>
             {search.data.results.length === 0 ? (
               <EmptyLine>No tools match "{search.data.query}".</EmptyLine>
             ) : (
               <ol className="m-0 list-none p-0" aria-label="Search results">
-                {search.data.results.map((match, index) => {
-                  const toolName = match.name.slice(match.server.length + 2);
-                  return (
-                    <li
-                      key={match.name}
-                      className="flex items-center gap-2.5 border-b px-3.5 py-2.5 last:border-b-0"
-                    >
-                      <span className="text-faint w-5 shrink-0 text-right tabular-nums">{index + 1}</span>
-                      <ServerTile name={match.server} icon={iconOf(match.server)} size="sm" />
-                      <div className="min-w-0 flex-1">
-                        <Link
-                          to={toolLink(match.server, toolName)}
-                          className="font-mono text-[13px] hover:underline"
-                        >
-                          {match.name}
-                        </Link>
-                        {match.description ? (
-                          <p className="text-faint m-0 truncate text-xs" title={match.description}>
-                            {match.description}
-                          </p>
-                        ) : null}
-                      </div>
-                      <Hints tool={match} />
-                      {match.available ? (
-                        <span className="sr-only">available</span>
-                      ) : (
-                        <>
-                          <span className="sr-only">unavailable:</span>
-                          {match.serverStatus ? <StatusBadge state={match.serverStatus} /> : null}
-                        </>
-                      )}
-                    </li>
-                  );
-                })}
+                {search.data.results.map((match, index) => (
+                  <ToolRow
+                    key={match.name}
+                    index={index + 1}
+                    server={match.server}
+                    name={match.name.slice(match.server.length + 2)}
+                    fullName={match.name}
+                    description={match.description}
+                    hints={match}
+                    available={match.available}
+                    serverStatus={match.serverStatus}
+                    icon={summaries.get(match.server)?.icon}
+                  />
+                ))}
               </ol>
             )}
           </Panel>

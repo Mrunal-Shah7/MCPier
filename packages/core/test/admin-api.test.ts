@@ -2,6 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { fixtureScripts } from '@mcpier/test-fixtures';
+import { internalErrorMessage } from '../src/gateway/routes.js';
 import {
   FAST_TIMING,
   startTestGateway,
@@ -407,5 +408,18 @@ describe('no secret value leaks', () => {
       expect(readFileSync(join(t.home.paths.logsDir, file), 'utf8'), file).not.toContain(SECRET);
     }
     expect(readFileSync(t.home.paths.config, 'utf8')).not.toContain(SECRET);
+  });
+});
+
+describe('an unexpected failure says what went wrong and where the log is (TR-024)', () => {
+  it('names the cause in one line and the gateway log path, never the stack', () => {
+    const error = new Error('Credential Manager refused the read\n    at Object.read (secret-store.js:12:3)');
+    expect(internalErrorMessage(error, 'C:\\data\\logs\\gateway.log')).toBe(
+      'Something went wrong in MCPier: Credential Manager refused the read. The gateway log has the details: C:\\data\\logs\\gateway.log',
+    );
+    expect(internalErrorMessage(undefined)).toBe(
+      'Something went wrong in MCPier. The gateway log has the details.',
+    );
+    expect(internalErrorMessage(new Error('x'.repeat(400)))).toMatch(/x{299}…\. The gateway log/);
   });
 });

@@ -6,6 +6,11 @@ import { runCli, type CliResult } from '../../../test/helpers/cli.js';
 import { getFreePort } from '../../../test/helpers/ports.js';
 import { createTempHome, type TempHome } from '../../../test/helpers/temp-home.js';
 
+/** The repository's version (the release bumps it; the tests follow). */
+const VERSION = (
+  JSON.parse(readFileSync(new URL('../../../package.json', import.meta.url), 'utf8')) as { version: string }
+).version;
+
 const { processes } = getPlatform();
 
 async function waitUntil(check: () => boolean | Promise<boolean>, timeoutMs = 10_000): Promise<void> {
@@ -22,7 +27,7 @@ describe('mcpier CLI basics', () => {
     try {
       for (const flag of ['--version', '-v']) {
         const result = await runCli([flag], home.env());
-        expect(result).toMatchObject({ code: 0, stdout: '2.0.0\n' });
+        expect(result).toMatchObject({ code: 0, stdout: `${VERSION}\n` });
       }
     } finally {
       await home.cleanup();
@@ -144,7 +149,7 @@ describe('mcpier start / status / stop (built CLI, temporary home, random port)'
     expect(status).toMatchObject({
       running: true,
       url: `http://127.0.0.1:${port}/`,
-      version: '2.0.0',
+      version: VERSION,
       pid: readPidFile(home.paths.pidFile)?.pid,
       port,
       dataDir: home.dir,

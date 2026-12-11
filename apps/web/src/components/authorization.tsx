@@ -22,6 +22,15 @@ export const SCOPE_SOURCE_LABELS: Record<ScopeSource, string> = {
 };
 
 /** One label per sign-in state. */
+/**
+ * The gateway's sign-in message is written for clients ("Sign in on the server page … or with:
+ * mcpier auth login"); on the server page itself only the reason is said, the button being here.
+ */
+export function onThisPage(message: string): string {
+  const cut = message.indexOf('. Sign in on the server page');
+  return cut >= 0 ? `${message.slice(0, cut)}. Use Sign in below.` : message;
+}
+
 export function authLabel(status: AuthStatus): string {
   if (status.signedIn) return 'Signed in';
   switch (status.reason) {
@@ -84,7 +93,7 @@ export function AuthorizationSection({ server }: { server: string }) {
       />
       <PanelBody className="space-y-3">
         {!status.signedIn && status.message ? (
-          <p className="wrap-anywhere m-0 text-sm">{status.message}</p>
+          <p className="wrap-anywhere m-0 text-sm">{onThisPage(status.message)}</p>
         ) : null}
         {status.reason === 'more_permissions' && status.requestedScopes?.length ? (
           <p className="m-0 text-sm" data-testid="step-up-scopes">

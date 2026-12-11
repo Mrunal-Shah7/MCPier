@@ -263,7 +263,7 @@ describe.runIf(edgeInstalled && built)('dashboard in Edge', () => {
     const tester = await page.context().newPage();
     await tester.goto(`${t.gateway.url}/tester`);
     await tester.getByLabel('Find a tool').fill('echo');
-    await tester.getByRole('button', { name: /^files__echo/ }).click();
+    await tester.getByRole('button', { name: /^echo on files/ }).click();
     await tester.getByRole('heading', { name: 'files__echo' }).waitFor();
     expect(await tester.getByRole('radio', { name: 'As the model sees it' }).isChecked()).toBe(true);
     await tester.getByLabel(/^text/).fill('from the tester e2e');
@@ -498,8 +498,9 @@ describe.runIf(edgeInstalled && built)('dashboard in Edge', () => {
     await row.getByRole('button', { name: /^Details of call/ }).click();
     const detail = page.getByRole('region', { name: 'Call detail' });
     await detail.getByText(/^Script \d+$/).waitFor();
-    await detail.getByRole('textbox', { name: 'Script' }).waitFor();
-    expect(await detail.getByRole('textbox', { name: 'Script' }).inputValue()).toContain('tools.files__add');
+    // A stored script is shown read-only, its lines numbered and wrapping (TR-032).
+    await detail.locator('pre[aria-label="Script"]').waitFor();
+    expect(await detail.locator('pre[aria-label="Script"]').textContent()).toContain('tools.files__add');
 
     await nav('Usage');
     const kept = page.locator('text=Tokens kept out').first();

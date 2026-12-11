@@ -114,7 +114,10 @@ describe('Authorization section: states', () => {
     renderApp('/servers/notion');
     const part = await section();
     expect(within(part).getByText('Sign-in required')).toBeInTheDocument();
-    expect(part).toHaveTextContent('mcpier auth login notion');
+    // TR-031: on the server page, no "sign in on the server page" or CLI instructions.
+    expect(part).not.toHaveTextContent('server page');
+    expect(part).not.toHaveTextContent('mcpier auth login');
+    expect(part).toHaveTextContent('Use Sign in below.');
     expect(within(part).getByRole('button', { name: 'Sign in' })).toBeEnabled();
     expect(within(part).queryByRole('button', { name: 'Sign out' })).toBeNull();
     expect(within(part).queryByRole('button', { name: 'Refresh now' })).toBeNull();

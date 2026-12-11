@@ -86,8 +86,12 @@ export class RegistryClient {
   }
 
   /** The latest version of each server whose name contains the text (the registry needs 3 characters). */
-  async search(text: string, cursor?: string): Promise<{ entries: RegistryEntry[]; nextCursor?: string }> {
-    const params = new URLSearchParams({ version: 'latest', limit: String(REGISTRY_PAGE_SIZE) });
+  async search(
+    text: string,
+    cursor?: string,
+    limit = REGISTRY_PAGE_SIZE,
+  ): Promise<{ entries: RegistryEntry[]; nextCursor?: string }> {
+    const params = new URLSearchParams({ version: 'latest', limit: String(limit) });
     if (text.trim()) params.set('search', text.trim());
     if (cursor) params.set('cursor', cursor);
     const answer = await this.get<{ servers?: RegistryEntry[]; metadata?: { nextCursor?: string } }>(

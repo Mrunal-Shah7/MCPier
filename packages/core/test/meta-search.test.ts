@@ -4,7 +4,9 @@ import { defaultConfig, type SearchWeights, type ServerStatus, type ToolInfo } f
 import {
   SearchIndex,
   searchCandidates,
+  queryWords,
   splitWords,
+  wordsNeeded,
   type SearchCandidate,
   type ServerManager,
 } from '@mcpier/core';
@@ -48,6 +50,27 @@ describe('splitWords', () => {
     ['v2Search', ['v2', 'search']],
   ])('%s', (input, expected) => {
     expect(splitWords(input)).toEqual(expected);
+  });
+});
+
+describe('nothing fits (TR-027)', () => {
+  const tools = [
+    candidate(tool('fixture', 'elicit', { description: 'Sends an elicitation request to the client.' })),
+    candidate(tool('fixture', 'log', { description: 'Sends the given text as a log message.' })),
+    candidate(tool('mail', 'send_email', { description: 'Sends an email to someone.' })),
+    candidate(tool('files', 'read_file', { description: 'Read a file from disk' })),
+  ];
+
+  it('a two-word query needs both words: "send email" is not every tool that sends', () => {
+    expect(names(indexOf(tools), 'send email')).toEqual(['mail__send_email']);
+    expect(names(indexOf(tools.slice(0, 2)), 'send email')).toEqual([]);
+  });
+
+  it('stop words are left out, and a longer query needs two thirds of its words', () => {
+    expect(names(indexOf(tools), 'read a file')).toEqual(['files__read_file']);
+    expect(names(indexOf(tools), 'read the file from the disk please')).toEqual(['files__read_file']);
+    expect(queryWords('read a file')).toEqual(['read', 'file']);
+    expect([1, 2, 3, 4, 6].map(wordsNeeded)).toEqual([1, 2, 2, 3, 4]);
   });
 });
 

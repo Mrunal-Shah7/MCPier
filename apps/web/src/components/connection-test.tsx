@@ -19,10 +19,13 @@ export function useConnectionTest() {
 export function ConnectionTest({
   entry,
   disabled,
+  disabledReason,
   bare = false,
 }: {
   entry: () => Record<string, unknown>;
   disabled?: boolean;
+  /** Why the test cannot run yet, shown under the button while it is disabled. */
+  disabledReason?: string | undefined;
   /** Without its own panel (inside a pasted entry's card). */
   bare?: boolean;
 }) {
@@ -47,6 +50,11 @@ export function ConnectionTest({
     <>
       {test.error ? <ErrorMessage error={test.error} title="The test could not run" /> : null}
       {test.data ? <ConnectionTestResult result={test.data} /> : null}
+      {disabled && disabledReason && !test.isPending ? (
+        <p className="text-muted-foreground m-0 text-xs" role="note">
+          To test, fix this first: {disabledReason}
+        </p>
+      ) : null}
       {!test.error && !test.data && !bare ? (
         <p className="text-muted-foreground m-0 text-sm">
           Connects, lists the tools, disconnects. Nothing is saved.

@@ -1,5 +1,6 @@
 // Admin API routes added for the dashboard (Sprint 4). Everything here is under /api, so the
 // Host/Origin and token (or admin cookie) checks run first.
+import { dirname } from 'node:path';
 import type { Context, Hono } from 'hono';
 import { streamSSE } from 'hono/streaming';
 import {
@@ -25,6 +26,8 @@ import {
   type SettingsUpdateResponse,
   UPDATE_PATHS,
   type UpdateStatus,
+  bridgeOverrides,
+  withBridge,
 } from '@mcpier/shared';
 import type { Logger } from '../logger.js';
 import { ConflictError, InvalidRequestError, NotFoundError } from '../manager/errors.js';
@@ -269,6 +272,7 @@ export function registerDashboardRoutes(app: Hono, services: AppServices, logger
         nodePath: paths.nodePath,
         cliEntry: paths.cliEntry,
         port: services.port,
+        ...withBridge(bridgeOverrides(process.env, dirname(services.logsDir), services.port)),
         ...(profile ? { profile } : {}),
         ...(services.install.mode === 'npx' ? { launcher: mcpierCommand(services.install) } : {}),
       }),

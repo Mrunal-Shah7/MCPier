@@ -1,10 +1,11 @@
 // The header's jump box (Quiet console): Ctrl K (⌘K on a Mac) or a click opens a dialog that
-// finds a page or a server by name and goes there. Arrow keys move, Enter opens, Escape closes.
+// finds a page, an action (Add server, Run a script, Sign in to a server…), a server or a tool
+// and goes there. Arrow keys move, Enter opens, Escape closes.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { Dialog as DialogPrimitive } from '@animate-ui/react/primitives/radix-ui';
 import { CornerDownLeftIcon, SearchIcon } from 'lucide-react';
-import { useServers } from '@/lib/queries';
+import { useServers, useTools } from '@/lib/queries';
 import { cn } from '@/lib/utils';
 import { ServerTile } from '@/components/server-tile';
 
@@ -16,10 +17,28 @@ export interface JumpPage {
 interface Entry {
   key: string;
   label: string;
-  kind: 'Page' | 'Server';
+  kind: 'Page' | 'Action' | 'Server' | 'Tool';
   to: string;
   server?: string;
+  /** More words it is found by (a tool's description). */
+  extra?: string;
 }
+
+/** Things to do from anywhere: each opens the page where it is done. */
+const ACTIONS: { label: string; to: string }[] = [
+  { label: 'Add a server', to: '/servers/new' },
+  { label: 'Add a server from pasted JSON', to: '/servers/new?tab=paste' },
+  { label: 'Add a server from the MCP registry', to: '/servers/new?tab=registry' },
+  { label: 'Try a tool', to: '/tools?tab=try' },
+  { label: 'Run a script', to: '/tools?tab=try&mode=script' },
+  { label: 'Search tools as a model would', to: '/tools' },
+  { label: 'Connect a client', to: '/clients' },
+  { label: 'New profile', to: '/profiles/new' },
+  { label: 'Add a secret', to: '/secrets' },
+];
+
+/** At most this many tools are listed, and only once something is typed. */
+const TOOL_LIMIT = 30;
 
 const isMac = () => typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform);
 
@@ -42,7 +61,9 @@ export function CommandPalette({ pages }: { pages: JumpPage[] }) {
     return () => window.removeEventListener('keydown', onKey);
   }, []);
 
+  const tools = useTools();
   const entries = useMemo<Entry[]>(() => {
+    const serverList = servers.data?.servers ?? [];
     const all: Entry[] = [
       ...pages.map((page) => ({
         key: `page:${page.to}`,
@@ -50,7 +71,23 @@ export function CommandPalette({ pages }: { pages: JumpPage[] }) {
         kind: 'Page' as const,
         to: page.to,
       })),
-      ...(servers.data?.servers ?? []).map((server) => ({
+      ...ACTIONS.map((action) => ({
+        key: `action:${action.to}`,
+        label: action.label,
+        kind: 'Action' as const,
+        to: action.to,
+      })),
+      // A server waiting for a sign-in: its page has the Sign in button.
+      ...serverList
+        .filter((server) => server.status.state === 'needs_auth')
+        .map((server) => ({
+          key: `action:sign-in:${server.name}`,
+          label: `Sign in to ${server.name}`,
+          kind: 'Action' as const,
+          to: `/servers/${encodeURIComponent(server.name)}`,
+          server: server.name,
+        })),
+      ...serverList.map((server) => ({
         key: `server:${server.name}`,
         label: server.name,
         kind: 'Server' as const,
@@ -59,8 +96,23 @@ export function CommandPalette({ pages }: { pages: JumpPage[] }) {
       })),
     ];
     const text = query.trim().toLowerCase();
-    return text ? all.filter((entry) => entry.label.toLowerCase().includes(text)) : all;
-  }, [pages, servers.data, query]);
+    if (!text) return all;
+    const words = text.split(/\s+/);
+    const matches = (entry: Entry) => {
+      const haystack = `${entry.label} ${entry.extra ?? ''}`.toLowerCase().replace(/__|_/g, ' ');
+      const label = entry.label.toLowerCase();
+      return words.every((word) => haystack.includes(word) || label.includes(word));
+    };
+    const toolEntries: Entry[] = (tools.data?.tools ?? []).map((tool) => ({
+      key: `tool:${tool.fullName}`,
+      label: tool.fullName,
+      kind: 'Tool' as const,
+      to: `/tools?tab=try&tool=${encodeURIComponent(tool.fullName)}`,
+      server: tool.server,
+      ...(tool.description ? { extra: tool.description } : {}),
+    }));
+    return [...all.filter(matches), ...toolEntries.filter(matches).slice(0, TOOL_LIMIT)];
+  }, [pages, servers.data, tools.data, query]);
 
   const go = (entry: Entry | undefined) => {
     if (!entry) return;
@@ -85,15 +137,17 @@ export function CommandPalette({ pages }: { pages: JumpPage[] }) {
       <DialogPrimitive.Trigger asChild>
         <button
           type="button"
-          aria-label={`Jump to a page or server (${shortcut})`}
+          aria-label={`Jump to a page, server, tool or action (${shortcut})`}
           className="border-line-2 bg-card text-muted-foreground hover:text-foreground motion-control flex h-9 w-full max-w-80 min-w-0 items-center gap-2 rounded-lg border px-3 text-sm"
         >
           <SearchIcon aria-hidden="true" className="size-4 shrink-0" />
           <span className="flex-1 truncate text-left">
             <span className="sm:hidden">Jump</span>
-            <span className="hidden sm:inline">Jump to a page or server</span>
+            <span className="hidden sm:inline">Jump to…</span>
           </span>
-          <kbd className="border-line-2 hidden rounded border px-1.5 text-[11px] sm:inline">{shortcut}</kbd>
+          <kbd className="border-line-2 hidden shrink-0 rounded border px-1.5 text-[11px] whitespace-nowrap lg:inline">
+            {shortcut}
+          </kbd>
         </button>
       </DialogPrimitive.Trigger>
       <DialogPrimitive.Portal>
@@ -115,8 +169,8 @@ export function CommandPalette({ pages }: { pages: JumpPage[] }) {
               aria-expanded="true"
               aria-controls="jump-results"
               aria-activedescendant={entries[active] ? `jump-${entries[active].key}` : undefined}
-              aria-label="Page or server name"
-              placeholder="Type a page or server name"
+              aria-label="Page, server, tool or action"
+              placeholder="Type a page, server, tool or action"
               value={query}
               onChange={(event) => {
                 setQuery(event.target.value);

@@ -8,6 +8,8 @@ import {
   iconFieldProblem,
   PROTOCOL_MODES,
   proposedSecretName,
+  SLUG_MAX_LENGTH,
+  slugify,
   slugProblem,
   validateConfig,
   type ImportResponse,
@@ -25,6 +27,7 @@ import {
   proposedClientSecretName,
   refreshRow,
   rowProblems,
+  splitCommandLine,
   type EntryForm,
   type SecretToStore,
 } from '@/lib/entry-form';
@@ -105,8 +108,11 @@ function Field({
 /** Problems for the whole form: name, rows, then the shared config schema. */
 export function formProblems(form: EntryForm, existingNames: readonly string[], editing: boolean): string[] {
   const problems: string[] = [];
-  const nameProblem = form.name ? slugProblem(form.name) : 'Name must not be empty';
-  if (nameProblem) problems.push(nameProblem.startsWith('Name') ? nameProblem : `Name ${nameProblem}.`);
+  const nameProblem = form.name ? slugProblem(form.name) : undefined;
+  if (!form.name) problems.push('Name is required.');
+  else if (nameProblem) problems.push(`Name ${nameProblem}.`);
+  if (form.transport === 'stdio' && !form.command.trim()) problems.push('Command is required.');
+  if (form.transport === 'http' && !form.url.trim()) problems.push('URL is required.');
   if (!editing && existingNames.includes(form.name))
     problems.push(`A server named "${form.name}" already exists.`);
   problems.push(...rowProblems(form), ...oauthProblems(form));
@@ -337,11 +343,23 @@ export function ServerForm({
     }));
   const nameProblem =
     form.name.length === 0
-      ? undefined
+      ? showProblems
+        ? 'Name is required.'
+        : undefined
       : ((slugProblem(form.name) ? `Name ${slugProblem(form.name)}.` : undefined) ??
         (!editing && existing.includes(form.name)
           ? `A server named "${form.name}" already exists.`
           : undefined));
+  // "My Server!" → "my-server": offered when the typed name is not a slug but makes one.
+  const suggestedName =
+    !editing && form.name && slugProblem(form.name) ? slugify(form.name) || undefined : undefined;
+  const usableSuggestion =
+    suggestedName && !slugProblem(suggestedName) && !existing.includes(suggestedName)
+      ? suggestedName
+      : undefined;
+  const commandProblem = showProblems && !form.command.trim() ? 'Command is required.' : undefined;
+  const urlProblem = showProblems && !form.url.trim() ? 'URL is required.' : undefined;
+  const commandLine = splitCommandLine(form.command);
 
   return (
     <form
@@ -370,6 +388,17 @@ export function ServerForm({
                 aria-invalid={nameProblem !== undefined}
                 onChange={(event) => setName(event.target.value)}
               />
+              {usableSuggestion ? (
+                <Button
+                  type="button"
+                  variant="link"
+                  size="xs"
+                  className="mt-1 h-auto px-0"
+                  onClick={() => setName(usableSuggestion)}
+                >
+                  Use "{usableSuggestion}"
+                </Button>
+              ) : null}
             </Field>
             <Field
               label="Description"
@@ -413,14 +442,42 @@ export function ServerForm({
               <Field
                 label="Command"
                 htmlFor="server-command"
-                info="For example npx, uvx, or a full path to an .exe."
+                info="For example npx, uvx, or a full path to an .exe. Arguments go below, one per box."
+                problem={commandProblem}
               >
                 <Input
                   id="server-command"
                   className="font-mono"
                   value={form.command}
+                  aria-invalid={commandProblem !== undefined}
                   onChange={(event) => set({ command: event.target.value })}
                 />
+                {commandLine ? (
+                  <div
+                    role="note"
+                    aria-label="Command line"
+                    className="text-muted-foreground mt-1.5 flex flex-wrap items-center gap-2 text-xs"
+                  >
+                    <span className="min-w-0">
+                      This looks like a whole command line. MCPier runs Command as one program, so split it:
+                      Command <code className="font-mono">{commandLine.command}</code>
+                      {commandLine.args.length > 0
+                        ? `, and ${commandLine.args.length} ${commandLine.args.length === 1 ? 'argument' : 'arguments'}`
+                        : ''}
+                      .
+                    </span>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="xs"
+                      onClick={() =>
+                        set({ command: commandLine.command, args: [...commandLine.args, ...form.args] })
+                      }
+                    >
+                      Split it
+                    </Button>
+                  </div>
+                ) : null}
               </Field>
               <div className="space-y-2">
                 <span className="text-muted-foreground block text-xs font-semibold">Arguments</span>
@@ -465,7 +522,12 @@ export function ServerForm({
             </>
           ) : (
             <>
-              <Field label="URL" htmlFor="server-url" info="The server's Streamable HTTP endpoint.">
+              <Field
+                label="URL"
+                htmlFor="server-url"
+                info="The server's Streamable HTTP endpoint."
+                problem={urlProblem}
+              >
                 <Input
                   id="server-url"
                   type="url"
@@ -587,6 +649,40 @@ export function ServerForm({
 
 // ---- Paste JSON
 
+/** The server name a "not imported" problem says is taken, if that is the problem. */
+export function clashingName(message: string): string | undefined {
+  return /^becomes the server name "([^"]+)", which (?:already exists|another entry in this block already uses)\.$/.exec(
+    message,
+  )?.[1];
+}
+
+/** `name-2`, `name-3`… : the first that no server and no other pasted entry uses. */
+export function freeName(name: string, taken: readonly string[]): string | undefined {
+  for (let n = 2; n < 100; n++) {
+    const candidate = `${name.slice(0, SLUG_MAX_LENGTH - String(n).length - 1)}-${n}`;
+    if (!taken.includes(candidate) && !slugProblem(candidate)) return candidate;
+  }
+  return undefined;
+}
+
+/** The pasted block with one entry's key renamed (its place kept), as indented JSON. */
+export function renamePastedKey(
+  pasted: unknown,
+  shape: string,
+  key: string,
+  next: string,
+): string | undefined {
+  if (!pasted || typeof pasted !== 'object' || Array.isArray(pasted)) return undefined;
+  const root = pasted as Record<string, unknown>;
+  const container = shape === 'mcpServers' ? root.mcpServers : shape === 'servers' ? root.servers : root;
+  if (!container || typeof container !== 'object' || Array.isArray(container)) return undefined;
+  const map = container as Record<string, unknown>;
+  if (!(key in map)) return undefined;
+  const renamed = Object.fromEntries(Object.entries(map).map(([k, v]) => [k === key ? next : k, v]));
+  const result = shape === 'mcpServers' || shape === 'servers' ? { ...root, [shape]: renamed } : renamed;
+  return JSON.stringify(result, null, 2);
+}
+
 function PasteJson() {
   const [text, setText] = useState('');
   const [preview, setPreview] = useState<{ response: ImportResponse; pasted: unknown } | undefined>();
@@ -597,10 +693,10 @@ function PasteJson() {
   const { notify } = useToast();
 
   const previewMutation = useMutation({
-    mutationFn: async () => {
+    mutationFn: async (source: string = text) => {
       let pasted: unknown;
       try {
-        pasted = JSON.parse(text);
+        pasted = JSON.parse(source);
       } catch (error) {
         throw new Error(`The pasted text is not valid JSON: ${jsonErrorMessage(error)}`, { cause: error });
       }
@@ -676,7 +772,7 @@ function PasteJson() {
               variant="outline"
               size="sm"
               disabled={!text.trim() || previewMutation.isPending}
-              onClick={() => previewMutation.mutate()}
+              onClick={() => previewMutation.mutate(text)}
             >
               Preview
             </Button>
@@ -699,12 +795,52 @@ function PasteJson() {
             </span>
           </div>
           <div className="divide-y">
-            {preview.response.errors.map((problem) => (
-              <div key={problem.key} role="alert" className="px-3.5 py-3 text-sm">
-                <p className="text-tone-bad-text m-0 font-medium">{problem.key}: not imported</p>
-                <p className="text-muted-foreground wrap-anywhere m-0">{problem.message}</p>
-              </div>
-            ))}
+            {preview.response.errors.map((problem) => {
+              const clash = clashingName(problem.message);
+              const taken = [
+                ...(servers.data?.servers.map((server) => server.name) ?? []),
+                ...preview.response.entries.map((entry) => entry.name),
+              ];
+              const free = clash ? freeName(clash, taken) : undefined;
+              return (
+                <div key={problem.key} role="alert" className="space-y-2 px-3.5 py-3 text-sm">
+                  <div>
+                    <p className="text-tone-bad-text m-0 font-medium">{problem.key}: not imported</p>
+                    <p className="text-muted-foreground wrap-anywhere m-0">{problem.message}</p>
+                  </div>
+                  {clash && free ? (
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="xs"
+                        disabled={previewMutation.isPending}
+                        onClick={() => {
+                          const renamed = renamePastedKey(
+                            preview.pasted,
+                            preview.response.shape,
+                            problem.key,
+                            free,
+                          );
+                          if (!renamed) return;
+                          setText(renamed);
+                          previewMutation.mutate(renamed);
+                        }}
+                      >
+                        Import it as {free}
+                      </Button>
+                      {servers.data?.servers.some((server) => server.name === clash) ? (
+                        <Button type="button" variant="ghost" size="xs" asChild>
+                          <Link to={`/servers/${encodeURIComponent(clash)}/edit`}>
+                            Edit the existing {clash}
+                          </Link>
+                        </Button>
+                      ) : null}
+                    </div>
+                  ) : null}
+                </div>
+              );
+            })}
             {preview.response.entries.map((candidate) => (
               <div key={candidate.key} className="space-y-3 px-3.5 py-3" data-candidate={candidate.name}>
                 <div className="flex flex-wrap items-center gap-2">
@@ -931,6 +1067,7 @@ export function AddServerPage() {
               <ConnectionTest
                 entry={() => buildEntry(form, 'test').entry}
                 disabled={formProblems(form, [], false).length > 0}
+                disabledReason={formProblems(form, [], false)[0]}
               />
               <SecretsNote />
             </Stack>

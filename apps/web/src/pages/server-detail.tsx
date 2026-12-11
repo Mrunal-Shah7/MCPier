@@ -12,28 +12,18 @@ import {
   type ServerSummary,
   type ToolInfo,
 } from '@mcpier/shared';
-import {
-  EyeIcon,
-  EyeOffIcon,
-  FlaskConicalIcon,
-  LogInIcon,
-  PencilIcon,
-  PlayIcon,
-  RefreshCwIcon,
-  SquareIcon,
-  Trash2Icon,
-} from 'lucide-react';
+import { EyeIcon, EyeOffIcon, LogInIcon, PencilIcon, PlayIcon, RefreshCwIcon } from 'lucide-react';
 import { api } from '@/lib/api';
 import { formatMs } from '@/lib/call-log';
 import { queryKeys, useServer } from '@/lib/queries';
-import { useDeleteServer, useServerAction } from '@/lib/server-actions';
+import { commandNotFound, useServerAction } from '@/lib/server-actions';
 import { useToolToggle } from '@/lib/tool-toggle';
 import { useRecentCalls, useUsage } from '@/lib/usage';
 import { useSignIn } from '@/lib/oauth';
 import { cn } from '@/lib/utils';
 import { RegistryProvenanceLine, UpdateBadge } from '@/components/registry';
 import type { RegistryProvenance } from '@mcpier/shared';
-import { ConfirmDialog, CopyButton, ErrorMessage, formatDuration, LoadingRows } from '@/components/common';
+import { CopyButton, ErrorMessage, formatDuration, LoadingRows } from '@/components/common';
 import { ActivityTab } from '@/components/activity';
 import { AuthorizationSection } from '@/components/authorization';
 import { AccountsPanel } from '@/components/accounts';
@@ -268,65 +258,6 @@ function ConnectionPanel({ detail }: { detail: ServerDetailResponse }) {
   );
 }
 
-function QuickActions({ server }: { server: ServerSummary }) {
-  const action = useServerAction();
-  const navigate = useNavigate();
-  const remove = useDeleteServer(() => void navigate('/servers'));
-  const [confirming, setConfirming] = useState(false);
-  const state = server.status.state;
-  // Only offer what can work now: a crashed or stopped server has no tools to test or refresh,
-  // and its fix lives in the problem banner.
-  const ready = state === 'ready';
-  const live = ready || state === 'starting';
-  return (
-    <Panel aria-label="Quick actions">
-      <PanelHeader title="Quick actions" />
-      <PanelBody className="flex flex-wrap gap-2">
-        {ready ? (
-          <>
-            <Button asChild size="sm" variant="outline">
-              <Link to={`/tools?tab=try&server=${encodeURIComponent(server.name)}`}>
-                <FlaskConicalIcon aria-hidden="true" />
-                Test a tool
-              </Link>
-            </Button>
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() => action.mutate({ name: server.name, action: 'refresh' })}
-            >
-              <RefreshCwIcon aria-hidden="true" />
-              Refresh tools
-            </Button>
-          </>
-        ) : null}
-        {server.enabled && live ? (
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={() => action.mutate({ name: server.name, action: 'stop' })}
-          >
-            <SquareIcon aria-hidden="true" />
-            Stop
-          </Button>
-        ) : null}
-        <Button size="sm" variant="destructive-ghost" onClick={() => setConfirming(true)}>
-          <Trash2Icon aria-hidden="true" />
-          Delete
-        </Button>
-      </PanelBody>
-      <ConfirmDialog
-        open={confirming}
-        onOpenChange={setConfirming}
-        title={`Delete ${server.name}?`}
-        description={<p>Stops it and removes it from MCPier. Secrets stay in Credential Manager.</p>}
-        confirmLabel={`Delete ${server.name}`}
-        onConfirm={() => remove.mutate(server.name)}
-      />
-    </Panel>
-  );
-}
-
 function OverviewRail({ server }: { server: ServerSummary }) {
   const week = useUsage({ range: '7d', server: server.name });
   const recent = useRecentCalls(server.name);
@@ -344,7 +275,6 @@ function OverviewRail({ server }: { server: ServerSummary }) {
           />
         }
       />
-      <QuickActions server={server} />
       <Panel aria-label="Recent calls">
         <PanelHeader
           title="Recent calls"
@@ -579,9 +509,6 @@ function ToolsTab({
 
 // ---- Problem banner
 
-/** A missing command reads the same on every Windows setup: suggest the PATH setting. */
-const commandNotFound = (text: string) => /ENOENT|not found|not recognized/i.test(text);
-
 /**
  * What is wrong with this server, in one sentence, with the fix beside it (Quiet console:
  * every problem carries its fix). Nothing shows while the server is ready.
@@ -594,6 +521,7 @@ function ProblemBanner({ server }: { server: ServerSummary }) {
   const href = `/servers/${encodeURIComponent(server.name)}`;
   const run = (kind: 'start' | 'restart' | 'enable') => action.mutate({ name: server.name, action: kind });
 
+  const missingCommand = Boolean(message && commandNotFound(server.status.detail ?? message));
   if (state === 'crashed' || state === 'error') {
     return (
       <section
@@ -601,9 +529,11 @@ function ProblemBanner({ server }: { server: ServerSummary }) {
         className="border-tone-bad/30 bg-tone-bad-soft/40 mb-4 flex flex-col gap-3 rounded-xl border p-4"
       >
         <h2 className="m-0 text-sm font-semibold">
-          {state === 'crashed'
-            ? `${server.name} crashed and MCPier stopped retrying.`
-            : `${server.name} could not start.`}
+          {missingCommand
+            ? `${server.name} could not start: its command was not found.`
+            : state === 'crashed'
+              ? `${server.name} crashed and MCPier stopped retrying.`
+              : `${server.name} could not start.`}
         </h2>
         {message ? <ErrorBlock message={message} raw={server.status.detail} /> : null}
         <div className="flex flex-wrap gap-2">
@@ -613,11 +543,13 @@ function ProblemBanner({ server }: { server: ServerSummary }) {
               Edit server
             </Link>
           </Button>
-          <Button size="sm" variant="outline" disabled={action.isPending} onClick={() => run('restart')}>
-            <RefreshCwIcon aria-hidden="true" />
-            Try again
-          </Button>
-          {message && commandNotFound(server.status.detail ?? message) ? (
+          {missingCommand ? null : (
+            <Button size="sm" variant="outline" disabled={action.isPending} onClick={() => run('restart')}>
+              <RefreshCwIcon aria-hidden="true" />
+              Try again
+            </Button>
+          )}
+          {missingCommand ? (
             <Button size="sm" variant="outline" asChild>
               <Link to="/settings">Add a PATH folder</Link>
             </Button>
@@ -751,7 +683,7 @@ export function ServerDetailPage() {
           <>
             {state === 'ready' && tryTool ? (
               <Button size="sm" asChild>
-                <Link to={`/tools?tab=try&tool=${encodeURIComponent(tryTool.fullName)}`}>
+                <Link to={`/tools?tab=try&server=${encodeURIComponent(server.name)}`}>
                   <PlayIcon aria-hidden="true" />
                   Try a tool
                 </Link>

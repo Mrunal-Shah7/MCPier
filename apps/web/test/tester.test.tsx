@@ -354,29 +354,99 @@ describe('Tester: running', () => {
     expect(screen.getByRole('button', { name: 'Run' })).toBeDisabled();
   });
 
-  it('picks a tool with search', async () => {
+  it('lists every tool straight away, narrowed by words and by server (TR-034)', async () => {
     fakeApi(
       routes({
-        'GET /api/tools/search': {
-          query: 'write',
-          results: [
-            {
-              name: 'files__write',
-              server: 'files',
-              description: 'Writes a note.',
-              inputSchema: {},
-              available: true,
-            },
+        'GET /api/servers': { servers: [server(), server({ name: 'notes' })] },
+        'GET /api/tools': {
+          tools: [
+            tool(),
+            tool({ fullName: 'files__read', name: 'read', description: 'Reads a file.', readOnlyHint: true }),
+            tool({ fullName: 'notes__write', server: 'notes', name: 'write', description: 'Writes a page.' }),
+            tool({
+              fullName: 'notes__off',
+              server: 'notes',
+              name: 'off',
+              description: 'Disabled.',
+              enabled: false,
+            }),
           ],
         },
       }),
     );
     const user = userEvent.setup();
     renderApp('/tester');
-    await user.type(await screen.findByLabelText('Find a tool'), 'write');
-    await user.click(await screen.findByRole('button', { name: /files__write/ }));
-    await waitFor(() => expect(currentLocation()).toBe('/tools?tab=try&tool=files__write'));
-    expect(await screen.findByRole('heading', { name: 'files__write' })).toBeInTheDocument();
+    const list = await screen.findByRole('list', { name: 'All tools' });
+    // Nothing typed: every tool, the disabled one marked.
+    expect(within(list).getAllByRole('button')).toHaveLength(4);
+    expect(within(list).getByText('disabled')).toBeInTheDocument();
+    await user.type(screen.getByLabelText('Find a tool'), 'write');
+    expect(within(list).getAllByRole('button')).toHaveLength(2);
+    await selectOption(user, screen.getByLabelText('Server'), 'notes');
+    expect(within(list).getAllByRole('button')).toHaveLength(1);
+    await user.clear(screen.getByLabelText('Find a tool'));
+    await user.type(screen.getByLabelText('Find a tool'), 'nothing like it');
+    expect(await screen.findByText('No tools match "nothing like it" on notes.')).toBeInTheDocument();
+    await user.clear(screen.getByLabelText('Find a tool'));
+    await user.click(await screen.findByRole('button', { name: /write on notes/ }));
+    await waitFor(() => expect(currentLocation()).toBe('/tools?tab=try&tool=notes__write'));
+    expect(await screen.findByRole('heading', { name: 'notes__write' })).toBeInTheDocument();
+  });
+
+  it("opened from a server page, lists that server's tools", async () => {
+    fakeApi(
+      routes({
+        'GET /api/servers': { servers: [server(), server({ name: 'notes' })] },
+        'GET /api/tools': {
+          tools: [tool(), tool({ fullName: 'notes__write', server: 'notes', name: 'write' })],
+        },
+      }),
+    );
+    renderApp('/tools?tab=try&server=notes');
+    const list = await screen.findByRole('list', { name: 'All tools' });
+    expect(within(list).getAllByRole('button')).toHaveLength(1);
+    expect(within(list).getByRole('button', { name: /write on notes/ })).toBeInTheDocument();
+  });
+
+  it('as the model sees it, a form with problems is not run (TR-025)', async () => {
+    const { calls } = fakeApi(
+      routes({
+        'POST /api/tools/files__write/validate': {
+          result: 'invalid',
+          problems: [{ path: ['text'], location: 'text', message: 'is required' }],
+        },
+      }),
+    );
+    const user = userEvent.setup();
+    renderApp('/tester?tool=files__write');
+    await screen.findByRole('heading', { name: 'files__write' });
+    await waitFor(() => expect(posts(calls, '/validate').length).toBeGreaterThan(0));
+    await user.click(screen.getByRole('button', { name: 'Run' }));
+    expect(await screen.findByText(/Fix the problem above first/)).toBeInTheDocument();
+    expect(posts(calls, '/test')).toHaveLength(0);
+  });
+
+  it('a validation error from call_tool keeps the input schema behind Raw response (TR-025)', async () => {
+    const text =
+      'The arguments for files__write do not match its input schema:\n- text: is required\n\nFull input schema:\n{"type":"object"}';
+    fakeApi(
+      routes({
+        'POST /api/tools/files__write/test': okResult(text, {
+          outcome: 'validation_error',
+          result: { content: [{ type: 'text', text }], isError: true },
+        }),
+      }),
+    );
+    const user = userEvent.setup();
+    renderApp('/tester?tool=files__write');
+    await user.click(await screen.findByRole('button', { name: 'Run' }));
+    const error = within(await screen.findByRole('region', { name: 'Result' })).getByRole('group', {
+      name: 'Error',
+    });
+    const message = error.querySelector('p')!.textContent ?? '';
+    expect(message).toContain('text: is required');
+    expect(message).not.toContain('Full input schema');
+    expect(within(error).getByText('Raw response')).toBeInTheDocument();
   });
 });
 

@@ -246,6 +246,12 @@ export class ServerRuntime extends EventEmitter<RuntimeEvents> {
         this.setStatus('needs_auth', message);
         return;
       }
+      if (error instanceof ConnectError && error.permanent) {
+        // Like a missing secret: retrying cannot help, and editing the entry restarts the server.
+        this.log.write('mcpier', `Not started: ${message}`);
+        this.setStatus('error', message);
+        return;
+      }
       this.fail(generation, message);
       return;
     }

@@ -135,13 +135,17 @@ export function formatTime(iso: string | undefined): string {
   return Number.isNaN(date.getTime()) ? iso : date.toLocaleString();
 }
 
-/** A time relative to now: "in 59m 12s" or "3m 4s ago". */
+/**
+ * A time relative to now: "in 59m 12s", "3m 4s ago", or "just now" within two seconds either way
+ * (a change just made, timed by a clock a moment ahead, never reads "in 0s": TR-010).
+ */
 export function formatRelative(iso: string | undefined, now = Date.now()): string {
   if (!iso) return '—';
   const at = Date.parse(iso);
   if (Number.isNaN(at)) return iso;
   const seconds = Math.round((at - now) / 1000);
-  return seconds >= 0 ? `in ${formatDuration(seconds)}` : `${formatDuration(-seconds)} ago`;
+  if (Math.abs(seconds) <= 2) return 'just now';
+  return seconds > 0 ? `in ${formatDuration(seconds)}` : `${formatDuration(-seconds)} ago`;
 }
 
 /** Copies a text to the clipboard, saying so for two seconds. */

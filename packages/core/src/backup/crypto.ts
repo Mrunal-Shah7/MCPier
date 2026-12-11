@@ -87,7 +87,10 @@ export async function decryptSecrets(
   try {
     const decipher = createDecipheriv('aes-256-gcm', key, Buffer.from(secrets.iv, 'base64'));
     decipher.setAAD(aad);
-    decipher.setAuthTag(Buffer.from(secrets.tag, 'base64'));
+    // The full 16-byte tag only: a shorter one would weaken the check (TR-015).
+    const tag = Buffer.from(secrets.tag, 'base64');
+    if (tag.length !== 16) throw new Error('short tag');
+    decipher.setAuthTag(tag);
     text = Buffer.concat([decipher.update(Buffer.from(secrets.data, 'base64')), decipher.final()]).toString(
       'utf8',
     );

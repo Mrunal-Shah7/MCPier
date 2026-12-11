@@ -13,6 +13,7 @@ import { echoEntry, startRegistryHost, type RegistryHost } from '@mcpier/test-fi
 import {
   ConfigService,
   createGatewayLogger,
+  matchScore,
   RegistryClient,
   RegistryService,
   RegistryUnavailableError,
@@ -340,5 +341,54 @@ describe('updates', () => {
       available: false,
       note: 'This server is no longer in the MCP registry.',
     });
+  });
+});
+
+describe('search ranking (TR-028)', () => {
+  const entry = (name: string, title?: string) => {
+    const base = echoEntry('1.0.0');
+    return { ...base, server: { ...base.server, name, ...(title ? { title } : { title: undefined }) } };
+  };
+
+  it('scores the server named for the text, then its publisher, then a name that starts with it', () => {
+    const score = (name: string, title?: string) => matchScore(entry(name, title) as never, 'github');
+    expect(score('io.github.github/github-mcp-server')).toBeGreaterThan(
+      score('io.github.someone/github-notes'),
+    );
+    expect(score('io.github.someone/github-notes')).toBeGreaterThan(score('com.acme/mcp-for-github'));
+    expect(score('com.acme/mcp-for-github')).toBeGreaterThan(score('com.acme/unrelated'));
+    expect(score('com.acme/x', 'GitHub')).toBe(100 + 30);
+  });
+
+  it('reads the first registry pages and puts the best fit first, paging the rest here', async () => {
+    const t = await setup();
+    const names = [
+      ...Array.from({ length: 40 }, (_, i) => `ai.example${String(i).padStart(2, '0')}/tools-for-github`),
+      'io.github.github/github-mcp-server',
+    ];
+    const asked: (string | undefined)[] = [];
+    const client = {
+      search: async (_text: string, cursor?: string, limit?: number) => {
+        asked.push(`${cursor ?? ''}:${limit}`);
+        return { entries: names.map((name) => entry(name)) };
+      },
+    };
+    const service = new RegistryService({
+      client: client as unknown as RegistryClient,
+      config: t.config,
+      logger: createGatewayLogger({ file: join(t.dir, 'ranked.log') }).logger,
+      stateFile: join(t.dir, 'ranked.json'),
+      runtime: (command) => `C:\\bin\\${command}.cmd`,
+      enabled: () => false,
+    });
+    cleanups.push(() => service.close());
+    const first = await service.search('github');
+    expect(asked).toEqual([':100']);
+    expect(first.results[0]!.name).toBe('io.github.github/github-mcp-server');
+    expect(first.results).toHaveLength(30);
+    expect(first.nextCursor).toBe('ranked:30');
+    const second = await service.search('github', first.nextCursor);
+    expect(second.results).toHaveLength(11);
+    expect(second.nextCursor).toBeUndefined();
   });
 });

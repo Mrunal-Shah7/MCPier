@@ -61,6 +61,20 @@ interface PendingPlan {
 }
 
 /** Confirms a previewed plan; a second confirmation when it needs one. */
+
+/**
+ * A config path as Windows names its folders (`%APPDATA%\Claude\…`), so it fits on one line; the
+ * full path is in the tooltip and is what Copy copies.
+ */
+export function shortPath(file: string): string {
+  const named = file
+    .replace(/^[a-z]:\\users\\[^\\]+\\appdata\\roaming(?=\\)/i, '%APPDATA%')
+    .replace(/^[a-z]:\\users\\[^\\]+\\appdata\\local(?=\\)/i, '%LOCALAPPDATA%')
+    .replace(/^[a-z]:\\users\\[^\\]+(?=\\)/i, '%USERPROFILE%');
+  // A deep folder keeps its start and the last two parts (the app's folder and the file).
+  const parts = named.split('\\');
+  return parts.length > 5 ? [parts[0], '…', ...parts.slice(-2)].join('\\') : named;
+}
 function PlanDialog({
   plan,
   onClose,
@@ -306,8 +320,8 @@ function ClientCard({
       </div>
       <PanelBody className="space-y-3">
         <div className="flex items-start gap-2">
-          <code className="text-faint wrap-anywhere min-w-0 flex-1 font-mono text-[11.5px]">
-            {client.file}
+          <code className="text-faint min-w-0 flex-1 truncate font-mono text-[11.5px]" title={client.file}>
+            {shortPath(client.file)}
           </code>
           <CopyButton text={client.file} label={`Copy the ${client.label} config path`} />
         </div>

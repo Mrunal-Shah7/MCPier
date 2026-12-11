@@ -45,10 +45,13 @@ beforeAll(async () => {
     extra: {
       // Registry icons through a fake network: one SVG, nothing else.
       icons: {
-        fetchFn: async (url: string) =>
-          url === 'https://icons.example/logo.svg'
+        fetchFn: async (url: string) => {
+          // A slow publisher's site: answers after 4 s (TR-019).
+          if (url === 'https://icons.example/slow.svg') await new Promise((done) => setTimeout(done, 4_000));
+          return url === 'https://icons.example/logo.svg' || url === 'https://icons.example/slow.svg'
             ? new Response(SVG, { headers: { 'content-type': 'image/svg+xml' } })
-            : new Response('no', { status: 404 }),
+            : new Response('no', { status: 404 });
+        },
       },
       registry: {
         url: host.base,
@@ -110,6 +113,33 @@ describe('registry routes', () => {
       expect(anonymous.status).toBe(401);
     } finally {
       host.unpublish('io.github.mcpier-fixture/iconic');
+    }
+  });
+
+  it('a slow icon answers "not yet" within 2.5 s and is there when asked again (TR-019)', async () => {
+    const echo = echoEntry('1.0.0');
+    host.publish({
+      ...echo,
+      server: {
+        ...echo.server,
+        name: 'io.github.mcpier-fixture/slow-icon',
+        icons: [{ src: 'https://icons.example/slow.svg', mimeType: 'image/svg+xml' }],
+      },
+    });
+    try {
+      const url = `http://127.0.0.1:${t.port}${REGISTRY_API_PATHS.icon}?name=io.github.mcpier-fixture/slow-icon&version=1.0.0`;
+      const started = Date.now();
+      const first = await fetch(url, { headers: { authorization: `Bearer ${t.token}` } });
+      expect(first.status).toBe(503);
+      expect(first.headers.get('retry-after')).toBe('3');
+      expect(first.headers.get('cache-control')).toBe('no-store');
+      expect(Date.now() - started).toBeLessThan(3_500);
+      await new Promise((done) => setTimeout(done, 2_500));
+      const later = await fetch(url, { headers: { authorization: `Bearer ${t.token}` } });
+      expect(later.status).toBe(200);
+      expect(await later.text()).toBe(SVG);
+    } finally {
+      host.unpublish('io.github.mcpier-fixture/slow-icon');
     }
   });
 

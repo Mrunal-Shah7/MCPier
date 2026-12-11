@@ -4,7 +4,9 @@ import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { connectSnippets, defaultConfig, type ToolInfo } from '@mcpier/shared';
-import { fakeApi, renderApp, server, status } from './helpers';
+import { currentLocation, fakeApi, renderApp, selectOption, server, status } from './helpers';
+import { shortPath } from '@/pages/clients';
+import { formatRelative } from '@/components/common';
 import { setTheme } from '@/lib/theme';
 
 const failing = (message: string) => () => ({
@@ -123,6 +125,29 @@ describe('Servers page', () => {
 });
 
 describe('Servers page: attention', () => {
+  it('a server whose command was not found offers Edit, not Restart (TR-023)', async () => {
+    fakeApi({
+      'GET /api/status': status(),
+      'GET /api/servers': {
+        servers: [
+          server({
+            name: 'broken',
+            status: {
+              state: 'error',
+              since: 'x',
+              detail: 'The command "nope" was not found. Check the spelling.',
+            },
+          }),
+        ],
+      },
+    });
+    renderApp('/servers');
+    const panel = await screen.findByRole('region', { name: '1 server needs your attention' });
+    expect(panel).toHaveTextContent('broken could not start: its command was not found');
+    expect(within(panel).getByRole('link', { name: 'Edit broken' })).toBeInTheDocument();
+    expect(within(panel).queryByRole('button', { name: 'Restart broken' })).toBeNull();
+  });
+
   it('lists problems above the table, each with its fix, and counts them in the filter', async () => {
     fakeApi({
       'GET /api/status': status(),
@@ -214,6 +239,7 @@ describe('Tools page', () => {
     });
     const user = userEvent.setup();
     renderApp('/tools');
+    await user.type(await screen.findByLabelText('What do you want to do?'), 'x');
     await user.click(await screen.findByRole('button', { name: 'Search' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Give a query');
   });
@@ -446,5 +472,103 @@ describe('loading states', () => {
     renderApp(path);
     if (tab) await user.click(await screen.findByRole('tab', { name: tab }));
     expect(await screen.findByRole('status', { name: label })).toBeInTheDocument();
+  });
+});
+
+describe('the 2026-12-11 review', () => {
+  const tools: ToolInfo[] = [
+    {
+      fullName: 'files__read_file',
+      server: 'files',
+      name: 'read_file',
+      description: 'Reads a file.',
+      inputSchema: {},
+      readOnlyHint: true,
+      destructiveHint: false,
+      enabled: true,
+      available: true,
+    },
+    {
+      fullName: 'notes__create_page',
+      server: 'notes',
+      name: 'create_page',
+      description: 'Creates a page.',
+      inputSchema: {},
+      readOnlyHint: false,
+      destructiveHint: false,
+      enabled: true,
+      available: true,
+    },
+  ];
+
+  it('Tools → Search lists every tool before a search, by server, and again once the box is cleared (TR-034)', async () => {
+    const { calls } = fakeApi({
+      'GET /api/status': status(),
+      'GET /api/servers': { servers: [server(), server({ name: 'notes' })] },
+      'GET /api/tools': { tools },
+      'GET /api/tools/search': { query: 'page', results: [] },
+    });
+    const user = userEvent.setup();
+    renderApp('/tools');
+    const all = await screen.findByRole('list', { name: 'All tools' });
+    expect(within(all).getAllByRole('listitem')).toHaveLength(2);
+    expect(calls.some((call) => call.path.startsWith('/api/tools/search'))).toBe(false);
+    await selectOption(user, screen.getByLabelText('Server'), 'notes');
+    expect(within(screen.getByRole('list', { name: 'All tools' })).getAllByRole('listitem')).toHaveLength(1);
+    expect(screen.getByText(/1 tool on notes/)).toBeInTheDocument();
+    const box = screen.getByLabelText('What do you want to do?');
+    await user.type(box, 'page');
+    await user.click(screen.getByRole('button', { name: 'Search' }));
+    expect(await screen.findByText('No tools match "page".')).toBeInTheDocument();
+    expect(calls.find((call) => call.path.startsWith('/api/tools/search'))!.path).toBe(
+      '/api/tools/search?q=page&limit=5&server=notes',
+    );
+    await user.clear(box);
+    expect(await screen.findByRole('list', { name: 'All tools' })).toBeInTheDocument();
+  });
+
+  it('the command palette finds actions and tools, not only pages and servers (TR-033)', async () => {
+    fakeApi({
+      'GET /api/status': status(),
+      'GET /api/servers': {
+        servers: [server(), server({ name: 'notes', status: { state: 'needs_auth', since: 'x' } })],
+      },
+      'GET /api/tools': { tools },
+    });
+    const user = userEvent.setup();
+    renderApp('/servers');
+    await screen.findAllByText('files');
+    await user.keyboard('{Control>}k{/Control}');
+    const box = await screen.findByRole('combobox', { name: 'Page, server, tool or action' });
+    const results = () => screen.getByRole('listbox', { name: 'Results' });
+    expect(within(results()).getByText('Add a server')).toBeInTheDocument();
+    expect(within(results()).getByText('Sign in to notes')).toBeInTheDocument();
+    // Tools only once something is typed, found by name or description.
+    expect(within(results()).queryByText('files__read_file')).toBeNull();
+    await user.type(box, 'creates');
+    expect(within(results()).getByText('notes__create_page')).toBeInTheDocument();
+    await user.keyboard('{Enter}');
+    await waitFor(() => expect(currentLocation()).toBe('/tools?tab=try&tool=notes__create_page'));
+  });
+
+  it('Clients show a config path on one line, Windows-style, the full path in its tooltip (TR-030)', () => {
+    expect(shortPath('C:\\Users\\someone\\AppData\\Roaming\\Claude\\claude_desktop_config.json')).toBe(
+      '%APPDATA%\\Claude\\claude_desktop_config.json',
+    );
+    expect(shortPath('C:\\Users\\someone\\.cursor\\mcp.json')).toBe('%USERPROFILE%\\.cursor\\mcp.json');
+    expect(shortPath('D:\\work\\mcp.json')).toBe('D:\\work\\mcp.json');
+    expect(shortPath('C:\\Users\\someone\\AppData\\Local\\Temp\\a\\b\\Claude\\config.json')).toBe(
+      '%LOCALAPPDATA%\\…\\Claude\\config.json',
+    );
+  });
+});
+
+describe('relative times (TR-010)', () => {
+  it('a moment either way reads "just now", never "in 0s"', () => {
+    const now = Date.parse('2026-12-11T10:00:00.000Z');
+    expect(formatRelative('2026-12-11T10:00:00.400Z', now)).toBe('just now');
+    expect(formatRelative('2026-12-11T09:59:58.000Z', now)).toBe('just now');
+    expect(formatRelative('2026-12-11T09:59:00.000Z', now)).toBe('1m 0s ago');
+    expect(formatRelative('2026-12-11T10:01:00.000Z', now)).toBe('in 1m 0s');
   });
 });

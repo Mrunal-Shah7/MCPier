@@ -15,6 +15,45 @@ export function splitWords(name: string): string[] {
     .filter(Boolean);
 }
 
+/** Words that say nothing about a tool, left out of a query before matching. */
+const STOP_WORDS = new Set([
+  'a',
+  'an',
+  'and',
+  'by',
+  'for',
+  'from',
+  'i',
+  'in',
+  'into',
+  'it',
+  'me',
+  'my',
+  'of',
+  'on',
+  'or',
+  'some',
+  'the',
+  'this',
+  'to',
+  'with',
+]);
+
+/** A query's words, without stop words (unless it is nothing but stop words). */
+export function queryWords(query: string): string[] {
+  const words = splitWords(query);
+  const kept = words.filter((word) => !STOP_WORDS.has(word));
+  return kept.length > 0 ? kept : words;
+}
+
+/**
+ * How many of a query's words a tool must match (exactly, as a prefix or within one or two
+ * letters) to be returned: every word of a one- or two-word query, two thirds of a longer one.
+ */
+export function wordsNeeded(count: number): number {
+  return count <= 2 ? count : Math.ceil((count * 2) / 3);
+}
+
 /** A tool that may be searched, with what the index needs to know about its server. */
 export interface SearchCandidate {
   tool: ToolInfo;
@@ -33,7 +72,13 @@ export interface ScoredCandidate {
  * ranker can replace it without touching anything else.
  */
 export interface ToolRanker {
-  rank(query: string, candidates: readonly SearchCandidate[], weights: SearchWeights): ScoredCandidate[];
+  /** `loose`: every tool that matches any word (for "did you mean"); otherwise weak matches are cut. */
+  rank(
+    query: string,
+    candidates: readonly SearchCandidate[],
+    weights: SearchWeights,
+    options?: { loose?: boolean },
+  ): ScoredCandidate[];
 }
 
 const FIELDS = [
@@ -94,12 +139,24 @@ export class MiniSearchRanker implements ToolRanker {
     return index;
   }
 
-  rank(query: string, candidates: readonly SearchCandidate[], weights: SearchWeights): ScoredCandidate[] {
+  rank(
+    query: string,
+    candidates: readonly SearchCandidate[],
+    weights: SearchWeights,
+    options: { loose?: boolean } = {},
+  ): ScoredCandidate[] {
     if (!query.trim() || candidates.length === 0) return [];
     const index = this.indexFor(candidates, weights);
-    return index
-      .search(splitWords(query).join(' ') || query)
-      .map((hit) => ({ candidate: candidates[hit.id as number]!, score: hit.score }));
+    const words = queryWords(query);
+    const needed = options.loose ? 1 : wordsNeeded(new Set(words).size);
+    return (
+      index
+        .search(words.join(' ') || query)
+        // A tool that matches too few of the words is not what was asked for: "send email"
+        // must not return every tool whose description says "sends" (TR-027).
+        .filter((hit) => new Set(hit.queryTerms).size >= needed)
+        .map((hit) => ({ candidate: candidates[hit.id as number]!, score: hit.score }))
+    );
   }
 }
 
@@ -120,6 +177,8 @@ export interface SearchQuery {
    * ranking and `limit` see the profile's tools alone.
    */
   servers?: ReadonlySet<string>;
+  /** Keep tools that match any word ("did you mean" suggestions). */
+  loose?: boolean;
 }
 
 export interface SearchSource {
@@ -185,14 +244,16 @@ export class SearchIndex {
    * Ranked matches: available tools first, then unavailable ones, each group by score. An
    * empty query with a server filter lists that server's tools (available first, by name).
    */
-  search({ query, limit, server, servers }: SearchQuery): SearchHit[] {
+  search({ query, limit, server, servers, loose }: SearchQuery): SearchHit[] {
     const { weights } = this.snapshot;
     const candidates = this.candidatesFor(servers);
     if (!query.trim() && !server) return [];
     const inScope = (candidate: SearchCandidate) => !server || candidate.tool.server === server;
     // Rank the whole snapshot (its index is built once) and filter afterwards.
     const scored: ScoredCandidate[] = query.trim()
-      ? this.ranker.rank(query, candidates, weights).filter((hit) => inScope(hit.candidate))
+      ? this.ranker
+          .rank(query, candidates, weights, loose ? { loose } : {})
+          .filter((hit) => inScope(hit.candidate))
       : candidates
           .filter(inScope)
           .sort((a, b) => a.tool.name.localeCompare(b.tool.name))
@@ -211,7 +272,7 @@ export class SearchIndex {
   /** Up to `count` full names close to a name nobody has (for "did you mean"). */
   suggest(fullName: string, count = 3, servers?: ReadonlySet<string>): string[] {
     const words = splitWords(fullName.replace('__', ' ')).join(' ');
-    return this.search({ query: words, limit: count, ...(servers ? { servers } : {}) }).map(
+    return this.search({ query: words, limit: count, loose: true, ...(servers ? { servers } : {}) }).map(
       (hit) => hit.tool.fullName,
     );
   }

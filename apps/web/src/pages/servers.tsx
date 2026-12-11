@@ -3,7 +3,7 @@ import { PlusIcon } from 'lucide-react';
 import { type ServerSummary } from '@mcpier/shared';
 import { useServers } from '@/lib/queries';
 import { useSignIn } from '@/lib/oauth';
-import { useServerAction } from '@/lib/server-actions';
+import { useServerAction, commandNotFound } from '@/lib/server-actions';
 import { STATUS_TONE, TONE_EDGE } from '@/lib/palette';
 import { formatDurationMs, formatTokens, useRecentCalls, useUsage } from '@/lib/usage';
 import { cn } from '@/lib/utils';
@@ -51,7 +51,9 @@ function problemOf(server: ServerSummary): string {
     case 'crashed':
       return 'crashed and stopped';
     case 'error':
-      return 'could not start';
+      return commandNotFound(server.status.detail ?? '')
+        ? 'could not start: its command was not found'
+        : 'could not start';
     default:
       return 'is enabled but stopped';
   }
@@ -106,14 +108,16 @@ function AttentionRow({ server, fresh }: { server: ServerSummary; fresh: boolean
                 Edit
               </Link>
             </Button>
-            <Button
-              size="sm"
-              variant="outline"
-              aria-label={`Restart ${server.name}`}
-              onClick={() => action.mutate({ name: server.name, action: 'restart' })}
-            >
-              Restart
-            </Button>
+            {state === 'error' && commandNotFound(server.status.detail ?? '') ? null : (
+              <Button
+                size="sm"
+                variant="outline"
+                aria-label={`Restart ${server.name}`}
+                onClick={() => action.mutate({ name: server.name, action: 'restart' })}
+              >
+                Restart
+              </Button>
+            )}
           </>
         )}
       </div>

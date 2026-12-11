@@ -56,7 +56,10 @@ describe('mcpier connect', () => {
       expect(text).toContain(JSON.stringify(CLI_ENTRY));
     } else if (client === 'codex') {
       expect(text).toContain(`command = '${process.execPath}'`);
-      expect(text).toContain(`args = ['${CLI_ENTRY}', 'stdio']`);
+      // Started with MCPIER_HOME and MCPIER_PORT, so the bridge is told both (TR-009).
+      expect(text).toContain(
+        `args = ['${CLI_ENTRY}', 'stdio', '--home', '${home.dir}', '--port', '${port}']`,
+      );
     } else if (client === 'generic') {
       expect(text).toContain(CLI_ENTRY);
       expect(text).toContain(`http://127.0.0.1:${port}/mcp`);
@@ -74,7 +77,7 @@ describe('mcpier connect', () => {
     expect(one.client).toBe('claude-desktop');
     expect(JSON.parse(one.snippet).mcpServers.mcpier).toEqual({
       command: process.execPath,
-      args: [CLI_ENTRY, 'stdio'],
+      args: [CLI_ENTRY, 'stdio', '--home', home.dir, '--port', String(port)],
     });
     const all = JSON.parse((await runCli(['connect', '--json'], env)).stdout) as {
       url: string;

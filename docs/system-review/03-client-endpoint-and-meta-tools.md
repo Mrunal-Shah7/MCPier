@@ -7,7 +7,7 @@ _2026-12-10. Made from the code, SPEC.md (2.0.0, sections 2, 4 and 5) and README
 
 | Change | Kind | What will change | Triage | State |
 |---|---|---|---|---|
-| — | | None yet | | |
+| [005](../changes/005-ui-review-fixes/spec.md) | full | search_tools cuts weak matches; Tools and Try a tool list every tool | TR-025, TR-027, TR-034 | built (`fix/ui-review`) |
 
 ## What it is for
 
@@ -60,12 +60,18 @@ model finds and calls tools across all servers with a small context. Also the da
 - Disabled tools are not found or callable [code].
 - Arguments are validated before a call; schema depth limit and the result size limit apply [code; SPEC.md 5.1].
 - A name taken by a meta-tool or an earlier server is not passed through as a card tool [code].
+- `search_tools` leaves stop words out and returns a tool only when it matches every word of a one- or two-word
+  query, two thirds of a longer one [tested: `meta-search.test.ts`, TR-027].
+- The dashboard's Tools → Search and Try a tool list every tool before anything is typed, with a server filter
+  [tested: `pages.test.tsx`, `tester.test.tsx`, TR-034]; as the model sees it, Try a tool does not run a form with
+  problems [tested: `tester.test.tsx`, TR-025].
 
 ## Problems found
 
 | # | Problem | Status |
 |---|---|---|
-| — | None yet | |
+| 1 | Try a tool runs a form that shows errors and answers with a dump of the whole schema (TR-025) [observed] | fixed, change 005 |
+| 2 | `search_tools` returns unrelated tools when nothing fits (TR-027) [observed] | fixed, change 005 |
 
 ## Questions
 

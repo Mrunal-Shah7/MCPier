@@ -7,7 +7,7 @@ _2026-12-10. Made from the code, SPEC.md (2.0.0, sections 3, 6.4, 7.3 and 9) and
 
 | Change | Kind | What will change | Triage | State |
 |---|---|---|---|---|
-| — | | None yet | | |
+| [005](../changes/005-ui-review-fixes/spec.md) | full | 500s name the cause and log; sidebar from 1024 px; palette actions and tools | TR-024, TR-029, TR-033 | built (`fix/ui-review`) |
 
 ## What it is for
 
@@ -74,7 +74,10 @@ npm package.
 | # | Problem | Status |
 |---|---|---|
 | 1 | Two CLI tests could not start a gateway (`listen EACCES` on a random port) on 2026-12-10 (TR-003) | open |
-| 2 | Seven end-to-end steps in `test/e2e/dashboard.test.ts` fail, apparently after the dashboard redesign (TR-002) | open |
+| 2 | Seven end-to-end steps in `test/e2e/dashboard.test.ts` fail, apparently after the dashboard redesign (TR-002) | fixed, change 003 |
+| 3 | Errors shown as "Internal error. See the gateway log" without the cause (TR-024) [observed] | fixed, change 005 |
+| 4 | Header and Servers table crowd at 768 px (TR-029) [observed] | fixed, change 005 |
+| 5 | The command palette has no actions or tools (TR-033) [observed] | fixed, change 005 |
 
 ## Questions
 

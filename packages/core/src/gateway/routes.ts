@@ -62,7 +62,7 @@ const withSignatures = (tools: ToolInfo[]): ToolInfo[] =>
 type ErrorStatus = 400 | 404 | 409 | 500 | 502 | 504;
 
 /** Maps an error thrown by a route to the standard error response. Unknown errors become 500. */
-export function errorToResponse(c: Context, error: unknown, logger: Logger): Response {
+export function errorToResponse(c: Context, error: unknown, logger: Logger, logPath?: string): Response {
   const send = (status: ErrorStatus, code: ApiErrorCode, message: string, problems?: readonly string[]) =>
     c.json(apiError(code, message, problems), status);
   if (error instanceof NotFoundError) return send(404, 'not_found', error.message);
@@ -82,7 +82,29 @@ export function errorToResponse(c: Context, error: unknown, logger: Logger): Res
     { err: { message: (error as Error)?.message, stack: (error as Error)?.stack } },
     'request failed',
   );
-  return send(500, 'internal_error', 'Internal error. See the gateway log for details.');
+  return send(500, 'internal_error', internalErrorMessage(error, logPath));
+}
+
+/** Longest cause quoted in an internal error's message. */
+const INTERNAL_CAUSE_MAX = 300;
+
+/**
+ * An unexpected failure, for the dashboard and the CLI (both only reachable by this Windows user):
+ * what went wrong in one line, and where the full story is. Never the stack.
+ */
+export function internalErrorMessage(error: unknown, logPath?: string): string {
+  const raw = error instanceof Error ? error.message : typeof error === 'string' ? error : '';
+  const firstLine =
+    raw
+      .split(/\r?\n/)
+      .find((line) => line.trim())
+      ?.trim() ?? '';
+  const cause =
+    firstLine.length > INTERNAL_CAUSE_MAX ? `${firstLine.slice(0, INTERNAL_CAUSE_MAX - 1)}…` : firstLine;
+  const where = logPath ? `The gateway log has the details: ${logPath}` : 'The gateway log has the details.';
+  return cause
+    ? `Something went wrong in MCPier: ${cause.replace(/\.$/, '')}. ${where}`
+    : `Something went wrong in MCPier. ${where}`;
 }
 
 async function readJson(c: Context): Promise<unknown> {

@@ -59,7 +59,7 @@ servers (including sign-in started from the chat).
 
 | # | Problem | Status |
 |---|---|---|
-| 1 | The Secrets page's delete confirmation has a see-through background; table rows show through its text [observed] (TR-007) | open |
+| 1 | The Secrets page's delete confirmation has a see-through background; table rows show through its text [observed] (TR-007) | fixed, change 005 |
 
 ## Questions
 

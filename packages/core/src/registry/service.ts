@@ -63,8 +63,36 @@ export const RECENT_MAX_PAGES = 3;
 /** The start of a window is rounded down to this, so repeated asks hit the client's cache. */
 const RECENT_ROUND_MS = 10 * 60_000;
 const RECENT_CURSOR = /^recent:(\d+)$/;
+/**
+ * A search reads this many registry pages of 100 and ranks them here (the registry lists matches
+ * by name, so the official server can sit far down the list); past them, the registry's order.
+ */
+export const RANKED_MAX_PAGES = 3;
+const RANKED_CURSOR = /^ranked:(\d+)$/;
 /** Most registry entries remembered for their icons (from searches), so an icon needs no lookup. */
 const SEEN_LIMIT = 1000;
+
+/**
+ * How well a registry entry fits a search, higher first: its own name or title is the text
+ * (`github`, `github-mcp-server`), its publisher is the text (`io.github.github/…`), its name
+ * starts with or contains it. Entries that score the same keep the registry's order.
+ */
+export function matchScore(entry: RegistryEntry, text: string): number {
+  const query = text.toLowerCase();
+  const name = entry.server.name.toLowerCase();
+  const slash = name.indexOf('/');
+  const namespace = slash >= 0 ? name.slice(0, slash) : '';
+  const base = slash >= 0 ? name.slice(slash + 1) : name;
+  const title = (entry.server.title ?? '').toLowerCase();
+  const publisher = namespace.split('.').at(-1) ?? '';
+  const exactNames = [query, `${query}-mcp`, `${query}-mcp-server`, `mcp-server-${query}`, `${query}-server`];
+  let score = 0;
+  if (exactNames.includes(base) || title === query || title === `${query} mcp server`) score += 100;
+  if (publisher === query) score += 60;
+  if (base.startsWith(query) || title.startsWith(query)) score += 30;
+  else if (base.includes(query) || title.includes(query)) score += 10;
+  return score;
+}
 
 interface StoredState {
   checkedAt?: string;
@@ -137,8 +165,36 @@ export class RegistryService extends EventEmitter<{ changed: [string[]] }> {
       throw new InvalidRequestError('Type at least 3 characters to search the MCP registry.');
     }
     if (options.recent && text.trim().length === 0) return this.recent(cursor);
+    if (text.trim().length > 0 && (cursor === undefined || RANKED_CURSOR.test(cursor))) {
+      return this.ranked(text.trim(), cursor);
+    }
     const { entries, nextCursor } = await this.options.client.search(text, cursor);
     return { ...this.sorted(entries), ...(nextCursor ? { nextCursor } : {}) };
+  }
+
+  /** The first pages of a search, best match first, 30 a page (the cursor is `ranked:<offset>`). */
+  private async ranked(text: string, cursor?: string): Promise<RegistrySearchResponse> {
+    const offset = cursor ? Number(RANKED_CURSOR.exec(cursor)![1]) : 0;
+    const entries: RegistryEntry[] = [];
+    let next: string | undefined;
+    for (let page = 0; page < RANKED_MAX_PAGES; page++) {
+      const answer = await this.options.client.search(text, next, 100);
+      entries.push(...answer.entries);
+      next = answer.nextCursor;
+      if (!next) break;
+    }
+    const order = new Map(entries.map((entry, index) => [entry, index]));
+    const ordered = [...entries].sort(
+      (a, b) => matchScore(b, text) - matchScore(a, text) || order.get(a)! - order.get(b)!,
+    );
+    const { results, hidden } = this.sorted(ordered);
+    const end = offset + REGISTRY_PAGE_SIZE;
+    const nextCursor = end < results.length ? `ranked:${end}` : next;
+    return {
+      results: results.slice(offset, end),
+      hidden: offset === 0 ? hidden : [],
+      ...(nextCursor ? { nextCursor } : {}),
+    };
   }
 
   private sorted(entries: RegistryEntry[]): Pick<RegistrySearchResponse, 'results' | 'hidden'> {

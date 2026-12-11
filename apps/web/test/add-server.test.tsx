@@ -3,7 +3,15 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
-import { buildEntry, emptyForm, entryFromCandidate, newRow, refreshRow } from '@/lib/entry-form';
+import {
+  buildEntry,
+  emptyForm,
+  entryFromCandidate,
+  newRow,
+  refreshRow,
+  splitCommandLine,
+} from '@/lib/entry-form';
+import { clashingName, freeName, renamePastedKey } from '@/pages/add-server';
 import { fakeApi, renderApp, server, status } from './helpers';
 
 const TOKEN = 'ghp_formvalue_0123456789abcdef';
@@ -24,7 +32,13 @@ describe('Add server: form', () => {
     renderApp('/servers/new');
     const name = await screen.findByLabelText('Name');
     await user.type(name, 'Bad Name');
-    expect(await screen.findByText(/must be a lowercase slug/)).toBeInTheDocument();
+    expect((await screen.findAllByText(/must be a lowercase slug/)).length).toBeGreaterThan(0);
+    // TR-021: a slug is offered, and the connection test says why it is disabled.
+    expect(
+      await screen.findByText(/To test, fix this first: Name must be a lowercase slug/),
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Use "bad-name"' }));
+    expect(name).toHaveValue('bad-name');
     await user.clear(name);
     await user.type(name, 'files');
     expect(await screen.findByText('A server named "files" already exists.')).toBeInTheDocument();
@@ -344,5 +358,111 @@ describe('entry-form helpers', () => {
     const saved = entryFromCandidate(candidate, pastedBlock, 'mcpServers', choice, 'save');
     expect(saved.entry.headers).toEqual({ Authorization: 'Bearer secret:remote-key' });
     expect(saved.secrets).toEqual([{ name: 'remote-key', value: 'tok123456' }]);
+  });
+});
+
+describe('Add server: the 2026-12-11 review (TR-020 to TR-022)', () => {
+  it('Save on an empty form says what is required', async () => {
+    fakeApi(baseRoutes());
+    const user = userEvent.setup();
+    renderApp('/servers/new');
+    await screen.findByLabelText('Name');
+    await user.click(screen.getByRole('button', { name: 'Save server' }));
+    expect((await screen.findAllByText('Name is required.')).length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Command is required.').length).toBeGreaterThan(0);
+    expect(screen.queryByText(/lowercase slug/)).toBeNull();
+  });
+
+  it('a whole command line in Command is offered as command and arguments', async () => {
+    fakeApi(baseRoutes());
+    const user = userEvent.setup();
+    renderApp('/servers/new');
+    const command = await screen.findByLabelText('Command');
+    await user.click(command);
+    await user.paste('npx -y @modelcontextprotocol/server-filesystem "C:\\Users\\me\\My Files"');
+    const note = await screen.findByRole('note', { name: 'Command line' });
+    expect(note).toHaveTextContent('and 3 arguments');
+    await user.click(within(note).getByRole('button', { name: 'Split it' }));
+    expect(command).toHaveValue('npx');
+    expect(screen.getByLabelText('Argument 1')).toHaveValue('-y');
+    expect(screen.getByLabelText('Argument 2')).toHaveValue('@modelcontextprotocol/server-filesystem');
+    expect(screen.getByLabelText('Argument 3')).toHaveValue('C:\\Users\\me\\My Files');
+    expect(screen.queryByRole('note', { name: 'Command line' })).toBeNull();
+  });
+
+  it('a pasted entry whose name is taken can be imported under a free name', async () => {
+    const { calls } = fakeApi(
+      baseRoutes({
+        'POST /api/import': (call: { body: { source: { mcpServers: Record<string, unknown> } } }) => {
+          const keys = Object.keys(call.body.source.mcpServers);
+          return {
+            body: {
+              dryRun: true,
+              shape: 'mcpServers',
+              entries: keys
+                .filter((key) => key !== 'files')
+                .map((key) => ({
+                  key,
+                  name: key,
+                  entry: { name: key, transport: 'stdio', command: 'npx', args: [] },
+                  ignored: [],
+                  sensitive: [],
+                })),
+              errors: keys.includes('files')
+                ? [{ key: 'files', message: 'becomes the server name "files", which already exists.' }]
+                : [],
+              created: [],
+            },
+          };
+        },
+      }),
+    );
+    const user = userEvent.setup();
+    renderApp('/servers/new');
+    await user.click(await screen.findByRole('tab', { name: 'Paste JSON' }));
+    const area = screen.getByLabelText('A mcpServers block');
+    await user.click(area);
+    await user.paste(JSON.stringify({ mcpServers: { files: { command: 'npx', args: [] } } }));
+    await user.click(screen.getByRole('button', { name: 'Preview' }));
+    expect(await screen.findByText('files: not imported')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Edit the existing files' })).toHaveAttribute(
+      'href',
+      '/servers/files/edit',
+    );
+    await user.click(screen.getByRole('button', { name: 'Import it as files-2' }));
+    expect(await screen.findByText('files-2', { selector: 'b' })).toBeInTheDocument();
+    expect(screen.queryByText('files: not imported')).toBeNull();
+    expect(area).toHaveValue(
+      JSON.stringify({ mcpServers: { 'files-2': { command: 'npx', args: [] } } }, null, 2),
+    );
+    expect(calls.filter((call) => call.path === '/api/import')).toHaveLength(2);
+  });
+});
+
+describe('Add server helpers (TR-020, TR-022)', () => {
+  it('splits a command line like a Windows shell, and leaves a single program alone', () => {
+    expect(splitCommandLine('npx')).toBeUndefined();
+    expect(splitCommandLine('C:\\Program Files\\Tool\\tool.exe')).toBeUndefined();
+    expect(splitCommandLine('uvx mcp-server-fetch')).toEqual({ command: 'uvx', args: ['mcp-server-fetch'] });
+    expect(splitCommandLine('"C:\\Program Files\\node\\node.exe" server.js --port 3')).toEqual({
+      command: 'C:\\Program Files\\node\\node.exe',
+      args: ['server.js', '--port', '3'],
+    });
+    expect(splitCommandLine('"C:\\Program Files\\x.exe"')).toEqual({
+      command: 'C:\\Program Files\\x.exe',
+      args: [],
+    });
+  });
+
+  it('names a clash, finds a free name and renames the pasted key in place', () => {
+    expect(clashingName('becomes the server name "files", which already exists.')).toBe('files');
+    expect(clashingName('is not an object.')).toBeUndefined();
+    expect(freeName('files', ['files', 'files-2'])).toBe('files-3');
+    expect(renamePastedKey({ mcpServers: { a: 1, files: 2, b: 3 } }, 'mcpServers', 'files', 'files-2')).toBe(
+      JSON.stringify({ mcpServers: { a: 1, 'files-2': 2, b: 3 } }, null, 2),
+    );
+    expect(renamePastedKey({ files: { url: 'x' } }, 'bare', 'files', 'files-2')).toBe(
+      JSON.stringify({ 'files-2': { url: 'x' } }, null, 2),
+    );
   });
 });

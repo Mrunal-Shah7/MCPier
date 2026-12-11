@@ -6,7 +6,7 @@ _2026-12-10. Made from the code, SPEC.md (2.0.0) and README.md. Marks: see [READ
 
 | Change | Kind | What will change | Triage | State |
 |---|---|---|---|---|
-| — | | None yet | | |
+| [005](../changes/005-ui-review-fixes/spec.md) | full | Missing command: error, not crashed, no retry; Add server and Paste JSON explain and offer fixes | TR-020 to TR-023, TR-031 | built (`fix/ui-review`) |
 
 ## What it is for
 
@@ -64,12 +64,21 @@ with several accounts per server and a logo for each.
   `oauth.clientSecret` is refused [code].
 - Server logs redact resolved secret values [code].
 - A stdio server that crashes repeatedly is marked crashed; a missing secret is not retried [code; SPEC.md 6.3].
+- A command that is not found (a path that does not exist, or a name the shell cannot find) leaves the server
+  `error`, never `crashed`, and is not retried; editing the entry restarts it [tested: `manager.test.ts`,
+  `connectors.test.ts`, TR-023].
+- Add server names what is required, offers a slug for a name that is not one, and offers to split a whole
+  command line into Command and Arguments; Paste JSON offers a free name for a taken one [tested:
+  `apps/web/test/add-server.test.tsx`, TR-020 to TR-022].
 
 ## Problems found
 
 | # | Problem | Status |
 |---|---|---|
-| — | None yet | |
+| 1 | Add server: a pasted command line is not split; empty fields not all flagged; no slug suggestion; Test connection disabled by the name (TR-020, TR-021) [observed] | fixed, change 005 |
+| 2 | Paste JSON drops a clashing name with no rename or replace (TR-022) [observed] | fixed, change 005 |
+| 3 | A missing command is shown as Crashed, retried 5 times, offered Restart (TR-023) [observed] | fixed, change 005 |
+| 4 | Server detail repeats actions under different names (TR-031) [observed] | fixed, change 005 |
 
 ## Questions
 

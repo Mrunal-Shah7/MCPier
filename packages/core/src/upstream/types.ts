@@ -121,6 +121,8 @@ export class ConnectError extends Error {
   constructor(
     message: string,
     readonly status: FailureStatus = 'error',
+    /** Retrying cannot help until the entry changes (a command that is not found). */
+    readonly permanent = false,
   ) {
     super(message);
     this.name = 'ConnectError';

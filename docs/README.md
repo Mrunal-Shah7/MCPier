@@ -40,7 +40,7 @@ review says what is true. They are the owner's: changed only on the owner's word
 _One line per change folder, newest first: number, title, triage IDs, path, status. Added when the folder is
 created._
 
-- 008, Release 2.1.2, TR-041, light, [changes/008-release-2-1-2](changes/008-release-2-1-2/build.md): built.
+- 008, Release 2.1.2, TR-041, light, [changes/008-release-2-1-2](changes/008-release-2-1-2/build.md): merged (PR 26).
 - 007, Cards setting also stops the claim to servers, TR-040, full, [changes/007-cards-switch-upstream](changes/007-cards-switch-upstream/build.md): merged (PR 25).
 - 006, Release 2.1.1, TR-038, light, [changes/006-release-2-1-1](changes/006-release-2-1-1/build.md): merged (PR 24).
 - 005, Fix what the dashboard review found, TR-019 to TR-034 with TR-007 to TR-010 and TR-015, full, [changes/005-ui-review-fixes](changes/005-ui-review-fixes/build.md): merged (PR 22).

@@ -1,6 +1,6 @@
 # Build note: Release 2.1.2 (TR-041)
 
-Branch `chore/release-2.1.2`, from `main` at `bca6397`. Built 2026-12-12.
+Branch `chore/release-2.1.2`, from `main` at `bca6397`. Built 2026-12-12. Merged as PR 26 (merge `e964df6`).
 
 ## Problem
 

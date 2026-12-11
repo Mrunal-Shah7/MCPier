@@ -1,6 +1,6 @@
 # Build note: Approvals and restore fixes from the review of PRs 1-17 (TR-011, TR-012, TR-013, TR-014)
 
-Branch `fix/review-approvals-restore`, from `main`. Built 2026-12-11.
+Branch `fix/review-approvals-restore`, from `main`. Built 2026-12-11. Merged as PR 19 (merge `b2ca477`).
 
 ## Problem
 

@@ -7,7 +7,7 @@ _2026-12-10. Made from the code, SPEC.md (2.0.0, sections 3, 6.4, 7.3 and 9) and
 
 | Change | Kind | What will change | Triage | State |
 |---|---|---|---|---|
-| [005](../changes/005-ui-review-fixes/spec.md) | full | 500s name the cause and log; sidebar from 1024 px; palette actions and tools | TR-024, TR-029, TR-033 | built (`fix/ui-review`) |
+| [005](../changes/005-ui-review-fixes/spec.md) | full | 500s name the cause and log; sidebar from 1024 px; palette actions and tools | TR-024, TR-029, TR-033 | merged (PR 22) |
 
 ## What it is for
 

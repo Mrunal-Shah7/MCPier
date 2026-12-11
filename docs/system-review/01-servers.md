@@ -6,7 +6,7 @@ _2026-12-10. Made from the code, SPEC.md (2.0.0) and README.md. Marks: see [READ
 
 | Change | Kind | What will change | Triage | State |
 |---|---|---|---|---|
-| [005](../changes/005-ui-review-fixes/spec.md) | full | Missing command: error, not crashed, no retry; Add server and Paste JSON explain and offer fixes | TR-020 to TR-023, TR-031 | built (`fix/ui-review`) |
+| [005](../changes/005-ui-review-fixes/spec.md) | full | Missing command: error, not crashed, no retry; Add server and Paste JSON explain and offer fixes | TR-020 to TR-023, TR-031 | merged (PR 22) |
 
 ## What it is for
 

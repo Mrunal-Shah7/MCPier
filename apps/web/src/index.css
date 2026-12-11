@@ -67,14 +67,15 @@
   /*
    * Motion (Quiet console): three durations and two curves for every control. Hover and press
    * colour use fast; switches, checkboxes and tabs use base; menus, dialogs and toasts use slow.
-   * Closing is quicker than opening.
+   * Closing is quicker than opening. A quarter quicker than the first cut (TR-036), with the
+   * Animate UI tempo in main.tsx.
    */
-  --dur-fast: 120ms;
-  --dur-base: 180ms;
-  --dur-slow: 240ms;
-  --dur-exit: 160ms;
+  --dur-fast: 90ms;
+  --dur-base: 135ms;
+  --dur-slow: 180ms;
+  --dur-exit: 120ms;
   /* A success check drawing itself, a status ping. */
-  --dur-emph: 400ms;
+  --dur-emph: 300ms;
   /* Charts drawing in on first view. */
   --dur-chart: 700ms;
   --ease-standard: cubic-bezier(0.2, 0, 0, 1);
@@ -316,6 +317,17 @@
   }
   [data-slot='tooltip-content'] {
     --tw-duration: var(--dur-fast);
+  }
+  /*
+   * An opening overlay is solid from its first frame (TR-036): it scales and slides in, but its
+   * content never fades in or blurs, so the page behind never shows through. Animate UI sets the
+   * opacity and blur inline, hence !important. The dimmed backdrop still fades, and closing
+   * still fades out.
+   */
+  [data-slot$='-content'][data-state='open'] {
+    --tw-enter-opacity: 1 !important;
+    opacity: 1 !important;
+    filter: none !important;
   }
   /*
    * Reduce motion (a Windows setting): nothing moves, scales or slides, but fades and colour

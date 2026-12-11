@@ -1,6 +1,6 @@
 # Build note: Fix what the dashboard review found (TR-019 to TR-034, TR-007 to TR-010, TR-015)
 
-Branch `fix/ui-review`, from `main` (`b1d6b1b`). Built 2026-12-11. Not merged yet.
+Branch `fix/ui-review`, from `main` (`b1d6b1b`). Built 2026-12-11. Merged as PR 22 (merge `e18fa9e`).
 
 ## Problem
 

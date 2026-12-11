@@ -9,10 +9,9 @@ entry before anything else. This file keeps the latest five entries; older ones 
 _One line per open branch: `` `branch` `` (TR-nnn, change NNN): what is left. Added when the branch is cut,
 removed after it merges._
 
-- `fix/ui-polish` (TR-036, TR-037): opaque popups, faster animations, one Add server button; also carries the
-  bookkeeping for PR 22. Left: the pull request.
+- `chore/release-2.1.1` (TR-038, change 006): release 2.1.1. Left: the pull request, then the owner publishes.
 
-Change 005 is merged (PR 22). Release 2.1.0 is merged; the owner publishes `dist/mcpier-gateway-2.1.0.tgz`.
+Change 005 (PR 22) and TR-036, TR-037 (PR 23) are merged. 2.1.0 is published.
 
 ## 2026-12-11 - Fixing the dashboard review's findings (TR-019 to TR-035, change 005)
 

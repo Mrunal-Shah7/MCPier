@@ -793,8 +793,9 @@ export function SettingsPage() {
                 <InfoTip label="About cards in the chat">
                   Some servers send interactive cards (MCP Apps) with their results. With this on, clients
                   that can show cards (like Claude) get them through MCPier, and the card's own tools are
-                  offered to the card only. Other clients are unaffected. Clients may need to reconnect to see
-                  a change.
+                  offered to the card only. With it off, MCPier tells servers it cannot show cards, so servers
+                  that would ask through a card (like GitHub's pull request and issue forms) act directly.
+                  Servers on older connections restart when you change it; clients may need to reconnect.
                 </InfoTip>
                 <span className="flex-1" />
                 <Switch

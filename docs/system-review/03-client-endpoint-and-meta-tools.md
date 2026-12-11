@@ -7,6 +7,7 @@ _2026-12-10. Made from the code, SPEC.md (2.0.0, sections 2, 4 and 5) and README
 
 | Change | Kind | What will change | Triage | State |
 |---|---|---|---|---|
+| [007](../changes/007-cards-switch-upstream/spec.md) | full | The cards setting also decides what MCPier tells servers | TR-040 | built (fix/cards-switch-upstream) |
 | [005](../changes/005-ui-review-fixes/spec.md) | full | search_tools cuts weak matches; Tools and Try a tool list every tool | TR-025, TR-027, TR-034 | merged (PR 22) |
 
 ## What it is for
@@ -47,7 +48,10 @@ model finds and calls tools across all servers with a small context. Also the da
 - **Cards in the chat (MCP Apps):** for clients that declare the `io.modelcontextprotocol/ui` extension, each
   server's card tools are listed under their own names with card URIs rewritten to `ui://mcpier/<server>/…`,
   tools a card may call are listed with visibility `app`, and cards are read through MCPier; every call still
-  takes the `call_tool` path. Off with `apps.enabled: false` (`meta/apps.ts`, `packages/shared/src/apps.ts`) [code]
+  takes the `call_tool` path. Off with `apps.enabled: false` (`meta/apps.ts`, `packages/shared/src/apps.ts`) [code].
+  The same setting decides what MCPier tells servers (`upstreamCapabilities`, `upstream/client.ts`): with cards
+  off it declares no card extension, in `initialize` and per request on 2026-07-28 connections, so servers that
+  would answer with a form (GitHub's write tools) act directly [tested: `cards-upstream.test.ts`, TR-040]
 - **Tools page:** per-tool enable switches (`POST /api/tools/:fullName/{enable|disable}`), and the search exactly
   as `search_tools` runs it (`GET /api/tools/search`) [code].
 - **Tester:** a form generated from the tool's schema; runs "as the model sees it" (the `call_tool` path) or raw
@@ -72,6 +76,7 @@ model finds and calls tools across all servers with a small context. Also the da
 |---|---|---|
 | 1 | Try a tool runs a form that shows errors and answers with a dump of the whole schema (TR-025) [observed] | fixed, change 005 |
 | 2 | `search_tools` returns unrelated tools when nothing fits (TR-027) [observed] | fixed, change 005 |
+| 3 | MCPier told every server it can show cards, even with cards off, so GitHub's write tools answered with a form no chat app showed (TR-040) [observed] | fixed, change 007 |
 
 ## Questions
 
@@ -81,6 +86,7 @@ None open. SPEC.md is the statement of intent (owner, 2026-12-10); it does not d
 
 Checklist: [00-smoke.md](checklists/00-smoke.md) rows S-08 and S-09. Tests: `packages/core/test/meta-tools.test.ts`,
 `meta-tools-live.test.ts`, `meta-search.test.ts`, `mcp-endpoint.test.ts`, `mcp-sessions.test.ts`, `apps.test.ts`,
+`cards-upstream.test.ts`,
 `exposure.test.ts`, `signature.test.ts`, snapshots in `packages/core/test/__snapshots__/`,
 `apps/web/test/tester.test.tsx`. Test data: the fixture servers, the card fixture
 (`packages/test-fixtures/src/card-server.ts`).

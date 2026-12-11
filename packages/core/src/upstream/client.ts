@@ -24,19 +24,23 @@ export function negotiationMode(protocol: ProtocolMode): VersionNegotiationMode 
 export interface UpstreamClientHooks {
   onToolsChanged: () => void;
   log: ServerLog;
+  /** Whether cards are on (the `apps.enabled` setting), read when the client is made. */
+  cards: () => boolean;
 }
 
 /**
- * What MCPier tells every server it can do: show cards (MCP Apps), which it passes through to
- * clients that can. Servers check this before offering card tools.
+ * What MCPier tells a server it can do. With cards on: show cards (MCP Apps), which it passes
+ * through to clients that can; servers check this before offering card tools, and some (GitHub's
+ * write tools) answer with a form instead of acting. With cards off: nothing, so servers act
+ * directly (TR-040).
  */
-export const UPSTREAM_CAPABILITIES = {
-  extensions: { [MCP_APPS_EXTENSION]: { mimeTypes: [MCP_APP_MIME_TYPE] } },
-} as const;
+export function upstreamCapabilities(cards: boolean): Record<string, unknown> {
+  return cards ? { extensions: { [MCP_APPS_EXTENSION]: { mimeTypes: [MCP_APP_MIME_TYPE] } } } : {};
+}
 
 /**
  * The one SDK client for a server. It advertises no roots, sampling or elicitation (only the
- * MCP Apps extension, `UPSTREAM_CAPABILITIES`) and registers no handlers for server-to-client
+ * MCP Apps extension while cards are on, `upstreamCapabilities`) and registers no handlers for server-to-client
  * requests, so the SDK answers any such request with an error. Tool-list changes and protocol log messages
  * are the only notifications MCPier acts on; log messages go to the server log only.
  */
@@ -44,7 +48,7 @@ export function createUpstreamClient(mode: VersionNegotiationMode, hooks: Upstre
   const client = new Client(
     { name: 'mcpier', version: projectVersion() },
     {
-      capabilities: structuredClone(UPSTREAM_CAPABILITIES) as never,
+      capabilities: upstreamCapabilities(hooks.cards()) as never,
       versionNegotiation: { mode },
     },
   );
@@ -161,12 +165,18 @@ export async function callUpstreamTool(
   name: string,
   args: Record<string, unknown>,
   options: CallOptions,
+  cards: boolean,
 ): Promise<UpstreamCallResult> {
   const modern = client.getNegotiatedProtocolVersion() === MODERN_PROTOCOL_VERSION;
   const meta: Record<string, unknown> = { ...options.traceMeta };
-  // Keys given here replace the SDK's own envelope, so the extension is restated.
-  if (modern && options.elicitation)
-    meta[CLIENT_CAPABILITIES_META_KEY] = { ...UPSTREAM_CAPABILITIES, elicitation: options.elicitation };
+  // Always stated per request on 2026-07-28 connections, so a change of the cards setting reaches
+  // the next call without a reconnect (TR-040). It replaces the SDK's own envelope, which still
+  // holds the capabilities the client was made with.
+  if (modern)
+    meta[CLIENT_CAPABILITIES_META_KEY] = {
+      ...upstreamCapabilities(cards),
+      ...(options.elicitation ? { elicitation: options.elicitation } : {}),
+    };
   const params: Record<string, unknown> = { name, arguments: args };
   if (Object.keys(meta).length > 0) params._meta = meta;
   if (modern && options.inputResponses) params.inputResponses = options.inputResponses;

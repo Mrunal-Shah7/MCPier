@@ -13,6 +13,8 @@ const infoText = process.env.MCPIER_FIXTURE_SERVER_INFO;
 const serverInfo = infoText ? (JSON.parse(infoText) as FixtureServerInfo) : undefined;
 // Sprint 9: "1" marks echo as destructive (a script may call it all the same).
 const destructiveEcho = process.env.MCPIER_FIXTURE_DESTRUCTIVE === '1';
+// TR-040: "1" adds client_caps, which reports the capabilities MCPier sent in initialize.
+const clientCaps = process.env.MCPIER_FIXTURE_CLIENT_CAPS === '1';
 
 serveStdio(
   () =>
@@ -22,6 +24,7 @@ serveStdio(
       onCancelled: (tool) => log(`cancelled ${tool}`),
       ...(serverInfo ? { serverInfo } : {}),
       ...(destructiveEcho ? { destructiveEcho } : {}),
+      ...(clientCaps ? { clientCaps } : {}),
     }),
   { legacy: modernOnly ? 'reject' : 'serve' },
 );

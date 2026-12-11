@@ -125,7 +125,7 @@ A client that supports URL-mode elicitation is asked directly: it opens the sign
 
 Some servers send interactive cards with their results (MCP Apps), such as Asana, Figma or Slack. MCPier passes them through to clients that can show cards, like Claude: a server's card tools appear under their own names, the card's HTML is read through MCPier, and the card can call its own server's tools. The tools a card calls are offered to the card only, so the model's tool list stays short; the model keeps finding everything else with `search_tools`. Every call still goes through approvals, the firewall and the call log. Clients that don't show cards see no change.
 
-Turn it off in Settings → Cards in the chat, or with `mcpier settings set apps.enabled false`. Clients may need to reconnect to see a change.
+Turn it off in Settings → Cards in the chat, or with `mcpier settings set apps.enabled false`. Off also tells servers that MCPier cannot show cards, so a server that would otherwise answer with a form to fill in (GitHub's pull request and issue tools) acts directly; turn it off if your chat app does not show cards. Servers on older connections restart when you change it, and clients may need to reconnect.
 
 If a card doesn't appear, check three things. The server's page should show a **Cards** badge, which means its tools declare a card. Restart the gateway after updating MCPier, because a running gateway keeps its old code. The gateway log has a `MCP client listed tools` line for each client, which says whether that client can show cards (`showsCards`) and how many card tools it got.
 

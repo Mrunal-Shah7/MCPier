@@ -148,7 +148,7 @@ describe.each(MODES)('%s client', (mode) => {
     const listed = await client.listTools();
     const byName = new Map(listed.tools.map((tool) => [tool.name, tool]));
     expect([...byName.keys()].sort()).toEqual(
-      [...META, 'client_caps', 'move_card', 'plain_tool', 'show_board'].sort(),
+      [...META, 'client_caps', 'draft_form', 'move_card', 'plain_tool', 'show_board'].sort(),
     );
     const show = byName.get('show_board')!;
     const uri = 'ui://mcpier/board/board/view.html';

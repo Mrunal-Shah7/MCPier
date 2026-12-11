@@ -6,6 +6,7 @@ _2026-12-10. Made from the code, SPEC.md (2.0.0) and README.md. Marks: see [READ
 
 | Change | Kind | What will change | Triage | State |
 |---|---|---|---|---|
+| [007](../changes/007-cards-switch-upstream/spec.md) | full | A change of the cards setting restarts ready servers on older connections | TR-040 | built (fix/cards-switch-upstream) |
 | [005](../changes/005-ui-review-fixes/spec.md) | full | Missing command: error, not crashed, no retry; Add server and Paste JSON explain and offer fixes | TR-020 to TR-023, TR-031 | merged (PR 22) |
 
 ## What it is for
@@ -67,6 +68,9 @@ with several accounts per server and a logo for each.
 - A command that is not found (a path that does not exist, or a name the shell cannot find) leaves the server
   `error`, never `crashed`, and is not retried; editing the entry restarts it [tested: `manager.test.ts`,
   `connectors.test.ts`, TR-023].
+- A change of the cards setting (`apps.enabled`) restarts each ready server on an older connection, which hears
+  capabilities only when it connects; 2026-07-28 connections follow it per call, and servers not ready read it
+  when they next connect [tested: `cards-upstream.test.ts`, TR-040].
 - Add server names what is required, offers a slug for a name that is not one, and offers to split a whole
   command line into Command and Arguments; Paste JSON offers a free name for a taken one [tested:
   `apps/web/test/add-server.test.tsx`, TR-020 to TR-022].

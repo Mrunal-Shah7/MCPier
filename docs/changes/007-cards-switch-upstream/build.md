@@ -58,7 +58,7 @@ chat apps, so turning it off did not help.
 | AC-4 | pass (`cards-upstream.test.ts`, walk) |
 | AC-5 | pass (`cards-upstream.test.ts`, walk) |
 | AC-6 | pass (`code-mode.test.tsx`, walk) |
-| AC-7 | not checked: the owner, against real GitHub |
+| AC-7 | pass, 2026-12-12: with 2.1.2 installed and cards off, GitHub's `create_pull_request` through `call_tool` opened PR 27 and returned its link, no form |
 
 ## Found while building
 
@@ -67,7 +67,6 @@ chat apps, so turning it off did not help.
 
 ## Not checked
 
-- AC-7: real GitHub with cards off (the owner).
 - A server on an older connection with several accounts: the account restart path has no test of its own; it
   is the same check as the server's.
 - Whether Claude Code shows cards elsewhere (outside the desktop app's Code tab): not investigated.

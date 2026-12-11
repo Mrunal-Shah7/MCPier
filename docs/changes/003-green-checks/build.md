@@ -1,6 +1,6 @@
 # Build note: Make the checks pass (TR-002, TR-004, TR-005)
 
-Branch `fix/green-checks`, from `main`. Built 2026-12-11.
+Branch `fix/green-checks`, from `main`. Built 2026-12-11. Merged as PR 20 (merge `4e0fe80`).
 
 ## Problem
 

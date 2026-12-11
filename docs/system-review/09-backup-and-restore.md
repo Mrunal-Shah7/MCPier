@@ -49,7 +49,7 @@ another computer in one file.
 | # | Problem | Status |
 |---|---|---|
 | 1 | Restore stores secrets before the config save, which can still fail [code] (TR-014) | fixed, change 002 |
-| 2 | Restored settings can turn approvals and the firewall off without the preview saying so; restored profile names are not checked; short GCM tags are accepted [code] (TR-015) | open |
+| 2 | Restored settings can turn approvals and the firewall off without the preview saying so; restored profile names are not checked; short GCM tags are accepted [code] (TR-015) | fixed, change 005 |
 
 ## Questions
 

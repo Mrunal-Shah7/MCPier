@@ -2,7 +2,13 @@ import type { ChildProcessWithoutNullStreams } from 'node:child_process';
 import { EventEmitter } from 'node:events';
 import type { Client, VersionNegotiationMode } from '@modelcontextprotocol/client';
 import type { StdioServerEntry } from '@mcpier/shared';
-import { buildChildEnv, type ChildGuard, type Platform } from '../platform/index.js';
+import {
+  buildChildEnv,
+  CommandNotFoundError,
+  commandNotFoundMessage,
+  type ChildGuard,
+  type Platform,
+} from '../platform/index.js';
 import type { Redactor } from '../secrets/redact.js';
 import { ChildProcessTransport } from './child-transport.js';
 import {
@@ -119,7 +125,7 @@ export class StdioConnector extends EventEmitter<ConnectorEvents> implements Con
     } catch (error) {
       const message = this.options.redact((error as Error).message);
       log.write('mcpier', `Start failed: ${message}`);
-      throw new ConnectError(message);
+      throw new ConnectError(message, 'error', error instanceof CommandNotFoundError);
     }
 
     const { guard } = this.options;
@@ -190,6 +196,8 @@ export class StdioConnector extends EventEmitter<ConnectorEvents> implements Con
     await delay(50);
 
     let reason: string;
+    // A command that is not found stays not found: the server is not restarted for it (TR-023).
+    let permanent = false;
     if (outcome === 'timeout') {
       reason =
         `The server did not finish starting within ${formatMs(this.entry.startupTimeoutMs)} and was stopped. ` +
@@ -198,7 +206,10 @@ export class StdioConnector extends EventEmitter<ConnectorEvents> implements Con
       reason = !spawnError
         ? `The server process ${outcome.how} before it was ready.`
         : (spawnError as NodeJS.ErrnoException).code === 'ENOENT'
-          ? `The command "${this.entry.command}" was not found. Check the spelling, or add its folder to the "extraPath" setting.`
+          ? ((permanent = true),
+            /\s/.test(this.entry.command.trim())
+              ? commandNotFoundMessage(this.entry.command)
+              : `The command "${this.entry.command}" was not found. Check the spelling, or add its folder to the "extraPath" setting.`)
           : `The server command could not be started: ${spawnError.message}`;
     } else if (isUnsupportedVersion(outcome.error)) {
       log.write('mcpier', 'Server rejected the 2025 handshake (unsupported protocol version)');
@@ -212,7 +223,7 @@ export class StdioConnector extends EventEmitter<ConnectorEvents> implements Con
     }
     const message = this.options.redact(`${reason}${this.tailText()}`);
     log.write('mcpier', `Start failed: ${reason}`);
-    throw new ConnectError(message);
+    throw new ConnectError(message, 'error', permanent);
   }
 
   private stderrLine(line: string): void {

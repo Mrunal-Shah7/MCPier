@@ -1,19 +1,17 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router';
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { useMutation } from '@tanstack/react-query';
 import { PlayIcon, SearchIcon } from 'lucide-react';
 import {
-  API_PATHS,
   DEFAULT_PROFILE,
   type ArgumentProblem,
   type RunScriptResponse,
   type TesterCallResponse,
   type TesterMode,
   type ToolInfo,
-  type ToolSearchResponse,
   type ValidateArgumentsResponse,
 } from '@mcpier/shared';
-import { api } from '@/lib/api';
+import { defaultAccountLabel } from '@/lib/accounts';
 import { formatMs } from '@/lib/call-log';
 import { useServers, useTools } from '@/lib/queries';
 import { readElicitationSchema, readInputSchema, type Field } from '@/lib/schema-form';
@@ -58,94 +56,113 @@ interface TesterLocationState {
 
 // ---- Picking a tool
 
-/** Before anything is typed: every enabled tool, so there is something to pick straight away. */
-function AllTools({ onPick }: { onPick: (fullName: string) => void }) {
-  const tools = useTools();
-  const shown = (tools.data?.tools ?? []).filter((tool) => tool.enabled && tool.available);
-  if (shown.length === 0) return null;
-  return (
-    <ul aria-label="All tools" className="m-0 grid list-none grid-cols-1 gap-1 p-0 md:grid-cols-2">
-      {shown.map((tool) => (
-        <li key={tool.fullName}>
-          <button
-            type="button"
-            className="hover:bg-panel-2 motion-control w-full rounded-md px-3 py-1.5 text-left"
-            onClick={() => onPick(tool.fullName)}
-          >
-            <ToolName fullName={tool.fullName} className="block text-[13px]" />
-            {tool.description ? (
-              <span className="text-faint block truncate text-xs">{tool.description}</span>
-            ) : null}
-          </button>
-        </li>
-      ))}
-    </ul>
-  );
+const ALL_SERVERS = '__all';
+
+/** Whether a tool matches every word typed, in its name or description. */
+export function toolMatches(tool: Pick<ToolInfo, 'fullName' | 'description'>, text: string): boolean {
+  const words = text.toLowerCase().split(/\s+/).filter(Boolean);
+  const haystack = `${tool.fullName} ${tool.description ?? ''}`.toLowerCase().replace(/__|_|-/g, ' ');
+  const name = tool.fullName.toLowerCase();
+  return words.every((word) => haystack.includes(word) || name.includes(word));
 }
 
+/**
+ * Every tool, straight away, narrowed by a server and by the words typed (in the name or the
+ * description). Opened from a server's page (`?server=`), that server is chosen.
+ */
 function ToolPicker({ onPick }: { onPick: (fullName: string) => void }) {
   const [params] = useSearchParams();
-  const server = params.get('server') ?? undefined;
+  const tools = useTools();
+  const servers = useServers();
+  const [server, setServer] = useState(params.get('server') ?? ALL_SERVERS);
   const [text, setText] = useState('');
-  const [query, setQuery] = useState('');
-  useEffect(() => {
-    const timer = setTimeout(() => setQuery(text.trim()), 250);
-    return () => clearTimeout(timer);
-  }, [text]);
-  const search = useQuery({
-    queryKey: ['tester-search', query, server],
-    // With a server (from its page), an empty query lists that server's tools.
-    enabled: query !== '' || server !== undefined,
-    queryFn: () =>
-      api.get<ToolSearchResponse>(
-        `${API_PATHS.toolSearch}?${new URLSearchParams({ q: query, limit: server ? '20' : '10', ...(server ? { server } : {}) })}`,
-      ),
-  });
+  const all = tools.data?.tools ?? [];
+  const shown = all.filter(
+    (tool) => (server === ALL_SERVERS || tool.server === server) && toolMatches(tool, text),
+  );
   return (
     <section aria-label="Pick a tool" className="space-y-3">
-      <div className="space-y-1.5">
-        <Label htmlFor="tester-search">Find a tool</Label>
-        <div className="relative max-w-xl">
-          <SearchIcon
-            aria-hidden="true"
-            className="text-muted-foreground absolute top-1/2 left-2.5 size-4 -translate-y-1/2"
-          />
-          <Input
-            id="tester-search"
-            type="search"
-            className="pl-8"
-            placeholder="read file"
-            value={text}
-            onChange={(event) => setText(event.target.value)}
-          />
+      <div className="flex flex-wrap items-end gap-2.5">
+        <div className="min-w-48 flex-1 space-y-1.5">
+          <Label htmlFor="tester-search">Find a tool</Label>
+          <div className="relative">
+            <SearchIcon
+              aria-hidden="true"
+              className="text-muted-foreground absolute top-1/2 left-2.5 size-4 -translate-y-1/2"
+            />
+            <Input
+              id="tester-search"
+              type="search"
+              className="pl-8"
+              placeholder="Name or description, e.g. read file"
+              value={text}
+              onChange={(event) => setText(event.target.value)}
+            />
+          </div>
+        </div>
+        <div className="space-y-1.5">
+          <Label htmlFor="tester-server">Server</Label>
+          <Select
+            id="tester-server"
+            wrapperClassName="w-full sm:w-48"
+            value={server}
+            onChange={(event) => setServer(event.target.value)}
+          >
+            <option value={ALL_SERVERS}>All servers</option>
+            {servers.data?.servers.map((entry) => (
+              <option key={entry.name} value={entry.name}>
+                {entry.name}
+              </option>
+            ))}
+          </Select>
         </div>
       </div>
-      {search.error ? <ErrorMessage error={search.error} title="Search failed" /> : null}
-      {text.trim() === '' && server === undefined ? <AllTools onPick={onPick} /> : null}
-      {search.data ? (
-        search.data.results.length === 0 ? (
-          <p className="text-muted-foreground text-sm">No tools match "{search.data.query}".</p>
-        ) : (
-          <ul className="space-y-1" aria-label="Matching tools">
-            {search.data.results.map((match) => (
-              <li key={match.name}>
-                <button
-                  type="button"
-                  className="hover:bg-accent w-full rounded-md border px-3 py-2 text-left"
-                  onClick={() => onPick(match.name)}
-                >
-                  <span className="font-mono text-sm font-medium">{match.name}</span>
-                  {match.available ? null : (
-                    <span className="text-muted-foreground ml-2 text-xs">(unavailable)</span>
-                  )}
-                  {match.description ? (
-                    <span className="text-muted-foreground mt-0.5 block text-xs">{match.description}</span>
-                  ) : null}
-                </button>
-              </li>
-            ))}
-          </ul>
-        )
+      {tools.isPending ? <LoadingRows label="Loading tools" /> : null}
+      {tools.error ? <ErrorMessage error={tools.error} title="Cannot load the tools" /> : null}
+      {tools.data ? (
+        <>
+          <p className="text-faint m-0 text-xs" role="status">
+            {shown.length === all.length
+              ? `${all.length} ${all.length === 1 ? 'tool' : 'tools'}`
+              : `${shown.length} of ${all.length} tools`}
+          </p>
+          {all.length === 0 ? (
+            <p className="text-muted-foreground text-sm">No tools yet: they appear once a server is ready.</p>
+          ) : shown.length === 0 ? (
+            <p className="text-muted-foreground text-sm">
+              No tools match{text.trim() ? ` "${text.trim()}"` : ''}
+              {server !== ALL_SERVERS ? ` on ${server}` : ''}.
+            </p>
+          ) : (
+            <ul aria-label="All tools" className="m-0 grid list-none grid-cols-1 gap-1 p-0 md:grid-cols-2">
+              {shown.map((tool) => (
+                <li key={tool.fullName}>
+                  <button
+                    type="button"
+                    className="hover:bg-panel-2 motion-control w-full rounded-md px-3 py-1.5 text-left"
+                    onClick={() => onPick(tool.fullName)}
+                  >
+                    <span className="flex min-w-0 items-center gap-2">
+                      <ToolName fullName={tool.fullName} className="min-w-0 truncate text-[13px]" />
+                      {!tool.available ? (
+                        <ToneBadge tone="off" dot={false}>
+                          unavailable
+                        </ToneBadge>
+                      ) : !tool.enabled ? (
+                        <ToneBadge tone="off" dot={false}>
+                          disabled
+                        </ToneBadge>
+                      ) : null}
+                    </span>
+                    {tool.description ? (
+                      <span className="text-faint block truncate text-xs">{tool.description}</span>
+                    ) : null}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </>
       ) : null}
     </section>
   );
@@ -265,6 +282,9 @@ function Block({ block }: { block: ContentBlock }) {
   );
 }
 
+/** Where call_tool's "arguments do not match" error starts listing the whole input schema. */
+const FULL_SCHEMA_MARKER = '\n\nFull input schema:';
+
 function ResultView({ response }: { response: TesterCallResponse }) {
   const result = response.result as
     | { content?: ContentBlock[]; structuredContent?: unknown; isError?: boolean; resultType?: string }
@@ -274,6 +294,11 @@ function ResultView({ response }: { response: TesterCallResponse }) {
     ? (result.content ?? []).findIndex((block) => block.type === 'text')
     : -1;
   const errorText = errorIndex >= 0 ? (result!.content![errorIndex]!.text ?? '') : undefined;
+  // call_tool appends the whole input schema for the model; here it stays behind "Raw response".
+  const errorMessage =
+    errorText === undefined
+      ? undefined
+      : cleanErrorMessage(errorText.split(FULL_SCHEMA_MARKER)[0]!.trimEnd());
   return (
     <section aria-label="Result" className="bg-card min-w-0 space-y-3 rounded-xl border p-3.5 shadow-card">
       <div className="flex flex-wrap items-center gap-3 border-b pb-2.5 text-sm">
@@ -286,11 +311,7 @@ function ResultView({ response }: { response: TesterCallResponse }) {
         </span>
       </div>
       {errorText !== undefined ? (
-        <ErrorBlock
-          message={cleanErrorMessage(errorText).message}
-          raw={errorText}
-          code={cleanErrorMessage(errorText).code}
-        />
+        <ErrorBlock message={errorMessage!.message} raw={errorText} code={errorMessage!.code} />
       ) : null}
       {response.truncation ? (
         <p className="text-sm" role="note">
@@ -721,6 +742,7 @@ function ToolPanel({
   });
   const asked = inputRequiredOf(response);
   const unavailable = !tool.available;
+  const [blocked, setBlocked] = useState(false);
 
   return (
     <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_260px]">
@@ -762,7 +784,7 @@ function ToolPanel({
                 aria-label="Account"
               >
                 <option value="">
-                  The default ({accounts.find((entry) => entry.default)?.name ?? 'default'})
+                  {defaultAccountLabel(accounts.find((entry) => entry.default)?.name, 'The default')}
                 </option>
                 {accounts.map((entry) => (
                   <option key={entry.name} value={entry.name}>
@@ -846,12 +868,25 @@ function ToolPanel({
             disabled={unavailable || run.isPending}
             onClick={() => {
               setTouched(true);
+              // As the model sees it, call_tool refuses arguments that do not match the schema, so
+              // the form's problems are shown instead of a run that can only fail. Raw sends them.
+              if (mode === 'model' && validation.answer?.result === 'invalid') {
+                setBlocked(true);
+                return;
+              }
+              setBlocked(false);
               run.mutate({});
             }}
           >
             <PlayIcon aria-hidden="true" />
             {run.isPending ? 'Running…' : 'Run'}
           </Button>
+          {blocked && problems.length > 0 ? (
+            <p className="text-tone-bad-text mt-2 mb-0 text-xs" role="alert">
+              Fix the {problems.length === 1 ? 'problem' : `${problems.length} problems`} above first. To send
+              these arguments anyway, switch to Raw.
+            </p>
+          ) : null}
         </section>
       </Panel>
 

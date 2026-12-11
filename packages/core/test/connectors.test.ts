@@ -256,6 +256,7 @@ describe('stdio start failures (B-1)', () => {
       /^The command "mcpier-no-such-command-x1" was not found. Check the spelling, or add its folder to the "extraPath" setting./,
     );
     expect(error.message).toContain('Last stderr lines:');
+    expect(error.permanent).toBe(true);
     expect(error.message).toMatch(
       /'mcpier-no-such-command-x1' is not recognized as an internal or external command/,
     );
@@ -266,7 +267,11 @@ describe('stdio start failures (B-1)', () => {
       stdioEntry('missing-path', { command: 'C:\\no\\such\\dir\\server.exe' }),
     );
     const error = await connectError(connector);
-    expect(error.message).toBe('Command not found: C:\\no\\such\\dir\\server.exe');
+    expect(error.message).toBe(
+      'Command not found: C:\\no\\such\\dir\\server.exe. Check that it is installed and on PATH, or give its full path (Edit server).',
+    );
+    // Retrying cannot find it: the runtime does not restart the server (TR-023).
+    expect(error.permanent).toBe(true);
   });
 
   it('stops a server that never finishes connecting, and reports the startup timeout', async () => {

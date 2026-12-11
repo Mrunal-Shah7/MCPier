@@ -175,8 +175,8 @@ const number = (text: string) => (text.trim() === '' ? Number.NaN : Number(text)
 const FIELD_LABELS: Record<keyof SettingsForm, string> = {
   port: 'Port',
   extraPath: 'Extra PATH folders',
-  resultSizeLimitKb: 'Result size limit',
-  logRetentionDays: 'Keep calls for',
+  resultSizeLimitKb: 'Result size limit (KB)',
+  logRetentionDays: 'Log retention (days)',
   storeCallBodies: 'Keep arguments and results',
   weights: 'Search weights',
   cimdUrl: 'Client ID metadata URL',
@@ -298,7 +298,7 @@ function NumberField({
 const EXPOSURES: [CodeModeExposure, string, string][] = [
   ['classic', 'Classic', 'list_servers, search_tools, call_tool'],
   ['code', 'Code', 'list_servers, search_tools, execute'],
-  ['both', 'Both', 'all four'],
+  ['both', 'Both', 'list_servers, search_tools, call_tool and execute'],
 ];
 
 /** Settings → Code mode: what clients see, and how many calls a script may make (Sprint 9). */
@@ -363,8 +363,8 @@ function CodeModePanel({
             </Highlight>
           </fieldset>
           <p className="text-faint m-0 text-xs">
-            {EXPOSURES.find(([key]) => key === form.exposure)?.[2]}. Clients may need to reconnect to see a
-            change.
+            Clients see {EXPOSURES.find(([key]) => key === form.exposure)?.[2]}. They may need to reconnect to
+            see a change.
           </p>
         </div>
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
@@ -693,6 +693,12 @@ export function SettingsPage() {
                 onChange={(port) => set({ port })}
                 problem={problems.get('port')}
                 info="Takes effect after MCPier restarts; then update your clients (Connect page)."
+                {...(status.data && settings.data && status.data.port !== settings.data.settings.port
+                  ? {
+                      // TR-009: MCPIER_PORT (or start --port) wins over this setting.
+                      hint: `MCPier is running on port ${status.data.port}, set when it was started (MCPIER_PORT or --port). This setting applies when it is started without one.`,
+                    }
+                  : {})}
               />
               <NumberField
                 id="setting-result-size"

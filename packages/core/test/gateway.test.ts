@@ -11,6 +11,11 @@ import { httpRequest } from '../../../test/helpers/http.js';
 import { getFreePort } from '../../../test/helpers/ports.js';
 import { createTempHome, type TempHome } from '../../../test/helpers/temp-home.js';
 
+/** The repository's version (the release bumps it; the tests follow). */
+const VERSION = (
+  JSON.parse(readFileSync(new URL('../../../package.json', import.meta.url), 'utf8')) as { version: string }
+).version;
+
 /** A pid that certainly belonged to a process which has exited. */
 function deadPid(): number {
   const result = spawnSync(process.execPath, ['-e', ''], { windowsHide: true });
@@ -54,7 +59,7 @@ describe('gateway HTTP surface', () => {
   it('answers /healthz without a token, with nothing sensitive', async () => {
     const response = await httpRequest(t.port, { path: '/healthz' });
     expect(response.status).toBe(200);
-    expect(response.json()).toEqual({ service: 'mcpier', version: '2.0.0', status: 'ok' });
+    expect(response.json()).toEqual({ service: 'mcpier', version: VERSION, status: 'ok' });
   });
 
   it('rejects /api/status without a token', async () => {
@@ -86,7 +91,7 @@ describe('gateway HTTP surface', () => {
     expect(response.status).toBe(200);
     const status = response.json<Record<string, unknown>>();
     expect(status).toMatchObject({
-      version: '2.0.0',
+      version: VERSION,
       pid: process.pid,
       port: t.port,
       dataDir: t.home.dir,

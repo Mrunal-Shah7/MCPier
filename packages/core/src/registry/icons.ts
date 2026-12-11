@@ -16,6 +16,12 @@ export const REGISTRY_ICON_FAILURE_MS = 60 * 60_000;
 export const REGISTRY_ICON_CACHE_SIZE = 300;
 /** Most icon fetches running at once. */
 export const REGISTRY_ICON_CONCURRENCY = 6;
+/**
+ * Longest an icon request waits for a fetch still running (TR-019): past it the dashboard is told
+ * to ask again later while the fetch goes on, so a slow publisher's site never holds one of the
+ * browser's few connections to the gateway while the next page waits for its data.
+ */
+export const REGISTRY_ICON_WAIT_MS = 2_500;
 
 export interface RegistryIconSource {
   icons: UpstreamIcon[];
@@ -114,17 +120,25 @@ export class RegistryIcons {
     }
   }
 
+  /** Runs at most `REGISTRY_ICON_CONCURRENCY` tasks at once (`running` never goes past it). */
   private async limited<T>(task: () => Promise<T>): Promise<T> {
+    // A freed slot is handed straight to the next in line, so a caller arriving meanwhile cannot
+    // take it as well (TR-015).
     if (this.running >= REGISTRY_ICON_CONCURRENCY) {
       await new Promise<void>((resolve) => this.waiting.push(resolve));
-    }
-    this.running++;
+    } else this.running++;
     try {
       return await task();
     } finally {
-      this.running--;
-      this.waiting.shift()?.();
+      const next = this.waiting.shift();
+      if (next) next();
+      else this.running--;
     }
+  }
+
+  /** Fetches running now (tests). */
+  get active(): number {
+    return this.running;
   }
 
   private async find(

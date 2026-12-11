@@ -256,7 +256,7 @@ function MobileNav({ children }: { children: ReactNode }) {
   return (
     <DialogPrimitive.Root open={open} onOpenChange={setOpen}>
       <DialogPrimitive.Trigger asChild>
-        <Button type="button" variant="outline" size="icon" aria-label="Open menu" className="md:hidden">
+        <Button type="button" variant="outline" size="icon" aria-label="Open menu" className="lg:hidden">
           <MenuIcon aria-hidden="true" />
         </Button>
       </DialogPrimitive.Trigger>
@@ -291,8 +291,8 @@ export function Layout({ status, children }: { status: StatusResponse; children:
   const location = useLocation();
 
   return (
-    <div className="grid min-h-svh grid-cols-1 md:grid-cols-[240px_minmax(0,1fr)]">
-      <aside className="bg-sidebar border-sidebar-border hidden min-w-0 border-r md:block">
+    <div className="grid min-h-svh grid-cols-1 lg:grid-cols-[240px_minmax(0,1fr)]">
+      <aside className="bg-sidebar border-sidebar-border hidden min-w-0 border-r lg:block">
         <div className="sticky top-0 h-svh overflow-y-auto">
           <SidebarContent status={status} countOf={countOf} />
         </div>

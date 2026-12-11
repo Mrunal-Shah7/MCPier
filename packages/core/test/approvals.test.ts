@@ -55,6 +55,16 @@ describe('ApprovalService', () => {
     expect(service.list().pending).toHaveLength(0);
   });
 
+  it('an approval given late keeps the full time from the approval, not from the request (TR-015)', async () => {
+    let now = 0;
+    const service = new ApprovalService(() => now);
+    await service.request(request(), 0);
+    now += APPROVAL_TTL_MS - 1_000;
+    expect(service.decide(service.list().pending[0]!.id, 'approve')).toBe(true);
+    now += 60_000;
+    expect(service.takeApproved(undefined, 'files__write_file', argumentsHash({ a: 1 }))).toBe(true);
+  });
+
   it('an approval runs one call, only with the same profile and arguments', async () => {
     const service = new ApprovalService();
     await service.request(request(), 0);

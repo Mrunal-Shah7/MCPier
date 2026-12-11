@@ -12,6 +12,7 @@ import {
   ConfigService,
   createGatewayLogger,
   decryptSecrets,
+  keepStricter,
   FakeSecretStore,
   movePath,
   saveConfig,
@@ -122,6 +123,9 @@ describe('backup', () => {
     await expect(decryptSecrets({ ...file.secrets!, N: 2 ** 22 }, 'correct horse')).rejects.toThrow(
       'damaged',
     );
+    // A cut authentication tag is refused, even with the right passphrase (TR-015).
+    const shortTag = Buffer.from(file.secrets!.tag, 'base64').subarray(0, 4).toString('base64');
+    await expect(decryptSecrets({ ...file.secrets!, tag: shortTag }, 'correct horse')).rejects.toThrow();
     expect(old.log()).not.toContain('correct horse');
   });
 
@@ -362,5 +366,26 @@ describe('moving paths', () => {
     expect(movePath('npx', OLD_HOME, NEW_HOME)).toBeUndefined();
     expect(movePath('/home/alice/x', '/home/alice', '/home/bob')).toBe('/home/bob/x');
     expect(movePath('/home/Alice/x', '/home/alice', '/home/bob')).toBeUndefined();
+  });
+});
+
+describe('a restore never weakens approvals or the firewall (TR-015)', () => {
+  it("keeps this computer's stricter modes, and takes stricter ones from the backup", () => {
+    const here = {
+      port: 47800,
+      approvals: { mode: 'writes' as const },
+      firewall: { mode: 'block' as const },
+    };
+    expect(
+      keepStricter(here as never, { approvals: { mode: 'off' }, firewall: { mode: 'warn' } } as never),
+    ).toEqual({
+      approvals: { mode: 'writes' },
+      firewall: { mode: 'block' },
+    });
+    expect(
+      keepStricter(here as never, { approvals: { mode: 'all' }, firewall: { mode: 'block' } } as never),
+    ).toEqual({});
+    // No approvals block here means the default; a backup with approvals off keeps that default.
+    expect(keepStricter({ port: 1 } as never, { approvals: { mode: 'off' } } as never)).toEqual({});
   });
 });

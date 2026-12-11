@@ -17,6 +17,7 @@ import type {
 } from '../types.js';
 import { WindowsSecretStore } from './secret-store.js';
 import { windowsAutostart } from './task-scheduler.js';
+import { CommandNotFoundError } from '../errors.js';
 
 const execFileAsync = promisify(execFile);
 
@@ -48,7 +49,7 @@ export const windowsProcesses: ProcessControl = {
     // cross-spawn turns a command it cannot find into `cmd.exe /c <command>`, which starts
     // successfully and fails later; catch the common case of a wrong path up front.
     if (!pathCommandExists(options.command, options.cwd)) {
-      return Promise.reject(new Error(`Command not found: ${options.command}`));
+      return Promise.reject(new CommandNotFoundError(options.command));
     }
     return new Promise((resolvePromise, reject) => {
       // cross-spawn wraps `.cmd` / `.bat` launchers in `cmd.exe /d /s /c` with correct
@@ -78,7 +79,7 @@ export const windowsProcesses: ProcessControl = {
 
   startAttached(options: StartAttachedOptions): ChildProcessWithoutNullStreams {
     if (!pathCommandExists(options.command, options.cwd)) {
-      throw new Error(`Command not found: ${options.command}`);
+      throw new CommandNotFoundError(options.command);
     }
     // Not detached: Node puts the child in its kill-on-close job object, so the child (and
     // anything it starts) ends when the gateway ends, even when the gateway is killed.

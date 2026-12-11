@@ -31,7 +31,28 @@ export interface ConnectInputs {
    * global install).
    */
   launcher?: { command: string; args: string[] };
+  /**
+   * A gateway started with `MCPIER_HOME` or `MCPIER_PORT` (TR-009): the bridge is told the same
+   * data folder and port, since a client starts it without those variables.
+   */
+  bridge?: { home?: string; port?: number };
 }
+
+/** The bridge arguments a gateway started with `MCPIER_HOME` or `MCPIER_PORT` needs (TR-009). */
+export function bridgeOverrides(
+  env: Record<string, string | undefined>,
+  dataDir: string,
+  port: number,
+): ConnectInputs['bridge'] | undefined {
+  const home = env.MCPIER_HOME?.trim() ? dataDir : undefined;
+  const fixedPort = env.MCPIER_PORT?.trim() ? port : undefined;
+  if (home === undefined && fixedPort === undefined) return undefined;
+  return { ...(home !== undefined ? { home } : {}), ...(fixedPort !== undefined ? { port: fixedPort } : {}) };
+}
+
+/** `{ bridge }` to spread into `ConnectInputs`, or nothing. */
+export const withBridge = (bridge: ConnectInputs['bridge'] | undefined): Pick<ConnectInputs, 'bridge'> =>
+  bridge ? { bridge } : {};
 
 export interface ClientSnippet {
   client: ConnectClient;
@@ -109,7 +130,13 @@ export function connectSnippet(client: ConnectClient, inputs: ConnectInputs): Cl
   const base = inputs.launcher ?? { command: inputs.nodePath, args: [inputs.cliEntry] };
   const stdioEntry = {
     command: base.command,
-    args: [...base.args, 'stdio', ...(profile ? ['--profile', profile] : [])],
+    args: [
+      ...base.args,
+      'stdio',
+      ...(inputs.bridge?.home !== undefined ? ['--home', inputs.bridge.home] : []),
+      ...(inputs.bridge?.port !== undefined ? ['--port', String(inputs.bridge.port)] : []),
+      ...(profile ? ['--profile', profile] : []),
+    ],
   };
   /** The entry's name in the client's config. */
   const key = profile ? `mcpier-${profile}` : 'mcpier';

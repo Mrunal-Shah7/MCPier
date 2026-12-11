@@ -978,6 +978,8 @@ program
     'relay MCP over stdin/stdout to the gateway, starting it if needed (for clients that launch a command)',
   )
   .option('--profile <name>', "relay to this profile's endpoint (exit code 2 when there is no such profile)")
+  .option('--home <dir>', 'the data directory of the gateway to reach (instead of the MCPIER_HOME variable)')
+  .option('--port <n>', 'the port of the gateway to reach (instead of the MCPIER_PORT variable)')
   .addHelpText(
     'after',
     `
@@ -985,10 +987,12 @@ Clients start this command themselves; you do not run it by hand. Use "mcpier co
 the snippet for your client. Standard output carries MCP messages only; messages for people
 go to standard error. "mcpier bridge" is the same command.`,
   )
-  .action((options: { profile?: string }) =>
-    run(() =>
-      stdioCommand({ cliEntry: CLI_ENTRY, ...(options.profile ? { profile: options.profile } : {}) }),
-    ),
+  .action((options: { profile?: string; home?: string; port?: string }) =>
+    run(() => {
+      // A gateway started with MCPIER_HOME or MCPIER_PORT: its snippet passes them (TR-009).
+      applyStartOverrides(options);
+      return stdioCommand({ cliEntry: CLI_ENTRY, ...(options.profile ? { profile: options.profile } : {}) });
+    }),
   );
 
 // Internal: the background process `mcpier start` launches. Not shown in help.

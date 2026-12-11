@@ -389,8 +389,8 @@ function StatsStrip({ filters }: { filters: CallFilters }) {
           {calls.byServer.map((server) => (
             <li key={server.server}>
               <span className="text-foreground font-medium">{server.server}</span> {server.calls}
-              {server.errors > 0 ? ` (${server.errors} errors)` : ''} · p50 {formatMs(server.p50Ms)} · p95{' '}
-              {formatMs(server.p95Ms)}
+              {server.errors > 0 ? ` (${server.errors} ${server.errors === 1 ? 'error' : 'errors'})` : ''} ·
+              p50 {formatMs(server.p50Ms)} · p95 {formatMs(server.p95Ms)}
             </li>
           ))}
         </ul>

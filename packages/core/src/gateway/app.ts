@@ -1,3 +1,4 @@
+import { join } from 'node:path';
 import { Hono, type Context, type MiddlewareHandler } from 'hono';
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
 import {
@@ -414,7 +415,9 @@ export function createApp(options: AppOptions): Hono {
     return errorResponse(c, 405, 'method_not_allowed', `${c.req.method} is not allowed here.`);
   });
 
-  app.onError((error, c) => errorToResponse(c, error, options.logger));
+  app.onError((error, c) =>
+    errorToResponse(c, error, options.logger, join(options.services.logsDir, 'gateway.log')),
+  );
 
   return app;
 }

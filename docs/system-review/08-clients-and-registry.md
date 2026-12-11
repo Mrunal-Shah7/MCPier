@@ -6,7 +6,7 @@ _2026-12-10. Made from the code, SPEC.md (2.0.0, 2.1 and 6.6) and README.md. Mar
 
 | Change | Kind | What will change | Triage | State |
 |---|---|---|---|---|
-| — | | None yet | | |
+| [005](../changes/005-ui-review-fixes/spec.md) | full | Registry ranking and icon wait; snippets carry --home/--port; short paths | TR-009, TR-010, TR-019, TR-028, TR-030 | built (`fix/ui-review`) |
 
 ## What it is for
 
@@ -62,13 +62,25 @@ updates.
 - The add notice always says what will run or where it connects; registry servers are not reviewed by MCPier
   [code; README.md].
 
+## Since change 005
+
+- A registry search reads the first 300 matches and ranks them: the name or title that is the text, then its
+  publisher, then a name that starts with it [tested: `registry.test.ts`, TR-028].
+- A registry icon request waits at most 2.5 s (then 503 with `Retry-After: 3` while the fetch goes on); the
+  dashboard loads two icons at a time [tested: `registry-api.test.ts`, TR-019; the dashboard side walked].
+- A gateway started with `MCPIER_HOME` or `MCPIER_PORT` puts `--home` and `--port` in every stdio snippet
+  [tested: `packages/shared/test/connect.test.ts`, TR-009].
+
 ## Problems found
 
 | # | Problem | Status |
 |---|---|---|
-| 1 | The end-to-end test's clients and registry steps (5k, 5l) fail today (TR-002) | open |
-| 2 | Clients → History shows a change just made as "in 0s" [observed] (TR-010) | open |
-| 3 | Manual setup's stdio snippet does not carry the port or data directory of a gateway started with `MCPIER_PORT`/`MCPIER_HOME` [observed] (TR-009) | open |
+| 1 | The end-to-end test's clients and registry steps (5k, 5l) fail today (TR-002) | fixed, change 003 |
+| 2 | Clients → History shows a change just made as "in 0s" [observed] (TR-010) | fixed, change 005 |
+| 3 | Manual setup's stdio snippet does not carry the port or data directory of a gateway started with `MCPIER_PORT`/`MCPIER_HOME` [observed] (TR-009) | fixed, change 005 |
+| 4 | Leaving the registry tab stalls the next pages for about 10 s (TR-019) [observed] | fixed, change 005 |
+| 5 | Registry search ranks obscure entries above the official server (TR-028) [observed] | fixed, change 005 |
+| 6 | Long paths and cut-off picker values on Clients (TR-030) [observed] | fixed, change 005 |
 
 ## Questions
 

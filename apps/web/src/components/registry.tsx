@@ -4,7 +4,7 @@
 // provenance line and update note on Server detail, the update badge, and the Update dialog.
 // Nothing here loads anything from the registry or a server's site: the gateway answers, icons
 // included.
-import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
+import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { ArrowUpCircleIcon, ChevronDownIcon, ExternalLinkIcon, SearchIcon } from 'lucide-react';
 import {
@@ -66,6 +66,50 @@ export function RegistryName({ name, className }: { name: string; className?: st
   );
 }
 
+/** At most this many registry icons load at once, so the browser keeps connections for the API (TR-019). */
+const ICON_SLOTS = 2;
+const ICON_RETRY_MS = 3_000;
+let iconsLoading = 0;
+const iconQueue: (() => void)[] = [];
+
+/**
+ * A turn to load one icon. Released when it loads, fails or leaves the page; leaving the
+ * registry tab removes the images, so their slots (and the browser's connections) free up.
+ */
+function useIconSlot(src: string | undefined): { granted: boolean; release: () => void } {
+  const [granted, setGranted] = useState(false);
+  const held = useRef(false);
+  const release = useCallback(() => {
+    if (!held.current) return;
+    held.current = false;
+    iconsLoading--;
+    iconQueue.shift()?.();
+  }, []);
+  useEffect(() => {
+    if (!src) return;
+    let waiting: (() => void) | undefined;
+    const take = () => {
+      held.current = true;
+      iconsLoading++;
+      setGranted(true);
+    };
+    if (iconsLoading < ICON_SLOTS) take();
+    else {
+      waiting = take;
+      iconQueue.push(waiting);
+    }
+    return () => {
+      if (waiting) {
+        const index = iconQueue.indexOf(waiting);
+        if (index >= 0) iconQueue.splice(index, 1);
+      }
+      setGranted(false);
+      release();
+    };
+  }, [src, release]);
+  return { granted, release };
+}
+
 /**
  * A registry server's logo, served by the gateway: the icon its registry entry names (with
  * `website`, its website's favicon when it names none), or the letter tile.
@@ -80,11 +124,25 @@ function RegistryIcon({
   size?: 'sm' | 'md' | 'lg';
 }) {
   const theme = useResolvedTheme();
-  const src =
+  const base =
     result.icon || website ? registryIconUrl(result.name, result.version, theme, website) : undefined;
+  // One more try a few seconds after a failure: the gateway answers "not yet" for an icon it is
+  // still fetching, and has it cached by then.
+  const [attempt, setAttempt] = useState(0);
+  const src = base && attempt > 0 ? `${base}&try=${attempt}` : base;
   // Remember which URL failed, so asking for the website's favicon later is tried again.
   const [failed, setFailed] = useState<string | undefined>();
-  if (src && failed !== src) {
+  const slot = useIconSlot(src && failed !== base ? src : undefined);
+  useEffect(() => {
+    if (failed !== base || !base || attempt > 0) return;
+    const timer = setTimeout(() => {
+      setAttempt(1);
+      setFailed(undefined);
+    }, ICON_RETRY_MS);
+    return () => clearTimeout(timer);
+  }, [failed, base, attempt]);
+  if (src && failed !== base) {
+    if (!slot.granted) return <ServerTile name={resultLabel(result)} size={size} />;
     return (
       <img
         src={src}
@@ -98,7 +156,11 @@ function RegistryIcon({
               ? 'size-[22px] rounded-md'
               : 'size-[30px] rounded-lg',
         )}
-        onError={() => setFailed(src)}
+        onLoad={slot.release}
+        onError={() => {
+          slot.release();
+          setFailed(base);
+        }}
       />
     );
   }
@@ -345,6 +407,9 @@ function Details({ name, onAdd }: { name: string; onAdd: (prefill: RegistryPrefi
   );
 }
 
+/** Searches offered while the box is empty: the kinds of servers people add most. */
+const COMMON_SEARCHES = ['github', 'filesystem', 'notion', 'slack', 'postgres', 'playwright', 'brave'];
+
 /**
  * The From registry tab: a search box, then the results (recently updated servers while the box
  * is empty), each with More details opening inside its row, Add in the details (which fills the
@@ -427,6 +492,29 @@ export function RegistryBrowser({ onAdd }: { onAdd: (prefill: RegistryPrefillRes
           />
         </label>
         {short ? <p className="text-faint m-0 text-xs">Type at least 3 characters.</p> : null}
+        {text.trim() === '' ? (
+          <div
+            className="flex flex-wrap items-center gap-1.5 text-xs"
+            aria-label="Common searches"
+            role="group"
+          >
+            <span className="text-faint">Try:</span>
+            {COMMON_SEARCHES.map((word) => (
+              <Button
+                key={word}
+                type="button"
+                variant="outline"
+                size="xs"
+                onClick={() => {
+                  setText(word);
+                  setQuery(word);
+                }}
+              >
+                {word}
+              </Button>
+            ))}
+          </div>
+        ) : null}
       </PanelBody>
       {list.isPending ? (
         <PanelBody>

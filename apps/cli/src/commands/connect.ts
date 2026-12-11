@@ -9,6 +9,8 @@ import {
   mcpEndpointUrl,
   type ClientSnippet,
   type ConnectInputs,
+  bridgeOverrides,
+  withBridge,
 } from '@mcpier/shared';
 import { cliContext, resolvePort } from '../context.js';
 import { checkProfileName, refuseUnknownProfile } from '../profile-check.js';
@@ -42,10 +44,12 @@ export async function connectCommand(
   // The bridge command depends on how MCPier runs (decision record D-090): node.exe and the
   // entry script, or npx when MCPier runs from npx's temporary cache.
   const install = installInfo(options.cliEntry);
+  const port = await resolvePort(paths);
   const inputs: ConnectInputs = {
     nodePath: install.nodePath,
     cliEntry: install.entry,
-    port: await resolvePort(paths),
+    port,
+    ...withBridge(bridgeOverrides(process.env, paths.dir, port)),
     ...(profile ? { profile } : {}),
     ...(install.mode === 'npx' ? { launcher: mcpierCommand(install) } : {}),
   };

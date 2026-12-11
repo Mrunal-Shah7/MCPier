@@ -11,7 +11,6 @@ import {
   type ExecuteStructured,
   type StoredBody,
 } from '@mcpier/shared';
-import { CodeEditor } from '@/components/code-editor';
 import { InfoTip } from '@/components/kit';
 import { formatMs, prettyBody, useCallDetail } from '@/lib/call-log';
 import { cn } from '@/lib/utils';
@@ -24,6 +23,28 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/component
 
 export const clientLabel = (client: CallSummary['client']) =>
   client.name ? `${client.name}${client.version ? ` ${client.version}` : ''}` : '(unnamed client)';
+
+/**
+ * A stored script, read-only: numbered lines (an error names its line) that wrap inside the
+ * panel, unlike the editor, which keeps long lines whole for its gutter (TR-032).
+ */
+function ScriptView({ code }: { code: string }) {
+  return (
+    <pre
+      aria-label="Script"
+      className="bg-panel-2 m-0 max-h-80 overflow-y-auto rounded-lg border py-2.5 font-mono text-xs"
+    >
+      {code.split('\n').map((line, index) => (
+        <span key={index} className="grid grid-cols-[2.75rem_minmax(0,1fr)]" data-line={index + 1}>
+          <span aria-hidden="true" className="text-faint pr-2.5 text-right select-none">
+            {index + 1}
+          </span>
+          <span className="wrap-anywhere pr-3 whitespace-pre-wrap">{line || ' '}</span>
+        </span>
+      ))}
+    </pre>
+  );
+}
 
 export function toolHref(call: { tool: string; server?: string }): string | undefined {
   const parts = splitFullToolName(call.tool);
@@ -88,14 +109,7 @@ function ScriptParts({ call, onOpen }: { call: CallDetail; onOpen?: (id: number)
           {typeof code === 'string' ? <CopyButton text={code} label="Copy the script" /> : null}
         </div>
         {typeof code === 'string' ? (
-          <CodeEditor
-            id={`script-${call.id}`}
-            label="Script"
-            value={code}
-            onChange={() => {}}
-            readOnly
-            size="short"
-          />
+          <ScriptView code={code} />
         ) : (
           <p className="text-muted-foreground m-0 text-sm">
             {call.bodiesStored

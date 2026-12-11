@@ -65,6 +65,8 @@ export interface MetaToolContext {
    * that does not sign in with OAuth. Without it, the model is told to send the user to MCPier.
    */
   signInLink?: (server: string, account?: string) => string | undefined;
+  /** The port the gateway listens on (MCPIER_PORT may differ from settings.port: TR-009). */
+  port?: number;
 }
 
 /** Who is calling, and what came with the request. */
@@ -839,7 +841,10 @@ export async function runCallTool(
           if (caller.signal?.aborted)
             return finish('cancelled', text(`The call to ${name} was cancelled.`, true));
           awaitingApproval = true;
-          return finish('input_required', text(AWAITING_APPROVAL_MESSAGE(name, ctx.settings().port), true));
+          return finish(
+            'input_required',
+            text(AWAITING_APPROVAL_MESSAGE(name, ctx.port ?? ctx.settings().port), true),
+          );
         }
         approved = true;
       }

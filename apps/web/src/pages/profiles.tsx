@@ -39,6 +39,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select } from '@/components/ui/select';
+import { defaultAccountLabel } from '@/lib/accounts';
 
 /** Server tiles shown on a card before "+N". */
 const TILE_LIMIT = 10;
@@ -368,7 +369,7 @@ function ProfilePreview({ draft, servers }: { draft: ProfileDraft; servers: Serv
             <div className="flex min-w-0 items-center gap-2">
               <code
                 data-testid="profile-endpoint"
-                className="bg-panel-2 min-w-0 flex-1 truncate rounded-md border px-2 py-1 font-mono text-[11.5px]"
+                className="bg-panel-2 wrap-anywhere min-w-0 flex-1 rounded-md border px-2 py-1 font-mono text-[11.5px]"
               >
                 {endpoint}
               </code>
@@ -431,7 +432,7 @@ function AccountRules({
                 }
               >
                 <option value="">
-                  Its own default ({accounts.find((account) => account.default)?.name ?? 'default'})
+                  {defaultAccountLabel(accounts.find((account) => account.default)?.name, 'Its own default')}
                 </option>
                 {accounts
                   .filter((account) => allowed.includes(account.name))

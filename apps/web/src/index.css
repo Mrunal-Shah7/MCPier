@@ -219,6 +219,7 @@
   --color-brand-line: var(--accent-line);
   --color-brand-text: var(--accent-text);
   --color-primary-hover: var(--primary-fill-hover);
+  --color-panel: var(--panel);
   --color-panel-2: var(--panel-2);
   --color-panel-3: var(--panel-3);
   --color-line-2: var(--line-2);

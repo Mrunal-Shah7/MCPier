@@ -40,7 +40,8 @@ review says what is true. They are the owner's: changed only on the owner's word
 _One line per change folder, newest first: number, title, triage IDs, path, status. Added when the folder is
 created._
 
-- 004, Release 2.1.0, TR-017, light, [changes/004-release-2-1-0](changes/004-release-2-1-0/build.md): built.
+- 005, Fix what the dashboard review found, TR-019 to TR-034 with TR-007 to TR-010 and TR-015, full, [changes/005-ui-review-fixes](changes/005-ui-review-fixes/build.md): built (`fix/ui-review`).
+- 004, Release 2.1.0, TR-017, light, [changes/004-release-2-1-0](changes/004-release-2-1-0/build.md): merged (PR 21), not published yet.
 - 003, Make the checks pass, TR-002 TR-004 TR-005, light, [changes/003-green-checks](changes/003-green-checks/build.md): merged (PR 20).
 - 002, Approvals and restore fixes, TR-011 to TR-014, light, [changes/002-approvals-restore-fixes](changes/002-approvals-restore-fixes/build.md): merged (PR 19).
 - 001, Set up the development cycle, TR-001, light, [changes/001-sdlc-setup](changes/001-sdlc-setup/build.md): merged (PR 18).
@@ -92,5 +93,9 @@ themselves are in `drift/`, which git ignores._
 
 _One line per run, newest first: date, checklist, build, result in a sentence, triage IDs it opened._
 
+- 2026-12-11, [Walk of change 005](runs/2026-12-11-ui-review-fixes.md), `fix/ui-review`: 11 pass, 1 blocked (paste
+  preview needs Credential Manager); two slips found and fixed during the walk; TR-035.
+- 2026-12-11, [UI review](runs/2026-12-11-ui-review.md), `main` b1d6b1b: 15 findings across every screen; TR-019 to
+  TR-033.
 - 2026-12-10, [00-smoke](runs/2026-12-10-smoke.md), `main` 35e5bfe: 16 of 16 pass; TR-002, TR-007, TR-008, TR-009,
   TR-010.

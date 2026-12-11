@@ -341,6 +341,29 @@ describe('hit-rate linking', () => {
   });
 });
 
+describe('stats count like the Usage page (TR-026)', () => {
+  it('a script is not a call; its tool calls are, and no "(unknown)" server appears', () => {
+    const calls = newLog();
+    const scriptId = calls.reserveCallId();
+    calls.toolCalled(call(T0, { tool: 'files__read_file', durationMs: 5 }));
+    calls.toolCalled(
+      call(T0 + 1, { tool: 'files__read_file', parentId: scriptId, outcome: 'tool_error', durationMs: 7 }),
+    );
+    calls.toolCalled(
+      call(T0 + 2, {
+        id: scriptId,
+        tool: 'execute',
+        server: undefined,
+        script: true,
+        durationMs: 40,
+      } as Partial<CallEvent>),
+    );
+    const stats = calls.stats();
+    expect(stats.calls).toMatchObject({ total: 2, errors: 1, errorRate: 0.5 });
+    expect(stats.calls.byServer.map((row) => row.server)).toEqual(['files']);
+  });
+});
+
 describe('listing', () => {
   it('pages newest first with a cursor, filters, and refuses a bad cursor', () => {
     const calls = newLog();

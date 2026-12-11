@@ -231,6 +231,11 @@ export class ApprovalService extends EventEmitter<{ changed: [pending: number] }
     // waits (until it expires) for the model to call again.
     const used = this.settle(entry, answer);
     if (answer === 'approved' && used) this.entries.delete(id);
+    else if (answer === 'approved') {
+      // The model has the full time to call again from the approval, not from the request (TR-015).
+      entry.expiresAt = this.now() + APPROVAL_TTL_MS;
+      entry.info = { ...entry.info, expiresAt: new Date(entry.expiresAt).toISOString() };
+    }
     this.changed();
     return true;
   }

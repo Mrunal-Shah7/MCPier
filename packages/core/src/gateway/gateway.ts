@@ -10,6 +10,8 @@ import {
   EVENT_HEARTBEAT_MS,
   mcpierCommand,
   type StatusResponse,
+  bridgeOverrides,
+  withBridge,
 } from '@mcpier/shared';
 import { SignInLinks } from '../oauth/sign-in-links.js';
 import { ClientService } from '../clients/service.js';
@@ -328,6 +330,7 @@ export async function startGateway(options: GatewayOptions): Promise<RunningGate
     };
     const meta = createMetaService({
       signInLink,
+      port,
       manager,
       settings: () => configService.config.settings,
       logger,
@@ -410,6 +413,7 @@ export async function startGateway(options: GatewayOptions): Promise<RunningGate
           nodePath: process.execPath,
           cliEntry: install.entry,
           port,
+          ...withBridge(bridgeOverrides(process.env, paths.dir, port)),
           profile,
           ...(npx ? { launcher: mcpierCommand(install) } : {}),
         });

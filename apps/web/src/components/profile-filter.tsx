@@ -3,6 +3,7 @@
 import { useId } from 'react';
 import { DEFAULT_PROFILE } from '@mcpier/shared';
 import { namedProfiles, useProfiles } from '@/lib/profiles';
+import { cn } from '@/lib/utils';
 import { Label } from '@/components/ui/label';
 import { Select } from '@/components/ui/select';
 
@@ -74,7 +75,7 @@ export function ProfilePicker({
       <Select
         id={id}
         controlSize="sm"
-        wrapperClassName={className}
+        wrapperClassName={cn('min-w-52 shrink-0', className)}
         value={value}
         onChange={(event) => onChange(event.target.value)}
       >

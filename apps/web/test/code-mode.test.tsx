@@ -145,9 +145,11 @@ describe('Call log', () => {
     const panel = await screen.findByRole('region', { name: 'Call detail' });
     expect(await within(panel).findByText('Script 40')).toBeInTheDocument();
     const view = await within(panel).findByLabelText('Script');
-    expect(view).toHaveValue('const a = await tools.files__list({});\nreturn a.length;');
-    expect(view).toHaveAttribute('readonly');
-    expect(panel.querySelector('[data-slot="gutter"]')).toHaveTextContent('12');
+    // Numbered lines that wrap (TR-032).
+    expect(view.querySelector('[data-line="1"]')).toHaveTextContent(
+      '1const a = await tools.files__list({});',
+    );
+    expect(view.querySelector('[data-line="2"]')).toHaveTextContent('2return a.length;');
     expect(within(panel).getByLabelText('Returned value')).toHaveTextContent('2');
     expect(within(panel).getByLabelText('Logs')).toHaveTextContent('[log] listing');
     expect(within(panel).getByText('~1,234 tokens')).toBeInTheDocument();
@@ -310,7 +312,11 @@ describe('Settings: Code mode', () => {
     renderApp('/settings');
     const panel = await screen.findByRole('region', { name: 'Code mode' });
     expect(within(panel).getByRole('radio', { name: 'Both' })).toBeChecked();
-    expect(within(panel).getByText(/Clients may need to reconnect to see a change\./)).toBeInTheDocument();
+    expect(
+      within(panel).getByText(
+        /Clients see list_servers, search_tools, call_tool and execute\. They may need to reconnect to see a change\./,
+      ),
+    ).toBeInTheDocument();
     expect(within(panel).getByText('30 seconds per script')).toBeInTheDocument();
     expect(within(panel).getByText('64 MB')).toBeInTheDocument();
     const limit = within(panel).getByLabelText('Tool calls per script');

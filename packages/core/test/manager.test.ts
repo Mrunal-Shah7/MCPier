@@ -113,6 +113,24 @@ describe('server manager: startup and statuses', () => {
   });
 });
 
+describe('server manager: a command that is not found (TR-023)', () => {
+  it('says "error", never "crashed", and does not retry', async () => {
+    const t = await gatewayWith([
+      stdio('no-such-tool', { command: 'mcpier-no-such-command-x3' }),
+      stdio('whole-line', { command: 'C:\\no\\such\\npx -y @scope/server C:\\Users\\me', args: [] }),
+    ]);
+    let retries = 0;
+    t.gateway.manager.on('retry', () => retries++);
+    await waitForStatus(t.gateway, 'no-such-tool', 'error');
+    await waitForStatus(t.gateway, 'whole-line', 'error');
+    await new Promise((resolve) => setTimeout(resolve, 1_500));
+    expect(retries).toBe(0);
+    expect(t.gateway.manager.status('no-such-tool').state).toBe('error');
+    expect(t.gateway.manager.status('no-such-tool').detail).toContain('was not found');
+    expect(t.gateway.manager.status('whole-line').detail).toContain('It looks like a whole command line');
+  });
+});
+
 describe('server manager: health checks, backoff and crashes', () => {
   it('marks a server error when its health check fails and reconnects when it is back', async () => {
     const port = await getFreePort();

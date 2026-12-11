@@ -364,3 +364,38 @@ export function entryFromCandidate(
   }
   return { entry, secrets };
 }
+
+/**
+ * A whole command line typed or pasted into Command (`npx -y @scope/server C:\Users\me`), split
+ * into the command and its arguments the way a Windows shell would read it: spaces separate,
+ * double quotes keep spaces together. Undefined when Command holds one program only, including
+ * a path with spaces that names an existing kind of program (`C:\Program Files\tool\tool.exe`).
+ */
+export function splitCommandLine(command: string): { command: string; args: string[] } | undefined {
+  const text = command.trim();
+  if (!/\s/.test(text)) return undefined;
+  // One unquoted path to a program, spaces and all.
+  if (!text.startsWith('"') && /^(?:[a-z]:\\|\\\\)[^"]*\.(?:exe|cmd|bat|com|ps1)$/i.test(text))
+    return undefined;
+  const parts: string[] = [];
+  let current = '';
+  let quoted = false;
+  let started = false;
+  for (const char of text) {
+    if (char === '"') {
+      quoted = !quoted;
+      started = true;
+    } else if (/\s/.test(char) && !quoted) {
+      if (started) parts.push(current);
+      current = '';
+      started = false;
+    } else {
+      current += char;
+      started = true;
+    }
+  }
+  if (started) parts.push(current);
+  if (parts.length < 2)
+    return parts.length === 1 && parts[0] !== text ? { command: parts[0]!, args: [] } : undefined;
+  return { command: parts[0]!, args: parts.slice(1) };
+}

@@ -55,12 +55,15 @@ function ProblemList({ id, problems }: { id: string; problems: readonly Argument
   );
 }
 
+/** `1 character`, `3 characters`. */
+const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? '' : 's'}`;
+
 function hint(field: Field): string | undefined {
   const parts: string[] = [];
   if (field.kind === 'string') {
     if (field.format) parts.push(field.format);
-    if (field.minLength !== undefined) parts.push(`at least ${field.minLength} characters`);
-    if (field.maxLength !== undefined) parts.push(`at most ${field.maxLength} characters`);
+    if (field.minLength !== undefined) parts.push(`at least ${plural(field.minLength, 'character')}`);
+    if (field.maxLength !== undefined) parts.push(`at most ${plural(field.maxLength, 'character')}`);
     if (field.pattern) parts.push(`pattern ${field.pattern}`);
   }
   if (field.kind === 'number' || field.kind === 'integer') {
@@ -69,8 +72,8 @@ function hint(field: Field): string | undefined {
     if (field.maximum !== undefined) parts.push(`max ${field.maximum}`);
   }
   if (field.kind === 'array') {
-    if (field.minItems !== undefined) parts.push(`at least ${field.minItems} items`);
-    if (field.maxItems !== undefined) parts.push(`at most ${field.maxItems} items`);
+    if (field.minItems !== undefined) parts.push(`at least ${plural(field.minItems, 'item')}`);
+    if (field.maxItems !== undefined) parts.push(`at most ${plural(field.maxItems, 'item')}`);
   }
   if (field.defaultValue !== undefined) parts.push(`default ${JSON.stringify(field.defaultValue)}`);
   return parts.length > 0 ? parts.join(' · ') : undefined;

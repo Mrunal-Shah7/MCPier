@@ -1,0 +1,74 @@
+# 05. Approvals and firewall
+
+_2026-12-10. Made from the code and README.md; SPEC.md does not describe either. Marks: see
+[README.md](README.md)._
+
+## Planned changes
+
+| Change | Kind | What will change | Triage | State |
+|---|---|---|---|---|
+| — | | None yet | | |
+
+## What it is for
+
+Two guards on tool calls: risky tools wait for the user's OK (approvals), and every tool result is read for
+prompt injection before the model sees it (firewall).
+
+## Who uses it, and where
+
+- **People:** the user (answers prompts in the chat or the dashboard; sets the modes); the model (sees the notes
+  and errors).
+- **Screens:** an approval card on every dashboard page (`apps/web/src/components/approval-prompts.tsx`); Settings
+  → Approvals and → Firewall (`apps/web/src/pages/settings.tsx`) [code]
+- **CLI:** `mcpier settings set approvals.mode …`, `mcpier settings set firewall.mode …` [code; README.md]
+- **Backend:** `packages/core/src/approvals/service.ts`, `gateway/approval-routes.ts`, `meta/firewall.ts`;
+  schema `packages/shared/src/approvals.ts`, `firewall.ts` [code]
+
+## How it works
+
+- **Approval modes** (`approvals.mode`): `off` (default), `destructive` (tools with `destructiveHint: true`),
+  `writes` (every tool without `readOnlyHint: true`), `all`. `approvals.neverAsk` and `approvals.alwaysAsk` (full
+  tool names) override the mode, `neverAsk` first (`packages/shared/src/approvals.ts`) [code].
+- **Asking:** a client that supports MCP elicitation is asked in the chat (Approve once, Always approve, Deny);
+  any other client, and code-mode scripts, wait for an answer in the dashboard for `approvals.waitSeconds`
+  (50 by default) [code].
+- **Pending requests** and "always" approvals are kept in memory only: a restart forgets them. A request stays
+  open, and an approval usable, for 10 minutes (`APPROVAL_TTL_MS`); at most 50 open at once, the oldest denied for
+  a new one (`APPROVAL_MAX_PENDING`). An approval covers exactly the arguments shown (a stable hash of the
+  arguments) (`packages/core/src/approvals/service.ts`) [code].
+- **API:** `GET /api/approvals`, `POST /api/approvals/:id` (`approve`, `always`, `deny`),
+  `DELETE /api/approvals/always` [code].
+- **Firewall modes** (`firewall.mode`): `off`, `warn` (default: hidden characters removed and a note in front of
+  the result saying it is data), `block` (the result is held back and the model gets an error; the call log keeps
+  the original, marked blocked). `firewall.trustedServers` skip the scan (`packages/shared/src/firewall.ts`,
+  `packages/core/src/meta/firewall.ts`) [code].
+- **Firewall rules:** `hidden_text` (Unicode tag characters, bidi overrides, runs of zero-width characters),
+  `override`, `role_markup`, `concealment`, `tool_steering`, `exfiltration`; pattern-based and deliberately
+  narrow [code].
+
+## Rules it enforces
+
+- Every tool call goes through approvals and the firewall, whatever the path (`call_tool`, a script, a card)
+  [code].
+- An approval never outlives a restart [code].
+- Arguments shown in the dashboard card are redacted [code; README.md].
+
+## Problems found
+
+| # | Problem | Status |
+|---|---|---|
+| — | None yet | |
+
+## Questions
+
+None open. SPEC.md is the statement of intent (owner, 2026-12-10); it does not describe approvals or the firewall (its section 1 still says "No approval prompts") yet, so README.md and this review stand in for it until the owner updates SPEC.md (T-004).
+
+## How to test it
+
+Checklist: [00-smoke.md](checklists/00-smoke.md) row S-11. Tests: `packages/core/test/approvals.test.ts`,
+`approvals-gateway.test.ts`, `firewall.test.ts`, `apps/web/test/approvals.test.tsx`, `firewall.test.tsx`. Test
+data: fixture tools with destructive and read-only hints (`packages/test-fixtures/src/tools.ts`).
+
+## Not yet checked
+
+The default modes (Off, Warn) seen in Settings on 2026-12-10 [observed]; no approval or block was triggered. In-chat approval with a real elicitation-capable client not tried in this setup.

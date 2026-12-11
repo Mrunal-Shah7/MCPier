@@ -1,0 +1,93 @@
+# MCPier docs
+
+_Index. Start with the [system map](system-map.md), then [handover.md](handover.md) for where the work stopped.
+How the cycle works and every format: [../SDLC-GUIDE.md](../SDLC-GUIDE.md)._
+
+## How the pieces fit
+
+| File or folder | Holds | Written when |
+|---|---|---|
+| `../CLAUDE.md` | The rules every session follows | A rule is learned or stops applying |
+| [../SDLC-GUIDE.md](../SDLC-GUIDE.md) | The cycle, the formats, the rules for changing them | The way of working changes |
+| [../REVIEW.md](../REVIEW.md) | How pull requests are reviewed | Monthly tuning |
+| [system-map.md](system-map.md) | Profile, parts, data, running, testing, deploying | Any of those changes |
+| [triage.md](triage.md) | Every incoming task, sorted | Before any work |
+| [changes/](changes/) | One folder per change: intent, spec, plan, build note | As the change moves through the cycle |
+| [system-review/](system-review/README.md) | How each module behaves: the source of truth | Before and with every change to the module |
+| [system-review/checklists/](system-review/checklists/README.md) | Hands-on test scripts | With the review; when a row is missing |
+| [testing.md](testing.md) | How hands-on checks are done | The tools or setup change |
+| [runs/](runs/README.md) | One log per checklist run | After each run |
+| [lessons.md](lessons.md) | What real use taught, and the rule from each | After a production incident is fixed |
+| [handover.md](handover.md) | Open branches and the latest five sessions | A branch is cut or merges; every session's end |
+| [handover-archive.md](handover-archive.md) | Older handover entries | handover.md passes five entries |
+| `reference/` | Longer background: architecture, data model, API summary | They drift from the code |
+| `../scripts/check-docs.mjs` | Checks the docs against each other and git | A check is wrong or missing |
+
+## Product documents
+
+_The documents the product started from. They say what is intended until a change is built; then its system
+review says what is true. They are the owner's: changed only on the owner's word (SDLC-GUIDE.md, 7.18)._
+
+| Document | What it is | Owner | Last agreed | EGM review |
+|---|---|---|---|---|
+| `../SPEC.md` (local only, git-ignored) | The specification up to 2.0.0, with its changelog | Owner | 2026-10-28 (Sprint 10) | not reviewed |
+| `../README.md` | The user-facing feature list, install and commands; the only description of approvals, firewall, chat sign-in, cards, accounts and backup | Owner | 2026-12-10 (PR 17) | not reviewed |
+| `../old-docs/` (local only) | Decision records (`DECISIONS.md`, D-001 to D-121), the v1 acceptance checklist, sprint notes and bugs, and the design preview (`old-docs/design/mcpier-design-preview.html`, moved from `docs/design/`) | Owner | 2026-10-28 | not reviewed |
+| `../SPRINT-*.md` (local only) | The sprint prompts 1 to 10 | Owner | 2026-10-28 | not reviewed |
+
+## Changes (`changes/`)
+
+_One line per change folder, newest first: number, title, triage IDs, path, status. Added when the folder is
+created._
+
+- 001, Set up the development cycle, TR-001, light, [changes/001-sdlc-setup](changes/001-sdlc-setup/build.md): built.
+
+## System review (`system-review/`)
+
+| # | Module | Status |
+|---|---|---|
+| 01 | [Servers](system-review/01-servers.md) | From the code, 2026-12-10; smoke-walked |
+| 02 | [Sign-in and secrets](system-review/02-sign-in-and-secrets.md) | From the code, 2026-12-10; smoke-walked; 1 problem |
+| 03 | [Client endpoint and meta-tools](system-review/03-client-endpoint-and-meta-tools.md) | From the code, 2026-12-10; smoke-walked |
+| 04 | [Code mode](system-review/04-code-mode.md) | From the code, 2026-12-10; smoke-walked |
+| 05 | [Approvals and firewall](system-review/05-approvals-and-firewall.md) | From the code, 2026-12-10; settings seen only |
+| 06 | [Call log and usage](system-review/06-call-log-and-usage.md) | From the code, 2026-12-10; smoke-walked; 1 problem |
+| 07 | [Profiles](system-review/07-profiles.md) | From the code, 2026-12-10; smoke-walked |
+| 08 | [Clients and registry](system-review/08-clients-and-registry.md) | From the code, 2026-12-10; smoke-walked; 3 problems |
+| 09 | [Backup and restore](system-review/09-backup-and-restore.md) | From the code, 2026-12-10; CLI walked |
+| 10 | [Platform](system-review/10-platform.md) | From the code, 2026-12-10; smoke-walked; 2 problems |
+
+## Questions
+
+_Every open question, grouped by topic, each pointing at the document that holds the details. When answered:
+write the answer into that document and remove the line here._
+
+None open. Answered 2026-12-10: SPEC.md stays the statement of intent (TR-006); `main` needs no protection;
+`format:check` is not a gate (TR-005); TR-008 and TR-009 are bugs.
+
+## Later work (agreed, not scheduled)
+
+_Each gets a triage line when it is picked up._
+
+| ID | What | Why |
+|---|---|---|
+| T-001 | CI that runs install, type check, lint and tests on every pull request | Nothing runs the checks before a merge today; there is no `.github/workflows` |
+| T-002 | A written and practised rollback for an npm release (`npm deprecate`, a fixed patch) | A bad release reaches every user who updates |
+| T-003 | A reproducible seed for hands-on walks (a script that builds a dev data directory with fixture servers) | `.dev-home/` is hand-made; each walk rebuilds its data by hand |
+| T-004 | Bring SPEC.md up to date with the features merged after 2.0.0 (approvals, firewall, chat sign-in, cards, accounts, backup), on the owner's word | SPEC.md is the statement of intent but stops at 2.0.0 |
+
+## Drift checks
+
+_One row per check of the system reviews against the code (drift-check skill), newest first. The reports
+themselves are in `drift/`, which git ignores._
+
+| Date | Modules | Divergences | Triage |
+|---|---|---|---|
+| 2026-12-10 | 01 to 10 | 1 (review 03 named two of the three Tools tabs; review corrected) | none |
+
+## Runs (`runs/`)
+
+_One line per run, newest first: date, checklist, build, result in a sentence, triage IDs it opened._
+
+- 2026-12-10, [00-smoke](runs/2026-12-10-smoke.md), `main` 35e5bfe: 16 of 16 pass; TR-002, TR-007, TR-008, TR-009,
+  TR-010.

@@ -1,0 +1,87 @@
+# 01. Servers
+
+_2026-12-10. Made from the code, SPEC.md (2.0.0) and README.md. Marks: see [README.md](README.md)._
+
+## Planned changes
+
+| Change | Kind | What will change | Triage | State |
+|---|---|---|---|---|
+| — | | None yet | | |
+
+## What it is for
+
+Adding, editing and running the user's MCP servers (local stdio processes and remote Streamable HTTP servers),
+with several accounts per server and a logo for each.
+
+## Who uses it, and where
+
+- **People:** the user, from the dashboard or the CLI.
+- **Screens or routes:** `/servers`, `/servers/new`, `/servers/:name` (Overview, Tools, Activity, Accounts),
+  `/servers/:name/edit` (Form and JSON) (`apps/web/src/App.tsx`, `apps/web/src/pages/servers.tsx`,
+  `add-server.tsx`, `server-detail.tsx`) [code]
+- **CLI:** `mcpier server add|import|list|show|start|stop|restart|enable|disable|refresh|remove|logs|update`,
+  `mcpier server account list|add|default|remove` (`apps/cli/src/commands/server.ts`, `account.ts`) [code]
+- **Backend:** `packages/core/src/config-service.ts`, `config-store.ts`, `manager/` (manager, runtime, catalog,
+  connection test), `upstream/` (stdio and HTTP connectors), `icons/`, `gateway/routes.ts`,
+  `gateway/account-routes.ts`; schema `packages/shared/src/config.ts`, `servers.ts`, `accounts.ts`, `import.ts` [code]
+
+## How it works
+
+- **Config:** servers live in `config.json` under the data directory, validated by the shared zod schema; the
+  file is reloaded live when edited by hand, and an invalid edit is reported while servers keep running
+  (`config-store.ts`, `config-service.ts`) [code]. Values that are secrets are `secret:<name>` references,
+  resolved at run time (`packages/core/src/secrets/resolve.ts`) [code].
+- **Add:** a form (stdio command and arguments, or URL; env or header rows; optional OAuth client; profiles), a
+  pasted `mcpServers` block with a preview, or the registry (module 08). A connection test
+  (`POST /api/connection-test`) connects with a throwaway connector, lists tools and disconnects, saving nothing
+  [code].
+- **Edit:** Form or JSON (`PUT /api/servers/:name` replaces the whole entry; unknown keys kept and listed as
+  warnings; the name cannot change) [code].
+- **Run:** one connector per server and account. stdio servers start hidden through `cross-spawn`, are watched
+  and restarted when they crash; HTTP servers use the stateless 2026-07-28 protocol or fall back to legacy
+  sessions (`protocol: auto|modern|legacy`) (`upstream/stdio-connector.ts`, `http-connector.ts`) [code].
+  A server is `ready` only after its tools are listed [code].
+- **Accounts:** the entry's own credentials are the `default` account; `accounts` adds more, each overriding some
+  env values (stdio) or headers (HTTP) and signing in on its own for OAuth. An account runs as connection
+  `server@account`, started the first time a call uses it. The account for a call: the one named, else the
+  profile's default for that server, else the server's `defaultAccount`, else `default`
+  (`packages/shared/src/accounts.ts`) [code]
+- **Icons:** each server's logo is discovered, fetched without credentials, cached in `icons\` and served by
+  `GET /api/servers/:name/icon` (`packages/core/src/icons/`) [code].
+- **API:** `GET|POST /api/servers`, `GET|PATCH|PUT|DELETE /api/servers/:name`,
+  `POST /api/servers/:name/{start|stop|restart|enable|disable|refresh}`, `GET /api/servers/:name/logs`,
+  `…/logs/stream`, `GET /api/servers/:name/icon`, `POST …/icon/refresh`, `POST /api/import`,
+  `POST /api/connection-test`, `POST /api/servers/:name/move-to-secret`,
+  `GET|POST /api/servers/:name/accounts`, `PUT /api/servers/:name/accounts/default`,
+  `PUT|DELETE /api/servers/:name/accounts/:account`, `POST …/accounts/:account/start` [code]
+- **Data:** `config.json` (servers, per-tool flags), `logs\<server>.log` (stdio stderr, rotated), `icons\` [code].
+- **Loading:** the dashboard gets a snapshot and live `server_*` events over `GET /api/events` [code].
+
+## Rules it enforces
+
+- Server and secret names are slugs (`packages/shared/src/slug.ts`) [code].
+- A credential-looking plain value is flagged, and can be moved into Credential Manager; a plain
+  `oauth.clientSecret` is refused [code].
+- Server logs redact resolved secret values [code].
+- A stdio server that crashes repeatedly is marked crashed; a missing secret is not retried [code; SPEC.md 6.3].
+
+## Problems found
+
+| # | Problem | Status |
+|---|---|---|
+| — | None yet | |
+
+## Questions
+
+None open. SPEC.md is the statement of intent (owner, 2026-12-10); it does not describe accounts yet, so README.md and this review stand in for it until the owner updates SPEC.md (T-004).
+
+## How to test it
+
+Checklist: [00-smoke.md](checklists/00-smoke.md) rows S-03 to S-06. Tests: `packages/core/test/manager.test.ts`,
+`connectors.test.ts`, `accounts.test.ts`, `server-replace.test.ts`, `icons.test.ts`,
+`apps/web/test/add-server.test.tsx`, `server-detail.test.tsx`, `accounts.test.tsx`. Test data: the fixture servers
+in `packages/test-fixtures` (stdio, stateless HTTP, legacy HTTP).
+
+## Not yet checked
+
+Walked by the smoke checklist on 2026-12-10 with the stdio fixture ([run](../runs/2026-12-10-smoke.md)) [observed]. Real servers through `npx`/`uvx`, HTTP servers and accounts not walked.

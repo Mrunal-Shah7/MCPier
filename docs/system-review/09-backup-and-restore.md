@@ -1,0 +1,62 @@
+# 09. Backup and restore
+
+_2026-12-10. Made from the code and README.md; SPEC.md does not describe it. Marks: see [README.md](README.md)._
+
+## Planned changes
+
+| Change | Kind | What will change | Triage | State |
+|---|---|---|---|---|
+| — | | None yet | | |
+
+## What it is for
+
+Moving servers, the profiles that list them, optionally the settings, and the secrets those servers use, to
+another computer in one file.
+
+## Who uses it, and where
+
+- **People:** the user.
+- **Screens:** Settings → Backup & restore (`apps/web/src/components/backup.tsx`) [code]
+- **CLI:** `mcpier backup [file] [--server] [--settings]`, `mcpier restore <file> [--dry-run] [--on-conflict
+  skip|replace|keep-both] [--keep-both <name>] [--overwrite-secret <name>] [--settings] [--yes]`
+  (`apps/cli/src/commands/backup.ts`) [code]
+- **Backend:** `packages/core/src/backup/service.ts`, `backup/crypto.ts`, `gateway/backup-routes.ts`; schema
+  `packages/shared/src/backup.ts` [code]
+
+## How it works
+
+- **The file:** JSON, format `mcpier-backup`, version 1; secret names readable, values encrypted with a key scrypt
+  derives from the user's passphrase (N=2^15, r=8, p=1) and AES-256-GCM, the tag also covering the format name;
+  passphrase at least 8 characters (`packages/shared/src/backup.ts`, `packages/core/src/backup/crypto.ts`) [code].
+- **OAuth sign-ins never travel:** each OAuth server signs in again after a restore [code].
+- **Restore** previews first: servers that clash (skip, replace, or keep both under a new name; `add` for new
+  names), secrets that exist (keep or overwrite), paths that move from the old user folder to this one, and
+  commands not found here. Then it stores the secrets first and saves the config once [code].
+- Profiles with the same name are merged; the port stays this computer's [code; README.md].
+- **API:** `POST /api/backup/export`, `POST /api/backup/preview`, `POST /api/backup/restore` [code].
+
+## Rules it enforces
+
+- scrypt memory is capped, so a crafted file cannot make the gateway allocate more or work for minutes [code].
+- No value is logged or returned in an error (`backup/crypto.ts`) [code].
+- A wrong passphrase is its own error (`BackupPassphraseError`) [code].
+
+## Problems found
+
+| # | Problem | Status |
+|---|---|---|
+| — | None yet | |
+
+## Questions
+
+None yet.
+
+## How to test it
+
+Checklist: [00-smoke.md](checklists/00-smoke.md) row S-15. Tests: `packages/core/test/backup.test.ts`,
+`apps/cli/test/backup-commands.test.ts`, `apps/web/test/backup.test.tsx`. Test data: a temporary home with fixture
+servers and `MCPierTest-…` secrets.
+
+## Not yet checked
+
+Backup and a restore dry run from the CLI on 2026-12-10 ([run](../runs/2026-12-10-smoke.md)) [observed]; the dashboard dialogs not walked. A restore on a second computer has not been tried.

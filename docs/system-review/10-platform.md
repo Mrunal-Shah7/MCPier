@@ -1,0 +1,94 @@
+# 10. Platform
+
+_2026-12-10. Made from the code, SPEC.md (2.0.0, sections 3, 6.4, 7.3 and 9) and README.md. Marks: see
+[README.md](README.md)._
+
+## Planned changes
+
+| Change | Kind | What will change | Triage | State |
+|---|---|---|---|---|
+| — | | None yet | | |
+
+## What it is for
+
+Everything the other modules stand on: the gateway process and its lifecycle, the data directory, the admin API
+and its protection, dashboard sign-in, the stdio bridge, settings, autostart, the update check, `doctor`, and the
+npm package.
+
+## Who uses it, and where
+
+- **People:** the user; MCP clients that launch the stdio bridge.
+- **Screens:** the dashboard shell (`apps/web/src/components/layout.tsx`), `/settings`
+  (`apps/web/src/pages/settings.tsx`, `components/signed-in-browsers.tsx`), the not-signed-in page
+  (`pages/not-signed-in.tsx`) [code]
+- **CLI:** `mcpier start|stop|status|open|stdio|bridge|autostart|sessions|settings|doctor`
+  (`apps/cli/src/commands/`, `apps/cli/src/doctor/`) [code]
+- **Backend:** `packages/core/src/gateway/` (gateway, app, main, events, handoff, dashboard-routes,
+  session-routes, web), `sessions.ts`, `admin-token.ts`, `data-dir.ts`, `pid-file.ts`, `update.ts`, `autostart.ts`,
+  `install.ts`, `logger.ts`, `platform/` (windows and fake); packaging in `scripts/` [code]
+
+## How it works
+
+- **One process:** the CLI build is also the gateway entry; `mcpier start` runs it in the background (or
+  `--foreground`), bound to `127.0.0.1` (`BIND_ADDRESS`), port 47800 by default (`DEFAULT_PORT`); overrides
+  `MCPIER_PORT`, `MCPIER_HOME`, or `start --port/--home` [code]. Run on 2026-12-10 with a temporary home and port
+  47801: started, `status` and `/healthz` answered [observed].
+- **Data directory:** `MCPIER_HOME`, else `%LOCALAPPDATA%\MCPier`; on creation, inherited permissions are removed
+  and access granted only to the user and SYSTEM [code; SPEC.md 3.3].
+- **Admin API** (`/api`): the admin token from the `admin-token` file as `Authorization: Bearer`, or a browser
+  session cookie; one error shape `{ error: { code, message } }` [code].
+- **Dashboard sign-in:** `mcpier open` gets a one-time code (`POST /api/session/code`) and opens
+  `/auth/handoff?code=…`; the browser gets cookie `mcpier_session`, 30 days after last use
+  (`SESSION_IDLE_DAYS`), at most 20 sessions (`SESSION_LIMIT`), stored as a SHA-256 hash in `sessions.json`
+  [code]. Sign out: `/auth/signout`, `/api/sessions/*`, `mcpier sessions revoke` [code].
+- **Public routes** (outside `/api`): `/healthz`, `/mcp` and everything under `/mcp/`, `/auth/handoff`,
+  `/auth/signout`, `/auth/connect`, `/oauth/callback` and its stylesheet, and the dashboard files [code].
+- **Dashboard responses** carry a strict CSP (`default-src 'none'; script-src 'self'; style-src 'self'; …`),
+  `nosniff`, `no-referrer`, `X-Frame-Options: DENY` (`gateway/app.ts`) [code].
+- **Live updates:** one SSE stream `GET /api/events` (snapshot, then typed events, 25-second heartbeat) [code;
+  SPEC.md 8].
+- **Settings:** `GET|PATCH /api/settings`, unknown keys kept; `mcpier settings set <key> <value>` [code].
+- **stdio bridge:** `mcpier stdio` starts the gateway if needed and relays a client's stdio to `/mcp` (or a
+  profile's path) (`apps/cli/src/bridge.ts`) [code].
+- **Autostart:** a hidden logon task through Task Scheduler; refused under npx (`platform/windows/task-scheduler.ts`,
+  `GET /api/autostart`) [code].
+- **Update check:** once a day, `https://registry.npmjs.org/mcpier-gateway`, gateway only, off with
+  `updateCheck: false`; never under the test guard (`packages/core/src/update.ts`); `GET /api/update`,
+  `POST /api/update/{check|dismiss}` [code].
+- **doctor:** install, environment, data directory, gateway, secrets and OAuth, servers and clients checks, each
+  with a fix; works without a running gateway (`apps/cli/src/doctor/checks.ts`) [code].
+- **Package:** `pnpm package:pack` bundles CLI and gateway with rolldown into `dist/package` and packs
+  `dist/mcpier-gateway-<version>.tgz`; install modes `repo`, `global`, `npx` (`scripts/build-package.mjs`,
+  `packages/core/src/install.ts`) [code].
+
+## Rules it enforces
+
+- Host and Origin are checked on every request before any route logic; a test walks every registered route and
+  fixes the list of public routes (`packages/core/test/security-review.test.ts`) [tested].
+- The admin token never appears in a URL, cookie, browser storage or log [code; SPEC.md 7.3].
+- Tests refuse the real data directory (`MCPIER_TEST_FORBIDDEN_HOME`, `test/setup.ts`) [code].
+- All Windows-specific code stays in `packages/core/src/platform/windows` [code].
+
+## Problems found
+
+| # | Problem | Status |
+|---|---|---|
+| 1 | Two CLI tests could not start a gateway (`listen EACCES` on a random port) on 2026-12-10 (TR-003) | open |
+| 2 | Seven end-to-end steps in `test/e2e/dashboard.test.ts` fail, apparently after the dashboard redesign (TR-002) | open |
+
+## Questions
+
+None yet.
+
+## How to test it
+
+Checklist: [00-smoke.md](checklists/00-smoke.md) rows S-01, S-02 and S-16. Tests:
+`packages/core/test/gateway.test.ts`, `admin-api.test.ts`, `dashboard-auth.test.ts`, `dashboard-routes.test.ts`,
+`dashboard-events.test.ts`, `sessions.test.ts`, `sessions-api.test.ts`, `security-review.test.ts`,
+`data-dir.test.ts`, `autostart.test.ts`, `update.test.ts`, `platform.test.ts`, `apps/cli/test/*`, `test/package.test.ts`,
+`test/safety.test.ts`, `test/e2e/dashboard.test.ts`.
+
+## Not yet checked
+
+Start, sign-in, sign-out and stop walked by the smoke checklist on 2026-12-10 ([run](../runs/2026-12-10-smoke.md)) [observed]. The command palette (Ctrl K, `apps/web/src/components/command-palette.tsx`) is not described yet.
+`pnpm package:pack` and `scripts/smoke-install.mjs` not run in this setup; autostart not tried on the real account.

@@ -1,0 +1,46 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/scripts/check-docs.mjs\" --session"
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/scripts/check-docs.mjs\" --hook"
+          }
+        ]
+      }
+    ]
+  },
+  "extraKnownMarketplaces": {
+    "egm": {
+      "source": {
+        "source": "github",
+        "repo": "google/elephant-goldfish-model"
+      }
+    }
+  },
+  "enabledPlugins": {
+    "egm@egm": true
+  },
+  "permissions": {
+    "allow": [
+      "Read(~/.claude/plugins/cache/egm/egm/*/agents/**)",
+      "Read(~/.claude/plugins/cache/egm/egm/*/docs/**)",
+      "Read(~/.claude/plugins/cache/egm/egm/*/resources/**)",
+      "Read(~/.claude/plugins/cache/egm/egm/*/skills/**)",
+      "Bash(node scripts/egm-root.mjs)",
+      "Bash(node scripts/check-docs.mjs)"
+    ]
+  }
+}

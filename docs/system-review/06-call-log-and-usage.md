@@ -1,0 +1,72 @@
+# 06. Call log and usage
+
+_2026-12-10. Made from the code, SPEC.md (2.0.0, 3.3 and 8) and README.md. Marks: see [README.md](README.md)._
+
+## Planned changes
+
+| Change | Kind | What will change | Triage | State |
+|---|---|---|---|---|
+| — | | None yet | | |
+
+## What it is for
+
+A record of every tool call and search, and the views over it: the Call log, Usage, and each server's Activity.
+
+## Who uses it, and where
+
+- **People:** the user.
+- **Screens:** `/calls` (Calls and Search tabs, detail panel) (`apps/web/src/pages/call-log.tsx`,
+  `components/call-detail.tsx`), `/usage` (`pages/usage.tsx`, `components/charts.tsx`), the Activity tab of
+  `/servers/:name` (`components/activity.tsx`) [code]
+- **Backend:** `packages/core/src/store/` (database, call-log, usage, tool-cache), `meta/recorder.ts`,
+  `gateway/call-log-routes.ts`; schema `packages/shared/src/call-log.ts`, `usage.ts` [code]
+
+## How it works
+
+- **Storage:** `mcpier.db`, better-sqlite3 in WAL mode, written only by the gateway; tables `calls`, `searches`,
+  `tool_cache`, `schema_version`; six forward-only migrations run at start, each in its own transaction
+  (`packages/core/src/store/database.ts`) [code].
+- **Recording:** calls carry time, client, era, tool, server, duration, outcome, trace id, profile, account,
+  card URI, parent script, result size in bytes, and the bodies when `storeCallBodies` is on (default `true`);
+  each body is cut at 64 KB (`CALL_BODY_LIMIT_BYTES`) [code]. Writes are queued and flushed every 250 ms and on
+  shutdown (`FLUSH_INTERVAL_MS`) [code].
+- **Retention:** `logRetentionDays`, 30 by default, at least 1; old rows deleted in batches of 1,000 [code].
+  "Clear log" (`DELETE /api/calls?confirm=true`) deletes every call and search [code; SPEC.md 8].
+- **Estimated tokens:** computed when read, `ceil(bytes / 4)` (`estimateTokens`, `packages/shared/src/usage.ts`)
+  [code].
+- **Damage:** an unopenable or failing file is renamed `mcpier.db.corrupt-<time>` and recreated; if that fails,
+  calls go to `gateway.log` as metadata only [code; SPEC.md 3.3].
+- **API:** `GET /api/calls` (filters `from`, `to`, `server`, `client`, `outcome`, `tool`, `kind`, `profile`,
+  `account`; cursor), `GET /api/calls/:id`, `GET /api/calls/stats`, `DELETE /api/calls`, `GET /api/searches`,
+  `GET /api/usage` [code]. New calls reach the dashboard as `call_recorded` events with summaries only [code].
+- **Usage:** 24 hours (hourly), 7 days or 30 days (daily) in local time; calls, tokens, error rate, by server,
+  client, profile and tool; scripts and tokens kept out [code; SPEC.md 8].
+
+## Rules it enforces
+
+- Resolved secret values and OAuth tokens are replaced by their references before a body is queued; never stored:
+  `requestState`, `inputResponses`, elicitation answers, headers [code; SPEC.md 3.3;
+  `packages/core/test/call-log.test.ts`].
+- Events never carry arguments, results or error text [code].
+- Without a usable `mcpier.db` the call log routes answer 409 [code; SPEC.md 8].
+
+## Problems found
+
+| # | Problem | Status |
+|---|---|---|
+| 1 | "Calls per server" on the Calls page lists an `execute` script as "(unknown)" [observed] (TR-008) | open |
+
+## Questions
+
+None yet.
+
+## How to test it
+
+Checklist: [00-smoke.md](checklists/00-smoke.md) rows S-09 and S-12. Tests: `packages/core/test/call-log.test.ts`,
+`call-log-api.test.ts`, `call-log-gateway.test.ts`, `usage.test.ts`, `usage-api.test.ts`, `migration-3.test.ts` to
+`migration-6.test.ts`, `apps/web/test/call-log.test.tsx`, `usage.test.tsx`, `activity.test.tsx`. Test data: calls
+made through the Tester against the fixture servers.
+
+## Not yet checked
+
+Calls, a call's detail and Usage walked by the smoke checklist on 2026-12-10 ([run](../runs/2026-12-10-smoke.md)) [observed]. Behaviour with a large real database (months of calls) not measured.

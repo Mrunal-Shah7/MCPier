@@ -1,0 +1,88 @@
+# 08. Clients and registry
+
+_2026-12-10. Made from the code, SPEC.md (2.0.0, 2.1 and 6.6) and README.md. Marks: see [README.md](README.md)._
+
+## Planned changes
+
+| Change | Kind | What will change | Triage | State |
+|---|---|---|---|---|
+| — | | None yet | | |
+
+## What it is for
+
+Getting MCPier into the user's clients and servers into MCPier: Apply to client, Import from a client, Undo and
+Restore of client config files; and adding servers from the official MCP registry, pinned to a version, with
+updates.
+
+## Who uses it, and where
+
+- **People:** the user.
+- **Screens:** `/clients` (cards per client, history, backups, Manual setup) and `/clients/:client/import`
+  (`apps/web/src/pages/clients.tsx`, `client-import.tsx`; `/connect` redirects); Add server → From registry
+  (`apps/web/src/components/registry.tsx`) [code]
+- **CLI:** `mcpier clients`, `apply`, `import-client`, `clients history|undo|restore`, `connect`;
+  `mcpier registry search|show|add`, `mcpier server update` (`apps/cli/src/commands/clients.ts`, `connect.ts`,
+  `registry.ts`) [code]
+- **Backend:** `packages/core/src/clients/` (service, targets, recognise, document, json-edit, toml-edit, import),
+  `packages/core/src/registry/` (client, mapping, service, icons), `gateway/client-routes.ts`,
+  `gateway/registry-routes.ts`; schema `packages/shared/src/clients.ts`, `connect.ts`, `registry.ts` [code]
+
+## How it works
+
+- **Clients:** Claude Desktop, Cursor, VS Code, Codex and Claude Code, user-level config files only
+  (`clients/targets.ts`) [code]. Claude Desktop and Codex get the stdio bridge, the others the HTTP endpoint
+  [code; README.md].
+- **States** of MCPier's entry: set up, outdated (with reasons), missing; an unparsable file is unreadable and
+  never written [code; SPEC.md 2.1].
+- **Every write:** a preview tied to the file's hash, valid 10 minutes (`PLAN_TTL_MS`); a file changed since is
+  refused with a fresh preview; a backup in `backups\clients\<client>\` (the last 20, `BACKUPS_KEPT`);
+  format-preserving edits (`jsonc-parser` positions for JSON, MCPier's own splices for TOML); write to a temporary
+  file, rename, read back and check; a change that did not apply puts the backup back [code].
+- **Undo** reverses one change by entry name; **Restore** puts a whole backup back after a destructive
+  confirmation; every change is recorded in `client-changes.json` (names only) [code; SPEC.md 2.1].
+- **Import** moves a client's servers into MCPier (plain credentials into Credential Manager), each kept in or
+  removed from the client [code].
+- **MCPier never restarts a client**; each change says what the user must do [code; SPEC.md 2.1].
+- **Registry:** `https://registry.modelcontextprotocol.io/v0.1` (`registry/client.ts`); npm →
+  `npx -y <package>@<version>`, PyPI → `uvx <package>@<version>`, remote → Streamable HTTP; other types hidden
+  with a reason (`registry/mapping.ts`) [code]. A registry server keeps its version (`registry` provenance in the
+  entry); a daily check under `updateCheck` offers updates, never automatic [code; SPEC.md 6.6]. Results show
+  icons fetched by the gateway (`GET /api/registry/icon`) [code].
+- **API:** `GET /api/clients`, `GET /api/clients/history`, `POST /api/clients/:client/apply/plan`,
+  `…/import/plan`, `POST /api/clients/plans/:planId/confirm`, `POST /api/clients/changes/:changeId/undo/plan`,
+  `GET /api/clients/:client/backups`, `POST …/backups/:backup/restore/plan`, `GET /api/connect`;
+  `GET /api/registry/{search|icon|server|versions|updates}`, `POST /api/registry/prefill`,
+  `POST /api/registry/updates/check`, `POST /api/servers/:name/update/plan`, `POST /api/servers/:name/update` [code]
+
+## Rules it enforces
+
+- Nothing but a confirmed plan writes a client file: no background task, `doctor` or start-up step [code; SPEC.md 2.1].
+- Under the test guard every real client location is refused; tests use `MCPIER_TEST_CLIENT_ROOT` [code].
+- A registry secret variable takes only `secret:<name>` [code; SPEC.md 6.6].
+- The add notice always says what will run or where it connects; registry servers are not reviewed by MCPier
+  [code; README.md].
+
+## Problems found
+
+| # | Problem | Status |
+|---|---|---|
+| 1 | The end-to-end test's clients and registry steps (5k, 5l) fail today (TR-002) | open |
+| 2 | Clients → History shows a change just made as "in 0s" [observed] (TR-010) | open |
+| 3 | Manual setup's stdio snippet does not carry the port or data directory of a gateway started with `MCPIER_PORT`/`MCPIER_HOME` [observed] (TR-009) | open |
+
+## Questions
+
+None yet.
+
+## How to test it
+
+Checklist: [00-smoke.md](checklists/00-smoke.md) row S-14. Tests: `packages/core/test/client-service.test.ts`,
+`client-edit.test.ts`, `client-import.test.ts`, `clients-api.test.ts`, `clients-leak.test.ts`, `registry.test.ts`,
+`registry-api.test.ts`, `registry-icons.test.ts`, `apps/cli/test/clients-commands.test.ts`,
+`registry-commands.test.ts`, `apps/web/test/clients.test.tsx`, `registry.test.tsx`. Test data: a temporary client
+root (`MCPIER_TEST_CLIENT_ROOT`); the registry fixture (`packages/test-fixtures/src/registry-host.ts`, JSON in
+`packages/test-fixtures/registry/`).
+
+## Not yet checked
+
+Apply and Undo on a temporary Cursor folder walked by the smoke checklist on 2026-12-10 ([run](../runs/2026-12-10-smoke.md)) [observed]; Import, Restore and the registry not walked. Apply and Import against the owner's real clients: only the owner may (Safety in CLAUDE.md).

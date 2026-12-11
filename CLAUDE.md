@@ -1,0 +1,112 @@
+# MCPier
+
+A local Windows MCP gateway: every MCP client connects to one endpoint, MCPier runs the user's MCP servers behind
+it, and the user manages them from a localhost dashboard or the `mcpier` CLI. Published as the npm package
+`mcpier-gateway`. A pnpm workspace in TypeScript:
+
+- `packages/core`: the gateway process (Hono, MCP SDK v2, better-sqlite3, QuickJS); Windows code in `src/platform/windows`.
+- `packages/shared`: zod schemas and types shared by every part.
+- `apps/cli`: the `mcpier` CLI and stdio bridge (commander).
+- `apps/web`: the dashboard (React 19, Vite, TanStack Query, Tailwind, shadcn/Radix).
+- `packages/test-fixtures`: fake MCP servers, registry and icon host for tests.
+
+Start with [docs/system-map.md](docs/system-map.md), then [docs/handover.md](docs/handover.md) for where the work
+stopped. How work moves and every document's format: [SDLC-GUIDE.md](SDLC-GUIDE.md). `README.md` describes the
+features for users; `SPEC.md` (local only, git-ignored) is the statement of intent (owner, 2026-12-10), written up
+to 2.0.0: later features are in README.md and the system reviews only.
+
+## Commands
+
+Run from the repository root, in Git Bash or PowerShell. Each exits non-zero on failure.
+
+| Check | Command | Healthy output |
+|---|---|---|
+| Install | `pnpm install --frozen-lockfile` | `Done in …` |
+| Build | `pnpm build` | no errors |
+| Type check | `pnpm typecheck` | only the script lines, no errors |
+| Lint | `pnpm lint` | no output after `eslint .` (fails today: TR-004) |
+| Format | `pnpm format:check` | not a gate: format the files a change touches (`pnpm prettier --write <files>`); 197 files are unformatted today (TR-005) |
+| Unit, integration and end-to-end tests | `pnpm test` (builds first; `pnpm test:only` skips the build) | `Tests  … passed` with no failures, about 5.5 min (8 fail today: TR-002, TR-003) |
+| Run locally | `MCPIER_HOME=<temp> MCPIER_PORT=47801 node apps/cli/dist/mcpier.js start --no-open` | `MCPier started (pid …)` |
+| Package | `pnpm package:pack` | `dist/mcpier-gateway-<version>.tgz` |
+| Docs check | `node scripts/check-docs.mjs` | `docs: no findings` |
+
+## Conventions
+
+- One schema in `packages/shared` per area, used by core, CLI and web (example: `packages/shared/src/profiles.ts`).
+- A new admin API area is a `*-routes.ts` file in `packages/core/src/gateway/` registered in `app.ts` (`registerProfileRoutes`) (example:
+  `packages/core/src/gateway/profile-routes.ts`), with its API test in `packages/core/test/` (example:
+  `profiles-api.test.ts`). Every `/api` route needs the token or a session; a new public route must be added to
+  the reviewed list in `packages/core/test/security-review.test.ts`.
+- A CLI command is a file in `apps/cli/src/commands/` registered in `apps/cli/src/mcpier.ts` (example:
+  `apps/cli/src/commands/profile.ts`); list commands take `--json`. The CLI talks to the gateway's admin API.
+- A dashboard page is a file in `apps/web/src/pages/` routed in `apps/web/src/App.tsx` (example:
+  `apps/web/src/pages/profiles.tsx`), its test in `apps/web/test/` (example: `profiles.test.tsx`). No inline
+  scripts or styles: the CSP forbids them.
+- All Windows-specific behaviour lives in `packages/core/src/platform/windows`, behind the interface in
+  `packages/core/src/platform/types.ts`; tests use `platform/fake`.
+- Tests use a temporary `MCPIER_HOME` and a random port (`test/helpers/temp-home.ts`, `test/helpers/ports.ts`)
+  and the fixtures in `packages/test-fixtures`. New SQLite columns are a new migration at the end of
+  `packages/core/src/store/database.ts`, never an edit to an old one.
+- TypeScript strict; no `any` without a comment saying why.
+- Branches `feature/…`, `fix/…`, `hotfix/…`, `chore/…` from `main`; Conventional Commits with the triage ID.
+  Nothing reaches `main` without a pull request.
+- Do not commit or push unless the owner asks.
+
+## The cycle
+
+1. Every task gets a line in `docs/triage.md` **before any work**, with its path: tiny, light or full.
+2. **Tiny** (only looks or wording; no logic, data or permission change; 3 files or fewer): fix it, check it,
+   and the pull request body is the record.
+3. **Light** (the product should already behave this way): fix it, write `build.md`.
+4. **Full** (what the product does changes): `intent.md` → `spec.md` → `plan.md` → code → `build.md`, in
+   `docs/changes/NNN-short-name/`. Each is approved before the next starts. No file changes before the plan is
+   agreed. Before the spec and the plan are approved, offer an EGM review of each (egm-gate skill).
+5. Read the module's system review (`docs/system-review/`) before changing the module; update it in the same pull
+   request.
+6. When the build departs from the plan, update `plan.md` in the same commit. If it departs from the spec, stop
+   and ask the owner.
+7. When a branch is cut, add it under "In progress" in `docs/handover.md`. At the end of a session, write the
+   handover entry, ending with "Slowed down by".
+8. Never guess a product decision. Ask, or write the assumption down as an assumption.
+
+## Done means
+
+- Type check, lint and tests pass, and their output is shown. Fix the code, not the test.
+- For a bug: a test that failed before the fix and passes after it.
+- The changed journey was walked in the running product, including the way back (delete, cancel, undo, sign out),
+  with ordinary and awkward data. See [docs/testing.md](docs/testing.md).
+- `build.md` is written, with what was **not** checked. The system review is updated.
+- A tiny change needs only the type check, lint, a before and after screenshot, and a pull request body that
+  says what changed and how it was checked.
+- `node scripts/check-docs.mjs` is clean.
+
+## Safety
+
+- Never run a gateway, test or walk against the real data directory `%LOCALAPPDATA%\MCPier` or port 47800: the
+  owner's own gateway runs there. Use `MCPIER_HOME` (a temporary folder or `.dev-home/`) and another port. Tests
+  enforce this through `MCPIER_TEST_FORBIDDEN_HOME` (`test/setup.ts`).
+- Never write a real client config file (Claude Desktop, Cursor, VS Code, Codex, Claude Code) or create a logon
+  task other than `MCPierTest-…`; tests use `MCPIER_TEST_CLIENT_ROOT`.
+- Windows Credential Manager may be used in tests and walks (owner, 2026-12-10). It is shared by every data
+  directory, so a dev gateway sees the owner's real secrets: create only names starting with `mcpiertest-`, delete
+  them afterwards, and never replace or delete any other secret or copy its name or value into a file.
+- Real even locally: the npm update check, the official MCP registry, icon fetching, and every MCP server or
+  OAuth provider added to a gateway. Walks use the fixtures in `packages/test-fixtures`; tests point the registry
+  at `MCPIER_TEST_REGISTRY_URL`.
+- Never sign in as, message or change a real person's account through a real MCP server.
+- Releases to npm need the owner's go-ahead each time, and the owner runs `npm publish`. Prepare the release
+  (`pnpm package:pack`) and stop there.
+- Secrets and personal data stay out of the repository, the docs, test snapshots and screenshots.
+
+## Rules learned from production
+
+Each comes from an incident in [docs/lessons.md](docs/lessons.md). None yet.
+
+## Rules from bugs already found
+
+Each comes from a fixed bug; the story is in the change named. None yet.
+
+## Things Claude gets wrong
+
+Added when the same mistake happens twice; removed when it stops applying. None yet.

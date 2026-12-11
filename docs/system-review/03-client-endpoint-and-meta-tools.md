@@ -1,0 +1,84 @@
+# 03. Client endpoint and meta-tools
+
+_2026-12-10. Made from the code, SPEC.md (2.0.0, sections 2, 4 and 5) and README.md. Marks: see
+[README.md](README.md)._
+
+## Planned changes
+
+| Change | Kind | What will change | Triage | State |
+|---|---|---|---|---|
+| — | | None yet | | |
+
+## What it is for
+
+What MCP clients see: one MCP endpoint that exposes a few meta-tools instead of every upstream tool, so the
+model finds and calls tools across all servers with a small context. Also the dashboard's Tools page and Tester.
+
+## Who uses it, and where
+
+- **People:** MCP clients (Claude Code, Claude Desktop, Codex, Cursor, VS Code, others) and the model in them;
+  the user on the Tools page and in the Tester.
+- **Endpoints:** `/mcp` (every enabled server) and `/mcp/p/<profile>` (module 07) (`packages/core/src/gateway/app.ts`,
+  `mcp-endpoint.ts`) [code]
+- **Screens:** `/tools` with the Search (the default), Catalog and Try a tool tabs (`apps/web/src/pages/tools.tsx`, `tester.tsx`;
+  `/tester` redirects) [code]
+- **CLI:** `mcpier tools list|search|call|enable|disable`, `mcpier stdio` / `bridge` (module 10) [code]
+- **Backend:** `packages/core/src/meta/` (meta-tools, mcp-server, search, validation, truncate, signature, apps,
+  request-state, recorder), `manager/catalog.ts`, `store/tool-cache.ts` [code]
+
+## How it works
+
+- **Protocol:** the client side is a stateless 2026-07-28 MCP server; older clients on `2025-11-25` sessions are
+  served on the same endpoint [code; README.md]. The MCP SDK v2 packages are used, not a hand-rolled protocol
+  (`packages/core/package.json`) [code].
+- **Meta-tools** (`packages/core/src/meta/meta-tools.ts`) [code]:
+  - `list_servers`: each server's status, accounts and default account, with a hint and a sign-in link when one
+    needs sign-in.
+  - `search_tools`: MiniSearch over every tool of the caller's profile (`meta/search.ts`); limit 5 by default,
+    at most 20; results carry TypeScript signatures (`meta/signature.ts`).
+  - `call_tool`: validates arguments with Ajv against the tool's schema (`meta/validation.ts`), applies approvals
+    and the firewall (module 05), takes `account`, cuts results over the size limit (`meta/truncate.ts`), records
+    the call (module 06).
+  - `execute`: module 04. The `codeMode.exposure` setting shows `call_tool` (`classic`), `execute` (`code`) or
+    both (`both`, the default) (`packages/shared/src/code-mode.ts`) [code].
+  - Failures a model can act on are error results (`isError`), never protocol errors [code].
+- **Elicitation:** `input_required` with MCPier's signed `requestState` (HMAC key in `state-key`)
+  (`meta/request-state.ts`) [code].
+- **Cards in the chat (MCP Apps):** for clients that declare the `io.modelcontextprotocol/ui` extension, each
+  server's card tools are listed under their own names with card URIs rewritten to `ui://mcpier/<server>/…`,
+  tools a card may call are listed with visibility `app`, and cards are read through MCPier; every call still
+  takes the `call_tool` path. Off with `apps.enabled: false` (`meta/apps.ts`, `packages/shared/src/apps.ts`) [code]
+- **Tools page:** per-tool enable switches (`POST /api/tools/:fullName/{enable|disable}`), and the search exactly
+  as `search_tools` runs it (`GET /api/tools/search`) [code].
+- **Tester:** a form generated from the tool's schema; runs "as the model sees it" (the `call_tool` path) or raw
+  (`POST /api/tools/:fullName/test`, recorded as client `dashboard-tester`); validation through
+  `POST /api/tools/:fullName/validate` [code].
+
+## Rules it enforces
+
+- Tool names are `server__tool` [code].
+- Disabled tools are not found or callable [code].
+- Arguments are validated before a call; schema depth limit and the result size limit apply [code; SPEC.md 5.1].
+- A name taken by a meta-tool or an earlier server is not passed through as a card tool [code].
+
+## Problems found
+
+| # | Problem | Status |
+|---|---|---|
+| — | None yet | |
+
+## Questions
+
+None open. SPEC.md is the statement of intent (owner, 2026-12-10); it does not describe cards in the chat (its section 11 still lists MCP Apps as later work) yet, so README.md and this review stand in for it until the owner updates SPEC.md (T-004).
+
+## How to test it
+
+Checklist: [00-smoke.md](checklists/00-smoke.md) rows S-08 and S-09. Tests: `packages/core/test/meta-tools.test.ts`,
+`meta-tools-live.test.ts`, `meta-search.test.ts`, `mcp-endpoint.test.ts`, `mcp-sessions.test.ts`, `apps.test.ts`,
+`exposure.test.ts`, `signature.test.ts`, snapshots in `packages/core/test/__snapshots__/`,
+`apps/web/test/tester.test.tsx`. Test data: the fixture servers, the card fixture
+(`packages/test-fixtures/src/card-server.ts`).
+
+## Not yet checked
+
+The Tester (model mode) walked by the smoke checklist on 2026-12-10 ([run](../runs/2026-12-10-smoke.md)) [observed]. Not walked with a real MCP client.

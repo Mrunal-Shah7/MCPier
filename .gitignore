@@ -1,3 +1,4 @@
+# Project (kept from before the SDLC kit was copied in)
 node_modules/
 dist/
 coverage/
@@ -6,5 +7,23 @@ coverage/
 *.log
 logs/
 .vite/
+
+# Markdown stays local (SPEC.md, SPRINT-*.md, old-docs/), except README.md and the development cycle's documents.
 *.md
 !README.md
+!/CLAUDE.md
+!/SDLC-GUIDE.md
+!/REVIEW.md
+!/docs/**/*.md
+!/evals/**/*.md
+!/.claude/**/*.md
+/old-docs/
+
+# Claude Code: personal settings stay local.
+.claude/settings.local.json
+
+# EGM (Elephant-Goldfish Model) review and drift reports. Read during the review, then summed up in one committed
+# line: the "EGM review" line of spec.md and plan.md, and the "Drift checks" table in docs/README.md.
+docs/changes/*/egm/
+docs/drift/
+docs/egm/

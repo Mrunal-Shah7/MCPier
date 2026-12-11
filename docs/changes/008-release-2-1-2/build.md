@@ -37,8 +37,8 @@ changes; cards stay on by default.
 ## Not checked
 
 - Publishing: the owner runs `npm publish` (CLAUDE.md, Safety).
-- TR-040's AC-7: GitHub's `create_pull_request` through MCPier with cards off, against real GitHub (the owner,
-  after installing 2.1.2).
+- TR-040's AC-7 passed after publishing: with 2.1.2 installed and cards off, GitHub's `create_pull_request`
+  opened PR 27 directly.
 
 ## Way back
 

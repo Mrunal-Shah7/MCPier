@@ -267,7 +267,8 @@ export function ServersPage() {
             ? `Everything MCPier runs for your clients. ${ready} of ${all.length} ${all.length === 1 ? 'is' : 'are'} ready${attention.length > 0 ? `; ${attention.length} ${attention.length === 1 ? 'needs' : 'need'} you` : ''}. Statuses update live.`
             : 'Everything MCPier runs for your clients. Statuses update live.'
         }
-        actions={addButton}
+        // With no servers, the empty state below has the one Add server button (TR-037).
+        actions={servers.data && all.length === 0 ? undefined : addButton}
       />
       {servers.isPending ? (
         <LoadingRows label="Loading servers" />

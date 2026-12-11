@@ -42,11 +42,11 @@ describe('Servers page', () => {
     expect(await screen.findByRole('status', { name: 'Loading servers' })).toBeInTheDocument();
   });
 
-  it('empty: points to Add server and the CLI', async () => {
+  it('empty: points to Add server (once, TR-037) and the CLI', async () => {
     fakeApi({ 'GET /api/status': status(), 'GET /api/servers': { servers: [] } });
     renderApp('/servers');
     expect(await screen.findByText('No servers yet')).toBeInTheDocument();
-    expect(screen.getAllByRole('link', { name: /Add server/ }).length).toBeGreaterThan(0);
+    expect(screen.getAllByRole('link', { name: /Add server/ })).toHaveLength(1);
     expect(screen.getByText(/mcpier server add/)).toBeInTheDocument();
   });
 

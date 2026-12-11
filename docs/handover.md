@@ -9,7 +9,10 @@ entry before anything else. This file keeps the latest five entries; older ones 
 _One line per open branch: `` `branch` `` (TR-nnn, change NNN): what is left. Added when the branch is cut,
 removed after it merges._
 
-- `fix/ui-review` (TR-019 to TR-034, TR-007 to TR-010, TR-015; change 005): built; pull request next. Release 2.1.0 is merged; the owner publishes `dist/mcpier-gateway-2.1.0.tgz`.
+- `fix/ui-polish` (TR-036, TR-037): opaque popups, faster animations, one Add server button; also carries the
+  bookkeeping for PR 22. Left: the pull request.
+
+Change 005 is merged (PR 22). Release 2.1.0 is merged; the owner publishes `dist/mcpier-gateway-2.1.0.tgz`.
 
 ## 2026-12-11 - Fixing the dashboard review's findings (TR-019 to TR-035, change 005)
 
@@ -18,7 +21,7 @@ removed after it merges._
   them ([run](runs/2026-12-11-ui-review-fixes.md)); full suite green (1644 passed). Also fixed two tests broken
   since the 2.1.0 release (they expected 2.0.0).
 - **Left for the owner:** the assumptions A-1 to A-6 in `changes/005-ui-review-fixes/spec.md` (written without
-  the owner); an EGM review of that spec and plan if wanted; merging the pull request; publishing 2.1.0.
+  the owner); an EGM review of that spec and plan if wanted; publishing 2.1.0 (merged as PR 22 on 2026-12-11).
 - **Next:** TR-035 (an unexplained browser-side stall), TR-016 and TR-003 (flaky tests).
 - **Still running:** nothing. The test gateway, fixtures and walk folder are gone; Chrome's tab is closed.
 - **Settings changed and not put back:** none.

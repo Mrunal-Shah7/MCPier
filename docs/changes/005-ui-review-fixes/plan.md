@@ -1,6 +1,6 @@
 # Plan: Fix what the dashboard review found
 
-**Status:** Built
+**Status:** Merged (PR 22)
 **Triage:** [TR-019 to TR-034](../../triage.md) · **Spec:** [spec.md](spec.md) · **Branch:** `fix/ui-review` from `main`
 **EGM review:** skipped (Claude, 2026-12-11): written with the build on the owner's instruction to fix everything at once; for review in the pull request
 

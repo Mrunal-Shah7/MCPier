@@ -40,7 +40,7 @@ review says what is true. They are the owner's: changed only on the owner's word
 _One line per change folder, newest first: number, title, triage IDs, path, status. Added when the folder is
 created._
 
-- 005, Fix what the dashboard review found, TR-019 to TR-034 with TR-007 to TR-010 and TR-015, full, [changes/005-ui-review-fixes](changes/005-ui-review-fixes/build.md): built (`fix/ui-review`).
+- 005, Fix what the dashboard review found, TR-019 to TR-034 with TR-007 to TR-010 and TR-015, full, [changes/005-ui-review-fixes](changes/005-ui-review-fixes/build.md): merged (PR 22).
 - 004, Release 2.1.0, TR-017, light, [changes/004-release-2-1-0](changes/004-release-2-1-0/build.md): merged (PR 21), not published yet.
 - 003, Make the checks pass, TR-002 TR-004 TR-005, light, [changes/003-green-checks](changes/003-green-checks/build.md): merged (PR 20).
 - 002, Approvals and restore fixes, TR-011 to TR-014, light, [changes/002-approvals-restore-fixes](changes/002-approvals-restore-fixes/build.md): merged (PR 19).

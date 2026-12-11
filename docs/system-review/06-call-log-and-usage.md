@@ -6,7 +6,7 @@ _2026-12-10. Made from the code, SPEC.md (2.0.0, 3.3 and 8) and README.md. Marks
 
 | Change | Kind | What will change | Triage | State |
 |---|---|---|---|---|
-| [005](../changes/005-ui-review-fixes/spec.md) | full | Calls stats leave the script row out, as Usage does | TR-008, TR-026 | built (`fix/ui-review`) |
+| [005](../changes/005-ui-review-fixes/spec.md) | full | Calls stats leave the script row out, as Usage does | TR-008, TR-026 | merged (PR 22) |
 
 ## What it is for
 

@@ -7,7 +7,7 @@ _2026-12-10. Made from the code, SPEC.md (2.0.0, sections 2, 4 and 5) and README
 
 | Change | Kind | What will change | Triage | State |
 |---|---|---|---|---|
-| [005](../changes/005-ui-review-fixes/spec.md) | full | search_tools cuts weak matches; Tools and Try a tool list every tool | TR-025, TR-027, TR-034 | built (`fix/ui-review`) |
+| [005](../changes/005-ui-review-fixes/spec.md) | full | search_tools cuts weak matches; Tools and Try a tool list every tool | TR-025, TR-027, TR-034 | merged (PR 22) |
 
 ## What it is for
 

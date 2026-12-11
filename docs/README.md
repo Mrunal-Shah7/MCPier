@@ -40,7 +40,8 @@ review says what is true. They are the owner's: changed only on the owner's word
 _One line per change folder, newest first: number, title, triage IDs, path, status. Added when the folder is
 created._
 
-- 002, Approvals and restore fixes, TR-011 to TR-014, light, [changes/002-approvals-restore-fixes](changes/002-approvals-restore-fixes/build.md): built.
+- 003, Make the checks pass, TR-002 TR-004 TR-005, light, [changes/003-green-checks](changes/003-green-checks/build.md): built.
+- 002, Approvals and restore fixes, TR-011 to TR-014, light, [changes/002-approvals-restore-fixes](changes/002-approvals-restore-fixes/build.md): merged (PR 19).
 - 001, Set up the development cycle, TR-001, light, [changes/001-sdlc-setup](changes/001-sdlc-setup/build.md): merged (PR 18).
 
 ## System review (`system-review/`)

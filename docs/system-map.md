@@ -106,11 +106,11 @@ walks, `.dev-home/` holds a working config; clean up by stopping the gateway and
 |---|---|---|
 | Install | `pnpm install --frozen-lockfile` | Passes |
 | Type check | `pnpm typecheck` | Passes, no output beyond the script lines |
-| Unit and integration tests | `pnpm test` (builds, then `vitest run`; projects `node` and `web`) | **Fails:** 1603 passed, 8 failed, 9 skipped, 131 files, about 5.5 min. Failures: 7 in `test/e2e/dashboard.test.ts` (TR-002), 2 CLI tests that could not start a gateway, `listen EACCES` (TR-003) |
+| Unit and integration tests | `pnpm test` (builds, then `vitest run`; projects `node` and `web`) | 1615 passed, 4 failed, 5 skipped on 2026-12-11; the 4 are timing failures under the full suite's load that pass alone (TR-016); TR-003 (`listen EACCES`) sometimes |
 | Tests without build | `pnpm test:only` | Not run separately |
-| End-to-end tests | Part of `pnpm test`: `test/e2e/dashboard.test.ts` drives installed Edge | **Fails**, see above |
-| Lint | `pnpm lint` | **Fails:** 2 `no-empty` errors in `scripts/check-docs.mjs`, the cycle kit's own script (TR-004) |
-| Format | `pnpm format:check` | Fails on 197 files here because of CRLF checkouts (`core.autocrlf=true`); the committed files pass (TR-005) |
+| End-to-end tests | Part of `pnpm test`: `test/e2e/dashboard.test.ts` drives installed Edge | Passes (18 passed, 1 skipped, 2026-12-11) |
+| Lint | `pnpm lint` | Passes (2026-12-11; the kit's scripts are not linted, TR-004) |
+| Format | `pnpm format:check` | Passes (2026-12-11; `endOfLine: auto`, the kit's files left out, TR-005) |
 | Package | `pnpm package:pack` | Not run in this session |
 | Hands-on | By checklist, see [testing.md](testing.md) | Smoke checklist: 16 of 16 pass ([run](runs/2026-12-10-smoke.md)), 2 YOU rows open |
 
@@ -137,8 +137,8 @@ walks, `.dev-home/` holds a working config; clean up by stopping the gateway and
 
 ## What is missing
 
-- **A green test run:** 8 tests fail today (TR-002, TR-003).
-- **Lint clean:** lint fails on the kit script (TR-004).
+- **A steady test run:** a few tests time out under the full suite's load (TR-016), and two CLI tests sometimes
+  cannot bind a port (TR-003).
 - **CI:** no `.github/workflows`; nothing runs the checks on a pull request.
 - **Release rollback:** no written procedure (`npm deprecate`, or publishing a fixed patch) and never practised.
 - **A seed for hands-on walks:** `.dev-home/` is hand-made and not reproducible.

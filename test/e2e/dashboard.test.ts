@@ -127,6 +127,12 @@ describe.runIf(edgeInstalled && built)('dashboard in Edge', () => {
       .getByRole('link', { name: new RegExp(`^${name}\\b`) })
       .click();
 
+  // Dropdowns are drawn by the dashboard (a combobox and a listbox), not native <select>s.
+  const choose = async (combobox: ReturnType<Page['getByLabel']>, option: string) => {
+    await combobox.click();
+    await page.getByRole('option', { name: option, exact: true }).click();
+  };
+
   const api = (method: string, path: string) =>
     fetch(`${t.gateway.url}${path}`, { method, headers: { authorization: `Bearer ${t.token}` } });
 
@@ -247,7 +253,7 @@ describe.runIf(edgeInstalled && built)('dashboard in Edge', () => {
 
   it('5c. a Tester run (model mode) appears live in the Call log; its detail opens it in the Tester again', async () => {
     // The Call log stays open in the first tab while a second tab runs the tool.
-    await nav('Call log');
+    await nav('Calls');
     await page
       .getByRole('table', { name: 'Calls' })
       .or(page.getByText('No calls match these filters'))
@@ -280,8 +286,8 @@ describe.runIf(edgeInstalled && built)('dashboard in Edge', () => {
       .click();
     const detail = page.getByRole('region', { name: 'Call detail' });
     await detail.getByLabel('Arguments').getByText('from the tester e2e').waitFor();
-    await detail.getByRole('button', { name: 'Open in Tester' }).click();
-    await page.waitForURL(`${t.gateway.url}/tester?tool=files__echo`);
+    await detail.getByRole('button', { name: 'Run again in Try a tool' }).click();
+    await page.waitForURL(`${t.gateway.url}/tools?tab=try&tool=files__echo`);
     await expect.poll(() => page.getByLabel(/^text/).inputValue()).toBe('from the tester e2e');
   }, 60_000);
 
@@ -391,21 +397,24 @@ describe.runIf(edgeInstalled && built)('dashboard in Edge', () => {
 
     // The Connect page's picker (the Clients page's Manual setup since Sprint 10) changes the snippets.
     await nav('Clients');
-    await page.getByLabel('Profile', { exact: true }).selectOption('team');
+    await choose(page.getByLabel('Profile', { exact: true }), 'team');
     await page.waitForURL(/\/clients\?profile=team$/);
-    await page.locator('[data-client="cursor"]').getByText('/mcp/p/team').waitFor();
+    await page.getByRole('tablist', { name: 'Apps' }).getByRole('tab', { name: 'Cursor' }).click();
+    await page.getByLabel('Cursor snippet').getByText('/mcp/p/team').waitFor();
 
     // The Tester runs as the profile.
     await page.goto(`${t.gateway.url}/tester?tool=files__echo`);
-    await page.getByLabel('As profile').selectOption('team');
+    await choose(page.getByLabel('As profile'), 'team');
     await page.getByLabel(/^text/).fill('through the team profile');
     await page.getByRole('status', { name: 'Validation' }).getByText('The arguments match').waitFor();
     await page.getByRole('button', { name: 'Run' }).click();
     await page.getByRole('region', { name: 'Result' }).getByText('through the team profile').waitFor();
 
     // The Call log filters by it.
-    await nav('Call log');
-    await page.getByLabel('Profile', { exact: true }).selectOption('team');
+    await nav('Calls');
+    // The profile filter is under "More filters" since the Calls page redesign.
+    await page.getByRole('button', { name: /^More filters/ }).click();
+    await choose(page.getByLabel('Profile', { exact: true }), 'team');
     await page.waitForURL(/\/calls\?profile=team$/);
     const rows = page.locator('[data-call]');
     await rows.filter({ hasText: 'files__echo' }).first().waitFor({ timeout: 10_000 });
@@ -481,7 +490,7 @@ describe.runIf(edgeInstalled && built)('dashboard in Edge', () => {
     await result.getByText('"length": 3000').waitFor();
     await result.getByText('tokens kept out').waitFor();
 
-    await nav('Call log');
+    await nav('Calls');
     const row = page.locator('[data-script="true"]').first();
     await row.getByText('2 tool calls').waitFor();
     await row.getByRole('button', { name: /Show the 2 tool calls/ }).click();
@@ -532,7 +541,7 @@ describe.runIf(edgeInstalled && built)('dashboard in Edge', () => {
     // Import both servers from Claude Desktop, keeping one and removing the other.
     await page
       .getByRole('region', { name: 'Claude Desktop', exact: true })
-      .getByRole('link', { name: 'Import…' })
+      .getByRole('link', { name: /^Import \d+ servers?…$/ })
       .click();
     await page
       .getByRole('group', { name: 'In Claude Desktop: moveme' })
@@ -554,7 +563,11 @@ describe.runIf(edgeInstalled && built)('dashboard in Edge', () => {
   it('5l. registry: search, open a result, add it (pinned, a secret), see its provenance, then an update badge, and update it', async () => {
     await page.goto(`${t.gateway.url}/servers/new?tab=registry`);
     await page.getByLabel('Search the MCP registry').fill('echo');
-    await page.getByRole('list', { name: 'Registry results' }).getByText('Echo fixture').click();
+    // More details opens inside the result's row.
+    await page
+      .getByRole('list', { name: 'Registry results' })
+      .getByRole('button', { name: /^More details: .*Echo fixture/ })
+      .click();
     const details = page.getByRole('region', { name: 'Registry server details' });
     await details.getByText('ECHO_TOKEN').waitFor();
     await details.getByRole('button', { name: 'Add…' }).click();
@@ -675,9 +688,14 @@ describe.runIf(edgeInstalled && built)('dashboard in Edge', () => {
     }));
     expect(storage).toEqual({ local: 0, session: 0, idb: 0 });
     // While signed out (the first visit, and after signing out) /api/status answers 401 by
-    // design, and the browser logs every failed request as a console error. Nothing else may.
+    // design, and the browser logs every failed request as a console error. So does a registry
+    // result's icon that does not exist (`/api/registry/icon` answers 404 by design, and the row
+    // shows its letter tile), on the registry tab only. Nothing else may.
+    const expected = (problem: string) =>
+      problem.includes('status of 401 (Unauthorized)') ||
+      (problem.includes('status of 404 (Not Found)') && problem.includes('/servers/new?tab=registry'));
     expect(
-      problems.filter((problem) => !problem.includes('status of 401 (Unauthorized)')),
+      problems.filter((problem) => !expected(problem)),
       problems.join(' | '),
     ).toEqual([]);
     expect(problems.filter((problem) => problem.includes('401')).length).toBeLessThanOrEqual(2);

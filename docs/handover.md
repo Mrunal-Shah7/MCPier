@@ -9,7 +9,7 @@ entry before anything else. This file keeps the latest five entries; older ones 
 _One line per open branch: `` `branch` `` (TR-nnn, change NNN): what is left. Added when the branch is cut,
 removed after it merges._
 
-- `fix/review-approvals-restore` (TR-011 to TR-014, change 002): checks, walk, pull request.
+- `fix/green-checks` (TR-002, TR-004, TR-005, change 003): checks, pull request.
 
 ## 2026-12-10 - Setting up the development cycle (TR-001)
 

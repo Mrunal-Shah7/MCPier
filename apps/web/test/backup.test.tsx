@@ -167,9 +167,7 @@ describe('Settings: Backup & restore', () => {
 
     const servers = await within(dialog).findByRole('region', { name: 'Servers in the backup' });
     expect(within(servers).getByText('Already here')).toBeInTheDocument();
-    expect(
-      within(servers).getByText(/is not found on this computer/),
-    ).toBeInTheDocument();
+    expect(within(servers).getByText(/is not found on this computer/)).toBeInTheDocument();
     // The moved path is listed under the server.
     const moved = within(servers).getByRole('list', { name: 'Paths moved for files' });
     expect(moved).toHaveTextContent('args[0]: C:\\Users\\bob\\files.js');

@@ -24,9 +24,9 @@ Run from the repository root, in Git Bash or PowerShell. Each exits non-zero on 
 | Install | `pnpm install --frozen-lockfile` | `Done in …` |
 | Build | `pnpm build` | no errors |
 | Type check | `pnpm typecheck` | only the script lines, no errors |
-| Lint | `pnpm lint` | no output after `eslint .` (fails today: TR-004) |
-| Format | `pnpm format:check` | `All matched files use Prettier code style!`; fails on this machine only because files are checked out with CRLF (TR-005): until that is fixed, run `pnpm exec prettier --write` on the files a change touches |
-| Unit, integration and end-to-end tests | `pnpm test` (builds first; `pnpm test:only` skips the build) | `Tests  … passed` with no failures, about 5.5 min (8 fail today: TR-002, TR-003) |
+| Lint | `pnpm lint` | no output after `eslint .` |
+| Format | `pnpm format:check` | `All matched files use Prettier code style!` |
+| Unit, integration and end-to-end tests | `pnpm test` (builds first; `pnpm test:only` skips the build) | `Tests  … passed` with no failures, about 5.5 min (sometimes fail under load: TR-003, TR-016) |
 | Run locally | `MCPIER_HOME=<temp> MCPIER_PORT=47801 node apps/cli/dist/mcpier.js start --no-open` | `MCPier started (pid …)` |
 | Package | `pnpm package:pack` | `dist/mcpier-gateway-<version>.tgz` |
 | Docs check | `node scripts/check-docs.mjs` | `docs: no findings` |

@@ -7,3 +7,15 @@ SPEC.md
 SPRINT-*.md
 docs/design
 **/__snapshots__
+# The development cycle kit: its documents, skills and scripts keep the kit's own format.
+CLAUDE.md
+SDLC-GUIDE.md
+REVIEW.md
+docs/*.md
+docs/changes
+docs/runs
+docs/system-review
+evals
+.claude
+scripts/check-docs.mjs
+scripts/egm-root.mjs

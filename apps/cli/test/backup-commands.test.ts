@@ -102,7 +102,11 @@ describe('mcpier backup and restore', () => {
     expect(done.stdout).toContain('Secrets stored: gh-token');
     expect(done.stdout).toContain('Profiles added: work');
     expect(done.stdout + done.stderr).not.toContain(VALUE);
-    expect(next.gateway.config.config.servers.map((server) => server.name)).toEqual(['github', 'github-2', 'plain']);
+    expect(next.gateway.config.config.servers.map((server) => server.name)).toEqual([
+      'github',
+      'github-2',
+      'plain',
+    ]);
     expect(next.gateway.config.profiles).toEqual([{ name: 'work', servers: ['github-2'] }]);
     expect(await next.secrets.get('gh-token')).toBe(VALUE);
   });

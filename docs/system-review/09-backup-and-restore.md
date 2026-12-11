@@ -37,6 +37,9 @@ another computer in one file.
 
 ## Rules it enforces
 
+- A restore whose config save fails puts every secret it stored back as it was (or deletes it if it was new), so
+  a failed restore changes nothing [tested: `backup.test.ts`, TR-014].
+
 - scrypt memory is capped, so a crafted file cannot make the gateway allocate more or work for minutes [code].
 - No value is logged or returned in an error (`backup/crypto.ts`) [code].
 - A wrong passphrase is its own error (`BackupPassphraseError`) [code].
@@ -45,7 +48,8 @@ another computer in one file.
 
 | # | Problem | Status |
 |---|---|---|
-| — | None yet | |
+| 1 | Restore stores secrets before the config save, which can still fail [code] (TR-014) | fixed, change 002 |
+| 2 | Restored settings can turn approvals and the firewall off without the preview saying so; restored profile names are not checked; short GCM tags are accepted [code] (TR-015) | open |
 
 ## Questions
 

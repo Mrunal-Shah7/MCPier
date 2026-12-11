@@ -37,6 +37,10 @@ returns only what it needs, so large results stay out of its context.
 - A script's calls and searches are recorded under its `execute` row (`parent_id`, migration 4), with the tokens
   kept out of the model's context [code].
 
+- A tool call that waits for approval in the dashboard waits at most until 1 s before the script's deadline,
+  then the script gets `needs_input` with the dashboard message (`APPROVAL_ANSWER_MARGIN_MS`,
+  `packages/core/src/meta/execute.ts`) [tested: `packages/core/test/execute.test.ts`, TR-011].
+
 ## Rules it enforces
 
 - A script reaches only its profile's tools [code].
@@ -48,7 +52,7 @@ returns only what it needs, so large results stay out of its context.
 
 | # | Problem | Status |
 |---|---|---|
-| — | None yet | |
+| 1 | A gated tool called in a script waits 50 s for approval but the script stops at 30 s, so it can never be approved in that run [code] (TR-011) | fixed, change 002 |
 
 ## Questions
 

@@ -40,7 +40,8 @@ review says what is true. They are the owner's: changed only on the owner's word
 _One line per change folder, newest first: number, title, triage IDs, path, status. Added when the folder is
 created._
 
-- 001, Set up the development cycle, TR-001, light, [changes/001-sdlc-setup](changes/001-sdlc-setup/build.md): built.
+- 002, Approvals and restore fixes, TR-011 to TR-014, light, [changes/002-approvals-restore-fixes](changes/002-approvals-restore-fixes/build.md): built.
+- 001, Set up the development cycle, TR-001, light, [changes/001-sdlc-setup](changes/001-sdlc-setup/build.md): merged (PR 18).
 
 ## System review (`system-review/`)
 
@@ -63,7 +64,7 @@ _Every open question, grouped by topic, each pointing at the document that holds
 write the answer into that document and remove the line here._
 
 None open. Answered 2026-12-10: SPEC.md stays the statement of intent (TR-006); `main` needs no protection;
-`format:check` is not a gate (TR-005); TR-008 and TR-009 are bugs.
+`format:check` fails only because of CRLF checkouts (TR-005, reopened 2026-12-11); TR-008 and TR-009 are bugs.
 
 ## Later work (agreed, not scheduled)
 

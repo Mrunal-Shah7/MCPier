@@ -289,6 +289,24 @@ describe('restore', () => {
     });
   });
 
+  it('a restore whose config cannot be saved leaves the secrets as they were (TR-014)', async () => {
+    const backup = await made();
+    // Settings this MCPier refuses: the save fails after the secrets were chosen.
+    backup.settings = { ...backup.settings, logRetentionDays: 0 };
+    const next = await computer(NEW_HOME, {}, { 'gh-token': 'gh-here-old' });
+    await expect(
+      next.backup.restore({
+        backup,
+        passphrase: 'correct horse',
+        settings: true,
+        secrets: { 'gh-token': 'overwrite' },
+      }),
+    ).rejects.toThrow('config invalid');
+    expect(await next.store.get('gh-token')).toBe('gh-here-old');
+    expect(await next.store.get('files-token')).toBeUndefined();
+    expect(next.config.config.servers).toEqual([]);
+  });
+
   it('an OAuth server restores without its sign-in; a missing secret is reported; a bad choice writes nothing', async () => {
     const old = await computer(OLD_HOME, OLD_CONFIG, {});
     const backup = await old.backup.export({});

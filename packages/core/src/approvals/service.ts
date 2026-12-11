@@ -16,6 +16,8 @@ export const APPROVAL_TTL_MS = 10 * 60_000;
 /** The most requests open at once; the oldest is dropped (denied) for a new one. */
 export const APPROVAL_MAX_PENDING = 50;
 const ARGUMENTS_SHOWN_CHARS = 2048;
+/** The most approved rounds (see `grantRound`) kept at once; the oldest go first. */
+const MAX_ROUNDS = 1000;
 
 /** A stable hash of a call's arguments: keys sorted, so the same call hashes the same. */
 export function argumentsHash(args: Record<string, unknown>): string {
@@ -63,6 +65,8 @@ const key = (profile: string | undefined, tool: string) => `${profile ?? DEFAULT
 export class ApprovalService extends EventEmitter<{ changed: [pending: number] }> {
   private readonly entries = new Map<string, Entry>();
   private readonly always = new Map<string, AlwaysApproved>();
+  /** Approved calls that went on to an upstream question: one retry each, until they expire. */
+  private readonly rounds = new Map<string, number>();
 
   constructor(private readonly now: () => number = Date.now) {
     super();
@@ -89,6 +93,26 @@ export class ApprovalService extends EventEmitter<{ changed: [pending: number] }
     const removed = this.always.delete(key(profile, tool));
     if (removed) this.changed();
     return removed;
+  }
+
+  /**
+   * A one-time ticket for an approved call whose server asked a question of its own: the retry
+   * that answers it runs without asking again, once. The ticket goes in MCPier's signed state.
+   */
+  grantRound(ttlMs: number): string {
+    const now = this.now();
+    for (const [id, expiresAt] of this.rounds) if (expiresAt <= now) this.rounds.delete(id);
+    while (this.rounds.size >= MAX_ROUNDS) this.rounds.delete(this.rounds.keys().next().value!);
+    const id = randomUUID();
+    this.rounds.set(id, now + ttlMs);
+    return id;
+  }
+
+  /** Uses a ticket from `grantRound` up; false when it is unknown, used or expired. */
+  useRound(id: string): boolean {
+    const expiresAt = this.rounds.get(id);
+    this.rounds.delete(id);
+    return expiresAt !== undefined && expiresAt > this.now();
   }
 
   /**
@@ -191,6 +215,15 @@ export class ApprovalService extends EventEmitter<{ changed: [pending: number] }
         ...(entry.info.profile ? { profile: entry.info.profile } : {}),
         since: new Date(this.now()).toISOString(),
       });
+    }
+    // Approve once with several identical calls waiting: one call runs, the others keep waiting
+    // on the same request (one approval runs one call). "Always" lets every one of them run.
+    if (decision === 'approve' && entry.waiters.size > 1) {
+      const [first] = entry.waiters;
+      entry.waiters.delete(first!);
+      first!('approved');
+      this.changed();
+      return true;
     }
     const answer = decision === 'deny' ? 'denied' : 'approved';
     if (answer === 'denied') this.entries.delete(id);

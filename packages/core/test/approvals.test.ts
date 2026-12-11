@@ -65,6 +65,23 @@ describe('ApprovalService', () => {
     expect(service.takeApproved(undefined, 'files__write_file', argumentsHash({ a: 1 }))).toBe(false);
   });
 
+  it('one approval releases one waiting call; the others keep waiting (TR-012)', async () => {
+    const service = new ApprovalService();
+    const first = service.request(request(), 60_000);
+    const second = service.request(request(), 60_000);
+    expect(service.list().pending).toHaveLength(1);
+    const id = service.list().pending[0]!.id;
+    expect(service.decide(id, 'approve')).toBe(true);
+    expect(await first).toBe('approved');
+    let settled = false;
+    void second.then(() => (settled = true));
+    await new Promise((resolve) => setImmediate(resolve));
+    expect(settled).toBe(false);
+    expect(service.list().pending.map((pending) => pending.id)).toEqual([id]);
+    expect(service.decide(id, 'deny')).toBe(true);
+    expect(await second).toBe('denied');
+  });
+
   it('answering twice, or an unknown id, is refused', async () => {
     const service = new ApprovalService();
     await service.request(request(), 0);

@@ -1021,6 +1021,35 @@ describe('approval before risky tools', () => {
     expect(manager.calls[1]!.options).toMatchObject({ requestState: 'up', inputResponses: answers });
   });
 
+  it('the approved state of an upstream round runs the tool once (TR-013)', async () => {
+    manager.handler = async (_tool, _args, options) =>
+      options.requestState === undefined
+        ? {
+            kind: 'input_required',
+            inputRequired: {
+              resultType: 'input_required',
+              inputRequests: { confirm: { method: 'elicitation/create', params: { message: 'Sure?' } } },
+              requestState: 'up',
+            },
+            durationMs: 1,
+          }
+        : { kind: 'result', result: { content: [{ type: 'text', text: 'done' }] }, durationMs: 1 };
+    const asked = (await callTool(ctx, WRITE, MODERN)) as unknown as Asked;
+    const upstream = (await callTool(ctx, WRITE, {
+      ...MODERN,
+      requestState: asked.requestState,
+      inputResponses: accept(),
+    })) as unknown as Asked;
+    const answers = { confirm: { action: 'accept', content: {} } };
+    const retry = { ...MODERN, requestState: upstream.requestState, inputResponses: answers };
+    expect(textOf((await callTool(ctx, WRITE, retry)) as CallToolResult)).toBe('done');
+    // Replaying the same state does not run the tool again without asking.
+    const replay = (await callTool(ctx, WRITE, retry)) as CallToolResult;
+    expect(replay.isError).toBe(true);
+    expect(textOf(replay)).toContain('requestState');
+    expect(manager.calls).toHaveLength(2);
+  });
+
   it('a legacy client that declared elicitation is asked over its session', async () => {
     const asked: string[] = [];
     const caller: Caller = {

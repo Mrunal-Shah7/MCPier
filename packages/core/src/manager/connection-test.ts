@@ -1,4 +1,10 @@
-import { parseSecretRef, type ConnectionTestResponse, type ServerEntry, type Settings } from '@mcpier/shared';
+import {
+  appsEnabled,
+  parseSecretRef,
+  type ConnectionTestResponse,
+  type ServerEntry,
+  type Settings,
+} from '@mcpier/shared';
 import type { OAuthService } from '../oauth/service.js';
 import type { ChildGuard, Platform, SecretStore } from '../platform/index.js';
 import { createRedactor, type Redactor } from '../secrets/redact.js';
@@ -123,8 +129,14 @@ export async function testConnection(
           env: resolved.env,
           redact,
           guard: context.guard,
+          cards: () => appsEnabled(context.settings()),
         })
-      : new HttpConnector(entry, { log, headers: resolved.headers, redact });
+      : new HttpConnector(entry, {
+          log,
+          headers: resolved.headers,
+          redact,
+          cards: () => appsEnabled(context.settings()),
+        });
 
   const stderr = () => {
     const lines = log.lines.filter((line) => line.source === 'stderr').map((line) => line.text);

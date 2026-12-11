@@ -1,6 +1,7 @@
 import { EventEmitter } from 'node:events';
 import { isDeepStrictEqual } from 'node:util';
 import {
+  appsEnabled,
   accountEntry,
   accountNames,
   DEFAULT_ACCOUNT,
@@ -24,6 +25,7 @@ import type { Logger } from '../logger.js';
 import type { OAuthService } from '../oauth/service.js';
 import type { ToolCache } from '../store/tool-cache.js';
 import type { ChildGuard, Platform, SecretStore } from '../platform/index.js';
+import { MODERN_PROTOCOL_VERSION } from '../upstream/client.js';
 import { ServerLog, serverLogPath, type ServerLogLine } from '../upstream/server-log.js';
 import {
   isInputRequired,
@@ -187,7 +189,9 @@ export class ServerManager extends EventEmitter<ManagerEvents> {
    * Applies a config as a difference from the current one: new servers start, removed ones
    * stop, changed connection fields restart only that server, `enabled` starts or stops it,
    * and description / timeoutMs / disabledTools apply without a restart. A changed
-   * `extraPath` restarts stdio servers. Starts are not awaited (use `settled`).
+   * `extraPath` restarts stdio servers. A changed cards setting restarts each ready server on an
+   * older connection, which hears capabilities only when it connects (TR-040). Starts are not
+   * awaited (use `settled`).
    */
   applyConfig(config: McpierConfig): void {
     const previousSettings = this.settings;
@@ -195,9 +199,11 @@ export class ServerManager extends EventEmitter<ManagerEvents> {
     const extraPathChanged =
       previousSettings !== undefined &&
       !isDeepStrictEqual(previousSettings.extraPath, config.settings.extraPath);
+    const cardsChanged =
+      previousSettings !== undefined && appsEnabled(previousSettings) !== appsEnabled(config.settings);
 
     const wanted = new Map(config.servers.map((entry) => [entry.name, entry]));
-    this.applyAccounts(wanted, extraPathChanged);
+    this.applyAccounts(wanted, extraPathChanged, cardsChanged);
     for (const [name, runtime] of this.runtimes) {
       if (!wanted.has(name)) {
         this.runtimes.delete(name);
@@ -229,6 +235,9 @@ export class ServerManager extends EventEmitter<ManagerEvents> {
       } else if (entry.enabled && (connectionChanged || (entry.transport === 'stdio' && extraPathChanged))) {
         this.options.logger.info({ server: entry.name }, 'Server settings changed; restarting it');
         void runtime.restart();
+      } else if (entry.enabled && cardsChanged && onOlderConnection(runtime)) {
+        this.options.logger.info({ server: entry.name }, 'Cards setting changed; restarting it');
+        void runtime.restart();
       }
       if (
         !isDeepStrictEqual(previous.disabledTools, entry.disabledTools) ||
@@ -243,7 +252,11 @@ export class ServerManager extends EventEmitter<ManagerEvents> {
    * Keeps the other accounts' connections in step with the config: a removed account (or
    * server) ends, a disabled server stops them, and a changed connection restarts a running one.
    */
-  private applyAccounts(wanted: ReadonlyMap<string, ServerEntry>, extraPathChanged: boolean): void {
+  private applyAccounts(
+    wanted: ReadonlyMap<string, ServerEntry>,
+    extraPathChanged: boolean,
+    cardsChanged: boolean,
+  ): void {
     for (const [server, accounts] of this.accountRuntimes) {
       const entry = wanted.get(server);
       for (const [account, runtime] of accounts) {
@@ -264,6 +277,9 @@ export class ServerManager extends EventEmitter<ManagerEvents> {
         const changed = !isDeepStrictEqual(connectionOf(previous), connectionOf(next));
         if (running && (changed || (next.transport === 'stdio' && extraPathChanged))) {
           this.options.logger.info({ server, account }, 'Account settings changed; restarting it');
+          void runtime.restart();
+        } else if (cardsChanged && onOlderConnection(runtime)) {
+          this.options.logger.info({ server, account }, 'Cards setting changed; restarting it');
           void runtime.restart();
         }
       }
@@ -543,4 +559,13 @@ export class ServerManager extends EventEmitter<ManagerEvents> {
     const accounts = [...this.accountRuntimes.values()].flatMap((map) => [...map.values()]);
     await Promise.all([...this.runtimes.values(), ...accounts].map((runtime) => runtime.dispose()));
   }
+}
+
+/**
+ * A ready connection that stated its capabilities once, when it connected (anything but
+ * 2026-07-28, which states them on every request). Servers not ready read the setting when they
+ * next connect, so they are left alone.
+ */
+function onOlderConnection(runtime: ServerRuntime): boolean {
+  return runtime.status.state === 'ready' && runtime.protocolVersion !== MODERN_PROTOCOL_VERSION;
 }

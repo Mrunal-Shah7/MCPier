@@ -418,3 +418,25 @@ describe('Usage', () => {
     expect(screen.getByTestId('script-share')).toHaveTextContent('67% · 175 kept out');
   });
 });
+
+describe('Settings: Cards in the chat (TR-040)', () => {
+  it('the hint says that off also stops the claim to servers, which then act directly', async () => {
+    fakeApi({
+      ...routes(),
+      'GET /api/settings': { settings: defaultConfig().settings },
+      'GET /api/autostart': {
+        status: { enabled: false, taskName: 'MCPier' },
+        commands: { enable: 'e', disable: 'd' },
+      },
+      'GET /api/sessions': { sessions: [] },
+    });
+    renderApp('/settings');
+    const panel = await screen.findByRole('region', { name: 'Cards in the chat' });
+    expect(within(panel).getByRole('switch', { name: "Show servers' cards in the chat" })).toBeChecked();
+    await userEvent.hover(within(panel).getByRole('button', { name: 'About cards in the chat' }));
+    const tip = await screen.findByRole('tooltip');
+    expect(tip).toHaveTextContent(/With it off, MCPier tells servers it cannot show cards/);
+    expect(tip).toHaveTextContent(/act directly/);
+    expect(tip).toHaveTextContent(/Servers on older connections restart when you change it/);
+  });
+});

@@ -44,6 +44,8 @@ export interface FakeToolOptions {
   serverInfo?: FixtureServerInfo;
   /** Annotate `echo` as destructive (Sprint 9: scripts may call destructive tools). */
   destructiveEcho?: boolean;
+  /** Add `client_caps`: the capabilities the client sent in `initialize` (TR-040). */
+  clientCaps?: boolean;
 }
 
 /** A server's `icons` and `websiteUrl`, as sent in `serverInfo` (both protocol eras). */
@@ -146,6 +148,17 @@ export function createFakeServer(name: string, options: FakeToolOptions = {}): M
       return text('x'.repeat(kb * 1024));
     },
   );
+
+  if (options.clientCaps) {
+    server.registerTool(
+      'client_caps',
+      { description: 'Returns the capabilities the client sent in initialize.', inputSchema: z.object({}) },
+      async () => {
+        called('client_caps');
+        return text(JSON.stringify(server.server.getClientCapabilities() ?? null));
+      },
+    );
+  }
 
   let added = false;
   if (options.stdioTools) {

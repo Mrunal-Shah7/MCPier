@@ -1,5 +1,6 @@
 import { EventEmitter } from 'node:events';
 import {
+  appsEnabled,
   cleanErrorMessage,
   type ServerEntry,
   type ServerStatus,
@@ -227,11 +228,13 @@ export class ServerRuntime extends EventEmitter<RuntimeEvents> {
             env: resolved.env,
             redact: this.redact,
             guard: this.context.guard,
+            cards: () => appsEnabled(this.context.settings()),
           })
         : new HttpConnector(entry, {
             log: this.log,
             headers: resolved.headers,
             redact: this.redact,
+            cards: () => appsEnabled(this.context.settings()),
             ...(oauth ? { oauth: oauth.connectorAuth(entry.name) } : {}),
           });
 

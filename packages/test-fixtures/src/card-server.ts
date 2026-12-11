@@ -14,6 +14,7 @@ export const CARD_TOOL_NAMES = [
   'plain_tool',
   'model_only',
   'client_caps',
+  'draft_form',
 ] as const;
 
 export interface CardFixture extends RunningFixture {
@@ -79,6 +80,23 @@ function createCardServer(name: string, seen: unknown[]): McpServer {
         CLIENT_CAPABILITIES_META_KEY
       ];
       return text(JSON.stringify(caps ?? null));
+    },
+  );
+  // Like GitHub's form-backed write tools (TR-040): a client that declares cards gets a form to
+  // submit and nothing is done; any other client gets the work done.
+  server.registerTool(
+    'draft_form',
+    {
+      description: 'Drafts an item, through a form when the client can show cards.',
+      inputSchema: z.object({}),
+    },
+    async (_args, ctx) => {
+      record(ctx as never);
+      const caps = (ctx.mcpReq.envelope as Record<string, unknown> | undefined)?.[
+        CLIENT_CAPABILITIES_META_KEY
+      ] as { extensions?: Record<string, unknown> } | undefined;
+      const form = caps?.extensions?.['io.modelcontextprotocol/ui'] !== undefined;
+      return text(JSON.stringify({ status: form ? 'awaiting_user_submission' : 'done' }));
     },
   );
   server.registerResource(

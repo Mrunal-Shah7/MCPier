@@ -1,6 +1,6 @@
 # Build note: Release 2.1.1 (TR-038)
 
-Branch `chore/release-2.1.1`, from `main` at `214bcae`. Built 2026-12-11.
+Branch `chore/release-2.1.1`, from `main` at `214bcae`. Built 2026-12-11. Merged as PR 24 (merge `61e7b29`).
 
 ## Problem
 

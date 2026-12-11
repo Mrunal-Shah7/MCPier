@@ -51,6 +51,8 @@ export interface StdioConnectorOptions {
   redact: Redactor;
   /** Tracks the process tree so it cannot outlive the gateway (absent in most tests). */
   guard?: ChildGuard;
+  /** Whether cards are on: what MCPier tells the server it can show (TR-040). */
+  cards: () => boolean;
 }
 
 interface Running {
@@ -154,7 +156,11 @@ export class StdioConnector extends EventEmitter<ConnectorEvents> implements Con
     const transport = new ChildProcessTransport(child, (error) =>
       log.write('mcpier', `Ignored a stdout line that is not JSON-RPC: ${error.message}`),
     );
-    const client = createUpstreamClient(mode, { log, onToolsChanged: () => this.emit('toolsChanged') });
+    const client = createUpstreamClient(mode, {
+      log,
+      onToolsChanged: () => this.emit('toolsChanged'),
+      cards: this.options.cards,
+    });
 
     let timer: NodeJS.Timeout | undefined;
     const timedOut = new Promise<'timeout'>((resolve) => {
@@ -261,7 +267,7 @@ export class StdioConnector extends EventEmitter<ConnectorEvents> implements Con
   ): Promise<UpstreamCallResult> {
     const { client } = this.live();
     try {
-      return await callUpstreamTool(client, name, args, options);
+      return await callUpstreamTool(client, name, args, options, this.options.cards());
     } catch (error) {
       if (isTimeout(error) && !options.signal?.aborted) {
         throw new CallTimeoutError(this.entry.name, name, options.timeoutMs);

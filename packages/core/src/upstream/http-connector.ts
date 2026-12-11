@@ -42,6 +42,8 @@ export interface HttpConnectorOptions {
   redact: Redactor;
   /** For an `auth: "oauth"` server: the signed-in tokens, refresh and step-up handling. */
   oauth?: ConnectorAuth;
+  /** Whether cards are on: what MCPier tells the server it can show (TR-040). */
+  cards: () => boolean;
 }
 
 /**
@@ -109,6 +111,7 @@ export class HttpConnector extends EventEmitter<ConnectorEvents> implements Conn
     const client = createUpstreamClient(mode, {
       log: this.options.log,
       onToolsChanged: () => this.emit('toolsChanged'),
+      cards: this.options.cards,
     });
     const oauth = this.options.oauth;
     const transport = new StreamableHTTPClientTransport(new URL(this.entry.url), {
@@ -236,7 +239,9 @@ export class HttpConnector extends EventEmitter<ConnectorEvents> implements Conn
     options: CallOptions,
   ): Promise<UpstreamCallResult> {
     try {
-      return await this.withSession((client) => callUpstreamTool(client, name, args, options));
+      return await this.withSession((client) =>
+        callUpstreamTool(client, name, args, options, this.options.cards()),
+      );
     } catch (error) {
       if (isTimeout(error) && !options.signal?.aborted) {
         throw new CallTimeoutError(this.entry.name, name, options.timeoutMs);

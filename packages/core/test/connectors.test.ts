@@ -74,6 +74,7 @@ async function makeStdio(entry: StdioServerEntry, store = new FakeSecretStore())
     extraPath: [],
     env: resolved.env,
     redact,
+    cards: () => true,
   });
   open.push(connector);
   return { connector, log, logFile: serverLogPath(logsDir, entry.name) };
@@ -84,7 +85,7 @@ async function makeHttp(entry: HttpServerEntry, store = new FakeSecretStore()) {
   const redact = createRedactor(resolved.values);
   const log = new ServerLog(entry.name, serverLogPath(logsDir, entry.name), () => {});
   log.setRedactor(redact);
-  const connector = new HttpConnector(entry, { log, headers: resolved.headers, redact });
+  const connector = new HttpConnector(entry, { log, headers: resolved.headers, redact, cards: () => true });
   open.push(connector);
   return { connector, logFile: serverLogPath(logsDir, entry.name) };
 }
@@ -206,6 +207,7 @@ describe('stdio connector', () => {
       extraPath: [],
       env: {},
       redact: (text) => text,
+      cards: () => true,
     });
     open.push(connector);
     await connector.connect();

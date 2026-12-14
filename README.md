@@ -1,5 +1,7 @@
 <div align="center">
 
+<img alt="The MCPier logo: an arch with a glowing M, lines of light running in on one side and out on the other" src="https://raw.githubusercontent.com/Mrunal-Shah7/mcpier/main/assets/logo.png" width="160">
+
 # MCPier
 
 **One local MCP gateway for all your clients and all your servers.**

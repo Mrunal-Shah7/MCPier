@@ -3,8 +3,8 @@ import type { CallbackOutcome } from '../oauth/service.js';
 
 /**
  * Headers of the OAuth callback page and its stylesheet: never cached, no referrer (the URL
- * held a code), no framing, and a policy that allows the gateway's own stylesheet and nothing
- * else: the page has no script at all.
+ * held a code), no framing, and a policy that allows the gateway's own stylesheet and images (the
+ * logo and favicon) and nothing else: the page has no script at all.
  */
 export const OAUTH_PAGE_HEADERS: Readonly<Record<string, string>> = {
   'cache-control': 'no-store',
@@ -12,7 +12,7 @@ export const OAUTH_PAGE_HEADERS: Readonly<Record<string, string>> = {
   'x-content-type-options': 'nosniff',
   'x-frame-options': 'DENY',
   'content-security-policy':
-    "default-src 'none'; style-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+    "default-src 'none'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
 };
 
 function escapeHtml(text: string): string {
@@ -27,13 +27,13 @@ function escapeHtml(text: string): string {
 type Mark = 'brand' | 'ok' | 'failed';
 
 const MARKS: Record<Mark, string> = {
-  brand: '<div class="mark brand" aria-hidden="true">M</div>',
+  brand: '<img class="mark brand" src="/logo.png" alt="" aria-hidden="true">',
   ok: '<div class="mark ok" aria-hidden="true">&#10003;</div>',
   failed: '<div class="mark failed" aria-hidden="true">&#10005;</div>',
 };
 
 /**
- * One centred card: a mark (the M, a check or a cross), then the body. Static HTML with the
+ * One centred card: a mark (the logo, a check or a cross), then the body. Static HTML with the
  * gateway's own stylesheet, no script; served with {@link OAUTH_PAGE_HEADERS}.
  */
 export function statusPage(title: string, mark: Mark, body: string): string {
@@ -44,6 +44,7 @@ export function statusPage(title: string, mark: Mark, body: string): string {
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
 <title>${escapeHtml(title)} · MCPier</title>
+<link rel="icon" href="/favicon.png" type="image/png">
 <link rel="stylesheet" href="${OAUTH_STYLE_PATH}">
 </head>
 <body>
@@ -161,7 +162,7 @@ body {
   font-size: 20px;
   font-weight: 800;
 }
-.mark.brand { background: linear-gradient(135deg, #10b981, #0ea5e9); color: #04140e; }
+.mark.brand { display: block; }
 .mark.ok { background: var(--ok-soft); color: var(--ok); }
 .mark.failed { background: var(--bad-soft); color: var(--bad); }
 .badge {

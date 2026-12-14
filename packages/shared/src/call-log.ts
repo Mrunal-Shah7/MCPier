@@ -38,6 +38,34 @@ export const SEARCH_FOLLOWUP_WINDOW_MS = 5 * 60_000;
 /** Each stored body is cut at this many bytes (UTF-8). */
 export const CALL_BODY_LIMIT_BYTES = 64 * 1024;
 
+/** Images in a result are kept apart from the text body, up to this many decoded bytes per call (change 009). */
+export const CALL_IMAGE_LIMIT_BYTES = 2 * 1024 * 1024;
+
+/** The image types the call log keeps and serves; any other (SVG among them) is only noted. */
+export const CALL_IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/gif', 'image/webp'] as const;
+
+/** Why an image of a result was not kept: past the per-call limit, a type not shown, or data not base64. */
+export type CallImageNotStored = 'over_limit' | 'type' | 'invalid';
+
+/** One image block of a call's result, as `GET /api/calls/:id` lists it. */
+export interface CallImage {
+  /** The call that holds it: the call itself, or for a script one of its inner calls. */
+  callId: number;
+  /** Counts that call's image blocks from 0. */
+  index: number;
+  mimeType: string;
+  /** Decoded size in bytes (0 when the data was not valid base64). */
+  bytes: number;
+  /** Whether its data was kept, and can be had from `CALL_LOG_PATHS.callImage`. */
+  stored: boolean;
+  notStored?: CallImageNotStored;
+}
+
+/** `312.4 KB` below 1 MB, else `2.6 MB` (1 KB = 1024 bytes). */
+export function formatImageSize(bytes: number): string {
+  return bytes < 1024 * 1024 ? `${(bytes / 1024).toFixed(1)} KB` : `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
 export interface RecordClient {
   name?: string;
   version?: string;
@@ -108,6 +136,8 @@ export interface CallDetail extends CallSummary, CallErrorFields {
   calls?: CallListItem[];
   /** A script: the searches it made (`mcp.search`). */
   searches?: number;
+  /** The result's image blocks (a script: its inner calls' images, in call order); absent when none. */
+  images?: CallImage[];
 }
 
 /** Which calls `GET /api/calls` lists: top-level rows (default), direct tool calls, or scripts. */
@@ -219,6 +249,9 @@ export const CALL_LOG_PATHS = {
   /** `GET` (filters, cursor) and `DELETE ?confirm=true` (clear the log). */
   calls: '/api/calls',
   call: (id: number | string) => `/api/calls/${encodeURIComponent(String(id))}`,
+  /** `GET` one stored image of a call's result: its bytes, with its type. */
+  callImage: (id: number | string, index: number | string) =>
+    `/api/calls/${encodeURIComponent(String(id))}/images/${encodeURIComponent(String(index))}`,
   stats: '/api/calls/stats',
   searches: '/api/searches',
   /** `POST { arguments }`: the validation `call_tool` would run. */

@@ -54,10 +54,10 @@ describe('migration 6', () => {
     db.prepare(
       `INSERT INTO calls (at, era, tool, server, duration_ms, outcome) VALUES (1, 'modern', 't', 's', 1, 'ok')`,
     ).run();
-    expect(migrate(db)).toBe(6);
-    expect(SCHEMA_VERSION).toBe(6);
+    expect(migrate(db, 6)).toBe(6);
+    expect(SCHEMA_VERSION).toBe(7);
     expect(db.prepare('SELECT account FROM calls').all()).toEqual([{ account: null }]);
-    expect(migrate(db)).toBe(6);
+    expect(migrate(db, 6)).toBe(6);
   });
 
   it('a call made with another account keeps it; the list filters by account', () => {

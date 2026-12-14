@@ -8,6 +8,8 @@ _2026-12-10. Made from the code, SPEC.md (2.0.0, sections 3, 6.4, 7.3 and 9) and
 | Change | Kind | What will change | Triage | State |
 |---|---|---|---|---|
 | [005](../changes/005-ui-review-fixes/spec.md) | full | 500s name the cause and log; sidebar from 1024 px; palette actions and tools | TR-024, TR-029, TR-033 | merged (PR 22) |
+| [010](../changes/010-official-logo/build.md) | light | The logo (`Logo.png`) as favicon, sidebar brand, sign-in and status pages' mark, README header | TR-042 | built (`feature/official-logo`) |
+| [009](../changes/009-images-in-results/spec.md) | full | A new admin route serving a call's stored images | TR-043 | built (`feature/official-logo`) |
 
 ## What it is for
 
@@ -44,7 +46,11 @@ npm package.
 - **Public routes** (outside `/api`): `/healthz`, `/mcp` and everything under `/mcp/`, `/auth/handoff`,
   `/auth/signout`, `/auth/connect`, `/oauth/callback` and its stylesheet, and the dashboard files [code].
 - **Dashboard responses** carry a strict CSP (`default-src 'none'; script-src 'self'; style-src 'self'; …`),
-  `nosniff`, `no-referrer`, `X-Frame-Options: DENY` (`gateway/app.ts`) [code].
+  `nosniff`, `no-referrer`, `X-Frame-Options: DENY` (`gateway/app.ts`) [code]. The status pages (OAuth callback,
+  used sign-in links) allow only their stylesheet and the gateway's own images (`img-src 'self'`, for the logo and
+  favicon; `gateway/oauth-page.ts`) [code].
+- **Logo:** `apps/web/public/` holds `favicon.ico`, `favicon.png`, `apple-touch-icon.png` and `logo.png`, cut
+  from the owner's `Logo.png` (the arch and the M); `assets/logo.png` is the whole picture for the README [code].
 - **Live updates:** one SSE stream `GET /api/events` (snapshot, then typed events, 25-second heartbeat) [code;
   SPEC.md 8].
 - **Settings:** `GET|PATCH /api/settings`, unknown keys kept; `mcpier settings set <key> <value>` [code].

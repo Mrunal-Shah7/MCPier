@@ -168,6 +168,26 @@ export function registerCallLogRoutes(app: Hono, services: AppServices, _logger:
     return c.json(call);
   });
 
+  // One stored image of a call's result (change 009). Only the four raster types are ever stored,
+  // so the bytes are never served as SVG or HTML; nosniff keeps the browser to the stated type.
+  app.get(`${CALL_LOG_PATHS.calls}/:id{[0-9]+}/images/:index{[0-9]+}`, (c) => {
+    const id = Number(c.req.param('id') ?? '');
+    const index = Number(c.req.param('index') ?? '');
+    const image =
+      Number.isSafeInteger(id) && Number.isSafeInteger(index) ? log().getImage(id, index) : undefined;
+    if (!image) {
+      throw new NotFoundError(
+        `No stored image ${c.req.param('index') ?? ''} for call ${c.req.param('id') ?? ''}.`,
+      );
+    }
+    return c.body(new Uint8Array(image.data), 200, {
+      'content-type': image.mimeType,
+      'cache-control': 'private, max-age=3600',
+      'x-content-type-options': 'nosniff',
+      'content-disposition': 'inline',
+    });
+  });
+
   app.delete(CALL_LOG_PATHS.calls, (c) => {
     if (c.req.query('confirm') !== 'true') {
       throw new InvalidRequestError(

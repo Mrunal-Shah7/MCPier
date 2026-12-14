@@ -338,6 +338,55 @@ describe('Tester: running', () => {
     expect(within(result).getByText(/Link to a resource/)).toHaveTextContent('file:///notes.txt');
   });
 
+  it('draws a real PNG on a canvas (AC-9)', async () => {
+    // A 4 x 3 PNG made by the fixtures' makePng. jsdom draws nothing, so the browser's decoder and
+    // the canvas are stood in for: the test checks that the decoded bytes reach them.
+    const PNG =
+      'iVBORw0KGgoAAAANSUhEUgAAAAQAAAADCAIAAAA7ljmRAAAAJElEQVR4nAXBMQEAAAzCsJqcH6T0xiRLAA+LQ4gXGxdh3uzcfDdwE3cbU4c6AAAAAElFTkSuQmCC';
+    const blobs: Blob[] = [];
+    const drawn: unknown[] = [];
+    const bitmap = { width: 4, height: 3 };
+    const original = {
+      create: globalThis.createImageBitmap,
+      context: HTMLCanvasElement.prototype.getContext,
+    };
+    globalThis.createImageBitmap = (async (blob: Blob) => {
+      blobs.push(blob);
+      return bitmap;
+    }) as unknown as typeof createImageBitmap;
+    HTMLCanvasElement.prototype.getContext = (() => ({
+      drawImage: (image: unknown) => drawn.push(image),
+    })) as unknown as typeof HTMLCanvasElement.prototype.getContext;
+    try {
+      fakeApi(
+        routes({
+          'POST /api/tools/files__write/test': {
+            mode: 'raw',
+            outcome: 'ok',
+            durationMs: 3,
+            result: { content: [{ type: 'image', data: PNG, mimeType: 'image/png' }] },
+          } satisfies TesterCallResponse,
+        }),
+      );
+      const user = userEvent.setup();
+      renderApp('/tester?tool=files__write');
+      await user.click(await screen.findByRole('button', { name: 'Run' }));
+      const result = await screen.findByRole('region', { name: 'Result' });
+      const canvas = await within(result).findByRole('img', { name: 'Image (image/png)' });
+      await waitFor(() => expect(drawn).toEqual([bitmap]));
+      expect(canvas).toHaveProperty('width', 4);
+      expect(canvas).toHaveProperty('height', 3);
+      expect(blobs[0]!.type).toBe('image/png');
+      const bytes = new Uint8Array(await blobs[0]!.arrayBuffer());
+      expect(Array.from(bytes.slice(0, 8))).toEqual([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+      expect(bytes.length).toBe(atob(PNG).length);
+      expect(within(result).queryByText(/cannot be shown here/)).not.toBeInTheDocument();
+    } finally {
+      globalThis.createImageBitmap = original.create;
+      HTMLCanvasElement.prototype.getContext = original.context;
+    }
+  });
+
   it('an unavailable tool shows its server status and cannot be run', async () => {
     fakeApi(
       routes({

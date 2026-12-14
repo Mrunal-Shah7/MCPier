@@ -11,6 +11,8 @@ import {
   SEARCH_FOLLOWUP_WINDOW_MS,
   SEARCH_FOLLOWUPS,
   type CallDetail,
+  type CallImage,
+  type CallImageNotStored,
   type CallKind,
   type CallListItem,
   type CallOutcomeName,
@@ -26,6 +28,7 @@ import {
 } from '@mcpier/shared';
 import type { Logger } from '../logger.js';
 import type { CallEvent, Recorder, SearchEvent } from '../meta/recorder.js';
+import { splitImages, type SplitImage } from './call-images.js';
 import type { Db } from './database.js';
 import { usageReport, type UsageQuery } from './usage.js';
 
@@ -209,6 +212,7 @@ export class CallLog extends EventEmitter<{ recorded: [CallSummary] }> implement
   private readonly linkSearch;
   private readonly closeOlderSearches;
   private readonly innerSizes;
+  private readonly insertImage;
   private nextId: number | undefined;
 
   constructor(
@@ -233,6 +237,10 @@ export class CallLog extends EventEmitter<{ recorded: [CallSummary] }> implement
          @duration_ms, @result_bytes, @profile, @parent_id)`,
     );
     this.innerSizes = db.prepare('SELECT result_bytes FROM calls WHERE parent_id = ?');
+    this.insertImage = db.prepare(
+      `INSERT INTO call_images (call_id, idx, mime_type, bytes, not_stored, data)
+       VALUES (@call_id, @idx, @mime_type, @bytes, @not_stored, @data)`,
+    );
     this.previousCallAt = db.prepare(
       `SELECT MAX(at) AS at FROM calls
        WHERE client_name IS @client_name AND client_version IS @client_version AND era = @era AND id < @id`,
@@ -338,10 +346,12 @@ export class CallLog extends EventEmitter<{ recorded: [CallSummary] }> implement
 
   private writeCall(event: CallEvent, storeBodies: boolean): CallSummary {
     const at = Date.parse(event.at);
-    const bodies =
-      storeBodies && (event.arguments !== undefined || event.result !== undefined)
-        ? { arguments: capBody(serialize(event.arguments ?? {})), result: capBody(serialize(event.result)) }
-        : undefined;
+    const keepBodies = storeBodies && (event.arguments !== undefined || event.result !== undefined);
+    // Images go apart from the text body, which keeps a short note in place of each one's data.
+    const split = keepBodies ? splitImages(event.result) : undefined;
+    const bodies = split
+      ? { arguments: capBody(serialize(event.arguments ?? {})), result: capBody(serialize(split.result)) }
+      : undefined;
     const errorText = event.errorText ? event.errorText.slice(0, ERROR_TEXT_MAX) : null;
     // Cleaned from the full text, before the 500-character cut: a long JSON-RPC wrapper cut
     // short is no longer JSON, and its sentence could not be found afterwards.
@@ -373,6 +383,7 @@ export class CallLog extends EventEmitter<{ recorded: [CallSummary] }> implement
       card: event.card ?? null,
       account: event.account ?? null,
     });
+    if (split && split.images.length > 0) this.writeImages(id, split.images);
     // A script is not a tool a search led to; the tool calls inside it are, and they link.
     if (!event.script) this.link(id, at, event.tool, { ...client, era: event.era });
     const tokens = estimateTokens(event.resultBytes);
@@ -398,6 +409,57 @@ export class CallLog extends EventEmitter<{ recorded: [CallSummary] }> implement
   }
 
   /** A script's tool calls and the tokens it kept out of the model's context. */
+  /** In a savepoint of its own: images that cannot be written never cost the call its row. */
+  private writeImages(callId: number, images: SplitImage[]): void {
+    try {
+      this.db.transaction(() => {
+        for (const image of images) {
+          this.insertImage.run({
+            call_id: callId,
+            idx: image.index,
+            mime_type: image.mimeType,
+            bytes: image.bytes,
+            not_stored: image.notStored ?? null,
+            data: image.data ?? null,
+          });
+        }
+      })();
+    } catch (error) {
+      this.options.logger.warn(
+        { err: { message: (error as Error)?.message }, call: callId },
+        "Could not store a call's images",
+      );
+    }
+  }
+
+  /** The images of these calls, in call order. */
+  private imagesOf(sql: string, id: number): CallImage[] {
+    const rows = this.db.prepare(sql).all(id) as {
+      call_id: number;
+      idx: number;
+      mime_type: string;
+      bytes: number;
+      not_stored: string | null;
+    }[];
+    return rows.map((row) => ({
+      callId: row.call_id,
+      index: row.idx,
+      mimeType: row.mime_type,
+      bytes: row.bytes,
+      stored: row.not_stored === null,
+      ...(row.not_stored !== null ? { notStored: row.not_stored as CallImageNotStored } : {}),
+    }));
+  }
+
+  /** One stored image's bytes and type; undefined when the call, the image or its data is not there. */
+  getImage(callId: number, index: number): { mimeType: string; data: Buffer } | undefined {
+    this.flush();
+    const row = this.db
+      .prepare('SELECT mime_type, data FROM call_images WHERE call_id = ? AND idx = ? AND data IS NOT NULL')
+      .get(callId, index) as { mime_type: string; data: Buffer } | undefined;
+    return row ? { mimeType: row.mime_type, data: row.data } : undefined;
+  }
+
   private scriptFigures(
     id: number,
     resultBytes: number | null,
@@ -535,6 +597,15 @@ export class CallLog extends EventEmitter<{ recorded: [CallSummary] }> implement
         this.db.prepare('SELECT COUNT(*) AS n FROM searches WHERE parent_id = ?').get(id) as { n: number }
       ).n;
     }
+    const columns = 'SELECT call_id, idx, mime_type, bytes, not_stored FROM call_images';
+    const images =
+      row.script === 1
+        ? this.imagesOf(
+            `${columns} WHERE call_id IN (SELECT id FROM calls WHERE parent_id = ?) ORDER BY call_id, idx`,
+            id,
+          )
+        : this.imagesOf(`${columns} WHERE call_id = ? ORDER BY idx`, id);
+    if (images.length > 0) detail.images = images;
     return detail;
   }
 

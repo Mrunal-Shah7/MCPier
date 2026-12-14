@@ -1,6 +1,7 @@
 import { fileURLToPath } from 'node:url';
 
 export * from './tools.js';
+export * from './png.js';
 export * from './extra-tools.js';
 export * from './http-common.js';
 export * from './http-stateless.js';

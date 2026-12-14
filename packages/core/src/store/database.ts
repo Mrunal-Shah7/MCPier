@@ -111,6 +111,23 @@ const MIGRATIONS: ((db: Db) => void)[] = [
   (db) => {
     db.exec('ALTER TABLE calls ADD COLUMN account TEXT;');
   },
+  // 7: images in results, kept apart from the text body (change 009). The trigger removes a
+  // call's images with the call, for retention and Clear log alike (foreign keys are off).
+  (db) => {
+    db.exec(`
+      CREATE TABLE IF NOT EXISTS call_images (
+        call_id INTEGER NOT NULL,
+        idx INTEGER NOT NULL,
+        mime_type TEXT NOT NULL,
+        bytes INTEGER NOT NULL,
+        not_stored TEXT,
+        data BLOB,
+        PRIMARY KEY (call_id, idx)
+      );
+      CREATE TRIGGER IF NOT EXISTS calls_delete_images AFTER DELETE ON calls
+      BEGIN DELETE FROM call_images WHERE call_id = OLD.id; END;
+    `);
+  },
 ];
 
 /**

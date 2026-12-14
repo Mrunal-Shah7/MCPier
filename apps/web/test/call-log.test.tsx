@@ -244,6 +244,71 @@ describe('Call log: detail', () => {
     expect(await within(panel).findAllByText('Cut at 64 KB when it was stored.')).toHaveLength(1);
     expect(within(panel).queryByRole('button', { name: 'Run again in Try a tool' })).not.toBeInTheDocument();
   });
+  it('draws stored images from the gateway and says why others were not stored (AC-8)', async () => {
+    fakeApi(
+      routes({
+        'GET /api/calls/2': detail({
+          images: [
+            { callId: 2, index: 0, mimeType: 'image/png', bytes: 319_898, stored: true },
+            {
+              callId: 2,
+              index: 1,
+              mimeType: 'image/png',
+              bytes: 2_726_297,
+              stored: false,
+              notStored: 'over_limit',
+            },
+            { callId: 2, index: 2, mimeType: 'image/svg+xml', bytes: 2150, stored: false, notStored: 'type' },
+          ],
+        }),
+      }),
+    );
+    renderApp('/calls?call=2');
+    const panel = await screen.findByRole('region', { name: 'Call detail' });
+    const images = await within(panel).findByTestId('call-images');
+    const drawn = within(images).getByRole('img', { name: 'Image 1 of the result (image/png)' });
+    expect(drawn).toHaveAttribute('src', '/api/calls/2/images/0');
+    expect(within(images).getByText('image/png · 312.4 KB')).toBeInTheDocument();
+    expect(within(images).getByText('image/png · 2.6 MB')).toBeInTheDocument();
+    expect(within(images).getByText('Not stored: over the 2 MB per call limit.')).toBeInTheDocument();
+    expect(within(images).getByText('Not stored: image/svg+xml is not shown.')).toBeInTheDocument();
+    expect(within(images).getAllByRole('img')).toHaveLength(1);
+    fireEvent.error(drawn);
+    expect(await within(images).findByText('This image could not be drawn.')).toBeInTheDocument();
+  });
+
+  it("a script's Images name each tool and open its call (AC-11)", async () => {
+    fakeApi(
+      routes({
+        'GET /api/calls/2': detail({
+          tool: 'execute',
+          server: undefined,
+          script: true,
+          arguments: { text: '{"code":"return 1"}', truncated: false },
+          calls: [
+            call(5, { tool: 'shots__image', parentId: 2 }),
+            call(6, { tool: 'shots__chart', parentId: 2 }),
+          ],
+          images: [
+            { callId: 5, index: 0, mimeType: 'image/png', bytes: 20_480, stored: true },
+            { callId: 6, index: 0, mimeType: 'image/png', bytes: 30_720, stored: true },
+          ],
+        }),
+        'GET /api/calls/6': detail({ ...call(6, { tool: 'shots__chart', parentId: 2 }) }),
+      }),
+    );
+    const user = userEvent.setup();
+    renderApp('/calls?call=2');
+    const panel = await screen.findByRole('region', { name: 'Call detail' });
+    const images = await within(panel).findByTestId('call-images');
+    expect(
+      within(images)
+        .getAllByRole('img')
+        .map((img) => img.getAttribute('src')),
+    ).toEqual(['/api/calls/5/images/0', '/api/calls/6/images/0']);
+    await user.click(within(images).getByRole('button', { name: 'shots__chart' }));
+    await waitFor(() => expect(currentLocation()).toContain('call=6'));
+  });
 });
 
 describe('Call log: stats', () => {

@@ -7,7 +7,8 @@ minutes. Last run: [2026-12-10](../../runs/2026-12-10-smoke.md)._
 the real `%LOCALAPPDATA%\MCPier` or port 47800). Phase 1 (rows S-01 to S-06, S-08 to S-14) runs under the test
 guard with a temporary client folder; phase 2 (S-07, S-15, S-16) runs without the guard, because the guard refuses
 Credential Manager. See [../../testing.md](../../testing.md), "Set up once" and "Before each run". The only server
-is the stdio fixture (`packages/test-fixtures/dist/stdio-server.js`, 12 tools).
+is the stdio fixture (`packages/test-fixtures/dist/stdio-server.js`), with `MCPIER_FIXTURE_IMAGES=1` in its
+`env` (13 tools, `image` among them; change 009).
 
 **Settings to put back.** None: every setting changed lives in the temporary data directory.
 
@@ -24,7 +25,7 @@ gone; stop the gateway (S-16); delete the temporary data and client folders.
 | S-06 | P | Edit on `fixture` → JSON tab | The stored entry as JSON with a **Valid** badge; Cancel leaves without saving | 01, Edit |
 | S-07 | P | Secrets → New secret `mcpiertest-smoke` with a throwaway value → Save; then Delete on its row → confirm | Toast "Saved the secret mcpiertest-smoke." and the row shows Stored, Not used; the confirmation names the secret; toast "Deleted the secret mcpiertest-smoke."; `mcpier secret list` no longer lists it | 02, Secrets |
 | S-08 | P | Tools → Try a tool, `fixture__echo`, text `smoke hello`, mode "As the model sees it", Run | Result OK with a duration, text `smoke hello`; a History row "model" | 03, Tester |
-| S-09 | P | Calls | The echo call: client `dashboard-tester`, OK; its detail shows Arguments `{"text": "smoke hello"}` and the Result | 06, Recording |
+| S-09 | P | Calls; then Try a tool, `fixture__image` with kb `300`, Run, and open that call in Calls | The echo call: client `dashboard-tester`, OK; its detail shows Arguments `{"text": "smoke hello"}` and the Result. The Tester draws a gradient image; the image call's detail shows **Images (1)**, `image/png · 300.0 KB` and the same picture, and its Result reads `[image kept apart by MCPier: 300.0 KB]` | 06, Recording; Images |
 | S-10 | P | Try a tool → Script, `const r = await tools.fixture__add({ a: 2, b: 3 }); return r;`, Run | OK, "1 tool call", Returned `{"sum": 5}`; the Calls page shows a Script row with "1 tool call" | 04 |
 | S-11 | P | Settings | Approvals "Off" ("Every tool runs without asking."); Firewall "Warn"; About shows the temporary data directory and `127.0.0.1:47801` | 05; 10, Settings |
 | S-12 | P | Usage | Calls and Scripts count the runs above; Heaviest tools lists `fixture / add` and `fixture / echo` | 06, Usage |

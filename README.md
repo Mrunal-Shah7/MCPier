@@ -8,7 +8,7 @@
 
 Add your MCP servers once. Point every client at MCPier. Done.
 
-[![Version 2.1.2](https://img.shields.io/badge/version-2.1.2-10b981)](#install)
+[![Version 2.2.0](https://img.shields.io/badge/version-2.2.0-10b981)](#install)
 [![Platform: Windows](https://img.shields.io/badge/platform-Windows-0078d4)](#requirements)
 [![Node.js 24](https://img.shields.io/badge/node-24-339933)](https://nodejs.org/)
 [![MCP 2026-07-28](https://img.shields.io/badge/MCP-2026--07--28%20stateless-8b5cf6)](https://modelcontextprotocol.io/)
@@ -143,7 +143,7 @@ Claude Code, Claude Desktop, Codex, Cursor and VS Code can be set up with one co
 
 ### Usage tracking and tool-call logging
 
-- **Call log:** every tool call and search, with arguments, result, duration, outcome and the client that made it. Errors are shown as a clean message, with the raw response one click away. Secrets are redacted before anything is stored.
+- **Call log:** every tool call and search, with arguments, result, duration, outcome and the client that made it. Errors are shown as a clean message, with the raw response one click away. Images a tool returns are shown in the call's detail (up to 2 MB per call). Secrets are redacted before anything is stored; images are kept as they are.
 - **Usage:** calls over time, estimated tokens returned, the heaviest tools, and usage by server and by client, over 24 hours, 7 days or 30 days.
 - **Activity per server:** that server's calls and its own output, live.
 
@@ -166,7 +166,7 @@ npm install -g mcpier-gateway
 mcpier --version
 ```
 
-The package is `mcpier-gateway`; the command it installs is `mcpier`. The last command prints `2.1.2`. No build tools are needed: the native parts install from prebuilt binaries.
+The package is `mcpier-gateway`; the command it installs is `mcpier`. The last command prints `2.2.0`. No build tools are needed: the native parts install from prebuilt binaries.
 
 To try it without installing:
 
@@ -314,7 +314,7 @@ Every command has `--help`, and most accept `--json`.
 - **Data directory:** `%LOCALAPPDATA%\MCPier\`, holding `config.json`, the call log database, logs and cached server icons. Override with `MCPIER_HOME`.
 - **Port:** `47800` on `127.0.0.1`. Override with `MCPIER_PORT`.
 - **`config.json`** can be edited by hand; MCPier reloads it live, and an invalid edit is reported while every server keeps running. The dashboard can also edit each server as JSON.
-- **Call log** keeps 30 days by default (`logRetentionDays`). Set `storeCallBodies` to `false` to keep metadata only.
+- **Call log** keeps 30 days by default (`logRetentionDays`). Set `storeCallBodies` to `false` to keep metadata only (no arguments, results or images).
 - **Settings from the terminal:** `mcpier settings` shows them; `mcpier settings set codeMode.exposure classic` changes one.
 
 ## Security

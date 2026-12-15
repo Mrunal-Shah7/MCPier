@@ -9,7 +9,7 @@ entry before anything else. This file keeps the latest five entries; older ones 
 _One line per open branch: `` `branch` `` (TR-nnn, change NNN): what is left. Added when the branch is cut,
 removed after it merges._
 
-- `chore/record-pr-28`: records PR 28 as merged and this session's handover; left: its pull request.
+- `chore/release-2.2.0` (TR-044, change 011): built; left: its pull request, then the owner's `npm publish`.
 
 Changes 009 (TR-043) and 010 (TR-042) are merged (PR 28), not released. 2.1.2 is published (PR 26).
 

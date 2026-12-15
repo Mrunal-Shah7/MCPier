@@ -9,14 +9,33 @@ entry before anything else. This file keeps the latest five entries; older ones 
 _One line per open branch: `` `branch` `` (TR-nnn, change NNN): what is left. Added when the branch is cut,
 removed after it merges._
 
-- `feature/official-logo` (TR-042, change 010; TR-043, change 009): both built; in PR 28 (one for both,
-  owner); left: recording the merge in the build notes, triage and system reviews.
+- `chore/record-pr-28`: records PR 28 as merged and this session's handover; left: its pull request.
 
-2.1.2 is published (PR 26).
+Changes 009 (TR-043) and 010 (TR-042) are merged (PR 28), not released. 2.1.2 is published (PR 26).
 
 Change 007 (TR-040) is merged (PR 25); AC-7 against real GitHub is left for the owner after the release.
 
 2.1.1 is published (PR 24).
+
+## 2026-12-15 - The official logo and images in results (TR-042, TR-043, changes 009 and 010)
+
+- **Done:** the owner's `Logo.png` as favicon, sidebar brand, sign-in and status pages' mark and README header
+  (change 010, light). Images from tool results kept apart from the 64 KB text limit, up to 2 MB per call, served by
+  `GET /api/calls/:id/images/:index` and drawn in the call detail and a script's detail; the Tester's drawing proved
+  with a real PNG (change 009, full: intent, spec and plan approved by the owner, EGM skipped by the owner). Both
+  walked in Chrome; merged as PR 28 (merge `f4b31c5`).
+- **Left for the owner:** a release with these changes, if wanted; `Logo.png` (4.7 MB) is still untracked in the
+  repository root (only the resized copies are committed); the not-checked lists in both build notes (JPEG, GIF,
+  WebP from a real server; a real MCP client; the light theme).
+- **Next:** TR-016, now also seen in `apps/web/test/code-mode.test.tsx` ("an error shows its position"); TR-035;
+  TR-003.
+- **Still running:** nothing. The test gateway is stopped, its data folder deleted, Chrome's tabs closed.
+- **Settings changed and not put back:** none.
+- **Slowed down by:**
+  - `gh` is not installed, so the pull requests went through MCPier's GitHub server.
+  - `pnpm test` was first run only after the logo change was called built, so the package test's refusal of the
+    new files was found a change later.
+  - The full suite's timing failures (TR-016) needed a rerun of each file alone to tell them apart.
 
 ## 2026-12-11 - Fixing the dashboard review's findings (TR-019 to TR-035, change 005)
 

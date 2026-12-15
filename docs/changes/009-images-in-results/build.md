@@ -1,6 +1,6 @@
 # Build note: Images a tool returns are shown in the Tester and the call log (TR-043)
 
-Branch `feature/official-logo`, from `main`, shared with TR-042 (owner). Built 2026-12-15.
+Branch `feature/official-logo`, from `main`, shared with TR-042 (owner). Built 2026-12-15. Merged as PR 28 (merge `f4b31c5`).
 
 ## Problem
 

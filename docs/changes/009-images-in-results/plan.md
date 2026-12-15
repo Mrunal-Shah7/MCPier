@@ -1,6 +1,6 @@
 # Plan: Images a tool returns are shown in the Tester and the call log
 
-**Status:** Built (agreed by the owner, 2026-12-15)
+**Status:** Merged (PR 28) (agreed by the owner, 2026-12-15)
 **Triage:** [TR-043](../../triage.md) · **Spec:** [spec.md](spec.md) · **Branch:** `feature/official-logo` from `main`, shared with TR-042 (owner, 2026-12-15: one pull request for both)
 **EGM review:** skipped (owner, 2026-12-15): owner chose to skip; no reason given
 

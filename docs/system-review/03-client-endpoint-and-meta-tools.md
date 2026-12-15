@@ -7,6 +7,7 @@ _2026-12-10. Made from the code, SPEC.md (2.0.0, sections 2, 4 and 5) and README
 
 | Change | Kind | What will change | Triage | State |
 |---|---|---|---|---|
+| [009](../changes/009-images-in-results/spec.md) | full | The Tester draws image results, proved with a real PNG | TR-043 | built (`feature/official-logo`) |
 | [007](../changes/007-cards-switch-upstream/spec.md) | full | The cards setting also decides what MCPier tells servers | TR-040 | merged (PR 25) |
 | [005](../changes/005-ui-review-fixes/spec.md) | full | search_tools cuts weak matches; Tools and Try a tool list every tool | TR-025, TR-027, TR-034 | merged (PR 22) |
 
@@ -56,7 +57,9 @@ model finds and calls tools across all servers with a small context. Also the da
   as `search_tools` runs it (`GET /api/tools/search`) [code].
 - **Tester:** a form generated from the tool's schema; runs "as the model sees it" (the `call_tool` path) or raw
   (`POST /api/tools/:fullName/test`, recorded as client `dashboard-tester`); validation through
-  `POST /api/tools/:fullName/validate` [code].
+  `POST /api/tools/:fullName/validate` [code]. Image blocks are drawn on a canvas (the page allows no `data:` or
+  `blob:` images); seen working with a real PNG in both modes on 2026-12-15 (change 009) [observed; tested:
+  `tester.test.tsx` "draws a real PNG"].
 
 ## Rules it enforces
 

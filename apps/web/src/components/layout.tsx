@@ -197,12 +197,7 @@ function SidebarContent({
   return (
     <div className="flex h-full flex-col px-3 py-4">
       <Link to="/servers" className="flex items-center gap-2.5 px-2 pt-1 pb-4">
-        <span
-          aria-hidden="true"
-          className="bg-brand text-primary-foreground grid size-7 place-items-center rounded-lg text-[13px] font-bold"
-        >
-          M
-        </span>
+        <img src="/logo.png" alt="" aria-hidden="true" className="size-7 rounded-lg" />
         <span className="font-semibold tracking-tight">MCPier</span>
         <span className="text-faint text-xs">{status.version}</span>
       </Link>

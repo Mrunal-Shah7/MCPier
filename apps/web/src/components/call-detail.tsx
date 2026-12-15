@@ -11,6 +11,7 @@ import {
   type ExecuteStructured,
   type StoredBody,
 } from '@mcpier/shared';
+import { CallImages } from '@/components/call-images';
 import { InfoTip } from '@/components/kit';
 import { formatMs, prettyBody, useCallDetail } from '@/lib/call-log';
 import { cn } from '@/lib/utils';
@@ -178,6 +179,13 @@ function ScriptParts({ call, onOpen }: { call: CallDetail; onOpen?: (id: number)
           <p className="text-muted-foreground m-0 text-sm">None.</p>
         )}
       </div>
+      {call.images && call.images.length > 0 ? (
+        <CallImages
+          images={call.images}
+          callTools={new Map((call.calls ?? []).map((inner) => [inner.id, inner.tool]))}
+          {...(onOpen ? { onOpen } : {})}
+        />
+      ) : null}
     </div>
   );
 }
@@ -320,6 +328,7 @@ export function CallDetailPanel({
             ) : call.bodiesStored ? (
               <div className="space-y-3">
                 <Body title="Arguments" body={call.arguments} />
+                {call.images && call.images.length > 0 ? <CallImages images={call.images} /> : null}
                 <Body title="Result" body={call.result} />
               </div>
             ) : (

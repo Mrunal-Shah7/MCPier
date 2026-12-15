@@ -40,6 +40,8 @@ review says what is true. They are the owner's: changed only on the owner's word
 _One line per change folder, newest first: number, title, triage IDs, path, status. Added when the folder is
 created._
 
+- 010, The official logo, TR-042, light, [changes/010-official-logo](changes/010-official-logo/build.md): built (`feature/official-logo`).
+- 009, Images in the Tester and call log, TR-043, full, [changes/009-images-in-results](changes/009-images-in-results/build.md): built (`feature/official-logo`).
 - 008, Release 2.1.2, TR-041, light, [changes/008-release-2-1-2](changes/008-release-2-1-2/build.md): merged (PR 26).
 - 007, Cards setting also stops the claim to servers, TR-040, full, [changes/007-cards-switch-upstream](changes/007-cards-switch-upstream/build.md): merged (PR 25).
 - 006, Release 2.1.1, TR-038, light, [changes/006-release-2-1-1](changes/006-release-2-1-1/build.md): merged (PR 24).
@@ -69,7 +71,8 @@ created._
 _Every open question, grouped by topic, each pointing at the document that holds the details. When answered:
 write the answer into that document and remove the line here._
 
-None open. Answered 2026-12-10: SPEC.md stays the statement of intent (TR-006); `main` needs no protection;
+None open. Answered 2026-12-15: change 009 has no total cap on stored images, and a script's detail shows its
+inner calls' images. Answered 2026-12-10: SPEC.md stays the statement of intent (TR-006); `main` needs no protection;
 `format:check` fails only because of CRLF checkouts (TR-005, reopened 2026-12-11); TR-008 and TR-009 are bugs.
 
 ## Later work (agreed, not scheduled)

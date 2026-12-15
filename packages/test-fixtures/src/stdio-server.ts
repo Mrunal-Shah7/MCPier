@@ -15,6 +15,8 @@ const serverInfo = infoText ? (JSON.parse(infoText) as FixtureServerInfo) : unde
 const destructiveEcho = process.env.MCPIER_FIXTURE_DESTRUCTIVE === '1';
 // TR-040: "1" adds client_caps, which reports the capabilities MCPier sent in initialize.
 const clientCaps = process.env.MCPIER_FIXTURE_CLIENT_CAPS === '1';
+// Change 009: "1" adds image, which returns real PNGs, an SVG or data that is not base64.
+const imageTools = process.env.MCPIER_FIXTURE_IMAGES === '1';
 
 serveStdio(
   () =>
@@ -25,6 +27,7 @@ serveStdio(
       ...(serverInfo ? { serverInfo } : {}),
       ...(destructiveEcho ? { destructiveEcho } : {}),
       ...(clientCaps ? { clientCaps } : {}),
+      ...(imageTools ? { imageTools } : {}),
     }),
   { legacy: modernOnly ? 'reject' : 'serve' },
 );

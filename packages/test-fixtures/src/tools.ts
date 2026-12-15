@@ -1,4 +1,5 @@
 import { McpServer } from '@modelcontextprotocol/server';
+import { pngOfSize } from './png.js';
 import { z } from 'zod';
 import {
   LEGACY_ONLY_TOOL_NAMES,
@@ -46,6 +47,8 @@ export interface FakeToolOptions {
   destructiveEcho?: boolean;
   /** Add `client_caps`: the capabilities the client sent in `initialize` (TR-040). */
   clientCaps?: boolean;
+  /** Add `image`: real PNGs of a chosen size, an SVG, or data that is not base64 (change 009). */
+  imageTools?: boolean;
 }
 
 /** A server's `icons` and `websiteUrl`, as sent in `serverInfo` (both protocol eras). */
@@ -148,6 +151,45 @@ export function createFakeServer(name: string, options: FakeToolOptions = {}): M
       return text('x'.repeat(kb * 1024));
     },
   );
+
+  if (options.imageTools) {
+    server.registerTool(
+      'image',
+      {
+        description: 'Returns images: real PNGs of about the given size, an SVG, or data that is not base64.',
+        inputSchema: z.object({
+          kind: z.enum(['png', 'svg', 'invalid']).optional().describe('What to return (default png)'),
+          kb: z.number().int().min(0).max(4096).optional().describe('Size of each PNG in KB (0: about 1 KB)'),
+          count: z.number().int().min(1).max(5).optional().describe('How many images (default 1)'),
+        }),
+      },
+      async ({ kind = 'png', kb = 0, count = 1 }) => {
+        called('image');
+        const block = () =>
+          kind === 'svg'
+            ? {
+                type: 'image' as const,
+                mimeType: 'image/svg+xml',
+                data: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8"/>').toString(
+                  'base64',
+                ),
+              }
+            : kind === 'invalid'
+              ? { type: 'image' as const, mimeType: 'image/png', data: 'not base64!' }
+              : {
+                  type: 'image' as const,
+                  mimeType: 'image/png',
+                  data: pngOfSize(kb * 1024).toString('base64'),
+                };
+        return {
+          content: [
+            ...Array.from({ length: count }, block),
+            { type: 'text' as const, text: `${count} image(s)` },
+          ],
+        };
+      },
+    );
+  }
 
   if (options.clientCaps) {
     server.registerTool(

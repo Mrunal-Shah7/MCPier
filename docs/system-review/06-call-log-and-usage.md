@@ -6,6 +6,7 @@ _2026-12-10. Made from the code, SPEC.md (2.0.0, 3.3 and 8) and README.md. Marks
 
 | Change | Kind | What will change | Triage | State |
 |---|---|---|---|---|
+| [009](../changes/009-images-in-results/spec.md) | full | Images in results kept apart (2 MB per call) and drawn in a call's detail; `GET /api/calls/:id/images/:index`; migration 7 | TR-043 | built (`feature/official-logo`) |
 | [005](../changes/005-ui-review-fixes/spec.md) | full | Calls stats leave the script row out, as Usage does | TR-008, TR-026 | merged (PR 22) |
 
 ## What it is for
@@ -28,7 +29,14 @@ A record of every tool call and search, and the views over it: the Call log, Usa
   (`packages/core/src/store/database.ts`) [code].
 - **Recording:** calls carry time, client, era, tool, server, duration, outcome, trace id, profile, account,
   card URI, parent script, result size in bytes, and the bodies when `storeCallBodies` is on (default `true`);
-  each body is cut at 64 KB (`CALL_BODY_LIMIT_BYTES`) [code]. Writes are queued and flushed every 250 ms and on
+  each body is cut at 64 KB (`CALL_BODY_LIMIT_BYTES`) [code].
+- **Images (change 009):** with bodies stored, each top-level `image` block of a result is kept apart in
+  `call_images` (migration 7), decoded, while the call's images add up to at most 2 MB (`CALL_IMAGE_LIMIT_BYTES`);
+  only PNG, JPEG, GIF and WebP. The stored text holds a note in place of each image's data
+  (`[image kept apart by MCPier: 312.4 KB]`, or why it was not kept: over the limit, a type not shown, not
+  base64) (`packages/core/src/store/call-images.ts`). A trigger deletes a call's images with the call, so
+  retention and Clear log remove them. A failed image write leaves the call recorded and logs "Could not store a
+  call's images" [code; tested: `call-images.test.ts`, `migration-7.test.ts`]. Images are not redacted. Writes are queued and flushed every 250 ms and on
   shutdown (`FLUSH_INTERVAL_MS`) [code].
 - **Retention:** `logRetentionDays`, 30 by default, at least 1; old rows deleted in batches of 1,000 [code].
   "Clear log" (`DELETE /api/calls?confirm=true`) deletes every call and search [code; SPEC.md 8].
@@ -38,7 +46,9 @@ A record of every tool call and search, and the views over it: the Call log, Usa
   calls go to `gateway.log` as metadata only [code; SPEC.md 3.3].
 - **API:** `GET /api/calls` (filters `from`, `to`, `server`, `client`, `outcome`, `tool`, `kind`, `profile`,
   `account`; cursor), `GET /api/calls/:id`, `GET /api/calls/stats`, `DELETE /api/calls`, `GET /api/searches`,
-  `GET /api/usage` [code]. New calls reach the dashboard as `call_recorded` events with summaries only [code].
+  `GET /api/usage` [code]. `GET /api/calls/:id` lists `images` (a script: its inner calls', in call order);
+  `GET /api/calls/:id/images/:index` serves one stored image with its type, `nosniff`, `private, max-age=3600`;
+  404 when not stored [code; tested]. New calls reach the dashboard as `call_recorded` events with summaries only [code].
 - **Usage:** 24 hours (hourly), 7 days or 30 days (daily) in local time; calls, tokens, error rate, by server,
   client, profile and tool; scripts and tokens kept out [code; SPEC.md 8].
 
@@ -69,8 +79,8 @@ None yet.
 ## How to test it
 
 Checklist: [00-smoke.md](checklists/00-smoke.md) rows S-09 and S-12. Tests: `packages/core/test/call-log.test.ts`,
-`call-log-api.test.ts`, `call-log-gateway.test.ts`, `usage.test.ts`, `usage-api.test.ts`, `migration-3.test.ts` to
-`migration-6.test.ts`, `apps/web/test/call-log.test.tsx`, `usage.test.tsx`, `activity.test.tsx`. Test data: calls
+`call-log-api.test.ts`, `call-log-gateway.test.ts`, `call-images.test.ts`, `usage.test.ts`, `usage-api.test.ts`, `migration-3.test.ts` to
+`migration-7.test.ts`, `apps/web/test/call-log.test.tsx`, `usage.test.tsx`, `activity.test.tsx`. Test data: calls
 made through the Tester against the fixture servers.
 
 ## Not yet checked

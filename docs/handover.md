@@ -9,7 +9,10 @@ entry before anything else. This file keeps the latest five entries; older ones 
 _One line per open branch: `` `branch` `` (TR-nnn, change NNN): what is left. Added when the branch is cut,
 removed after it merges._
 
-Nothing in progress. 2.1.2 is published (PR 26).
+- `feature/official-logo` (TR-042, change 010; TR-043, change 009): both built; in PR 28 (one for both,
+  owner); left: recording the merge in the build notes, triage and system reviews.
+
+2.1.2 is published (PR 26).
 
 Change 007 (TR-040) is merged (PR 25); AC-7 against real GitHub is left for the owner after the release.
 

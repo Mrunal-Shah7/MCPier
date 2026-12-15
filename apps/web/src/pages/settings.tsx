@@ -758,7 +758,8 @@ export function SettingsPage() {
                   <Label htmlFor="setting-bodies">Store call bodies</Label>
                   <InfoTip label="About storing call bodies">
                     Arguments and results of each call, redacted and cut at 64 KB, kept for the retention
-                    period. Off: metadata only, for new calls.
+                    period. Off: metadata only, for new calls. Images in results are kept as they are, up to 2
+                    MB per call.
                   </InfoTip>
                   <span className="flex-1" />
                   <Switch

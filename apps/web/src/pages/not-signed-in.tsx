@@ -5,12 +5,7 @@ export function NotSignedIn() {
   return (
     <main className="grid min-h-svh place-items-center px-4">
       <div className="bg-card flex w-full max-w-[420px] flex-col gap-4 rounded-xl border px-7 py-8">
-        <span
-          aria-hidden="true"
-          className="bg-brand text-primary-foreground grid size-10 place-items-center rounded-lg text-base font-bold"
-        >
-          M
-        </span>
+        <img src="/logo.png" alt="" aria-hidden="true" className="size-10 rounded-lg" />
         <div className="space-y-1.5">
           <p className="text-faint m-0 text-xs font-medium tracking-[0.08em] uppercase">Not signed in</p>
           <h1 className="m-0 text-lg font-semibold">Sign this browser in to MCPier</h1>

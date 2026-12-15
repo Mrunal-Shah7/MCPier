@@ -40,8 +40,8 @@ review says what is true. They are the owner's: changed only on the owner's word
 _One line per change folder, newest first: number, title, triage IDs, path, status. Added when the folder is
 created._
 
-- 010, The official logo, TR-042, light, [changes/010-official-logo](changes/010-official-logo/build.md): built (`feature/official-logo`).
-- 009, Images in the Tester and call log, TR-043, full, [changes/009-images-in-results](changes/009-images-in-results/build.md): built (`feature/official-logo`).
+- 010, The official logo, TR-042, light, [changes/010-official-logo](changes/010-official-logo/build.md): merged (PR 28).
+- 009, Images in the Tester and call log, TR-043, full, [changes/009-images-in-results](changes/009-images-in-results/build.md): merged (PR 28).
 - 008, Release 2.1.2, TR-041, light, [changes/008-release-2-1-2](changes/008-release-2-1-2/build.md): merged (PR 26).
 - 007, Cards setting also stops the claim to servers, TR-040, full, [changes/007-cards-switch-upstream](changes/007-cards-switch-upstream/build.md): merged (PR 25).
 - 006, Release 2.1.1, TR-038, light, [changes/006-release-2-1-1](changes/006-release-2-1-1/build.md): merged (PR 24).

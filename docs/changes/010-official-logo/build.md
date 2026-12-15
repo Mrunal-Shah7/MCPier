@@ -1,6 +1,6 @@
 # Build note: The official logo as favicon and brand (TR-042)
 
-Branch `feature/official-logo`, from `main`. Built 2026-12-15.
+Branch `feature/official-logo`, from `main`. Built 2026-12-15. Merged as PR 28 (merge `f4b31c5`).
 
 ## Problem
 

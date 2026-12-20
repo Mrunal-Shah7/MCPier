@@ -33,7 +33,8 @@ migration, so nothing a 2.2.0 setup relies on changes.
 
 ## Found while building
 
-- Nothing.
+- Server icons blank on the redesigned dashboard (TR-049): fixed on this branch, change 016.
+- Dashboard polish after the redesign (TR-050): fixed on this branch, change 017.
 
 ## Not checked
 

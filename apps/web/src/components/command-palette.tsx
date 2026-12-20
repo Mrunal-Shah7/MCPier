@@ -194,12 +194,12 @@ export function CommandPalette({
       <DialogPrimitive.Portal>
         <DialogPrimitive.Overlay
           data-slot="dialog-overlay"
-          className="data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 fixed inset-0 z-50 bg-[#14162f]/30 backdrop-blur-[3px]"
+          className="fixed inset-0 z-50 bg-[#14162f]/30 backdrop-blur-[3px]"
         />
         <DialogPrimitive.Content
           data-slot="dialog-content"
           aria-describedby={undefined}
-          className="bg-popover data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=open]:zoom-in-[0.98] data-[state=closed]:zoom-out-[0.98] data-[state=open]:slide-in-from-top-1 fixed top-[12vh] left-1/2 z-50 w-[calc(100%-2rem)] max-w-xl -translate-x-1/2 overflow-hidden rounded-[17px] border shadow-[0_25px_100px_rgba(18,18,44,0.25)]"
+          className="bg-popover fixed top-[12vh] left-1/2 z-50 w-[calc(100%-2rem)] max-w-xl -translate-x-1/2 overflow-hidden rounded-[17px] border shadow-[0_25px_100px_rgba(18,18,44,0.25)]"
         >
           <DialogPrimitive.Title className="sr-only">Jump to</DialogPrimitive.Title>
           <div className="flex items-center gap-2 border-b px-4">

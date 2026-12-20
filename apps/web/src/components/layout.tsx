@@ -285,14 +285,12 @@ function MobileNav({ children }: { children: ReactNode }) {
         </Button>
       </DialogPrimitive.Trigger>
       <DialogPrimitive.Portal>
-        <DialogPrimitive.Overlay
-          data-slot="sheet-overlay"
-          className="data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 fixed inset-0 z-50 bg-[#11142e]/30"
-        />
+        <DialogPrimitive.Overlay data-slot="sheet-overlay" className="fixed inset-0 z-50 bg-[#11142e]/30" />
         <DialogPrimitive.Content
           data-slot="sheet-content"
+          data-side="left"
           aria-describedby={undefined}
-          className="bg-side data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=open]:slide-in-from-left data-[state=closed]:slide-out-to-left fixed inset-y-0 left-0 z-50 w-[224px] max-w-[85vw] overflow-y-auto border-r"
+          className="bg-side fixed inset-y-0 left-0 z-50 w-[224px] max-w-[85vw] overflow-y-auto border-r"
         >
           <DialogPrimitive.Title className="sr-only">Menu</DialogPrimitive.Title>
           {children}
@@ -344,7 +342,7 @@ export function Layout({ status, children }: { status: StatusResponse; children:
     <div
       className={cn(
         'grid min-h-svh grid-cols-1',
-        !collapsed && 'lg:grid-cols-[224px_minmax(0,1fr)] min-[1550px]:grid-cols-[245px_minmax(0,1fr)]',
+        !collapsed && 'lg:grid-cols-[var(--sidebar-width)_minmax(0,1fr)]',
       )}
     >
       <aside
@@ -356,7 +354,7 @@ export function Layout({ status, children }: { status: StatusResponse; children:
       </aside>
       <CommandPalette pages={JUMP_PAGES} open={searching} onOpenChange={setSearching} />
       <div className="flex min-w-0 flex-col">
-        <header className="bg-background/85 sticky top-0 z-10 flex h-[60px] items-center gap-[13px] border-b px-4 backdrop-blur max-md:h-[54px] max-md:gap-1.5 md:px-8">
+        <header className="bg-background sticky top-0 z-10 flex h-[60px] items-center gap-[13px] border-b px-4 max-md:h-[54px] max-md:gap-1.5 md:px-8">
           <MobileNav>
             <SidebarContent status={status} countOf={countOf} onSearch={openSearch} />
           </MobileNav>

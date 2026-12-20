@@ -44,7 +44,6 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
-import { useResolvedTheme } from '@/lib/theme';
 import { cn } from '@/lib/utils';
 
 const KIND_LABELS: Record<RegistryOptionKind, string> = { remote: 'Remote', npm: 'npm', pypi: 'PyPI' };
@@ -123,9 +122,9 @@ function RegistryIcon({
   website?: boolean;
   size?: 'sm' | 'md' | 'lg';
 }) {
-  const theme = useResolvedTheme();
+  // On a white plate in both themes, so always the light-background variant (TR-049).
   const base =
-    result.icon || website ? registryIconUrl(result.name, result.version, theme, website) : undefined;
+    result.icon || website ? registryIconUrl(result.name, result.version, 'light', website) : undefined;
   // One more try a few seconds after a failure: the gateway answers "not yet" for an icon it is
   // still fetching, and has it cached by then.
   const [attempt, setAttempt] = useState(0);

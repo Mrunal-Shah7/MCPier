@@ -16,7 +16,7 @@ Add your MCP servers once. Point every client at MCPier. Done.
 
 [Features](#features) · [Install](#install) · [Quick start](#quick-start) · [Connect your clients](#connect-your-clients) · [Commands](#commands) · [Security](#security)
 
-![The MCPier dashboard: the Servers page with every server's logo, status, transport, tool count and 7-day call chart](https://raw.githubusercontent.com/Mrunal-Shah7/mcpier/main/assets/screenshots/servers.png)
+![The MCPier dashboard: the Servers page with the gateway overview, filters, search, a list or grid view, and each server's status, transport, tools and 7-day calls](https://raw.githubusercontent.com/Mrunal-Shah7/mcpier/main/assets/screenshots/servers.png)
 
 </div>
 
@@ -70,7 +70,7 @@ Clients add MCPier once, at `http://127.0.0.1:47800/mcp` or through the stdio br
 - **OAuth:** MCPier handles the whole sign-in: discovery, dynamic client registration or your own client ID, the browser flow, scopes, step-up and automatic token refresh. Tested with Notion, Atlassian and Canva.
 - **Headers and environment variables:** `Authorization: Bearer secret:github-token`. The `secret:` reference is resolved from Windows Credential Manager at run time, so the value never sits in a config file.
 
-<p align="center"><img alt="A server's Authorization card: sign-in method, granted scopes, scopes for the next sign-in, and token expiry" src="https://raw.githubusercontent.com/Mrunal-Shah7/mcpier/main/assets/screenshots/server-auth.png" width="85%"></p>
+<p align="center"><img alt="A server's page with its Authorization card: client registration, issuer, granted scopes, token expiry and the sign-in actions" src="https://raw.githubusercontent.com/Mrunal-Shah7/mcpier/main/assets/screenshots/server-auth.png" width="85%"></p>
 
 ### Built for the stateless MCP spec
 
@@ -133,9 +133,9 @@ If a card doesn't appear, check three things. The server's page should show a **
 
 ### Dashboard and CLI
 
-Everything works both ways. The **web dashboard** has servers with their real logos and live status, a tool catalog with per-tool toggles, a tool tester, a JSON editor for server entries, a secrets page Apply to client and copy-paste setup, and the MCP registry. The **`mcpier` CLI** does the same from a terminal, and is scriptable with `--json`.
+Everything works both ways. The **web dashboard** has servers with their real logos and live status, a tool catalog with per-tool toggles, a tool tester, a JSON editor for server entries, a secrets page, Apply to client and copy-paste setup, and the MCP registry. Servers show as a table or a grid with a search box, a notifications drawer gathers everything that needs you (approvals, sign-ins, servers that stopped, an update), and Settings and Clients are split into tabs. The **`mcpier` CLI** does the same from a terminal, and is scriptable with `--json`.
 
-<p align="center"><img alt="Adding a stdio server and connecting a client from the terminal" src="https://raw.githubusercontent.com/Mrunal-Shah7/mcpier/main/assets/screenshots/server-edit.png" width="85%"></p>
+<p align="center"><img alt="Editing a server entry as JSON, with a connection test beside it" src="https://raw.githubusercontent.com/Mrunal-Shah7/mcpier/main/assets/screenshots/server-edit.png" width="85%"></p>
 
 ### Works with all the clients
 
@@ -148,7 +148,7 @@ Claude Code, Claude Desktop, Codex, Cursor and VS Code can be set up with one co
 - **Activity per server:** that server's calls and its own output, live.
 
 <p align="center"><img alt="The Usage page: KPI cards, calls per day by server, tokens by server and the heaviest tools" src="https://raw.githubusercontent.com/Mrunal-Shah7/mcpier/main/assets/screenshots/usage.png" width="85%"></p>
-<p align="center"><img alt="The Call log with a call's detail panel open: clean error message, arguments, result and estimated tokens" src="https://raw.githubusercontent.com/Mrunal-Shah7/mcpier/main/assets/screenshots/call-log.png" width="85%"></p>
+<p align="center"><img alt="The Call log with a call's detail panel open: tool, client, duration, arguments, result and estimated tokens" src="https://raw.githubusercontent.com/Mrunal-Shah7/mcpier/main/assets/screenshots/call-log.png" width="85%"></p>
 
 ### 📥 Import your existing config
 
@@ -224,7 +224,7 @@ mcpier import-client claude-desktop
 
 `mcpier import-client <client>` brings the servers a client already has into MCPier; each stays in the client unless you `--remove` it. To paste a snippet yourself (another client, or a project-level config), `mcpier connect <client>` prints it. Add `--profile <name>` to any of them for one profile.
 
-<p align="center"><img alt="The Clients page: a card per client with the state of MCPier's entry, Apply and Import, and the change history" src="https://raw.githubusercontent.com/Mrunal-Shah7/mcpier/main/assets/screenshots/clients.png" width="85%"></p>
+<p align="center"><img alt="The Clients page: tabs for Applications, Manual setup and History, with a card per client showing MCPier's entry, Apply and Import" src="https://raw.githubusercontent.com/Mrunal-Shah7/mcpier/main/assets/screenshots/clients.png" width="85%"></p>
 
 ## Commands
 

@@ -12,6 +12,7 @@ _2026-12-10. Made from the code, SPEC.md (2.0.0, sections 3, 6.4, 7.3 and 9) and
 | [009](../changes/009-images-in-results/spec.md) | full | A new admin route serving a call's stored images | TR-043 | merged (PR 28) |
 | [012](../changes/012-redesign/build.md) | light | The owner's redesign: violet theme, Geist fonts, new shell (sidebar search, gateway card, header breadcrumb, sidebar toggle), Servers overview tiles, and the new SVG mark as logo | TR-045 | merged (PR 31) |
 | [013](../changes/013-redesign-features/build.md) | full | The prototype's new features: Servers grid and search, the notifications drawer (replacing the header pills), Refresh, Settings and Clients as tabs; no screen index (owner) | TR-046 | merged (PR 31) |
+| [017](../changes/017-dashboard-polish/build.md) | light | Sidebar width per the design, one animation system for overlays (Motion), the hand cursor on every control, a solid header | TR-050 | built (`chore/release-2.3.0`) |
 
 ## What it is for
 
@@ -62,6 +63,9 @@ npm package.
   the active queries), the notifications bell and drawer (`components/notifications.tsx`: approvals, sign-ins,
   servers not running, config problems, the update notice, the gateway's state) and the theme switch. Settings
   is in five tabs (`?tab=tools|security|backups|system`) over one form [code].
+  The sidebar is `--sidebar-width` (202, 224 or 245 px by window width). Overlays are animated by Animate UI's
+  Motion only, never also by tw-animate classes; sheets carry `data-side`. Every enabled control shows the
+  hand cursor (a base rule in `index.css`) [walked, TR-050].
 - **Live updates:** one SSE stream `GET /api/events` (snapshot, then typed events, 25-second heartbeat) [code;
   SPEC.md 8].
 - **Settings:** `GET|PATCH /api/settings`, unknown keys kept; `mcpier settings set <key> <value>` [code].

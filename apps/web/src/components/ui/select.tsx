@@ -197,7 +197,7 @@ function Select({
             document.getElementById(listId)?.focus();
           }}
           data-slot="select-content"
-          className="bg-popover text-popover-foreground data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-[0.97] data-[state=open]:fade-in-0 data-[state=open]:zoom-in-[0.97] data-[side=bottom]:slide-in-from-top-1 data-[side=top]:slide-in-from-bottom-1 z-50 max-h-[min(18rem,var(--radix-popover-content-available-height))] min-w-(--radix-popover-trigger-width) origin-(--radix-popover-content-transform-origin) overflow-y-auto rounded-xl border p-[5px] shadow-menu"
+          className="bg-popover text-popover-foreground z-50 max-h-[min(18rem,var(--radix-popover-content-available-height))] min-w-(--radix-popover-trigger-width) origin-(--radix-popover-content-transform-origin) overflow-y-auto rounded-xl border p-[5px] shadow-menu"
         >
           <ul
             id={listId}
@@ -220,7 +220,7 @@ function Select({
                 data-active={index === active || undefined}
                 onPointerMove={() => !option.disabled && setActive(index)}
                 onClick={() => choose(index)}
-                className="motion-control data-[active]:bg-accent data-[active]:text-accent-foreground relative flex min-h-9 cursor-default items-center gap-2 rounded-[7px] py-2 pr-8 pl-2.5 text-[13px] select-none aria-selected:bg-brand-wash aria-selected:font-[570] aria-selected:text-brand-text aria-disabled:pointer-events-none aria-disabled:opacity-50"
+                className="motion-control data-[active]:bg-accent data-[active]:text-accent-foreground relative flex min-h-9 cursor-pointer items-center gap-2 rounded-[7px] py-2 pr-8 pl-2.5 text-[13px] select-none aria-selected:bg-brand-wash aria-selected:font-[570] aria-selected:text-brand-text aria-disabled:pointer-events-none aria-disabled:opacity-50"
               >
                 <span className="min-w-0 truncate">{option.label}</span>
                 {option.value === value ? (

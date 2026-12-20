@@ -4,8 +4,11 @@
 // broken image falls back to the tile once, so there is no error loop.
 import { useState } from 'react';
 import { API_PATHS, type ServerIconInfo } from '@mcpier/shared';
-import { useResolvedTheme } from '@/lib/theme';
 import { cn } from '@/lib/utils';
+
+// Icon padding in pixels: a percentage padding is measured against the containing block (a table
+// cell, a card), not the image, and blew the tile up to a blank square (TR-049).
+const ICON_PADDING = { sm: 'p-[4px]', md: 'p-[6px]', lg: 'p-[8px]' } as const;
 
 const SIZES = {
   sm: 'size-[27px] rounded-lg text-[11px]',
@@ -32,8 +35,9 @@ export function ServerTile({
   size?: keyof typeof SIZES;
   className?: string;
 }) {
-  const theme = useResolvedTheme();
-  const src = icon?.available ? iconUrl(name, icon, theme) : undefined;
+  // The icon always sits on a white plate, so it is always the light-background variant: the dark
+  // one is drawn for a dark background and vanished white on white (TR-049).
+  const src = icon?.available ? iconUrl(name, icon, 'light') : undefined;
   // Remember which URL failed, so a new etag (a new icon) is tried again.
   const [failed, setFailed] = useState<string | undefined>();
   if (src && failed !== src) {
@@ -43,8 +47,9 @@ export function ServerTile({
         alt=""
         data-tile="icon"
         className={cn(
-          'shrink-0 border border-[#1619321a] bg-white object-contain p-[17%] shadow-control',
+          'shrink-0 border border-[#1619321a] bg-white object-contain shadow-control',
           SIZES[size],
+          ICON_PADDING[size],
           className,
         )}
         onError={() => setFailed(src)}

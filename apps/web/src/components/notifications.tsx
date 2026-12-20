@@ -89,10 +89,12 @@ export function Notifications({ status }: { status: StatusResponse }) {
         </Button>
       </DialogPrimitive.Trigger>
       <DialogPrimitive.Portal>
-        <DialogPrimitive.Overlay className="data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 fixed inset-0 z-50 bg-[#14162f]/30" />
+        <DialogPrimitive.Overlay data-slot="sheet-overlay" className="fixed inset-0 z-50 bg-[#14162f]/30" />
         <DialogPrimitive.Content
+          data-slot="sheet-content"
+          data-side="right"
           aria-describedby={undefined}
-          className="bg-background data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=open]:slide-in-from-right data-[state=closed]:slide-out-to-right fixed inset-y-0 right-0 z-50 flex w-[420px] max-w-full flex-col border-l shadow-xl max-sm:w-full"
+          className="bg-background fixed inset-y-0 right-0 z-50 flex w-[420px] max-w-full flex-col border-l shadow-xl max-sm:w-full"
         >
           <div className="flex h-[60px] shrink-0 items-center justify-between border-b px-5">
             <DialogPrimitive.Title className="m-0 text-base font-semibold">

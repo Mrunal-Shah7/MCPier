@@ -198,7 +198,7 @@ describe('Add server → From registry', () => {
     // The icon the registry names comes from the gateway; a server without one has the letter tile.
     const alpha = results.querySelector('[data-registry-result="io.example/alpha"]')!;
     expect(alpha.querySelector('img')?.getAttribute('src')).toMatch(
-      /^\/api\/registry\/icon\?name=io\.example%2Falpha&version=1\.0\.0&theme=(light|dark)$/,
+      /^\/api\/registry\/icon\?name=io\.example%2Falpha&version=1\.0\.0&theme=light$/,
     );
     const beta = results.querySelector('[data-registry-result="io.example/beta"]')!;
     expect(beta.querySelector('img')).toBeNull();

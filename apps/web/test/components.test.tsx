@@ -98,6 +98,36 @@ describe('server tile', () => {
     expect(image.getAttribute('alt')).toBe('');
   });
 
+  it('asks for the light-background icon in the dark theme too, because it sits on a white plate (TR-049)', () => {
+    setTheme('dark');
+    try {
+      render(
+        <ServerTile
+          name="github"
+          icon={{ available: true, source: 'domain', etag: 'e', themes: ['light', 'dark'] }}
+        />,
+      );
+      expect(document.querySelector('img[data-tile="icon"]')!.getAttribute('src')).toBe(
+        `${API_PATHS.serverIcon('github')}?theme=light&v=e`,
+      );
+    } finally {
+      setTheme('system');
+    }
+  });
+
+  it('pads the icon in pixels, never a percentage of its container (TR-049)', () => {
+    for (const size of ['sm', 'md', 'lg'] as const) {
+      const { unmount } = render(
+        <ServerTile name="notion" size={size} icon={{ available: true, source: 'domain', etag: 'e' }} />,
+      );
+      const classes = document.querySelector('img[data-tile="icon"]')!.className.split(/\s+/);
+      const padding = classes.filter((c) => /^p-/.test(c));
+      expect(padding).toHaveLength(1);
+      expect(padding[0]).toMatch(/^p-\[\d+px\]$/);
+      unmount();
+    }
+  });
+
   it('falls back to the letter tile once when the image fails, with no retry loop', () => {
     render(<ServerTile name="notion" icon={{ available: true, source: 'domain', etag: 'e1' }} />);
     fireEvent.error(document.querySelector('img')!);

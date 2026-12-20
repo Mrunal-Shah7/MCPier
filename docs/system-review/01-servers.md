@@ -51,7 +51,8 @@ with several accounts per server and a logo for each.
   profile's default for that server, else the server's `defaultAccount`, else `default`
   (`packages/shared/src/accounts.ts`) [code]
 - **Icons:** each server's logo is discovered, fetched without credentials, cached in `icons\` and served by
-  `GET /api/servers/:name/icon` (`packages/core/src/icons/`) [code].
+  `GET /api/servers/:name/icon` (`packages/core/src/icons/`) [code]. The dashboard draws it on a white plate
+  with pixel padding and always asks for the light-background variant [tested: `components.test.tsx`, TR-049].
 - **API:** `GET|POST /api/servers`, `GET|PATCH|PUT|DELETE /api/servers/:name`,
   `POST /api/servers/:name/{start|stop|restart|enable|disable|refresh}`, `GET /api/servers/:name/logs`,
   `…/logs/stream`, `GET /api/servers/:name/icon`, `POST …/icon/refresh`, `POST /api/import`,

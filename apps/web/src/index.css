@@ -95,6 +95,21 @@
   --motion-pop: 0.96;
 }
 
+/* The sidebar's width, as the design sets it: narrower on small laptops, wider on large screens. */
+:root {
+  --sidebar-width: 224px;
+}
+@media (max-width: 1200px) {
+  :root {
+    --sidebar-width: 202px;
+  }
+}
+@media (min-width: 1550px) {
+  :root {
+    --sidebar-width: 245px;
+  }
+}
+
 /* Dark: the system preference unless the switch chose light, or the switch chose dark. */
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) {
@@ -343,6 +358,26 @@
   }
   ::placeholder {
     color: var(--text-faint);
+  }
+  /* Everything that can be clicked shows the hand; Tailwind 4 no longer gives it to buttons. */
+  button:not(:disabled),
+  [role='button']:not([aria-disabled='true']),
+  [role='tab']:not([aria-disabled='true']),
+  [role='menuitem']:not([data-disabled]),
+  [role='menuitemcheckbox']:not([data-disabled]),
+  [role='menuitemradio']:not([data-disabled]),
+  [role='option']:not([data-disabled]),
+  [role='switch']:not(:disabled),
+  [role='checkbox']:not(:disabled),
+  [role='radio']:not(:disabled),
+  summary,
+  select:not(:disabled),
+  label[for],
+  input[type='checkbox']:not(:disabled),
+  input[type='radio']:not(:disabled),
+  input[type='file']:not(:disabled),
+  ::file-selector-button {
+    cursor: pointer;
   }
   /* Numbers in tables and stats line up. */
   table,

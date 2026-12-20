@@ -40,9 +40,9 @@ review says what is true. They are the owner's: changed only on the owner's word
 _One line per change folder, newest first: number, title, triage IDs, path, status. Added when the folder is
 created._
 
-- 013, The redesign's new features, TR-046, full, [changes/013-redesign-features](changes/013-redesign-features/build.md): built.
-- 012, The redesign and its logo, TR-045, light, [changes/012-redesign](changes/012-redesign/build.md): built (`feature/redesign`).
-- 011, Release 2.2.0, TR-044, light, [changes/011-release-2-2-0](changes/011-release-2-2-0/build.md): built (`chore/release-2.2.0`).
+- 013, The redesign's new features, TR-046, full, [changes/013-redesign-features](changes/013-redesign-features/build.md): merged (PR 31).
+- 012, The redesign and its logo, TR-045, light, [changes/012-redesign](changes/012-redesign/build.md): merged (PR 31).
+- 011, Release 2.2.0, TR-044, light, [changes/011-release-2-2-0](changes/011-release-2-2-0/build.md): merged (PR 30).
 - 010, The official logo, TR-042, light, [changes/010-official-logo](changes/010-official-logo/build.md): merged (PR 28).
 - 009, Images in the Tester and call log, TR-043, full, [changes/009-images-in-results](changes/009-images-in-results/build.md): merged (PR 28).
 - 008, Release 2.1.2, TR-041, light, [changes/008-release-2-1-2](changes/008-release-2-1-2/build.md): merged (PR 26).

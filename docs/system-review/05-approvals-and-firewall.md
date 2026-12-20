@@ -7,7 +7,7 @@ _2026-12-10. Made from the code and README.md; SPEC.md does not describe either.
 
 | Change | Kind | What will change | Triage | State |
 |---|---|---|---|---|
-| [013](../changes/013-redesign-features/build.md) | full | Pending approvals also listed, and answerable, in the header's notifications drawer; Approvals and Firewall move to Settings → Security | TR-046 | built (`feature/redesign`) |
+| [013](../changes/013-redesign-features/build.md) | full | Pending approvals also listed, and answerable, in the header's notifications drawer; Approvals and Firewall move to Settings → Security | TR-046 | merged (PR 31) |
 
 ## What it is for
 

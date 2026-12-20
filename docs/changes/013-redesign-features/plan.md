@@ -1,6 +1,6 @@
 # Plan: The features only the redesign prototype shows
 
-**Status:** Built (agreed by the owner, 2026-12-20)
+**Status:** Merged (PR 31; agreed by the owner, 2026-12-20)
 **Triage:** [TR-046](../../triage.md) · **Spec:** [spec.md](spec.md) · **Branch:** `feature/redesign`, shared with
 TR-045 (change 012), so the redesign lands as one pull request
 **EGM review:** skipped (owner, 2026-12-20): owner chose to skip; no reason given

@@ -1,6 +1,6 @@
 # Build note: The features only the redesign prototype shows (TR-046)
 
-Branch `feature/redesign`, shared with change 012 (TR-045). Built 2026-12-20, to the accepted [spec](spec.md)
+Branch `feature/redesign`, shared with change 012 (TR-045). Built 2026-12-20, merged in PR 31, to the accepted [spec](spec.md)
 and [plan](plan.md).
 
 ## Problem

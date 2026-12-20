@@ -1,6 +1,6 @@
 # Build note: Release 2.2.0 (TR-044)
 
-Branch `chore/release-2.2.0`, from `main` at `aac2dc9`. Built 2026-12-15.
+Branch `chore/release-2.2.0`, from `main` at `aac2dc9`. Built 2026-12-15; merged in PR 30, published to npm by the owner.
 
 ## Problem
 

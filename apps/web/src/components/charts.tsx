@@ -24,6 +24,7 @@ export function Sparkline({
   width = 84,
   height = 26,
   pointLabel,
+  fillClass,
   className,
 }: {
   values: readonly number[];
@@ -36,6 +37,8 @@ export function Sparkline({
   height?: number;
   /** The tooltip text of one point. */
   pointLabel?: (value: number, index: number) => string;
+  /** A soft area under the line, in this fill class (the overview tiles). */
+  fillClass?: string;
   className?: string;
 }) {
   const stroke = strokeClass ?? (tone ? TONE_STROKE[tone] : 'stroke-brand');
@@ -71,15 +74,23 @@ export function Sparkline({
           strokeWidth={1.5}
         />
       ) : (
-        <polyline
-          points={points.map((point) => point.join(',')).join(' ')}
-          fill="none"
-          pathLength={1}
-          className={cn('motion-draw', stroke)}
-          strokeWidth={1.8}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
+        <>
+          {fillClass ? (
+            <polygon
+              points={`0,${height} ${points.map((point) => point.join(',')).join(' ')} ${width},${height}`}
+              className={cn('motion-fade-late opacity-[0.14]', fillClass)}
+            />
+          ) : null}
+          <polyline
+            points={points.map((point) => point.join(',')).join(' ')}
+            fill="none"
+            pathLength={1}
+            className={cn('motion-draw', stroke)}
+            strokeWidth={1.8}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        </>
       )}
       {values.length > 1
         ? points.map(([x, y], index) => (
@@ -113,7 +124,7 @@ export function niceCeiling(value: number): number {
 }
 
 /**
- * Bars per bucket, stacked by series (Quiet console charts): hairline gridlines at three levels
+ * Bars per bucket, stacked by series: hairline gridlines at three levels
  * with small muted labels; a legend only when there is more than one series; hover or arrow keys
  * show a crosshair and one card with the bucket and every value; "Show as table" always; an
  * empty range keeps the chart's size with a flat baseline and a line saying so.

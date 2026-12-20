@@ -1,5 +1,5 @@
-// Sprint 8, Phase 5: the update notice in the dashboard: the header notice and its dismissal per
-// version, Settings → About (install mode, last check, Check now, the setting), live updates.
+// Sprint 8, Phase 5: the update notice in the dashboard: the notifications drawer's Update section
+// and its dismissal per version, Settings → About (install mode, last check, Check now, the setting), live updates.
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
@@ -35,7 +35,7 @@ function routes(extra: Record<string, unknown> = {}) {
   } as Record<string, object>;
 }
 
-describe('the header notice', () => {
+describe('the update in the notifications drawer', () => {
   it('shows a newer version with its command, and dismissal is sent per version', async () => {
     const { calls } = fakeApi(
       routes({
@@ -46,29 +46,35 @@ describe('the header notice', () => {
     );
     const user = userEvent.setup();
     renderApp('/servers');
-    const notice = await screen.findByRole('status', { name: 'MCPier 1.3.0 is available' });
-    expect(within(notice).getByRole('link', { name: 'Update 1.3.0' })).toHaveAttribute(
-      'title',
-      'To update: npm install -g mcpier-gateway@latest',
-    );
-    await user.click(within(notice).getByRole('button', { name: 'Dismiss the notice for 1.3.0' }));
-    await waitFor(() => expect(screen.queryByRole('status', { name: /is available/ })).toBeNull());
+    await user.click(await screen.findByRole('button', { name: 'Notifications, 1 waiting' }));
+    const section = within(screen.getByRole('dialog')).getByRole('region', { name: 'Update' });
+    expect(section).toHaveTextContent('MCPier 1.3.0 is available');
+    expect(section).toHaveTextContent('npm install -g mcpier-gateway@latest');
+    await user.click(within(section).getByRole('button', { name: 'Dismiss the notice for 1.3.0' }));
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'Update' })).toBeNull());
     expect(calls.find((call) => call.path === '/api/update/dismiss')!.body).toEqual({ version: '1.3.0' });
+    expect(screen.getByRole('dialog')).toHaveTextContent('Nothing needs your attention.');
   });
 
-  it('is not shown when there is nothing new, or when dismissed', async () => {
+  it('is not listed when there is nothing new, or when dismissed', async () => {
     fakeApi(routes({ 'GET /api/update': update({ available: false, notice: false }) }));
+    const user = userEvent.setup();
     renderApp('/servers');
     await screen.findByRole('link', { name: 'files' });
-    expect(screen.queryByRole('status', { name: /is available/ })).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Notifications' }));
+    expect(within(screen.getByRole('dialog')).queryByRole('region', { name: 'Update' })).toBeNull();
   });
 
   it('follows the update_status event', async () => {
     fakeApi(routes({ 'GET /api/update': update({ available: false, notice: false, latest: '1.2.0' }) }));
     const { events } = renderApp('/servers');
     await screen.findByRole('link', { name: 'files' });
+    expect(screen.getByRole('button', { name: 'Notifications' })).toBeInTheDocument();
     act(() => events.emit({ type: 'update_status', data: update({ latest: '1.4.0' }) }));
-    expect(await screen.findByRole('status', { name: 'MCPier 1.4.0 is available' })).toBeInTheDocument();
+    await userEvent.click(await screen.findByRole('button', { name: 'Notifications, 1 waiting' }));
+    expect(within(screen.getByRole('dialog')).getByRole('region', { name: 'Update' })).toHaveTextContent(
+      'MCPier 1.4.0 is available',
+    );
   });
 });
 
@@ -76,7 +82,7 @@ describe('Settings → About', () => {
   it('shows the install mode, the update and the last check; Check now asks the gateway', async () => {
     const { calls } = fakeApi(routes({ 'POST /api/update/check': update() }));
     const user = userEvent.setup();
-    renderApp('/settings');
+    renderApp('/settings?tab=system');
     const about = await screen.findByRole('region', { name: 'About this gateway' });
     expect(within(about).getByText('installed globally with npm')).toBeInTheDocument();
     const updates = await within(about).findByRole('group', { name: 'Updates' });
@@ -102,7 +108,7 @@ describe('Settings → About', () => {
       }),
     );
     const user = userEvent.setup();
-    renderApp('/settings');
+    renderApp('/settings?tab=system');
     const toggle = await screen.findByRole('switch', {
       name: 'Check for updates daily (MCPier and registry servers)',
     });
@@ -115,7 +121,7 @@ describe('Settings → About', () => {
 
   it('off: Check now is disabled and the update says so', async () => {
     fakeApi(routes({ 'GET /api/update': update({ enabled: false, available: false, notice: false }) }));
-    renderApp('/settings');
+    renderApp('/settings?tab=system');
     const group = await screen.findByRole('group', { name: 'Updates' });
     expect(await within(group).findByText('Off: MCPier makes no request.')).toBeInTheDocument();
     expect(within(group).getByRole('button', { name: 'Check now' })).toBeDisabled();

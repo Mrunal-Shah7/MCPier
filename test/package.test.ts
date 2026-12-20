@@ -60,8 +60,8 @@ describe.runIf(built)('the npm package', () => {
       /^LICENSE$/,
       /^lib\/[a-z0-9-]+\.js$/,
       /^web\/index\.html$/,
-      // The logo and favicons (TR-042), named one by one.
-      /^web\/(favicon\.(ico|png)|apple-touch-icon\.png|logo\.png)$/,
+      // The logo and favicons (TR-042, TR-045), named one by one.
+      /^web\/(favicon\.(ico|png|svg)|apple-touch-icon\.png|logo\.png)$/,
       /^web\/assets\/[A-Za-z0-9_-]+\.(js|css|svg|png|woff2)$/,
     ];
     const unexpected = files.filter((file) => !allowed.some((pattern) => pattern.test(file)));

@@ -149,14 +149,24 @@ export function formatRelative(iso: string | undefined, now = Date.now()): strin
 }
 
 /** Copies a text to the clipboard, saying so for two seconds. */
-export function CopyButton({ text, label }: { text: string; label: string }) {
+export function CopyButton({
+  text,
+  label,
+  iconOnly = false,
+}: {
+  text: string;
+  label: string;
+  /** Just the icon (a small ghost button), for tight places such as the sidebar. */
+  iconOnly?: boolean;
+}) {
   const [copied, setCopied] = useState(false);
   return (
     <Button
       type="button"
-      variant="outline"
-      size="sm"
+      variant={iconOnly ? 'ghost' : 'outline'}
+      size={iconOnly ? 'icon-xs' : 'sm'}
       aria-label={label}
+      title={iconOnly ? (copied ? 'Copied' : 'Copy') : undefined}
       onClick={() => {
         void navigator.clipboard?.writeText(text).then(() => {
           setCopied(true);
@@ -165,7 +175,7 @@ export function CopyButton({ text, label }: { text: string; label: string }) {
       }}
     >
       {copied ? <CheckIcon aria-hidden="true" className="motion-settle" /> : <CopyIcon aria-hidden="true" />}
-      {copied ? 'Copied' : 'Copy'}
+      {iconOnly ? null : copied ? 'Copied' : 'Copy'}
     </Button>
   );
 }

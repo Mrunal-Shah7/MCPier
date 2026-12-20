@@ -1,71 +1,81 @@
 @import 'tailwindcss';
 @import 'tw-animate-css';
 /* Bundled variable fonts (served from /assets, font-src 'self'): the same type on every PC. */
-@import '@fontsource-variable/roboto/wght.css';
-@import '@fontsource-variable/roboto-mono/wght.css';
+@import '@fontsource-variable/geist/wght.css';
+@import '@fontsource-variable/geist-mono/wght.css';
 
 /*
- * Theme tokens: a blue accent on a near-black ground with a soft blue glow (dark) or a cool
- * light grey (light); glassy cards with thin borders; panels and borders per theme, and one tone
- * per meaning (ready/ok, starting/http, needs sign-in/timeout, error, stdio/needs input,
- * invalid arguments, stopped). Light by default; dark when the system prefers it, unless the
- * theme switch chose one (`html[data-theme]`, set by the app; nothing is stored).
+ * Theme tokens (the owner's redesign, TR-045): a violet accent on white with a soft grey sidebar
+ * (light), or on a deep blue-grey (dark); flat cards with thin borders and a faint shadow; one tone
+ * per meaning (ready/ok, starting/http, needs sign-in/timeout, error, stdio/needs input, invalid
+ * arguments, stopped). Light by default; dark when the system prefers it, unless the theme switch
+ * chose one (`html[data-theme]`, set by the app; nothing is stored).
  *
  * Everything here is static CSS: no inline styles, no custom properties set from markup.
  */
 :root {
-  --radius: 0.75rem;
-  --accent-base: #2563eb;
-  --accent-strong: #1d4ed8;
-  --accent-soft: rgba(37, 99, 235, 0.08);
-  --accent-line: rgba(37, 99, 235, 0.3);
-  --accent-text: #1d4ed8;
-  /* The main button: solid blue here; a light pill on the dark ground. */
-  --primary-fill: #2563eb;
-  --primary-fill-hover: #1d4ed8;
+  --radius: 0.5rem;
+  --accent-base: #5c4ae6;
+  --accent-strong: #5441d6;
+  --accent-soft: #ecebff;
+  --accent-wash: #f5f4ff;
+  --accent-line: rgba(92, 74, 230, 0.32);
+  --accent-text: #5441d6;
+  /* The main button: a purple gradient with white text, in both themes. */
+  --primary-fill: #5d49e7;
+  --primary-fill-hover: #5743dc;
   --primary-ink: #ffffff;
-  --primary-shadow: 0 1px 2px rgba(37, 99, 235, 0.25), 0 6px 18px rgba(37, 99, 235, 0.18);
-  --glow: radial-gradient(1100px 480px at 60% -160px, rgba(37, 99, 235, 0.1), transparent 70%);
+  --primary-gradient: linear-gradient(#7161fa, #5d49e7);
+  --primary-edge: #5846de;
+  --primary-shadow: inset 0 1px rgba(255, 255, 255, 0.21), 0 2px 3px rgba(55, 38, 147, 0.13);
+  /* The logo's prompt (the "> _" on its screen): light on the light theme, ink on the dark. */
+  --logo-prompt: #ecebff;
+  --logo-ink: #181925;
 
-  --bg: #f4f6fa;
+  --bg: #ffffff;
+  --side: #f7f8fb;
   --panel: #ffffff;
   --card-fill: #ffffff;
-  --panel-2: #f6f8fc;
-  --panel-3: #eaeff7;
-  --line: #e1e6ef;
-  --line-2: #d0d8e5;
-  --text: #0b1220;
-  --text-muted: #4b5568;
+  --panel-2: #f7f8fb;
+  --panel-3: #f0f1f6;
+  --hover: #f8f8fe;
+  --line: #e5e7ed;
+  --line-2: #dce0e8;
+  --text: #181925;
+  --text-body: #393d4d;
+  --text-muted: #686f82;
   /* Secondary text meets 4.5:1 on every surface. */
-  --text-faint: #5b6577;
+  --text-faint: #6f7689;
 
   /* Tones: the base colour (dots, bars, edges), a text colour readable on this theme, a tint. */
   --tone-ok: #10b981;
-  --tone-ok-text: #047857;
-  --tone-ok-soft: rgba(16, 185, 129, 0.12);
-  --tone-info: #38bdf8;
-  --tone-info-text: #0369a1;
-  --tone-info-soft: rgba(56, 189, 248, 0.13);
-  --tone-warn: #f59e0b;
-  --tone-warn-text: #b45309;
-  --tone-warn-soft: rgba(245, 158, 11, 0.13);
-  --tone-bad: #f43f5e;
-  --tone-bad-text: #be123c;
-  --tone-bad-soft: rgba(244, 63, 94, 0.12);
+  --tone-ok-text: #07845b;
+  --tone-ok-soft: #e8f8f1;
+  --tone-info: #5c4ae6;
+  --tone-info-text: #5441d6;
+  --tone-info-soft: #ecebff;
+  --tone-warn: #ec9617;
+  --tone-warn-text: #ae6409;
+  --tone-warn-soft: #fff4df;
+  --tone-bad: #d6455a;
+  --tone-bad-text: #c03c49;
+  --tone-bad-soft: #ffecef;
   --tone-input: #a78bfa;
   --tone-input-text: #6d28d9;
   --tone-input-soft: rgba(167, 139, 250, 0.14);
   --tone-invalid: #fb923c;
   --tone-invalid-text: #c2410c;
   --tone-invalid-soft: rgba(251, 146, 60, 0.14);
-  --tone-off: #94a3b8;
-  --tone-off-text: #475569;
-  --tone-off-soft: rgba(148, 163, 184, 0.16);
+  --tone-off: #9aa0b2;
+  --tone-off-text: #686f82;
+  --tone-off-soft: #f0f1f5;
 
-  --card-shadow: 0 1px 2px rgba(11, 18, 32, 0.04), 0 8px 24px rgba(11, 18, 32, 0.05);
+  --card-shadow: 0 2px 4px rgba(31, 35, 64, 0.02), 0 1px 2px rgba(31, 35, 64, 0.02);
+  --control-shadow: 0 1px 2px rgba(27, 30, 52, 0.06);
+  --menu-shadow: 0 12px 36px rgba(25, 24, 53, 0.1), 0 3px 9px rgba(25, 24, 53, 0.04);
 
   /*
-   * Motion (Quiet console): three durations and two curves for every control. Hover and press
+   * Motion: three durations and two curves for every control. Hover and press
    * colour use fast; switches, checkboxes and tabs use base; menus, dialogs and toasts use slow.
    * Closing is quicker than opening. A quarter quicker than the first cut (TR-036), with the
    * Animate UI tempo in main.tsx.
@@ -88,65 +98,83 @@
 /* Dark: the system preference unless the switch chose light, or the switch chose dark. */
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) {
-    --accent-base: #60a5fa;
-    --accent-strong: #3b82f6;
-    --accent-soft: rgba(96, 165, 250, 0.12);
-    --accent-line: rgba(96, 165, 250, 0.35);
-    --accent-text: #93c5fd;
-    --primary-fill: #e8effc;
-    --primary-fill-hover: #ffffff;
-    --primary-ink: #060b16;
-    --primary-shadow: 0 0 0 1px rgba(255, 255, 255, 0.12), 0 6px 24px rgba(59, 130, 246, 0.3);
-    --glow: radial-gradient(1100px 520px at 60% -180px, rgba(37, 99, 235, 0.3), transparent 70%);
-    --bg: #05070d;
-    --panel: #0c1019;
-    --card-fill: rgba(148, 170, 220, 0.045);
-    --panel-2: #10151f;
-    --panel-3: #161d2a;
-    --line: rgba(255, 255, 255, 0.08);
-    --line-2: rgba(255, 255, 255, 0.14);
-    --text: #eef1f7;
-    --text-muted: #a8b0c0;
-    --text-faint: #8a93a5;
-    --tone-ok-text: #34d399;
-    --tone-info-text: #7dd3fc;
-    --tone-warn-text: #fbbf24;
-    --tone-bad-text: #fb7185;
+    --accent-base: #a49bff;
+    --accent-strong: #bbb4ff;
+    --accent-soft: #312e55;
+    --accent-wash: #27253e;
+    --accent-line: rgba(164, 155, 255, 0.38);
+    --accent-text: #bbb4ff;
+    --logo-prompt: #f3f4fc;
+    --logo-ink: #f3f4fc;
+    --bg: #12131a;
+    --side: #171821;
+    --panel: #1b1d27;
+    --card-fill: #1b1d27;
+    --panel-2: #22242f;
+    --panel-3: #2a2c39;
+    --hover: #242635;
+    --line: #303341;
+    --line-2: #3a3d50;
+    --text: #f3f4fc;
+    --text-body: #d3d5e2;
+    --text-muted: #a5abc0;
+    --text-faint: #969cb3;
+    --tone-ok-text: #56ddb0;
+    --tone-ok-soft: #133d34;
+    --tone-info: #a49bff;
+    --tone-info-text: #bbb4ff;
+    --tone-info-soft: #312e55;
+    --tone-warn-text: #ffbf69;
+    --tone-warn-soft: #473522;
+    --tone-bad-text: #ff929f;
+    --tone-bad-soft: #492631;
     --tone-input-text: #c4b5fd;
     --tone-invalid-text: #fb923c;
-    --tone-off-text: #94a3b8;
-    --card-shadow: 0 1px 0 rgba(255, 255, 255, 0.04) inset, 0 10px 30px rgba(0, 0, 0, 0.35);
+    --tone-off-text: #a5abc0;
+    --tone-off-soft: #2a2c39;
+    --card-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
+    --control-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+    --menu-shadow: 0 12px 36px rgba(0, 0, 0, 0.33), 0 2px 10px rgba(0, 0, 0, 0.19);
   }
 }
 :root[data-theme='dark'] {
-  --accent-base: #60a5fa;
-  --accent-strong: #3b82f6;
-  --accent-soft: rgba(96, 165, 250, 0.12);
-  --accent-line: rgba(96, 165, 250, 0.35);
-  --accent-text: #93c5fd;
-  --primary-fill: #e8effc;
-  --primary-fill-hover: #ffffff;
-  --primary-ink: #060b16;
-  --primary-shadow: 0 0 0 1px rgba(255, 255, 255, 0.12), 0 6px 24px rgba(59, 130, 246, 0.3);
-  --glow: radial-gradient(1100px 520px at 60% -180px, rgba(37, 99, 235, 0.3), transparent 70%);
-  --bg: #05070d;
-  --panel: #0c1019;
-  --card-fill: rgba(148, 170, 220, 0.045);
-  --panel-2: #10151f;
-  --panel-3: #161d2a;
-  --line: rgba(255, 255, 255, 0.08);
-  --line-2: rgba(255, 255, 255, 0.14);
-  --text: #eef1f7;
-  --text-muted: #a8b0c0;
-  --text-faint: #8a93a5;
-  --tone-ok-text: #34d399;
-  --tone-info-text: #7dd3fc;
-  --tone-warn-text: #fbbf24;
-  --tone-bad-text: #fb7185;
+  --accent-base: #a49bff;
+  --accent-strong: #bbb4ff;
+  --accent-soft: #312e55;
+  --accent-wash: #27253e;
+  --accent-line: rgba(164, 155, 255, 0.38);
+  --accent-text: #bbb4ff;
+  --logo-prompt: #f3f4fc;
+  --logo-ink: #f3f4fc;
+  --bg: #12131a;
+  --side: #171821;
+  --panel: #1b1d27;
+  --card-fill: #1b1d27;
+  --panel-2: #22242f;
+  --panel-3: #2a2c39;
+  --hover: #242635;
+  --line: #303341;
+  --line-2: #3a3d50;
+  --text: #f3f4fc;
+  --text-body: #d3d5e2;
+  --text-muted: #a5abc0;
+  --text-faint: #969cb3;
+  --tone-ok-text: #56ddb0;
+  --tone-ok-soft: #133d34;
+  --tone-info: #a49bff;
+  --tone-info-text: #bbb4ff;
+  --tone-info-soft: #312e55;
+  --tone-warn-text: #ffbf69;
+  --tone-warn-soft: #473522;
+  --tone-bad-text: #ff929f;
+  --tone-bad-soft: #492631;
   --tone-input-text: #c4b5fd;
   --tone-invalid-text: #fb923c;
-  --tone-off-text: #94a3b8;
-  --card-shadow: 0 1px 0 rgba(255, 255, 255, 0.04) inset, 0 10px 30px rgba(0, 0, 0, 0.35);
+  --tone-off-text: #a5abc0;
+  --tone-off-soft: #2a2c39;
+  --card-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
+  --control-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+  --menu-shadow: 0 12px 36px rgba(0, 0, 0, 0.33), 0 2px 10px rgba(0, 0, 0, 0.19);
 }
 
 /* `dark:` follows the resolved theme the app writes on <html> (system or the switch). */
@@ -166,14 +194,14 @@
   --secondary-foreground: var(--text);
   --muted: var(--panel-2);
   --muted-foreground: var(--text-muted);
-  --accent: var(--panel-3);
+  --accent: var(--panel-2);
   --accent-foreground: var(--text);
   --destructive: var(--tone-bad);
   --destructive-foreground: #ffffff;
   --border: var(--line);
   --input: var(--line-2);
   --ring: var(--accent-base);
-  --sidebar: transparent;
+  --sidebar: var(--side);
   --sidebar-foreground: var(--text);
   --sidebar-accent: var(--accent-soft);
   --sidebar-accent-foreground: var(--text);
@@ -185,8 +213,8 @@
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) + 4px);
-  --font-sans: 'Roboto Variable', 'Roboto', 'Segoe UI Variable', 'Segoe UI', system-ui, sans-serif;
-  --font-mono: 'Roboto Mono Variable', 'Roboto Mono', 'Cascadia Code', Consolas, monospace;
+  --font-sans: 'Geist Variable', 'Geist', 'Segoe UI Variable', 'Segoe UI', system-ui, sans-serif;
+  --font-mono: 'Geist Mono Variable', 'Geist Mono', 'Cascadia Code', Consolas, monospace;
   --ease-standard: cubic-bezier(0.2, 0, 0, 1);
   --ease-exit: cubic-bezier(0.4, 0, 1, 1);
   --color-background: var(--background);
@@ -217,6 +245,13 @@
   --color-brand: var(--accent-base);
   --color-brand-strong: var(--accent-strong);
   --color-brand-soft: var(--accent-soft);
+  --color-brand-wash: var(--accent-wash);
+  --color-primary-edge: var(--primary-edge);
+  --color-hover: var(--hover);
+  --color-side: var(--side);
+  --color-body: var(--text-body);
+  --color-logo-ink: var(--logo-ink);
+  --color-logo-prompt: var(--logo-prompt);
   --color-brand-line: var(--accent-line);
   --color-brand-text: var(--accent-text);
   --color-primary-hover: var(--primary-fill-hover);
@@ -236,7 +271,7 @@
   --color-tone-warn-text: var(--tone-warn-text);
   --color-tone-warn-soft: var(--tone-warn-soft);
   --color-tone-bad: var(--tone-bad);
-  --color-tone-bad-strong: #e11d48;
+  --color-tone-bad-strong: #b93a4c;
   --color-tone-bad-text: var(--tone-bad-text);
   --color-tone-bad-soft: var(--tone-bad-soft);
   --color-tone-input: var(--tone-input);
@@ -248,6 +283,12 @@
   --color-tone-off: var(--tone-off);
   --color-tone-off-text: var(--tone-off-text);
   --color-tone-off-soft: var(--tone-off-soft);
+
+  /* The four overview charts (calls, errors, latency, tokens). */
+  --color-chart-1: #7964f6;
+  --color-chart-2: #f09a42;
+  --color-chart-3: #408dff;
+  --color-chart-4: #14b89a;
 
   /* The 12 server colours (tiles, chart series, legends), chosen by a hash of the name. */
   --color-pal-0: #10b981;
@@ -265,6 +306,8 @@
 
   --shadow-card: var(--card-shadow);
   --shadow-primary: var(--primary-shadow);
+  --shadow-control: var(--control-shadow);
+  --shadow-menu: var(--menu-shadow);
 }
 
 @layer base {
@@ -280,18 +323,26 @@
     color-scheme: dark;
   }
   body {
-    @apply bg-background text-foreground antialiased;
-    /* The soft glow at the top of every page; it stays put while the page scrolls. */
-    background-image: var(--glow);
-    background-repeat: no-repeat;
-    background-attachment: fixed;
+    @apply bg-background antialiased;
+    color: var(--text-body);
     font-size: 14px;
-    line-height: 1.45;
+    line-height: 1.48;
+    font-variant-numeric: tabular-nums;
+  }
+  h1,
+  h2,
+  h3,
+  b,
+  strong {
+    color: var(--text);
   }
   h1,
   h2,
   h3 {
-    letter-spacing: -0.01em;
+    letter-spacing: -0.02em;
+  }
+  ::placeholder {
+    color: var(--text-faint);
   }
   /* Numbers in tables and stats line up. */
   table,
@@ -301,8 +352,8 @@
   }
   /* One focus ring for every control that has none of its own. */
   :focus-visible {
-    outline: 2px solid var(--accent-base);
-    outline-offset: 2px;
+    outline: 3px solid color-mix(in srgb, var(--accent-base) 22%, transparent);
+    outline-offset: 1px;
   }
   /* Overlays (menus, dialogs, popovers, tooltips) open with one timing and close faster. */
   [data-slot$='-content'][data-state='open'],
@@ -443,7 +494,7 @@
 @utility motion-enter {
   animation: motion-enter var(--dur-slow) var(--ease-standard) both;
 }
-/* A row that just appeared in a live list glows blue, then settles. */
+/* A row that just appeared in a live list glows violet, then settles. */
 @utility motion-flash {
   animation: motion-flash 1600ms var(--ease-standard);
 }

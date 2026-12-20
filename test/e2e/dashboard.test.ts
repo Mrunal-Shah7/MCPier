@@ -369,9 +369,9 @@ describe.runIf(edgeInstalled && built)('dashboard in Edge', () => {
     const remove = dialog.getByRole('button', { name: 'Delete spare' });
     const background = () => remove.evaluate((element) => getComputedStyle(element).backgroundColor);
     await page.mouse.move(1, 1);
-    await expect.poll(background).toBe('rgb(244, 63, 94)');
+    await expect.poll(background).toBe('rgb(214, 69, 90)');
     await remove.hover();
-    await expect.poll(background).toBe('rgb(225, 29, 72)');
+    await expect.poll(background).toBe('rgb(185, 58, 76)');
     expect(await remove.evaluate((element) => getComputedStyle(element).color)).toBe('rgb(255, 255, 255)');
     await dialog.getByRole('button', { name: 'Cancel' }).click();
     await dialog.waitFor({ state: 'detached' });
@@ -397,8 +397,9 @@ describe.runIf(edgeInstalled && built)('dashboard in Edge', () => {
 
     // The Connect page's picker (the Clients page's Manual setup since Sprint 10) changes the snippets.
     await nav('Clients');
+    await page.getByRole('tab', { name: 'Manual setup' }).click();
     await choose(page.getByLabel('Profile', { exact: true }), 'team');
-    await page.waitForURL(/\/clients\?profile=team$/);
+    await page.waitForURL(/\/clients\?tab=manual&profile=team$/);
     await page.getByRole('tablist', { name: 'Apps' }).getByRole('tab', { name: 'Cursor' }).click();
     await page.getByLabel('Cursor snippet').getByText('/mcp/p/team').waitFor();
 

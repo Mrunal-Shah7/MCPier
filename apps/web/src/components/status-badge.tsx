@@ -39,7 +39,7 @@ export function ToneBadge({
       {...data}
       data-tone={tone}
       className={cn(
-        'inline-flex h-[22px] items-center gap-1.5 rounded-md px-2 text-xs font-medium whitespace-nowrap',
+        'inline-flex h-[23px] items-center gap-1.5 rounded-[7px] px-2 text-[11.5px] font-[520] whitespace-nowrap',
         TONE_BADGE[tone],
         className,
       )}

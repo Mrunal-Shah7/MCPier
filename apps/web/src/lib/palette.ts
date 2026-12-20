@@ -162,7 +162,7 @@ export function distinctPalette(names: readonly string[]): (name: string) => num
 }
 
 /**
- * Quiet console charts: one hue. Series in one chart are steps of the brand green, darkest
+ * Charts in one hue: series in one chart are steps of the brand violet, darkest
  * first, and errors alone are red. Written out in full for Tailwind.
  */
 export const RAMP_FILL = [

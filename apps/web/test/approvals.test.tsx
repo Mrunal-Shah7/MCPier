@@ -68,7 +68,7 @@ describe('Settings: Approvals', () => {
         body: { settings: { ...settings, ...(call.body as object) }, restartRequired: false, notes: [] },
       }),
     });
-    renderApp('/settings');
+    renderApp('/settings?tab=security');
     const panel = await screen.findByRole('region', { name: 'Approvals' });
     expect(within(panel).getByRole('radio', { name: 'Off' })).toBeChecked();
     await userEvent.click(within(panel).getByRole('radio', { name: 'Destructive' }));

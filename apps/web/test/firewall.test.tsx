@@ -24,7 +24,7 @@ describe('Settings: Firewall', () => {
         },
       }),
     });
-    renderApp('/settings');
+    renderApp('/settings?tab=security');
     const panel = await screen.findByRole('region', { name: 'Firewall' });
     expect(within(panel).getByRole('radio', { name: 'Warn' })).toBeChecked();
     await userEvent.click(await within(panel).findByRole('checkbox', { name: 'github' }));
@@ -49,7 +49,7 @@ describe('Settings: Firewall', () => {
       },
       'GET /api/sessions': { sessions: [] },
     });
-    renderApp('/settings');
+    renderApp('/settings?tab=security');
     const panel = await screen.findByRole('region', { name: 'Firewall' });
     expect(within(panel).getByRole('radio', { name: 'Off' })).toBeChecked();
     expect(within(panel).queryByRole('checkbox')).not.toBeInTheDocument();

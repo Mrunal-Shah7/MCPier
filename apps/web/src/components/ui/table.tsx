@@ -34,7 +34,7 @@ function TableRow({ className, ...props }: React.ComponentProps<'tr'>) {
     <tr
       data-slot="table-row"
       className={cn(
-        'border-b motion-control hover:bg-panel-2 has-aria-expanded:bg-panel-2 data-[state=selected]:bg-brand-soft',
+        'border-b motion-control hover:bg-hover has-aria-expanded:bg-hover data-[state=selected]:bg-brand-wash',
         className,
       )}
       {...props}
@@ -47,7 +47,7 @@ function TableHead({ className, ...props }: React.ComponentProps<'th'>) {
     <th
       data-slot="table-head"
       className={cn(
-        'h-9 px-3 text-left align-middle text-[11.5px] font-medium whitespace-nowrap text-faint [&:has([role=checkbox])]:pr-0 [&>[role=checkbox]]:translate-y-[2px]',
+        'h-10 bg-panel-2 px-3.5 text-left align-middle text-xs font-[510] whitespace-nowrap text-muted-foreground first:pl-5 last:pr-4 [&:has([role=checkbox])]:pr-0 [&>[role=checkbox]]:translate-y-[2px]',
         className,
       )}
       {...props}
@@ -60,7 +60,7 @@ function TableCell({ className, ...props }: React.ComponentProps<'td'>) {
     <td
       data-slot="table-cell"
       className={cn(
-        'px-3 py-2.5 align-middle whitespace-nowrap [&:has([role=checkbox])]:pr-0 [&>[role=checkbox]]:translate-y-[2px]',
+        'h-[60px] px-3.5 py-2.5 align-middle whitespace-nowrap first:pl-5 last:pr-4 [&:has([role=checkbox])]:pr-0 [&>[role=checkbox]]:translate-y-[2px]',
         className,
       )}
       {...props}

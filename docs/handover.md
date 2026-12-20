@@ -9,6 +9,7 @@ entry before anything else. This file keeps the latest five entries; older ones 
 _One line per open branch: `` `branch` `` (TR-nnn, change NNN): what is left. Added when the branch is cut,
 removed after it merges._
 
+- `feature/redesign` (TR-045, change 012): restyle and new logo built and walked, not committed; left: the owner's review, commit and pull request. TR-046 (change 013) waits for its intent to be approved.
 - `chore/release-2.2.0` (TR-044, change 011): built; left: its pull request, then the owner's `npm publish`.
 
 Changes 009 (TR-043) and 010 (TR-042) are merged (PR 28), not released. 2.1.2 is published (PR 26).
@@ -16,6 +17,26 @@ Changes 009 (TR-043) and 010 (TR-042) are merged (PR 28), not released. 2.1.2 is
 Change 007 (TR-040) is merged (PR 25); AC-7 against real GitHub is left for the owner after the release.
 
 2.1.1 is published (PR 24).
+
+## 2026-12-20 - The redesign and its logo (TR-045, TR-046, changes 012 and 013)
+
+- **Done:** the owner's prototype `MCPier-redesign.html` applied to every dashboard page (violet tokens light and
+  dark, Geist fonts, new sidebar with gateway card, header with breadcrumb and sidebar toggle, restyled controls,
+  tables, dialogs, the Servers overview) and its SVG mark used as the logo everywhere (sidebar, sign-in, favicons,
+  status pages, `assets/logo.png`) (change 012, light). Type check and lint clean; walked on a test gateway.
+  The prototype's new features are written up as change 013's draft intent (full path).
+- **Left for the owner:** review the branch, then ask for the commit and pull request (nothing is committed);
+  accept change 013's intent and answer its five questions; `MCPier-redesign.html` and `Logo.png` are untracked
+  in the root (`pnpm format:check` flags the first); the README screenshots still show the old look.
+- **Next:** change 013's spec once its intent is accepted; TR-016 (the same four or so web tests fail on `main`
+  under load).
+- **Still running:** nothing. The test gateway is stopped and its data folder deleted; the comparison worktree of
+  `main` is removed; the browser tab is closed.
+- **Settings changed and not put back:** none.
+- **Slowed down by:**
+  - The prototype is one 216 KB file with embedded fonts; its data URIs had to be stripped to read it.
+  - Three tests pin colour values, so a restyle has to update them (found only by the full suite).
+  - TR-016's timing failures needed runs on a `main` worktree to tell them apart from this change.
 
 ## 2026-12-15 - The official logo and images in results (TR-042, TR-043, changes 009 and 010)
 

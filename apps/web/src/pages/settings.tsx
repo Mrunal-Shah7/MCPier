@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   AUTH_API_PATHS,
@@ -28,17 +29,7 @@ import { useCheckForUpdate, useUpdateStatus } from '@/lib/update';
 import { queryKeys, useApprovals, useServers, useSettings, useStatus } from '@/lib/queries';
 import { CheckIcon } from 'lucide-react';
 import { CopyButton, ErrorMessage, formatTime, LoadingRows } from '@/components/common';
-import {
-  InfoTip,
-  KeyValues,
-  PageTitle,
-  Panel,
-  PanelBody,
-  PanelHeader,
-  RailGrid,
-  Segmented,
-  Stack,
-} from '@/components/kit';
+import { InfoTip, KeyValues, PageTitle, Panel, PanelBody, PanelHeader, Segmented } from '@/components/kit';
 import { ToneBadge } from '@/components/status-badge';
 import { Highlight, HighlightItem } from '@animate-ui/react/primitives/effects/highlight';
 import { useSaveTheme, useThemeChoice, type ThemeChoice } from '@/lib/theme';
@@ -58,6 +49,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { Checkbox } from '@/components/ui/checkbox';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 
 /**
  * The client ID metadata document for the saved `cimdUrl` and the gateway's port, to publish
@@ -329,12 +321,12 @@ function CodeModePanel({
           </span>
           <fieldset
             aria-labelledby="setting-exposure-label"
-            className="border-line-2 bg-card m-0 flex w-full max-w-md gap-0.5 overflow-hidden rounded-full border p-0.5"
+            className="bg-panel-2 m-0 flex w-full max-w-md gap-px overflow-hidden rounded-[9px] border p-[3px]"
           >
             <Highlight
               controlledItems
               value={form.exposure}
-              className="bg-brand-soft inset-0 rounded-full"
+              className="bg-card shadow-control inset-0 rounded-md border"
               transition={{ type: 'spring', stiffness: 420, damping: 36 }}
             >
               {EXPOSURES.map(([key, label, tools]) => (
@@ -342,9 +334,9 @@ function CodeModePanel({
                   <label
                     title={tools}
                     className={cn(
-                      'motion-control has-[:focus-visible]:ring-ring/50 block w-full cursor-pointer rounded-full px-3 py-1 text-center text-[12.5px] has-[:focus-visible]:ring-[3px] has-[:focus-visible]:ring-inset',
+                      'motion-control has-[:focus-visible]:ring-ring/50 block w-full cursor-pointer rounded-md px-3 py-1 text-center text-[12.5px] leading-[21px] font-[520] has-[:focus-visible]:ring-[3px] has-[:focus-visible]:ring-inset',
                       form.exposure === key
-                        ? 'text-brand-text font-semibold'
+                        ? 'text-foreground'
                         : 'text-muted-foreground hover:text-foreground',
                     )}
                   >
@@ -430,21 +422,21 @@ function ApprovalsPanel({ form, set }: { form: SettingsForm; set: (change: Parti
           </span>
           <fieldset
             aria-labelledby="setting-approvals-label"
-            className="border-line-2 bg-card m-0 flex w-full max-w-md gap-0.5 overflow-hidden rounded-full border p-0.5"
+            className="bg-panel-2 m-0 flex w-full max-w-md gap-px overflow-hidden rounded-[9px] border p-[3px]"
           >
             <Highlight
               controlledItems
               value={form.approvalMode}
-              className="bg-brand-soft inset-0 rounded-full"
+              className="bg-card shadow-control inset-0 rounded-md border"
               transition={{ type: 'spring', stiffness: 420, damping: 36 }}
             >
               {APPROVAL_MODE_OPTIONS.map(([key, label]) => (
                 <HighlightItem key={key} value={key} className="flex-1">
                   <label
                     className={cn(
-                      'motion-control has-[:focus-visible]:ring-ring/50 block w-full cursor-pointer rounded-full px-3 py-1 text-center text-[12.5px] has-[:focus-visible]:ring-[3px] has-[:focus-visible]:ring-inset',
+                      'motion-control has-[:focus-visible]:ring-ring/50 block w-full cursor-pointer rounded-md px-3 py-1 text-center text-[12.5px] leading-[21px] font-[520] has-[:focus-visible]:ring-[3px] has-[:focus-visible]:ring-inset',
                       form.approvalMode === key
-                        ? 'text-brand-text font-semibold'
+                        ? 'text-foreground'
                         : 'text-muted-foreground hover:text-foreground',
                     )}
                   >
@@ -543,21 +535,21 @@ function FirewallPanel({ form, set }: { form: SettingsForm; set: (change: Partia
           </span>
           <fieldset
             aria-labelledby="setting-firewall-label"
-            className="border-line-2 bg-card m-0 flex w-full max-w-md gap-0.5 overflow-hidden rounded-full border p-0.5"
+            className="bg-panel-2 m-0 flex w-full max-w-md gap-px overflow-hidden rounded-[9px] border p-[3px]"
           >
             <Highlight
               controlledItems
               value={form.firewallMode}
-              className="bg-brand-soft inset-0 rounded-full"
+              className="bg-card shadow-control inset-0 rounded-md border"
               transition={{ type: 'spring', stiffness: 420, damping: 36 }}
             >
               {FIREWALL_MODE_OPTIONS.map(([key, label]) => (
                 <HighlightItem key={key} value={key} className="flex-1">
                   <label
                     className={cn(
-                      'motion-control has-[:focus-visible]:ring-ring/50 block w-full cursor-pointer rounded-full px-3 py-1 text-center text-[12.5px] has-[:focus-visible]:ring-[3px] has-[:focus-visible]:ring-inset',
+                      'motion-control has-[:focus-visible]:ring-ring/50 block w-full cursor-pointer rounded-md px-3 py-1 text-center text-[12.5px] leading-[21px] font-[520] has-[:focus-visible]:ring-[3px] has-[:focus-visible]:ring-inset',
                       form.firewallMode === key
-                        ? 'text-brand-text font-semibold'
+                        ? 'text-foreground'
                         : 'text-muted-foreground hover:text-foreground',
                     )}
                   >
@@ -633,6 +625,22 @@ function WeightBar({ value }: { value: string }) {
   );
 }
 
+const SETTINGS_TABS = [
+  ['general', 'General'],
+  ['tools', 'Tools & search'],
+  ['security', 'Security'],
+  ['backups', 'Backups'],
+  ['system', 'System'],
+] as const;
+type SettingsTab = (typeof SETTINGS_TABS)[number][0];
+
+/** The tab that shows the field a settings problem is about. */
+function problemTab(key: string): SettingsTab {
+  if (key.startsWith('codeMode.') || key.startsWith('searchWeights.')) return 'tools';
+  if (key === 'cimdUrl' || key.startsWith('approvals') || key.startsWith('firewall')) return 'security';
+  return 'general';
+}
+
 export function SettingsPage() {
   const settings = useSettings();
   const status = useStatus();
@@ -640,6 +648,8 @@ export function SettingsPage() {
   const { notify } = useToast();
   const [form, setForm] = useState<SettingsForm | undefined>();
   const [showCimd, setShowCimd] = useState(false);
+  const [search, setSearch] = useSearchParams();
+  const tab = SETTINGS_TABS.find(([value]) => value === search.get('tab'))?.[0] ?? 'general';
   useEffect(() => {
     if (settings.data && !form) setForm(toForm(settings.data.settings));
   }, [settings.data, form]);
@@ -664,6 +674,11 @@ export function SettingsPage() {
   const saved = toForm(settings.data!.settings);
   const changed = changedFields(saved, form);
   const restarts = saved.port !== form.port;
+  const problemCounts = new Map<SettingsTab, number>();
+  for (const key of problems.keys()) {
+    const where = problemTab(key);
+    problemCounts.set(where, (problemCounts.get(where) ?? 0) + 1);
+  }
 
   return (
     <>
@@ -672,211 +687,260 @@ export function SettingsPage() {
         title="Settings"
         info="How MCPier itself runs. Most people never need to change these. Saved to config.json and applied at once, except the port."
       />
-      <RailGrid>
+      <Tabs
+        value={tab}
+        onValueChange={(value) => setSearch(value === 'general' ? {} : { tab: value }, { replace: true })}
+      >
+        <TabsList className="mb-2">
+          {SETTINGS_TABS.map(([value, label]) => {
+            const count = problemCounts.get(value) ?? 0;
+            return (
+              <TabsTrigger
+                key={value}
+                value={value}
+                aria-label={
+                  count > 0 ? `${label}, ${count} ${count === 1 ? 'problem' : 'problems'}` : undefined
+                }
+              >
+                {label}
+                {count > 0 ? <span aria-hidden="true" className="bg-tone-bad size-1.5 rounded-full" /> : null}
+              </TabsTrigger>
+            );
+          })}
+        </TabsList>
         <form
           id="settings-form"
-          className="flex min-w-0 flex-col gap-4"
+          className="contents"
           noValidate
           onSubmit={(event) => {
             event.preventDefault();
             if (problems.size === 0) save.mutate(settingsPatch(form));
+            else {
+              // A field with a problem may be on another tab: show the first one that has one.
+              const first = SETTINGS_TABS.find(([value]) => problemCounts.has(value))?.[0];
+              if (first && first !== tab)
+                setSearch(first === 'general' ? {} : { tab: first }, { replace: true });
+            }
           }}
         >
-          <AppearancePanel />
-          <Panel aria-label="General">
-            <PanelHeader title="General" />
-            <PanelBody className="grid grid-cols-1 gap-4 md:grid-cols-2">
-              <NumberField
-                id="setting-port"
-                label="Port"
-                value={form.port}
-                onChange={(port) => set({ port })}
-                problem={problems.get('port')}
-                info="Takes effect after MCPier restarts; then update your clients (Connect page)."
-                {...(status.data && settings.data && status.data.port !== settings.data.settings.port
-                  ? {
-                      // TR-009: MCPIER_PORT (or start --port) wins over this setting.
-                      hint: `MCPier is running on port ${status.data.port}, set when it was started (MCPIER_PORT or --port). This setting applies when it is started without one.`,
-                    }
-                  : {})}
-              />
-              <NumberField
-                id="setting-result-size"
-                label="Result size limit (KB)"
-                value={form.resultSizeLimitKb}
-                onChange={(resultSizeLimitKb) => set({ resultSizeLimitKb })}
-                problem={problems.get('resultSizeLimitKb')}
-                info="Text results above this are cut for the model, with a note."
-              />
-              <div className="space-y-2 md:col-span-2">
-                <div className="flex items-center gap-1.5">
-                  <span className="text-muted-foreground text-xs font-semibold">Extra PATH folders</span>
-                  <InfoTip label="About extra PATH folders">
-                    Added to PATH for stdio servers. Changing them restarts those servers.
-                  </InfoTip>
-                </div>
-                {form.extraPath.map((path, index) => (
-                  <div key={index} className="flex gap-2">
-                    <Input
-                      aria-label={`Extra PATH folder ${index + 1}`}
-                      className="font-mono"
-                      value={path}
-                      onChange={(event) =>
-                        set({
-                          extraPath: form.extraPath.map((other, i) =>
-                            i === index ? event.target.value : other,
-                          ),
-                        })
+          <TabsContent
+            value="general"
+            forceMount
+            className="flex w-full max-w-[880px] min-w-0 flex-col gap-4 data-[state=inactive]:hidden"
+          >
+            <AppearancePanel />
+            <Panel aria-label="General">
+              <PanelHeader title="General" />
+              <PanelBody className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                <NumberField
+                  id="setting-port"
+                  label="Port"
+                  value={form.port}
+                  onChange={(port) => set({ port })}
+                  problem={problems.get('port')}
+                  info="Takes effect after MCPier restarts; then update your clients (Connect page)."
+                  {...(status.data && settings.data && status.data.port !== settings.data.settings.port
+                    ? {
+                        // TR-009: MCPIER_PORT (or start --port) wins over this setting.
+                        hint: `MCPier is running on port ${status.data.port}, set when it was started (MCPIER_PORT or --port). This setting applies when it is started without one.`,
                       }
+                    : {})}
+                />
+                <NumberField
+                  id="setting-result-size"
+                  label="Result size limit (KB)"
+                  value={form.resultSizeLimitKb}
+                  onChange={(resultSizeLimitKb) => set({ resultSizeLimitKb })}
+                  problem={problems.get('resultSizeLimitKb')}
+                  info="Text results above this are cut for the model, with a note."
+                />
+                <div className="space-y-2 md:col-span-2">
+                  <div className="flex items-center gap-1.5">
+                    <span className="text-muted-foreground text-xs font-semibold">Extra PATH folders</span>
+                    <InfoTip label="About extra PATH folders">
+                      Added to PATH for stdio servers. Changing them restarts those servers.
+                    </InfoTip>
+                  </div>
+                  {form.extraPath.map((path, index) => (
+                    <div key={index} className="flex gap-2">
+                      <Input
+                        aria-label={`Extra PATH folder ${index + 1}`}
+                        className="font-mono"
+                        value={path}
+                        onChange={(event) =>
+                          set({
+                            extraPath: form.extraPath.map((other, i) =>
+                              i === index ? event.target.value : other,
+                            ),
+                          })
+                        }
+                      />
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        onClick={() => set({ extraPath: form.extraPath.filter((_, i) => i !== index) })}
+                      >
+                        Remove
+                      </Button>
+                    </div>
+                  ))}
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => set({ extraPath: [...form.extraPath, ''] })}
+                  >
+                    Add folder
+                  </Button>
+                </div>
+              </PanelBody>
+            </Panel>
+
+            <Panel aria-label="Call log settings">
+              <PanelHeader title="Call log" />
+              <PanelBody className="space-y-4">
+                <div>
+                  <div className="flex items-center gap-2">
+                    <Label htmlFor="setting-bodies">Store call bodies</Label>
+                    <InfoTip label="About storing call bodies">
+                      Arguments and results of each call, redacted and cut at 64 KB, kept for the retention
+                      period. Off: metadata only, for new calls. Images in results are kept as they are, up to
+                      2 MB per call.
+                    </InfoTip>
+                    <span className="flex-1" />
+                    <Switch
+                      id="setting-bodies"
+                      checked={form.storeCallBodies}
+                      onCheckedChange={(storeCallBodies) => set({ storeCallBodies })}
                     />
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      onClick={() => set({ extraPath: form.extraPath.filter((_, i) => i !== index) })}
-                    >
-                      Remove
-                    </Button>
+                  </div>
+                </div>
+                <NumberField
+                  id="setting-retention"
+                  label="Log retention (days)"
+                  value={form.logRetentionDays}
+                  onChange={(logRetentionDays) => set({ logRetentionDays })}
+                  problem={problems.get('logRetentionDays')}
+                  info="Older calls and searches are deleted; lowering it deletes at once. Usage covers this period."
+                />
+              </PanelBody>
+            </Panel>
+
+            <Panel aria-label="Cards in the chat">
+              <PanelHeader title="Cards in the chat" />
+              <PanelBody>
+                <div className="flex items-center gap-2">
+                  <Label htmlFor="setting-apps">Show servers' cards in the chat</Label>
+                  <InfoTip label="About cards in the chat">
+                    Some servers send interactive cards (MCP Apps) with their results. With this on, clients
+                    that can show cards (like Claude) get them through MCPier, and the card's own tools are
+                    offered to the card only. With it off, MCPier tells servers it cannot show cards, so
+                    servers that would ask through a card (like GitHub's pull request and issue forms) act
+                    directly. Servers on older connections restart when you change it; clients may need to
+                    reconnect.
+                  </InfoTip>
+                  <span className="flex-1" />
+                  <Switch
+                    id="setting-apps"
+                    checked={form.appsEnabled}
+                    onCheckedChange={(appsEnabled) => set({ appsEnabled })}
+                  />
+                </div>
+              </PanelBody>
+            </Panel>
+          </TabsContent>
+          <TabsContent
+            value="tools"
+            forceMount
+            className="flex w-full max-w-[880px] min-w-0 flex-col gap-4 data-[state=inactive]:hidden"
+          >
+            <CodeModePanel form={form} set={set} problem={problems.get('codeMode.maxToolCalls')} />
+            <Panel aria-label="Search weights">
+              <PanelHeader
+                title="Search weights"
+                info="How much each field counts in search_tools (0 to 100)."
+              />
+              <PanelBody className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                {WEIGHT_FIELDS.map(([key, label]) => (
+                  <div key={key}>
+                    <NumberField
+                      id={`weight-${key}`}
+                      label={label}
+                      value={form.weights[key]}
+                      onChange={(value) => set({ weights: { ...form.weights, [key]: value } })}
+                      problem={problems.get(`searchWeights.${key}`)}
+                    />
+                    <WeightBar value={form.weights[key]} />
                   </div>
                 ))}
+              </PanelBody>
+            </Panel>
+          </TabsContent>
+          <TabsContent
+            value="security"
+            forceMount
+            className="flex w-full max-w-[880px] min-w-0 flex-col gap-4 data-[state=inactive]:hidden"
+          >
+            <ApprovalsPanel form={form} set={set} />
+            <FirewallPanel form={form} set={set} />
+            <SignedInBrowsers />
+            <Panel aria-label="CIMD">
+              <PanelHeader
+                title="CIMD"
+                info="An https:// URL where you publish MCPier's client ID metadata document. When it is set, OAuth servers that support such documents use it instead of registering MCPier."
+              />
+              <PanelBody className="space-y-3">
+                <div>
+                  <Label
+                    htmlFor="setting-cimd"
+                    className="text-muted-foreground mb-1.5 block text-xs font-semibold"
+                  >
+                    Client ID Metadata Document URL (optional)
+                  </Label>
+                  <Input
+                    id="setting-cimd"
+                    type="url"
+                    form="settings-form"
+                    className="font-mono"
+                    placeholder="https://…/mcpier-client.json"
+                    value={form.cimdUrl}
+                    aria-invalid={problems.has('cimdUrl')}
+                    onChange={(event) => set({ cimdUrl: event.target.value })}
+                  />
+                  {problems.get('cimdUrl') ? (
+                    <p className="text-tone-bad-text mt-1 text-xs" role="alert">
+                      The URL {problems.get('cimdUrl')}.
+                    </p>
+                  ) : null}
+                </div>
                 <Button
                   type="button"
                   variant="outline"
                   size="sm"
-                  onClick={() => set({ extraPath: [...form.extraPath, ''] })}
+                  disabled={!settings.data?.settings.cimdUrl}
+                  onClick={() => setShowCimd(true)}
                 >
-                  Add folder
+                  Show CIMD document
                 </Button>
-              </div>
-            </PanelBody>
-          </Panel>
-
-          <Panel aria-label="Call log settings">
-            <PanelHeader title="Call log" />
-            <PanelBody className="space-y-4">
-              <div>
-                <div className="flex items-center gap-2">
-                  <Label htmlFor="setting-bodies">Store call bodies</Label>
-                  <InfoTip label="About storing call bodies">
-                    Arguments and results of each call, redacted and cut at 64 KB, kept for the retention
-                    period. Off: metadata only, for new calls. Images in results are kept as they are, up to 2
-                    MB per call.
-                  </InfoTip>
-                  <span className="flex-1" />
-                  <Switch
-                    id="setting-bodies"
-                    checked={form.storeCallBodies}
-                    onCheckedChange={(storeCallBodies) => set({ storeCallBodies })}
-                  />
-                </div>
-              </div>
-              <NumberField
-                id="setting-retention"
-                label="Log retention (days)"
-                value={form.logRetentionDays}
-                onChange={(logRetentionDays) => set({ logRetentionDays })}
-                problem={problems.get('logRetentionDays')}
-                info="Older calls and searches are deleted; lowering it deletes at once. Usage covers this period."
-              />
-            </PanelBody>
-          </Panel>
-
-          <CodeModePanel form={form} set={set} problem={problems.get('codeMode.maxToolCalls')} />
-
-          <ApprovalsPanel form={form} set={set} />
-
-          <FirewallPanel form={form} set={set} />
-
-          <Panel aria-label="Cards in the chat">
-            <PanelHeader title="Cards in the chat" />
-            <PanelBody>
-              <div className="flex items-center gap-2">
-                <Label htmlFor="setting-apps">Show servers' cards in the chat</Label>
-                <InfoTip label="About cards in the chat">
-                  Some servers send interactive cards (MCP Apps) with their results. With this on, clients
-                  that can show cards (like Claude) get them through MCPier, and the card's own tools are
-                  offered to the card only. With it off, MCPier tells servers it cannot show cards, so servers
-                  that would ask through a card (like GitHub's pull request and issue forms) act directly.
-                  Servers on older connections restart when you change it; clients may need to reconnect.
-                </InfoTip>
-                <span className="flex-1" />
-                <Switch
-                  id="setting-apps"
-                  checked={form.appsEnabled}
-                  onCheckedChange={(appsEnabled) => set({ appsEnabled })}
-                />
-              </div>
-            </PanelBody>
-          </Panel>
-
-          <Panel aria-label="Search weights">
-            <PanelHeader
-              title="Search weights"
-              info="How much each field counts in search_tools (0 to 100)."
-            />
-            <PanelBody className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {WEIGHT_FIELDS.map(([key, label]) => (
-                <div key={key}>
-                  <NumberField
-                    id={`weight-${key}`}
-                    label={label}
-                    value={form.weights[key]}
-                    onChange={(value) => set({ weights: { ...form.weights, [key]: value } })}
-                    problem={problems.get(`searchWeights.${key}`)}
-                  />
-                  <WeightBar value={form.weights[key]} />
-                </div>
-              ))}
-            </PanelBody>
-          </Panel>
-          {problems.get('_') ? <p className="text-tone-bad-text text-sm">{problems.get('_')}</p> : null}
-          {save.error ? <ErrorMessage error={save.error} title="Could not save the settings" /> : null}
+                <CimdDocumentDialog open={showCimd} onOpenChange={setShowCimd} />
+              </PanelBody>
+            </Panel>
+          </TabsContent>
+          <div className="w-full max-w-[880px]">
+            {problems.get('_') ? <p className="text-tone-bad-text text-sm">{problems.get('_')}</p> : null}
+            {save.error ? <ErrorMessage error={save.error} title="Could not save the settings" /> : null}
+          </div>
         </form>
-
-        <Stack>
+        <TabsContent
+          value="backups"
+          className="flex w-full max-w-[880px] min-w-0 flex-col gap-4 data-[state=inactive]:hidden"
+        >
           <BackupPanel />
-          <SignedInBrowsers />
-          <AutostartSection />
-          <Panel aria-label="CIMD">
-            <PanelHeader
-              title="CIMD"
-              info="An https:// URL where you publish MCPier's client ID metadata document. When it is set, OAuth servers that support such documents use it instead of registering MCPier."
-            />
-            <PanelBody className="space-y-3">
-              <div>
-                <Label
-                  htmlFor="setting-cimd"
-                  className="text-muted-foreground mb-1.5 block text-xs font-semibold"
-                >
-                  Client ID Metadata Document URL (optional)
-                </Label>
-                <Input
-                  id="setting-cimd"
-                  type="url"
-                  form="settings-form"
-                  className="font-mono"
-                  placeholder="https://…/mcpier-client.json"
-                  value={form.cimdUrl}
-                  aria-invalid={problems.has('cimdUrl')}
-                  onChange={(event) => set({ cimdUrl: event.target.value })}
-                />
-                {problems.get('cimdUrl') ? (
-                  <p className="text-tone-bad-text mt-1 text-xs" role="alert">
-                    The URL {problems.get('cimdUrl')}.
-                  </p>
-                ) : null}
-              </div>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                disabled={!settings.data?.settings.cimdUrl}
-                onClick={() => setShowCimd(true)}
-              >
-                Show CIMD document
-              </Button>
-              <CimdDocumentDialog open={showCimd} onOpenChange={setShowCimd} />
-            </PanelBody>
-          </Panel>
+        </TabsContent>
+        <TabsContent
+          value="system"
+          className="flex w-full max-w-[880px] min-w-0 flex-col gap-4 data-[state=inactive]:hidden"
+        >
           {status.data ? (
             <Panel aria-label="About this gateway">
               <PanelHeader title="About" />
@@ -908,8 +972,9 @@ export function SettingsPage() {
               </PanelBody>
             </Panel>
           ) : null}
-        </Stack>
-      </RailGrid>
+          <AutostartSection />
+        </TabsContent>
+      </Tabs>
       {/* Appears only when something changed, and names it; it stays on screen while you scroll. */}
       {changed.length > 0 ? (
         <div
@@ -927,7 +992,11 @@ export function SettingsPage() {
           <Button type="button" variant="ghost" onClick={() => setForm(saved)} disabled={save.isPending}>
             Discard
           </Button>
-          <Button type="submit" form="settings-form" disabled={problems.size > 0 || save.isPending}>
+          <Button
+            type="submit"
+            form="settings-form"
+            disabled={save.isPending || (problemCounts.get(tab) ?? 0) > 0}
+          >
             <CheckIcon aria-hidden="true" />
             Save settings
           </Button>

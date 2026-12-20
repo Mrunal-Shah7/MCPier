@@ -41,7 +41,7 @@ afterEach(() => vi.unstubAllGlobals());
 describe('Settings: Signed-in browsers', () => {
   it('lists each browser with "This browser", and signs one out', async () => {
     const { calls } = fakeApi(routes(() => [mine, other]));
-    renderApp('/settings');
+    renderApp('/settings?tab=security');
     const region = await screen.findByRole('region', { name: 'Signed-in browsers' });
     const rows = await within(region).findAllByRole('listitem');
     expect(rows).toHaveLength(2);
@@ -62,7 +62,7 @@ describe('Settings: Signed-in browsers', () => {
 
   it('"Sign out all other browsers" signs the others out', async () => {
     const { calls } = fakeApi(routes(() => [mine, other]));
-    renderApp('/settings');
+    renderApp('/settings?tab=security');
     const region = await screen.findByRole('region', { name: 'Signed-in browsers' });
     await userEvent.click(await within(region).findByRole('button', { name: 'Sign out all other browsers' }));
     await waitFor(() => expect(calls.some((call) => call.path === '/api/sessions/revoke-others')).toBe(true));
@@ -73,7 +73,7 @@ describe('Settings: Signed-in browsers', () => {
     fakeApi(routes(() => [mine]));
     const assign = vi.fn();
     vi.stubGlobal('location', { ...window.location, assign });
-    renderApp('/settings');
+    renderApp('/settings?tab=security');
     const region = await screen.findByRole('region', { name: 'Signed-in browsers' });
     expect(within(region).queryByRole('button', { name: 'Sign out all other browsers' })).toBeNull();
     await userEvent.click(
@@ -85,7 +85,7 @@ describe('Settings: Signed-in browsers', () => {
   it('sessions_changed refetches the list', async () => {
     let list = [mine, other];
     fakeApi(routes(() => list));
-    const { events } = renderApp('/settings');
+    const { events } = renderApp('/settings?tab=security');
     const region = await screen.findByRole('region', { name: 'Signed-in browsers' });
     expect(await within(region).findAllByRole('listitem')).toHaveLength(2);
     list = [mine];

@@ -1,6 +1,6 @@
 <div align="center">
 
-<img alt="The MCPier logo: an arch with a glowing M, lines of light running in on one side and out on the other" src="https://raw.githubusercontent.com/Mrunal-Shah7/mcpier/main/assets/logo.png" width="160">
+<img alt="The MCPier logo: a violet MCP plug figure holding a terminal, with connections running out on both sides" src="https://raw.githubusercontent.com/Mrunal-Shah7/mcpier/main/assets/logo.png" width="160">
 
 # MCPier
 

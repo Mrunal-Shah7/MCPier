@@ -1,5 +1,5 @@
 // A server's logo (Sprint 7): the icon the gateway cached and serves, or a neutral letter tile
-// (Quiet console: colour on screen means status, so letter tiles carry none).
+// (colour on screen means status, so letter tiles carry none).
 // The image comes from the icon route (img-src 'self'), with `?v=<etag>` to bust the cache. A
 // broken image falls back to the tile once, so there is no error loop.
 import { useState } from 'react';
@@ -8,9 +8,9 @@ import { useResolvedTheme } from '@/lib/theme';
 import { cn } from '@/lib/utils';
 
 const SIZES = {
-  sm: 'size-[22px] rounded-md text-[11px]',
-  md: 'size-[30px] rounded-lg text-[13px]',
-  lg: 'size-11 rounded-[11px] text-lg',
+  sm: 'size-[27px] rounded-lg text-[11px]',
+  md: 'size-[35px] rounded-[10px] text-[13px]',
+  lg: 'size-12 rounded-[13px] text-lg',
 } as const;
 
 export function iconUrl(name: string, icon: ServerIconInfo, theme: 'light' | 'dark'): string {
@@ -42,7 +42,11 @@ export function ServerTile({
         src={src}
         alt=""
         data-tile="icon"
-        className={cn('shrink-0 bg-white object-contain p-0.5', SIZES[size], className)}
+        className={cn(
+          'shrink-0 border border-[#1619321a] bg-white object-contain p-[17%] shadow-control',
+          SIZES[size],
+          className,
+        )}
         onError={() => setFailed(src)}
       />
     );
@@ -52,7 +56,7 @@ export function ServerTile({
       aria-hidden="true"
       data-tile="letter"
       className={cn(
-        'bg-panel-3 text-foreground border-line-2 grid shrink-0 place-items-center border font-semibold uppercase select-none',
+        'bg-card text-foreground border-line-2 shadow-control grid shrink-0 place-items-center border font-semibold uppercase select-none',
         SIZES[size],
         className,
       )}

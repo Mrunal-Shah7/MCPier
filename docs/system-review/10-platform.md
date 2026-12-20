@@ -10,6 +10,8 @@ _2026-12-10. Made from the code, SPEC.md (2.0.0, sections 3, 6.4, 7.3 and 9) and
 | [005](../changes/005-ui-review-fixes/spec.md) | full | 500s name the cause and log; sidebar from 1024 px; palette actions and tools | TR-024, TR-029, TR-033 | merged (PR 22) |
 | [010](../changes/010-official-logo/build.md) | light | The logo (`Logo.png`) as favicon, sidebar brand, sign-in and status pages' mark, README header | TR-042 | merged (PR 28) |
 | [009](../changes/009-images-in-results/spec.md) | full | A new admin route serving a call's stored images | TR-043 | merged (PR 28) |
+| [012](../changes/012-redesign/build.md) | light | The owner's redesign: violet theme, Geist fonts, new shell (sidebar search, gateway card, header breadcrumb, sidebar toggle), Servers overview tiles, and the new SVG mark as logo | TR-045 | built (`feature/redesign`) |
+| [013](../changes/013-redesign-features/build.md) | full | The prototype's new features: Servers grid and search, the notifications drawer (replacing the header pills), Refresh, Settings and Clients as tabs; no screen index (owner) | TR-046 | built (`feature/redesign`) |
 
 ## What it is for
 
@@ -49,8 +51,17 @@ npm package.
   `nosniff`, `no-referrer`, `X-Frame-Options: DENY` (`gateway/app.ts`) [code]. The status pages (OAuth callback,
   used sign-in links) allow only their stylesheet and the gateway's own images (`img-src 'self'`, for the logo and
   favicon; `gateway/oauth-page.ts`) [code].
-- **Logo:** `apps/web/public/` holds `favicon.ico`, `favicon.png`, `apple-touch-icon.png` and `logo.png`, cut
-  from the owner's `Logo.png` (the arch and the M); `assets/logo.png` is the whole picture for the README [code].
+- **Logo:** the owner's redesign mark (TR-045). The dashboard draws it inline in theme colours
+  (`apps/web/src/components/brand.tsx`, with the sidebar's gateway drawing); `apps/web/public/` holds
+  `favicon.svg` (the mark on a violet tile) and `favicon.ico`, `favicon.png`, `apple-touch-icon.png` and
+  `logo.png` rendered from it; `assets/logo.png` is the tile at 512 px for the README [code].
+- **Look:** theme tokens in `apps/web/src/index.css` (violet accent, Geist and Geist Mono bundled through
+  `@fontsource-variable`, light and dark); the shell in `components/layout.tsx`: sidebar with Quick search
+  (Ctrl K), grouped navigation, the gateway card (status, endpoint copy, version) and Sign out; header with a
+  sidebar toggle (not stored), breadcrumb, live status, Refresh (`components/refresh-button.tsx`: refetches
+  the active queries), the notifications bell and drawer (`components/notifications.tsx`: approvals, sign-ins,
+  servers not running, config problems, the update notice, the gateway's state) and the theme switch. Settings
+  is in five tabs (`?tab=tools|security|backups|system`) over one form [code].
 - **Live updates:** one SSE stream `GET /api/events` (snapshot, then typed events, 25-second heartbeat) [code;
   SPEC.md 8].
 - **Settings:** `GET|PATCH /api/settings`, unknown keys kept; `mcpier settings set <key> <value>` [code].

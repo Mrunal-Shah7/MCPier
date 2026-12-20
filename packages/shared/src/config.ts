@@ -60,6 +60,10 @@ export const SearchWeightsSchema = z.looseObject({
 export const THEME_CHOICES = ['system', 'light', 'dark'] as const;
 export type ThemeChoice = (typeof THEME_CHOICES)[number];
 
+/** How the dashboard's Servers page shows the servers (`settings.serversView`). */
+export const SERVERS_VIEWS = ['list', 'grid'] as const;
+export type ServersView = (typeof SERVERS_VIEWS)[number];
+
 export const SettingsSchema = z.looseObject({
   port: z
     .int({ error: 'must be a whole number' })
@@ -104,6 +108,8 @@ export const SettingsSchema = z.looseObject({
     .optional(),
   /** The dashboard's colour theme. Optional; absent means it follows the system. */
   theme: z.enum(THEME_CHOICES, { error: 'must be "system", "light" or "dark"' }).optional(),
+  /** The Servers page as a table or a grid of cards. Optional; absent means the table. */
+  serversView: z.enum(SERVERS_VIEWS, { error: 'must be "list" or "grid"' }).optional(),
   /** Approval before risky tools: which tool calls wait for the user's OK. Optional; absent means off. */
   approvals: ApprovalSettingsSchema.optional(),
   /**

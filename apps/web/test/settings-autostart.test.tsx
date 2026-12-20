@@ -25,7 +25,7 @@ async function section() {
 describe('Settings: Start with Windows', () => {
   it('off: says so and shows the enable command', async () => {
     fakeApi(routes({ enabled: false, taskName: 'MCPier' }));
-    renderApp('/settings');
+    renderApp('/settings?tab=system');
     const region = await section();
     expect(await within(region).findByText(/^Off:/)).toBeInTheDocument();
     expect(within(region).getByText('mcpier autostart enable')).toBeInTheDocument();
@@ -45,7 +45,7 @@ describe('Settings: Start with Windows', () => {
         ],
       }),
     );
-    renderApp('/settings');
+    renderApp('/settings?tab=system');
     const region = await section();
     expect(await within(region).findByText(/^On: MCPier starts, hidden/)).toBeInTheDocument();
     expect(within(region).getByText('mcpier autostart disable')).toBeInTheDocument();
@@ -63,7 +63,7 @@ describe('Settings: Start with Windows', () => {
         ],
       }),
     );
-    renderApp('/settings');
+    renderApp('/settings?tab=system');
     const region = await section();
     expect(
       await within(region).findByText(/C:\\old\\mcpier\.js, which no longer exists/),
@@ -79,14 +79,14 @@ describe('Settings: Start with Windows', () => {
         detail: 'Task Scheduler is not available',
       }),
     );
-    const first = renderApp('/settings');
+    const first = renderApp('/settings?tab=system');
     expect(
       await within(await section()).findByText(/Could not check it: Task Scheduler is not available/),
     ).toBeInTheDocument();
     first.unmount();
 
     fakeApi(routes(() => ({ status: 500, body: { error: { code: 'internal_error', message: 'x' } } })));
-    renderApp('/settings');
+    renderApp('/settings?tab=system');
     expect(await within(await section()).findByText(/cannot be checked here/)).toBeInTheDocument();
   });
 });

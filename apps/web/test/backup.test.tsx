@@ -116,7 +116,7 @@ describe('Settings: Backup & restore', () => {
     const created = vi.fn(() => 'blob:backup');
     vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: created, revokeObjectURL: vi.fn() }));
     const user = userEvent.setup();
-    renderApp('/settings');
+    renderApp('/settings?tab=backups');
     const panel = await screen.findByRole('region', { name: 'Backup and restore' });
     await user.click(within(panel).getByRole('button', { name: 'Back up…' }));
     const dialog = await screen.findByRole('dialog', { name: 'Back up' });
@@ -143,7 +143,7 @@ describe('Settings: Backup & restore', () => {
     const posts: FakeCall[] = [];
     fakeApi(routes(posts));
     const user = userEvent.setup();
-    renderApp('/settings');
+    renderApp('/settings?tab=backups');
     const panel = await screen.findByRole('region', { name: 'Backup and restore' });
     await user.click(within(panel).getByRole('button', { name: 'Restore…' }));
     const dialog = await screen.findByRole('dialog', { name: 'Restore a backup' });

@@ -326,7 +326,7 @@ describe('Settings: the CIMD document', () => {
       },
     });
     const user = userEvent.setup();
-    renderApp('/settings');
+    renderApp('/settings?tab=security');
     await user.click(await screen.findByRole('button', { name: 'Show CIMD document' }));
     const dialog = await screen.findByRole('dialog');
     expect(await within(dialog).findByTestId('cimd-json')).toHaveTextContent('"client_name": "MCPier"');
@@ -336,7 +336,7 @@ describe('Settings: the CIMD document', () => {
 
   it('without a CIMD URL the action is disabled', async () => {
     fakeApi({ 'GET /api/status': status(), 'GET /api/settings': { settings: settingsWith() } });
-    renderApp('/settings');
+    renderApp('/settings?tab=security');
     expect(await screen.findByRole('button', { name: 'Show CIMD document' })).toBeDisabled();
   });
 });

@@ -174,7 +174,7 @@ function Select({
             data-size={controlSize}
             onKeyDown={onTriggerKey}
             className={cn(
-              'border-input bg-panel-2 motion-control focus-visible:border-ring focus-visible:ring-ring/50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 hover:border-line-2 flex w-full items-center justify-between gap-2 rounded-md border py-2 pr-2.5 pl-3 text-left text-sm shadow-xs outline-none focus-visible:ring-[3px] disabled:cursor-not-allowed disabled:opacity-50 data-[size=default]:h-9 data-[size=sm]:h-8 data-[size=sm]:py-1 aria-expanded:border-ring',
+              'border-input bg-card text-foreground shadow-control motion-control focus-visible:border-ring focus-visible:ring-ring/20 focus-visible:outline-none aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 hover:border-faint hover:bg-hover flex w-full items-center justify-between gap-2 rounded-lg border py-2 pr-2.5 pl-3 text-left text-[13px] outline-none focus-visible:ring-[3px] disabled:cursor-not-allowed disabled:opacity-50 data-[size=default]:h-9 data-[size=sm]:h-8 data-[size=sm]:py-1 aria-expanded:border-ring aria-expanded:ring-[3px] aria-expanded:ring-ring/15',
               className,
             )}
           >
@@ -197,7 +197,7 @@ function Select({
             document.getElementById(listId)?.focus();
           }}
           data-slot="select-content"
-          className="bg-popover text-popover-foreground data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-[0.97] data-[state=open]:fade-in-0 data-[state=open]:zoom-in-[0.97] data-[side=bottom]:slide-in-from-top-1 data-[side=top]:slide-in-from-bottom-1 z-50 max-h-[min(18rem,var(--radix-popover-content-available-height))] min-w-(--radix-popover-trigger-width) origin-(--radix-popover-content-transform-origin) overflow-y-auto rounded-xl border p-1 shadow-lg"
+          className="bg-popover text-popover-foreground data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-[0.97] data-[state=open]:fade-in-0 data-[state=open]:zoom-in-[0.97] data-[side=bottom]:slide-in-from-top-1 data-[side=top]:slide-in-from-bottom-1 z-50 max-h-[min(18rem,var(--radix-popover-content-available-height))] min-w-(--radix-popover-trigger-width) origin-(--radix-popover-content-transform-origin) overflow-y-auto rounded-xl border p-[5px] shadow-menu"
         >
           <ul
             id={listId}
@@ -220,7 +220,7 @@ function Select({
                 data-active={index === active || undefined}
                 onPointerMove={() => !option.disabled && setActive(index)}
                 onClick={() => choose(index)}
-                className="motion-control data-[active]:bg-accent data-[active]:text-accent-foreground relative flex cursor-default items-center gap-2 rounded-md py-1.5 pr-8 pl-2 text-sm select-none aria-disabled:pointer-events-none aria-disabled:opacity-50"
+                className="motion-control data-[active]:bg-accent data-[active]:text-accent-foreground relative flex min-h-9 cursor-default items-center gap-2 rounded-[7px] py-2 pr-8 pl-2.5 text-[13px] select-none aria-selected:bg-brand-wash aria-selected:font-[570] aria-selected:text-brand-text aria-disabled:pointer-events-none aria-disabled:opacity-50"
               >
                 <span className="min-w-0 truncate">{option.label}</span>
                 {option.value === value ? (

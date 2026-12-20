@@ -1,4 +1,4 @@
-// The header's jump box (Quiet console): Ctrl K (⌘K on a Mac) or a click opens a dialog that
+// The jump box: Ctrl K (⌘K on a Mac) or a click opens a dialog that
 // finds a page, an action (Add server, Run a script, Sign in to a server…), a server or a tool
 // and goes there. Arrow keys move, Enter opens, Escape closes.
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -42,8 +42,66 @@ const TOOL_LIMIT = 30;
 
 const isMac = () => typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform);
 
-export function CommandPalette({ pages }: { pages: JumpPage[] }) {
-  const [open, setOpen] = useState(false);
+/** The buttons that open the jump dialog: the sidebar's search box and the header's icon. */
+export function QuickSearchButton({
+  onOpen,
+  compact = false,
+  className,
+}: {
+  onOpen: () => void;
+  compact?: boolean;
+  className?: string;
+}) {
+  const shortcut = isMac() ? '⌘K' : 'Ctrl K';
+  const label = `Jump to a page, server, tool or action (${shortcut})`;
+  if (compact) {
+    return (
+      <button
+        type="button"
+        aria-label={label}
+        title="Quick search"
+        onClick={onOpen}
+        className={cn(
+          'text-muted-foreground hover:bg-panel-2 hover:text-foreground motion-control grid size-8 place-items-center rounded-lg',
+          className,
+        )}
+      >
+        <SearchIcon aria-hidden="true" className="size-[18px]" />
+      </button>
+    );
+  }
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      onClick={onOpen}
+      className={cn(
+        'border-line-2 bg-card text-muted-foreground hover:text-foreground shadow-control motion-control flex h-9 w-full min-w-0 items-center gap-2.5 rounded-lg border px-2.5 text-[13px]',
+        className,
+      )}
+    >
+      <SearchIcon aria-hidden="true" className="size-4 shrink-0" />
+      <span className="flex-1 truncate text-left">Quick search</span>
+      <kbd className="bg-panel-2 text-muted-foreground shrink-0 rounded-[5px] border px-1.5 font-sans text-[11px] whitespace-nowrap">
+        {shortcut}
+      </kbd>
+    </button>
+  );
+}
+
+/**
+ * The jump dialog: Ctrl K (⌘K on a Mac) or a search button opens it. One instance per page,
+ * owned by the layout, so the shortcut toggles it once.
+ */
+export function CommandPalette({
+  pages,
+  open,
+  onOpenChange: setOpen,
+}: {
+  pages: JumpPage[];
+  open: boolean;
+  onOpenChange: (open: boolean | ((value: boolean) => boolean)) => void;
+}) {
   const [query, setQuery] = useState('');
   const [active, setActive] = useState(0);
   const navigate = useNavigate();
@@ -59,7 +117,7 @@ export function CommandPalette({ pages }: { pages: JumpPage[] }) {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, []);
+  }, [setOpen]);
 
   const tools = useTools();
   const entries = useMemo<Entry[]>(() => {
@@ -120,7 +178,6 @@ export function CommandPalette({ pages }: { pages: JumpPage[] }) {
     void navigate(entry.to);
   };
 
-  const shortcut = isMac() ? '⌘K' : 'Ctrl K';
   const icons = new Map(servers.data?.servers.map((server) => [server.name, server.icon]));
 
   return (
@@ -134,31 +191,15 @@ export function CommandPalette({ pages }: { pages: JumpPage[] }) {
         }
       }}
     >
-      <DialogPrimitive.Trigger asChild>
-        <button
-          type="button"
-          aria-label={`Jump to a page, server, tool or action (${shortcut})`}
-          className="border-line-2 bg-card text-muted-foreground hover:text-foreground motion-control flex h-9 w-full max-w-80 min-w-0 items-center gap-2 rounded-lg border px-3 text-sm"
-        >
-          <SearchIcon aria-hidden="true" className="size-4 shrink-0" />
-          <span className="flex-1 truncate text-left">
-            <span className="sm:hidden">Jump</span>
-            <span className="hidden sm:inline">Jump to…</span>
-          </span>
-          <kbd className="border-line-2 hidden shrink-0 rounded border px-1.5 text-[11px] whitespace-nowrap lg:inline">
-            {shortcut}
-          </kbd>
-        </button>
-      </DialogPrimitive.Trigger>
       <DialogPrimitive.Portal>
         <DialogPrimitive.Overlay
           data-slot="dialog-overlay"
-          className="data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 fixed inset-0 z-50 bg-black/50"
+          className="data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 fixed inset-0 z-50 bg-[#14162f]/30 backdrop-blur-[3px]"
         />
         <DialogPrimitive.Content
           data-slot="dialog-content"
           aria-describedby={undefined}
-          className="bg-popover data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=open]:zoom-in-[0.98] data-[state=closed]:zoom-out-[0.98] data-[state=open]:slide-in-from-top-1 fixed top-[12vh] left-1/2 z-50 w-[calc(100%-2rem)] max-w-xl -translate-x-1/2 overflow-hidden rounded-xl border shadow-lg"
+          className="bg-popover data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=open]:zoom-in-[0.98] data-[state=closed]:zoom-out-[0.98] data-[state=open]:slide-in-from-top-1 fixed top-[12vh] left-1/2 z-50 w-[calc(100%-2rem)] max-w-xl -translate-x-1/2 overflow-hidden rounded-[17px] border shadow-[0_25px_100px_rgba(18,18,44,0.25)]"
         >
           <DialogPrimitive.Title className="sr-only">Jump to</DialogPrimitive.Title>
           <div className="flex items-center gap-2 border-b px-4">

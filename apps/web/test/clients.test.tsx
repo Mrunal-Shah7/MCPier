@@ -221,7 +221,7 @@ describe('the Clients page', () => {
       }),
     );
     const user = userEvent.setup();
-    renderApp('/clients');
+    renderApp('/clients?tab=history');
     await user.click(await screen.findByRole('button', { name: 'Undo change c1' }));
     const dialog = await screen.findByRole('dialog', { name: 'Undo in Claude Desktop' });
     expect(within(dialog).getByRole('alert')).toHaveTextContent('Changed since; will be replaced: mcpier');
@@ -254,7 +254,7 @@ describe('the Clients page', () => {
       }),
     );
     const user = userEvent.setup();
-    renderApp('/clients');
+    renderApp('/clients?tab=history');
     await user.click(await screen.findByRole('button', { name: 'Restore…' }));
     const dialog = await screen.findByRole('dialog', { name: 'Restore Claude Desktop' });
     const restore = within(dialog).getByRole('button', { name: 'Restore' });
@@ -268,10 +268,13 @@ describe('the Clients page', () => {
     fakeApi(routes(allBackups));
     const user = userEvent.setup();
     renderApp('/connect?profile=work');
-    await waitFor(() => expect(currentLocation()).toBe('/clients?profile=work'));
+    await waitFor(() => expect(currentLocation()).toBe('/clients?profile=work&tab=manual'));
+    expect(await screen.findByRole('tab', { name: 'Manual setup' })).toHaveAttribute('aria-selected', 'true');
+    // A card's Manual setup button opens the Manual setup tab with that app chosen.
+    await user.click(screen.getByRole('tab', { name: 'Applications' }));
     const codex = await screen.findByRole('region', { name: 'Codex' });
     await user.click(within(codex).getByRole('button', { name: 'Manual setup' }));
-    // The one Manual setup panel switches to that app's tab.
+    expect(currentLocation()).toBe('/clients?profile=work&tab=manual');
     expect(screen.getByRole('heading', { name: 'Manual setup' })).toBeInTheDocument();
     expect(await screen.findByRole('tab', { name: 'Codex' })).toHaveAttribute('aria-selected', 'true');
     await user.click(screen.getByRole('tab', { name: 'Cursor' }));

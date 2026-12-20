@@ -1,30 +1,38 @@
+import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
-import { PlusIcon } from 'lucide-react';
+import {
+  ActivityIcon,
+  ChevronRightIcon,
+  CircleAlertIcon,
+  Clock3Icon,
+  CoinsIcon,
+  GlobeIcon,
+  LayoutGridIcon,
+  ListIcon,
+  PlusIcon,
+  SearchIcon,
+  TerminalIcon,
+  TimerIcon,
+  UploadIcon,
+} from 'lucide-react';
 import { type ServerSummary } from '@mcpier/shared';
 import { useServers } from '@/lib/queries';
 import { useSignIn } from '@/lib/oauth';
 import { useServerAction, commandNotFound } from '@/lib/server-actions';
-import { STATUS_TONE, TONE_EDGE } from '@/lib/palette';
 import { formatDurationMs, formatTokens, useRecentCalls, useUsage } from '@/lib/usage';
 import { cn } from '@/lib/utils';
 import { useNewKeys } from '@/lib/motion';
+import { useServersView } from '@/lib/servers-view';
 import { EmptyState, ErrorMessage, formatDuration, LoadingRows } from '@/components/common';
 import { Sparkline } from '@/components/charts';
-import {
-  EmptyLine,
-  PageTitle,
-  Panel,
-  PanelHeader,
-  PanelBody,
-  RailGrid,
-  Segmented,
-  Stack,
-} from '@/components/kit';
+import { Delta, EmptyLine, KpiCard, PageTitle, Panel, PanelHeader, Segmented } from '@/components/kit';
 import { ServerActionsMenu } from '@/components/server-actions-menu';
+import { ServerCard } from '@/components/server-card';
 import { ServerTile } from '@/components/server-tile';
-import { CardChip, OutcomeBadge, StatusBadge, TransportChip } from '@/components/status-badge';
+import { CardChip, OutcomeBadge, StatusBadge } from '@/components/status-badge';
 import { UpdateBadge } from '@/components/registry';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { ToolName } from '@/components/tool-name';
 
@@ -69,7 +77,7 @@ function AttentionRow({ server, fresh }: { server: ServerSummary; fresh: boolean
   return (
     <li
       className={cn(
-        'flex flex-wrap items-center gap-x-3 gap-y-2 border-b px-4 py-3 last:border-b-0',
+        'flex flex-wrap items-center gap-x-3 gap-y-2 border-b px-5 py-3.5 last:border-b-0 max-md:px-4',
         fresh && 'motion-enter',
       )}
     >
@@ -130,7 +138,7 @@ function AttentionPanel({ servers }: { servers: ServerSummary[] }) {
   const fresh = useNewKeys(servers.map((server) => server.name));
   if (servers.length === 0) return null;
   return (
-    <Panel aria-labelledby="attention-title" className="border-tone-warn/40 mb-4">
+    <Panel aria-labelledby="attention-title" className="border-tone-warn/40 mb-6">
       <PanelHeader
         id="attention-title"
         title={`${servers.length} ${servers.length === 1 ? 'server needs' : 'servers need'} your attention`}
@@ -144,86 +152,195 @@ function AttentionPanel({ servers }: { servers: ServerSummary[] }) {
   );
 }
 
-function Stat({ label, value, className }: { label: string; value: string; className?: string }) {
+/** The gateway's last 24 hours in four tiles, each against the 24 hours before (Usage's numbers). */
+function Overview() {
+  const day = useUsage({ range: '24h' });
+  const report = day.data;
+  const series = report?.series ?? [];
+  const formatRate = (rate: number | null | undefined) =>
+    rate === null || rate === undefined ? '—' : `${(rate * 100).toFixed(rate < 0.1 ? 2 : 1)}%`;
   return (
-    <div>
-      <div className="text-faint text-xs">{label}</div>
-      <div className={cn('text-xl font-semibold tabular-nums', className)}>{value}</div>
-    </div>
+    <section aria-labelledby="overview-title" className="mb-[27px] max-md:mb-[18px]">
+      <div className="mb-3 flex items-center justify-between gap-3">
+        <h2 id="overview-title" className="text-base font-semibold tracking-[-0.4px]">
+          Gateway overview
+        </h2>
+        <Link
+          to="/usage"
+          className="text-muted-foreground hover:text-brand-text flex items-center gap-1.5 text-xs"
+        >
+          <Clock3Icon aria-hidden="true" className="size-3.5" />
+          Last 24 hours
+        </Link>
+      </div>
+      <div className="grid grid-cols-2 gap-[15px] max-xl:gap-2.5 lg:grid-cols-4">
+        <KpiCard
+          label={
+            <>
+              <ActivityIcon aria-hidden="true" />
+              Total calls
+            </>
+          }
+          value={report ? report.totals.calls.toLocaleString() : '—'}
+          delta={
+            report ? <Delta current={report.totals.calls} previous={report.previous.calls} /> : undefined
+          }
+          chart={
+            <Sparkline
+              values={series.map((point) => point.calls)}
+              label="Calls per hour"
+              strokeClass="stroke-chart-1"
+              fillClass="fill-chart-1"
+              width={110}
+              height={40}
+            />
+          }
+        />
+        <KpiCard
+          label={
+            <>
+              <CircleAlertIcon aria-hidden="true" />
+              Error rate
+            </>
+          }
+          value={formatRate(report?.totals.errorRate)}
+          valueClassName={report && report.totals.errors > 0 ? 'text-tone-bad-text' : undefined}
+          delta={
+            report ? (
+              <Delta
+                current={report.totals.errorRate}
+                previous={report.previous.errorRate}
+                goodWhen="down"
+                points
+              />
+            ) : undefined
+          }
+          chart={
+            <Sparkline
+              values={series.map((point) => point.errors)}
+              label="Errors per hour"
+              strokeClass="stroke-chart-2"
+              fillClass="fill-chart-2"
+              width={110}
+              height={40}
+            />
+          }
+        />
+        <KpiCard
+          label={
+            <>
+              <TimerIcon aria-hidden="true" />
+              Median latency
+            </>
+          }
+          value={formatDurationMs(report?.totals.p50Ms)}
+          delta={
+            report ? (
+              <Delta current={report.totals.p50Ms} previous={report.previous.p50Ms} goodWhen="down" />
+            ) : undefined
+          }
+          chart={
+            <Sparkline
+              values={series.map((point) => point.p50Ms ?? 0)}
+              label="Median latency per hour, in milliseconds"
+              strokeClass="stroke-chart-3"
+              fillClass="fill-chart-3"
+              width={110}
+              height={40}
+            />
+          }
+        />
+        <KpiCard
+          label={
+            <>
+              <CoinsIcon aria-hidden="true" />
+              Est. tokens
+            </>
+          }
+          value={formatTokens(report?.totals.tokens)}
+          delta={
+            report ? (
+              <Delta current={report.totals.tokens} previous={report.previous.tokens} goodWhen="down" />
+            ) : undefined
+          }
+          chart={
+            <Sparkline
+              values={series.map((point) => point.tokens)}
+              label="Estimated tokens per hour"
+              strokeClass="stroke-chart-4"
+              fillClass="fill-chart-4"
+              width={110}
+              height={40}
+            />
+          }
+        />
+      </div>
+    </section>
   );
 }
 
-function Rail({ servers }: { servers: ServerSummary[] }) {
-  const day = useUsage({ range: '24h' });
+/** The latest calls, under the list. */
+function RecentCalls({ servers }: { servers: ServerSummary[] }) {
   const recent = useRecentCalls();
   const newCalls = useNewKeys(recent.data?.calls.map((call) => call.id) ?? []);
   const byName = new Map(servers.map((server) => [server.name, server]));
   return (
-    <Stack>
-      <Panel aria-labelledby="day-title">
-        <PanelHeader
-          id="day-title"
-          title="Last 24 hours"
-          actions={
-            <Link to="/usage" className="text-faint text-xs hover:underline">
-              Usage →
-            </Link>
-          }
-        />
-        <PanelBody className="grid grid-cols-2 gap-3">
-          <Stat label="Calls" value={day.data ? day.data.totals.calls.toLocaleString() : '—'} />
-          <Stat
-            label="Errors"
-            value={day.data ? day.data.totals.errors.toLocaleString() : '—'}
-            className={day.data && day.data.totals.errors > 0 ? 'text-tone-bad-text' : undefined}
-          />
-          <Stat label="Median" value={formatDurationMs(day.data?.totals.p50Ms)} />
-          <Stat label="Est. tokens" value={formatTokens(day.data?.totals.tokens)} />
-        </PanelBody>
-      </Panel>
-      <Panel aria-labelledby="recent-title">
-        <PanelHeader
-          id="recent-title"
-          title="Recent calls"
-          actions={
-            <Link to="/calls" className="text-faint text-xs hover:underline">
-              All →
-            </Link>
-          }
-        />
-        {recent.data && recent.data.calls.length > 0 ? (
-          <ul className="m-0 list-none p-0">
-            {recent.data.calls.map((call) => (
-              <li
-                key={call.id}
-                className={cn(
-                  'flex items-center gap-2.5 border-b px-3.5 py-2 last:border-b-0',
-                  newCalls.has(call.id) && 'motion-flash',
-                )}
-              >
-                {call.server ? (
-                  <ServerTile name={call.server} icon={byName.get(call.server)?.icon} size="sm" />
-                ) : null}
-                <Link to={`/calls?call=${call.id}`} className="min-w-0 flex-1">
-                  <ToolName fullName={call.tool} className="block text-xs" />
-                  <div className="text-faint truncate text-xs">
-                    {call.client.name ?? 'unknown client'} · {new Date(call.at).toLocaleTimeString()}
-                  </div>
-                </Link>
-                <OutcomeBadge outcome={call.outcome} />
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className="text-muted-foreground px-3.5 py-3 text-sm">No calls yet.</p>
-        )}
-      </Panel>
-    </Stack>
+    <Panel aria-labelledby="recent-title" className="mt-5">
+      <PanelHeader
+        id="recent-title"
+        title="Recent calls"
+        actions={
+          <Link to="/calls" className="text-brand-text text-[13px] font-[550] hover:underline">
+            View all →
+          </Link>
+        }
+      />
+      {recent.data && recent.data.calls.length > 0 ? (
+        <ul className="m-0 list-none p-0">
+          {recent.data.calls.map((call) => (
+            <li
+              key={call.id}
+              className={cn(
+                'hover:bg-hover flex items-center gap-2.5 border-b px-[18px] py-3 text-[13px] last:border-b-0 max-md:px-3',
+                newCalls.has(call.id) && 'motion-flash',
+              )}
+            >
+              {call.server ? (
+                <ServerTile name={call.server} icon={byName.get(call.server)?.icon} size="sm" />
+              ) : null}
+              <Link to={`/calls?call=${call.id}`} className="min-w-0 flex-1">
+                <ToolName fullName={call.tool} className="block truncate text-xs" />
+              </Link>
+              <span className="text-muted-foreground hidden text-xs md:inline">
+                {call.client.name ?? 'unknown client'}
+              </span>
+              <OutcomeBadge outcome={call.outcome} />
+              <span className="text-muted-foreground text-xs tabular-nums">
+                {new Date(call.at).toLocaleTimeString()}
+              </span>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="text-muted-foreground px-5 py-4 text-sm">No calls yet.</p>
+      )}
+    </Panel>
+  );
+}
+
+/** The Servers search: name, description or transport contains the text, ignoring case. */
+export function matchesSearch(server: ServerSummary, text: string): boolean {
+  const needle = text.trim().toLowerCase();
+  if (!needle) return true;
+  return [server.name, server.description ?? '', server.transport].some((field) =>
+    field.toLowerCase().includes(needle),
   );
 }
 
 export function ServersPage() {
   const servers = useServers();
+  const [view, setView] = useServersView();
+  const [query, setQuery] = useState('');
   const [search, setSearch] = useSearchParams();
   const filter: Filter =
     (['ready', 'attention', 'stopped'] as const).find((value) => value === search.get('filter')) ?? 'all';
@@ -236,6 +353,14 @@ export function ServersPage() {
       </Link>
     </Button>
   );
+  const importButton = (
+    <Button variant="outline" asChild>
+      <Link to="/servers/new?tab=paste" aria-label="Import JSON">
+        <UploadIcon aria-hidden="true" />
+        <span className="max-md:hidden">Import JSON</span>
+      </Link>
+    </Button>
+  );
   const all = servers.data?.servers ?? [];
   const matches = (server: ServerSummary, kind: Filter) =>
     kind === 'ready'
@@ -245,7 +370,7 @@ export function ServersPage() {
         : kind === 'stopped'
           ? server.status.state === 'stopped'
           : true;
-  const shown = all.filter((server) => matches(server, filter));
+  const shown = all.filter((server) => matches(server, filter) && matchesSearch(server, query));
   // A server that was just added (or came back) glows once in the list.
   const newServers = useNewKeys(all.map((server) => server.name));
   const count = (kind: Filter) => all.filter((server) => matches(server, kind)).length;
@@ -253,7 +378,10 @@ export function ServersPage() {
   const ready = count('ready');
   const filterLabel = (text: string, kind: Filter) => (
     <>
-      {text} <span className="text-faint ml-0.5 tabular-nums">{count(kind)}</span>
+      {text}{' '}
+      <span className={cn('ml-0.5 tabular-nums', filter === kind ? 'text-brand-text' : 'text-faint')}>
+        {count(kind)}
+      </span>
     </>
   );
   const weekly = new Map(week.data?.byServer.map((row) => [row.server, row.series]));
@@ -268,7 +396,14 @@ export function ServersPage() {
             : 'Everything MCPier runs for your clients. Statuses update live.'
         }
         // With no servers, the empty state below has the one Add server button (TR-037).
-        actions={servers.data && all.length === 0 ? undefined : addButton}
+        actions={
+          servers.data && all.length === 0 ? undefined : (
+            <>
+              {importButton}
+              {addButton}
+            </>
+          )
+        }
       />
       {servers.isPending ? (
         <LoadingRows label="Loading servers" />
@@ -282,34 +417,106 @@ export function ServersPage() {
       ) : (
         <>
           <AttentionPanel servers={attention} />
-          <RailGrid>
-            <Panel className="self-start overflow-hidden">
-              <div className="flex flex-wrap items-center gap-2 border-b px-4 py-2.5">
-                <Segmented<Filter>
-                  label="Filter servers"
-                  value={filter}
-                  options={[
-                    { value: 'all', label: filterLabel('All', 'all') },
-                    { value: 'ready', label: filterLabel('Ready', 'ready') },
-                    { value: 'attention', label: filterLabel('Attention', 'attention') },
-                    { value: 'stopped', label: filterLabel('Stopped', 'stopped') },
-                  ]}
-                  onChange={(value) => setSearch(value === 'all' ? {} : { filter: value }, { replace: true })}
+          <Overview />
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-2.5">
+            <Segmented<Filter>
+              label="Filter servers"
+              value={filter}
+              className="max-md:w-full max-md:overflow-x-auto"
+              options={[
+                { value: 'all', label: filterLabel('All', 'all') },
+                { value: 'ready', label: filterLabel('Ready', 'ready') },
+                { value: 'attention', label: filterLabel('Attention', 'attention') },
+                { value: 'stopped', label: filterLabel('Stopped', 'stopped') },
+              ]}
+              onChange={(value) => setSearch(value === 'all' ? {} : { filter: value }, { replace: true })}
+            />
+            <div className="flex items-center gap-2.5 max-md:w-full">
+              <div className="relative max-md:flex-1">
+                <SearchIcon
+                  aria-hidden="true"
+                  className="text-faint pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2"
+                />
+                <Input
+                  type="search"
+                  aria-label="Search servers"
+                  placeholder="Search servers…"
+                  value={query}
+                  onChange={(event) => setQuery(event.target.value)}
+                  className="h-9 pl-8 md:w-60"
                 />
               </div>
+              <Segmented<'list' | 'grid'>
+                label="Show servers as"
+                value={view}
+                options={[
+                  {
+                    value: 'list',
+                    title: 'List',
+                    label: (
+                      <>
+                        <ListIcon aria-hidden="true" className="size-4" />
+                        <span className="sr-only">List</span>
+                      </>
+                    ),
+                  },
+                  {
+                    value: 'grid',
+                    title: 'Grid',
+                    label: (
+                      <>
+                        <LayoutGridIcon aria-hidden="true" className="size-4" />
+                        <span className="sr-only">Grid</span>
+                      </>
+                    ),
+                  },
+                ]}
+                onChange={setView}
+              />
+            </div>
+          </div>
+          {shown.length === 0 && query.trim() ? (
+            <Panel>
+              <div className="flex flex-col items-center gap-3 px-5 py-10 text-center">
+                <p className="text-muted-foreground m-0 text-sm">No servers match "{query.trim()}".</p>
+                <Button type="button" variant="outline" size="sm" onClick={() => setQuery('')}>
+                  Clear search
+                </Button>
+              </div>
+            </Panel>
+          ) : view === 'grid' ? (
+            shown.length === 0 ? (
+              <Panel>
+                <EmptyLine>No servers match this filter.</EmptyLine>
+              </Panel>
+            ) : (
+              <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+                {shown.map((server) => (
+                  <ServerCard
+                    key={server.name}
+                    server={server}
+                    weekly={weekly.get(server.name) ?? []}
+                    flash={newServers.has(server.name)}
+                  />
+                ))}
+              </div>
+            )
+          ) : null}
+          {view === 'list' && !(shown.length === 0 && query.trim()) ? (
+            <Panel className="overflow-hidden">
               {shown.length === 0 ? (
                 <EmptyLine>No servers match this filter.</EmptyLine>
               ) : (
                 <Table>
                   <TableHeader>
-                    <TableRow>
+                    <TableRow className="hover:bg-transparent">
                       <TableHead>Server</TableHead>
                       <TableHead>Status</TableHead>
-                      <TableHead className="hidden 2xl:table-cell">Transport</TableHead>
-                      <TableHead className="hidden 2xl:table-cell">Protocol</TableHead>
-                      <TableHead className="hidden whitespace-nowrap md:table-cell">Tools on</TableHead>
-                      <TableHead className="hidden whitespace-nowrap lg:table-cell">Calls, 7 days</TableHead>
-                      <TableHead className="hidden 2xl:table-cell">Uptime</TableHead>
+                      <TableHead className="hidden md:table-cell">Transport</TableHead>
+                      <TableHead className="hidden xl:table-cell">Protocol</TableHead>
+                      <TableHead className="hidden whitespace-nowrap sm:table-cell">Tools</TableHead>
+                      <TableHead className="hidden whitespace-nowrap md:table-cell">Calls · 7d</TableHead>
+                      <TableHead className="hidden lg:table-cell">Uptime</TableHead>
                       <TableHead className="w-10">
                         <span className="sr-only">Actions</span>
                       </TableHead>
@@ -320,10 +527,7 @@ export function ServersPage() {
                       <TableRow
                         key={server.name}
                         data-server={server.name}
-                        className={cn(
-                          TONE_EDGE[server.enabled ? STATUS_TONE[server.status.state] : 'off'],
-                          newServers.has(server.name) && 'motion-flash',
-                        )}
+                        className={cn(newServers.has(server.name) && 'motion-flash')}
                       >
                         <TableCell className="max-w-72">
                           <div className="flex min-w-0 items-center gap-2.5">
@@ -331,13 +535,14 @@ export function ServersPage() {
                             <span className="min-w-0">
                               <Link
                                 to={`/servers/${encodeURIComponent(server.name)}`}
-                                className="block font-semibold hover:underline"
+                                className="text-foreground hover:text-brand-text block truncate text-sm font-[590] tracking-[-0.25px]"
+                                title={server.description}
                               >
                                 {server.name}
                               </Link>
                               {server.description ? (
                                 <span
-                                  className="text-faint hidden truncate text-xs sm:block"
+                                  className="text-faint hidden truncate text-xs xl:block"
                                   title={server.description}
                                 >
                                   {server.description}
@@ -359,18 +564,25 @@ export function ServersPage() {
                             ) : null}
                           </div>
                           {server.status.state !== 'ready' && readable(server) ? (
-                            <p className="text-faint mt-1 max-w-40 truncate text-xs" title={readable(server)}>
+                            <p className="text-faint mt-1 max-w-48 truncate text-xs" title={readable(server)}>
                               {readable(server)}
                             </p>
                           ) : null}
                         </TableCell>
-                        <TableCell className="hidden 2xl:table-cell">
-                          <TransportChip transport={server.transport} />
+                        <TableCell className="hidden md:table-cell">
+                          <span className="text-muted-foreground flex items-center gap-1.5 text-xs uppercase">
+                            {server.transport === 'stdio' ? (
+                              <TerminalIcon aria-hidden="true" className="text-faint size-[15px]" />
+                            ) : (
+                              <GlobeIcon aria-hidden="true" className="text-faint size-[15px]" />
+                            )}
+                            {server.transport}
+                          </span>
                         </TableCell>
-                        <TableCell className="text-muted-foreground hidden font-mono text-xs 2xl:table-cell">
+                        <TableCell className="text-muted-foreground hidden font-mono text-xs xl:table-cell">
                           {server.protocolVersion ?? '—'}
                         </TableCell>
-                        <TableCell className="hidden whitespace-nowrap tabular-nums md:table-cell">
+                        <TableCell className="hidden whitespace-nowrap tabular-nums sm:table-cell">
                           {server.tools.total > 0 ? (
                             <>
                               {server.tools.enabled}
@@ -380,23 +592,24 @@ export function ServersPage() {
                             <span className="text-faint">—</span>
                           )}
                         </TableCell>
-                        <TableCell className="hidden lg:table-cell">
+                        <TableCell className="hidden md:table-cell">
                           <div className="flex items-center gap-2.5">
                             <Sparkline
                               values={weekly.get(server.name) ?? []}
                               label={`${server.name} calls per day, last 7 days`}
                               tone={server.status.state === 'ready' ? undefined : 'off'}
-                              width={72}
+                              width={80}
                               height={22}
+                              className="max-lg:hidden"
                             />
-                            <span className="text-muted-foreground w-8 text-right text-xs tabular-nums">
+                            <span className="min-w-10 text-right tabular-nums">
                               {(weekly.get(server.name) ?? [])
                                 .reduce((sum, value) => sum + value, 0)
                                 .toLocaleString()}
                             </span>
                           </div>
                         </TableCell>
-                        <TableCell className="text-muted-foreground hidden tabular-nums 2xl:table-cell">
+                        <TableCell className="text-muted-foreground hidden tabular-nums lg:table-cell">
                           {server.status.state === 'ready' ? formatDuration(server.uptimeSeconds) : '—'}
                         </TableCell>
                         <TableCell className="text-right">
@@ -407,9 +620,21 @@ export function ServersPage() {
                   </TableBody>
                 </Table>
               )}
+              <div className="text-muted-foreground flex items-center justify-between gap-3 border-t px-5 py-[13px] text-xs">
+                <span>
+                  Showing {shown.length} of {all.length} {all.length === 1 ? 'server' : 'servers'}
+                </span>
+                <Link
+                  to="/usage"
+                  className="text-brand-text flex items-center gap-1 text-[13px] font-[550] hover:underline"
+                >
+                  View usage
+                  <ChevronRightIcon aria-hidden="true" className="size-3.5" />
+                </Link>
+              </div>
             </Panel>
-            <Rail servers={all} />
-          </RailGrid>
+          ) : null}
+          <RecentCalls servers={all} />
         </>
       )}
     </>

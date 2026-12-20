@@ -7,6 +7,7 @@ _2026-12-10. Made from the code, SPEC.md (2.0.0, 2.1 and 6.6) and README.md. Mar
 | Change | Kind | What will change | Triage | State |
 |---|---|---|---|---|
 | [005](../changes/005-ui-review-fixes/spec.md) | full | Registry ranking and icon wait; snippets carry --home/--port; short paths | TR-009, TR-010, TR-019, TR-028, TR-030 | merged (PR 22) |
+| [013](../changes/013-redesign-features/build.md) | full | `/clients` in three tabs: Applications, Manual setup, History (`?tab=manual\|history`); `/connect` opens Manual setup | TR-046 | built (`feature/redesign`) |
 
 ## What it is for
 
@@ -17,8 +18,9 @@ updates.
 ## Who uses it, and where
 
 - **People:** the user.
-- **Screens:** `/clients` (cards per client, history, backups, Manual setup) and `/clients/:client/import`
-  (`apps/web/src/pages/clients.tsx`, `client-import.tsx`; `/connect` redirects); Add server → From registry
+- **Screens:** `/clients` in tabs: Applications (cards per client), Manual setup, History (history and backups),
+  and `/clients/:client/import` (`apps/web/src/pages/clients.tsx`, `client-import.tsx`; `/connect` redirects to
+  Manual setup); Add server → From registry
   (`apps/web/src/components/registry.tsx`) [code]
 - **CLI:** `mcpier clients`, `apply`, `import-client`, `clients history|undo|restore`, `connect`;
   `mcpier registry search|show|add`, `mcpier server update` (`apps/cli/src/commands/clients.ts`, `connect.ts`,

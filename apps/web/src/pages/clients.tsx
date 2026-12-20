@@ -3,7 +3,7 @@
 // a rail with the change history (Undo) and each client's backups (Restore). Every write is
 // previewed and confirmed; MCPier never restarts a client, so the card says what to do.
 import { useEffect, useState } from 'react';
-import { Link, Navigate, useLocation, useNavigate } from 'react-router';
+import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
 import {
   CLIENT_LABELS,
@@ -29,7 +29,8 @@ import {
 import { ClientPreview } from '@/components/client-preview';
 import { ManualSetupSection } from '@/pages/connect';
 import { CopyButton, ErrorMessage, formatRelative, LoadingRows } from '@/components/common';
-import { EmptyLine, PageTitle, Panel, PanelBody, PanelHeader, RailGrid, Stack } from '@/components/kit';
+import { EmptyLine, PageTitle, Panel, PanelBody, PanelHeader } from '@/components/kit';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { ProfileChecks } from '@/components/server-profiles';
 import { Chip, ToneBadge } from '@/components/status-badge';
 import { useToast } from '@/components/toaster';
@@ -44,11 +45,20 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 
-/** The old Connect URL opens the Clients page (with its query string). */
+/** The old Connect URL opens the Clients page's Manual setup tab (with its query string). */
 export function ConnectRedirect() {
   const location = useLocation();
-  return <Navigate to={`/clients${location.search}`} replace />;
+  const params = new URLSearchParams(location.search);
+  params.set('tab', 'manual');
+  return <Navigate to={`/clients?${params.toString()}`} replace />;
 }
+
+const CLIENT_TABS = [
+  ['applications', 'Applications'],
+  ['manual', 'Manual setup'],
+  ['history', 'History'],
+] as const;
+type ClientTab = (typeof CLIENT_TABS)[number][0];
 
 const KIND_LABELS = { apply: 'Apply', import: 'Import', undo: 'Undo', restore: 'Restore' } as const;
 
@@ -401,55 +411,63 @@ function HistoryPanel({
   const history = useClientHistory();
   const changes = history.data?.changes ?? [];
   return (
-    <Panel aria-labelledby="client-history">
-      <PanelHeader
-        id="client-history"
-        title="History"
-        info="Every change MCPier made to a client's config, newest first. Undo reverses one change on the file as it is now."
-      />
-      <PanelBody className="space-y-4">
-        {history.isPending ? (
-          <LoadingRows rows={2} label="Loading the history" />
-        ) : changes.length === 0 ? (
-          <EmptyLine>No changes yet.</EmptyLine>
-        ) : (
-          <ul className="m-0 list-none space-y-2 p-0">
-            {changes.slice(0, 20).map((change) => (
-              <li key={change.id} className="flex items-start gap-2 text-[13px]" data-change={change.id}>
-                <HistoryIcon aria-hidden="true" className="text-faint mt-0.5 size-4 shrink-0" />
-                <span className="min-w-0 flex-1">
-                  <b>{KIND_LABELS[change.kind]}</b> · {CLIENT_LABELS[change.client]}
-                  <span className="text-muted-foreground block text-xs">
-                    {formatRelative(change.at)}
-                    {[
-                      ...change.added.map((name) => ` +${name}`),
-                      ...change.changed.map((name) => ` ~${name}`),
-                      ...change.removed.map((name) => ` −${name}`),
-                    ].join('')}
+    <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[1.4fr_1fr]">
+      <Panel aria-labelledby="client-history">
+        <PanelHeader
+          id="client-history"
+          title="History"
+          info="Every change MCPier made to a client's config, newest first. Undo reverses one change on the file as it is now."
+        />
+        <PanelBody className="space-y-4">
+          {history.isPending ? (
+            <LoadingRows rows={2} label="Loading the history" />
+          ) : changes.length === 0 ? (
+            <EmptyLine>No changes yet.</EmptyLine>
+          ) : (
+            <ul className="m-0 list-none space-y-2 p-0">
+              {changes.slice(0, 20).map((change) => (
+                <li key={change.id} className="flex items-start gap-2 text-[13px]" data-change={change.id}>
+                  <HistoryIcon aria-hidden="true" className="text-faint mt-0.5 size-4 shrink-0" />
+                  <span className="min-w-0 flex-1">
+                    <b>{KIND_LABELS[change.kind]}</b> · {CLIENT_LABELS[change.client]}
+                    <span className="text-muted-foreground block text-xs">
+                      {formatRelative(change.at)}
+                      {[
+                        ...change.added.map((name) => ` +${name}`),
+                        ...change.changed.map((name) => ` ~${name}`),
+                        ...change.removed.map((name) => ` −${name}`),
+                      ].join('')}
+                    </span>
                   </span>
-                </span>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  onClick={() => onUndo(change)}
-                  aria-label={`Undo change ${change.id}`}
-                >
-                  <Undo2Icon aria-hidden="true" />
-                  Undo
-                </Button>
-              </li>
-            ))}
-          </ul>
-        )}
-        <div className="space-y-3 border-t pt-3">
-          <p className="text-muted-foreground m-0 text-xs">Backups (taken before each change)</p>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() => onUndo(change)}
+                    aria-label={`Undo change ${change.id}`}
+                  >
+                    <Undo2Icon aria-hidden="true" />
+                    Undo
+                  </Button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </PanelBody>
+      </Panel>
+      <Panel aria-labelledby="client-backups">
+        <PanelHeader
+          id="client-backups"
+          title="Backups"
+          info="Taken before each change MCPier makes to a client's config. Restore puts one back."
+        />
+        <PanelBody className="space-y-3">
           {clients.map((client) => (
             <Backups key={client.client} client={client} onRestore={(backup) => onRestore(client, backup)} />
           ))}
-        </div>
-      </PanelBody>
-    </Panel>
+        </PanelBody>
+      </Panel>
+    </div>
   );
 }
 
@@ -461,6 +479,14 @@ export function ClientsPage() {
   const [dismissed, setDismissed] = useState<Set<string>>(new Set());
   const [shownFor, setShownFor] = useState<Set<string>>(new Set());
   const [manualFor, setManualFor] = useState<string | undefined>();
+  const [params, setParams] = useSearchParams();
+  const tab = CLIENT_TABS.find(([value]) => value === params.get('tab'))?.[0] ?? 'applications';
+  const showTab = (next: ClientTab) => {
+    const updated = new URLSearchParams(params);
+    if (next === 'applications') updated.delete('tab');
+    else updated.set('tab', next);
+    setParams(updated, { replace: true });
+  };
   const now = Date.now();
 
   const open = async (title: string, load: () => Promise<ClientPlanPreview>) => {
@@ -497,13 +523,20 @@ export function ClientsPage() {
         title="Clients"
         info="Point your AI apps at MCPier. Apply writes the app's config for you after showing the change and keeping a backup, and can be undone. MCPier never restarts an app."
       />
-      {clients.isPending ? (
-        <LoadingRows label="Loading clients" />
-      ) : clients.error ? (
-        <ErrorMessage error={clients.error} title="Cannot load the clients" />
-      ) : (
-        <RailGrid>
-          <Stack>
+      <Tabs value={tab} onValueChange={(value) => showTab(value as ClientTab)}>
+        <TabsList className="mb-2">
+          {CLIENT_TABS.map(([value, label]) => (
+            <TabsTrigger key={value} value={value}>
+              {label}
+            </TabsTrigger>
+          ))}
+        </TabsList>
+        <TabsContent value="applications">
+          {clients.isPending ? (
+            <LoadingRows label="Loading clients" />
+          ) : clients.error ? (
+            <ErrorMessage error={clients.error} title="Cannot load the clients" />
+          ) : (
             <div className="grid grid-cols-1 gap-4 2xl:grid-cols-2">
               {clients.data.clients.map((client) => {
                 const last = client.lastChange;
@@ -518,7 +551,7 @@ export function ClientsPage() {
                     onApply={() => setApplying(client)}
                     onManual={() => {
                       setManualFor(client.client);
-                      document.getElementById('manual-setup')?.scrollIntoView({ block: 'start' });
+                      showTab('manual');
                     }}
                     restartShown={restartShown}
                     onDismissRestart={() => last && setDismissed((current) => new Set([...current, last.id]))}
@@ -526,8 +559,17 @@ export function ClientsPage() {
                 );
               })}
             </div>
-          </Stack>
-          <Stack>
+          )}
+        </TabsContent>
+        <TabsContent value="manual">
+          <ManualSetupSection selected={manualFor} onSelect={setManualFor} />
+        </TabsContent>
+        <TabsContent value="history">
+          {clients.isPending ? (
+            <LoadingRows label="Loading clients" />
+          ) : clients.error ? (
+            <ErrorMessage error={clients.error} title="Cannot load the clients" />
+          ) : (
             <HistoryPanel
               clients={clients.data.clients}
               onUndo={(change) => void undo(change)}
@@ -535,10 +577,9 @@ export function ClientsPage() {
                 void open(`Restore ${client.label}`, () => planRestore(client.client, backup))
               }
             />
-          </Stack>
-        </RailGrid>
-      )}
-      <ManualSetupSection selected={manualFor} onSelect={setManualFor} />
+          )}
+        </TabsContent>
+      </Tabs>
       {applying ? (
         <ApplyDialog
           client={applying}

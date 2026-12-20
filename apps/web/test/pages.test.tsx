@@ -368,13 +368,22 @@ describe('Settings page', () => {
     expect(await screen.findByText(/Port must be between 1024 and 65535/)).toBeInTheDocument();
     await user.clear(port);
     await user.type(port, '48000');
+    // The CIMD URL is on the Security tab; the changes on General are kept while switching.
+    await user.click(screen.getByRole('tab', { name: 'Security' }));
     await user.type(screen.getByLabelText(/Client ID Metadata Document URL/), 'http://insecure.example');
     expect(await screen.findByText(/must be an https:\/\/ URL/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Save settings' })).toBeDisabled();
+    // From another tab, Save is open and takes you to the tab with the problem.
+    await user.click(screen.getByRole('tab', { name: 'General' }));
+    await user.click(screen.getByRole('button', { name: 'Save settings' }));
+    expect(screen.getByRole('tab', { name: /^Security/ })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('tab', { name: 'Security, 1 problem' })).toBeInTheDocument();
     await user.clear(screen.getByLabelText(/Client ID Metadata Document URL/));
     await user.click(screen.getByRole('button', { name: 'Save settings' }));
     await waitFor(() => expect(patch).toMatchObject({ resultSizeLimitKb: 64, port: 48000, cimdUrl: null }));
     expect(await screen.findByText(/keeps listening on 47800/)).toBeInTheDocument();
-    // Read-only facts.
+    // Read-only facts, on the System tab.
+    await user.click(screen.getByRole('tab', { name: 'System' }));
     expect(screen.getByText('C:\\Users\\me\\AppData\\Local\\MCPier')).toBeInTheDocument();
     expect(screen.getByText('4242')).toBeInTheDocument();
   });

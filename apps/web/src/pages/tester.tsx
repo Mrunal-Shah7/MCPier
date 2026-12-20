@@ -372,7 +372,7 @@ function ElicitationRequest({
   return (
     <section
       aria-label={`Input request ${id}`}
-      className="space-y-3 rounded-md border border-sky-500/40 p-4"
+      className="space-y-3 rounded-[9px] border border-tone-info/40 p-4"
       data-request={id}
     >
       <h3 className="text-sm font-semibold">The server asks{message ? ':' : ' for input'}</h3>

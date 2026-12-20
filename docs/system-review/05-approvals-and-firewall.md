@@ -7,7 +7,7 @@ _2026-12-10. Made from the code and README.md; SPEC.md does not describe either.
 
 | Change | Kind | What will change | Triage | State |
 |---|---|---|---|---|
-| — | | None yet | | |
+| [013](../changes/013-redesign-features/build.md) | full | Pending approvals also listed, and answerable, in the header's notifications drawer; Approvals and Firewall move to Settings → Security | TR-046 | built (`feature/redesign`) |
 
 ## What it is for
 
@@ -18,8 +18,9 @@ prompt injection before the model sees it (firewall).
 
 - **People:** the user (answers prompts in the chat or the dashboard; sets the modes); the model (sees the notes
   and errors).
-- **Screens:** an approval card on every dashboard page (`apps/web/src/components/approval-prompts.tsx`); Settings
-  → Approvals and → Firewall (`apps/web/src/pages/settings.tsx`) [code]
+- **Screens:** an approval card on every dashboard page (`apps/web/src/components/approval-prompts.tsx`), and the
+  same card in the notifications drawer (`components/notifications.tsx`); Settings → Security → Approvals and
+  Firewall (`apps/web/src/pages/settings.tsx`) [code]
 - **CLI:** `mcpier settings set approvals.mode …`, `mcpier settings set firewall.mode …` [code; README.md]
 - **Backend:** `packages/core/src/approvals/service.ts`, `gateway/approval-routes.ts`, `meta/firewall.ts`;
   schema `packages/shared/src/approvals.ts`, `firewall.ts` [code]

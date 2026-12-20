@@ -36,7 +36,7 @@ export function InfoTip({
 }
 
 /**
- * The one page header (Quiet console): breadcrumb, title, one plain sentence on what the page is
+ * The one page header: breadcrumb, title, one plain sentence on what the page is
  * for (`info`, shown as text so it also works on touch screens), meta and the page's actions on the
  * right. `sticky` keeps it, actions included, at the top while a long page or form scrolls.
  */
@@ -62,24 +62,26 @@ export function PageTitle({
       data-page-header=""
       data-sticky={sticky ? '' : undefined}
       className={cn(
-        'mb-5',
+        'mb-6',
         sticky &&
-          'bg-background/60 z-[5] -mx-4 border-b px-4 py-3 backdrop-blur-md md:sticky md:top-14 md:-mx-7 md:px-7',
+          'bg-background/80 z-[5] -mx-4 border-b px-4 py-3 backdrop-blur-md md:sticky md:top-[60px] md:-mx-8 md:px-8',
       )}
     >
       {crumb ? <div className="text-faint mb-1 text-xs">{crumb}</div> : null}
-      <div className="flex flex-wrap items-center gap-3">
+      <div className="flex flex-wrap items-center gap-3.5">
         {leading}
         <div className="min-w-0 flex-1 basis-80">
           <div className="flex min-w-0 items-center gap-2">
-            <h1 className="truncate text-2xl font-semibold tracking-tight">{title}</h1>
+            <h1 className="truncate text-[29px] leading-[1.28] font-[650] tracking-[-1.2px] max-md:text-[25px]">
+              {title}
+            </h1>
             {info ? (
               <InfoTip label={`About ${typeof title === 'string' ? title : 'this page'}`}>{info}</InfoTip>
             ) : null}
           </div>
-          {meta ? <div className="mt-1.5 flex flex-wrap items-center gap-2">{meta}</div> : null}
+          {meta ? <div className="mt-1.5 flex flex-wrap items-center gap-2 text-[13px]">{meta}</div> : null}
         </div>
-        {actions ? <div className="ml-auto flex flex-wrap items-center gap-2">{actions}</div> : null}
+        {actions ? <div className="ml-auto flex flex-wrap items-center gap-[9px]">{actions}</div> : null}
       </div>
     </div>
   );
@@ -88,7 +90,12 @@ export function PageTitle({
 /** Main column plus a 340 px rail at 1280 px and wider; one column below that. */
 export function RailGrid({ children, className }: { children: ReactNode; className?: string }) {
   return (
-    <div className={cn('grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1fr)_340px]', className)}>
+    <div
+      className={cn(
+        'grid grid-cols-1 gap-[22px] xl:grid-cols-[minmax(0,1.7fr)_minmax(300px,1fr)]',
+        className,
+      )}
+    >
       {children}
     </div>
   );
@@ -104,7 +111,7 @@ export function Panel({
   ...rest
 }: { children: ReactNode; className?: string } & React.ComponentProps<'section'>) {
   return (
-    <section className={cn('bg-card min-w-0 rounded-2xl border shadow-card', className)} {...rest}>
+    <section className={cn('bg-card min-w-0 rounded-[13px] border shadow-card', className)} {...rest}>
       {children}
     </section>
   );
@@ -124,8 +131,10 @@ export function PanelHeader({
   id?: string;
 }) {
   return (
-    <div className={cn('flex min-h-12 flex-wrap items-center gap-2 border-b px-4 py-2.5', className)}>
-      <h2 id={id} className="text-sm font-semibold">
+    <div
+      className={cn('flex min-h-14 flex-wrap items-center gap-2 border-b px-5 py-3 max-md:px-4', className)}
+    >
+      <h2 id={id} className="text-base font-semibold tracking-[-0.4px]">
         {title}
       </h2>
       {info ? <InfoTip label={`About ${typeof title === 'string' ? title : 'this'}`}>{info}</InfoTip> : null}
@@ -135,14 +144,17 @@ export function PanelHeader({
 }
 
 export function PanelBody({ children, className }: { children: ReactNode; className?: string }) {
-  return <div className={cn('p-4', className)}>{children}</div>;
+  return <div className={cn('p-5 max-md:p-4', className)}>{children}</div>;
 }
 
 /** Key–value rows (`<dl>`), values wrapping anywhere. */
 export function KeyValues({ rows, className }: { rows: [ReactNode, ReactNode][]; className?: string }) {
   return (
     <dl
-      className={cn('grid grid-cols-[minmax(0,130px)_minmax(0,1fr)] gap-x-3 gap-y-2 text-[13px]', className)}
+      className={cn(
+        'grid grid-cols-[minmax(0,130px)_minmax(0,1fr)] gap-x-4 gap-y-2.5 text-[13px]',
+        className,
+      )}
     >
       {rows.map(([label, value], index) => (
         <div key={index} className="contents">
@@ -156,7 +168,7 @@ export function KeyValues({ rows, className }: { rows: [ReactNode, ReactNode][];
 
 /**
  * A small set of mutually exclusive choices (pressed buttons, keyboard reachable). The chosen
- * one sits on a soft blue pill that slides to the next choice (Animate UI Highlight).
+ * one sits on a raised white pill that slides to the next choice (Animate UI Highlight).
  */
 export function Segmented<T extends string>({
   label,
@@ -175,12 +187,12 @@ export function Segmented<T extends string>({
     <div
       role="group"
       aria-label={label}
-      className={cn('border-line-2 bg-card inline-flex gap-0.5 rounded-full border p-0.5', className)}
+      className={cn('bg-panel-2 inline-flex gap-px rounded-[9px] border p-[3px]', className)}
     >
       <Highlight
         controlledItems
         value={value}
-        className="bg-brand-soft inset-0 rounded-full"
+        className="bg-card shadow-control inset-0 rounded-md border"
         transition={{ type: 'spring', stiffness: 420, damping: 36 }}
       >
         {options.map((option) => (
@@ -192,10 +204,8 @@ export function Segmented<T extends string>({
               title={option.title}
               onClick={() => onChange(option.value)}
               className={cn(
-                'motion-control focus-visible:ring-ring/50 rounded-full px-3 py-1 text-[12.5px] whitespace-nowrap outline-none focus-visible:ring-[3px] focus-visible:ring-inset disabled:cursor-not-allowed disabled:opacity-50',
-                option.value === value
-                  ? 'text-brand-text font-semibold'
-                  : 'text-muted-foreground hover:text-foreground',
+                'motion-control focus-visible:ring-ring/50 flex h-[29px] items-center gap-[7px] rounded-md px-[11px] text-[12.5px] font-[520] whitespace-nowrap outline-none focus-visible:ring-[3px] focus-visible:ring-inset disabled:cursor-not-allowed disabled:opacity-50',
+                option.value === value ? 'text-foreground' : 'text-muted-foreground hover:text-foreground',
               )}
             >
               {option.label}
@@ -224,13 +234,22 @@ export function KpiCard({
   valueClassName?: string;
 }) {
   return (
-    <Panel className={cn('relative flex flex-col gap-1 overflow-hidden p-3.5', className)}>
-      <span className="text-muted-foreground text-xs">{label}</span>
-      <span className={cn('text-[22px] font-semibold tracking-tight tabular-nums', valueClassName)}>
+    <Panel
+      className={cn('hover:border-line-2 relative flex flex-col overflow-hidden px-[17px] py-4', className)}
+    >
+      <span className="text-muted-foreground flex items-center gap-[7px] text-[13px] font-medium [&>svg]:size-4">
+        {label}
+      </span>
+      <span
+        className={cn(
+          'text-foreground mt-2 mb-0.5 text-[27px] leading-tight font-[620] tracking-[-1.2px] tabular-nums max-md:text-[22px]',
+          valueClassName,
+        )}
+      >
         {value}
       </span>
-      {delta ? <span className="text-[11.5px]">{delta}</span> : null}
-      {chart ? <div className="absolute right-2.5 bottom-2.5 opacity-90">{chart}</div> : null}
+      {delta ? <span className="text-[11.5px] font-medium">{delta}</span> : null}
+      {chart ? <div className="absolute right-3 bottom-4 opacity-90 max-sm:hidden">{chart}</div> : null}
     </Panel>
   );
 }

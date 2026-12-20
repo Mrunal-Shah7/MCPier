@@ -11,8 +11,8 @@
   },
   "dependencies": {
     "@animate-ui/react": "2.4.6",
-    "@fontsource-variable/roboto": "5.3.1",
-    "@fontsource-variable/roboto-mono": "5.3.1",
+    "@fontsource-variable/geist": "5.3.1",
+    "@fontsource-variable/geist-mono": "5.3.1",
     "@mcpier/shared": "workspace:*",
     "@tanstack/react-query": "5.104.2",
     "class-variance-authority": "0.7.1",

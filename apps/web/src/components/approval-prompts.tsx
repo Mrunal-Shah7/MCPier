@@ -4,12 +4,13 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { APPROVAL_API_PATHS, type ApprovalDecision, type PendingApproval } from '@mcpier/shared';
 import { api } from '@/lib/api';
+import { cn } from '@/lib/utils';
 import { queryKeys, useApprovals } from '@/lib/queries';
 import { ToneBadge } from '@/components/status-badge';
 import { Button } from '@/components/ui/button';
 import { ErrorMessage } from '@/components/common';
 
-function ApprovalCard({ approval }: { approval: PendingApproval }) {
+export function ApprovalCard({ approval, className }: { approval: PendingApproval; className?: string }) {
   const client = useQueryClient();
   const decide = useMutation({
     mutationFn: (decision: ApprovalDecision) =>
@@ -21,7 +22,10 @@ function ApprovalCard({ approval }: { approval: PendingApproval }) {
   return (
     <section
       aria-label={`Approve ${approval.server} / ${toolName}`}
-      className="motion-enter bg-panel shadow-lg w-[min(26rem,calc(100vw-2rem))] rounded-xl border p-4"
+      className={cn(
+        'motion-enter bg-panel w-[min(26rem,calc(100vw-2rem))] rounded-xl border p-4 shadow-lg',
+        className,
+      )}
     >
       <div className="flex items-start gap-2">
         <div className="min-w-0 flex-1">

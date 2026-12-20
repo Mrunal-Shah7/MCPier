@@ -73,7 +73,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
               <Toast.Action
                 altText={item.action.label}
                 onClick={item.action.onClick}
-                className="hover:bg-panel-2 justify-self-start rounded-full border px-3 py-1 text-xs font-medium"
+                className="hover:bg-panel-2 justify-self-start rounded-md border px-3 py-1 text-xs font-medium"
               >
                 {item.action.label}
               </Toast.Action>

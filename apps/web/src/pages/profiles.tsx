@@ -4,7 +4,7 @@
 // they follow the Sprint 7 system (panels, chips, tiles, charts, less text).
 import { useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
-import { CheckIcon, PencilIcon, PlusIcon, SearchIcon, Trash2Icon } from 'lucide-react';
+import { CheckIcon, LayersIcon, PencilIcon, PlusIcon, SearchIcon, Trash2Icon } from 'lucide-react';
 import {
   profileNameProblem,
   type ProfileAccountRule,
@@ -75,8 +75,14 @@ function ProfileCard({
   const more = members.length - shown.length;
   return (
     <Panel aria-label={`Profile ${profile.name}`} data-profile={profile.name} className="flex flex-col">
-      <div className="flex min-h-11 flex-wrap items-center gap-2 border-b px-3.5 py-2.5">
-        <h2 className="truncate text-[13px] font-semibold">{profile.name}</h2>
+      <div className="flex min-h-14 flex-wrap items-center gap-2.5 border-b px-5 py-3 max-md:px-4">
+        <span
+          aria-hidden="true"
+          className="bg-brand-soft text-brand-text grid size-[39px] shrink-0 place-items-center rounded-[11px]"
+        >
+          <LayersIcon className="size-[19px]" />
+        </span>
+        <h2 className="truncate text-base font-semibold tracking-[-0.4px]">{profile.name}</h2>
         {profile.builtIn ? <Chip>Built in</Chip> : null}
         <span className="flex-1" />
         {profile.builtIn ? (

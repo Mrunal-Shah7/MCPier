@@ -6,6 +6,8 @@ _2026-12-10. Made from the code, SPEC.md (2.0.0) and README.md. Marks: see [READ
 
 | Change | Kind | What will change | Triage | State |
 |---|---|---|---|---|
+| [012](../changes/012-redesign/build.md) | light | `/servers` in the redesign's layout: the attention panel, a "Gateway overview" of four tiles (calls, error rate, median latency, est. tokens over 24 hours, each against the 24 hours before), the filter, the full-width table, Recent calls; an Import JSON button (Paste JSON) | TR-045 | built (`feature/redesign`) |
+| [013](../changes/013-redesign-features/build.md) | full | Servers as a table or a grid of cards (`settings.serversView`, stored by the gateway), a search box (name, description, transport) | TR-046 | built (`feature/redesign`) |
 | [007](../changes/007-cards-switch-upstream/spec.md) | full | A change of the cards setting restarts ready servers on older connections | TR-040 | merged (PR 25) |
 | [005](../changes/005-ui-review-fixes/spec.md) | full | Missing command: error, not crashed, no retry; Add server and Paste JSON explain and offer fixes | TR-020 to TR-023, TR-031 | merged (PR 22) |
 
@@ -19,7 +21,8 @@ with several accounts per server and a logo for each.
 - **People:** the user, from the dashboard or the CLI.
 - **Screens or routes:** `/servers`, `/servers/new`, `/servers/:name` (Overview, Tools, Activity, Accounts),
   `/servers/:name/edit` (Form and JSON) (`apps/web/src/App.tsx`, `apps/web/src/pages/servers.tsx`,
-  `add-server.tsx`, `server-detail.tsx`) [code]
+  `add-server.tsx`, `server-detail.tsx`; the grid card `components/server-card.tsx`, the stored view
+  `lib/servers-view.ts`) [code]
 - **CLI:** `mcpier server add|import|list|show|start|stop|restart|enable|disable|refresh|remove|logs|update`,
   `mcpier server account list|add|default|remove` (`apps/cli/src/commands/server.ts`, `account.ts`) [code]
 - **Backend:** `packages/core/src/config-service.ts`, `config-store.ts`, `manager/` (manager, runtime, catalog,

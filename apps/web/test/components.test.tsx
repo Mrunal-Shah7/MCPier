@@ -39,10 +39,10 @@ describe('destructive button', () => {
     expect(classes.some((name) => name.startsWith('dark:') && !name.includes('aria-invalid'))).toBe(false);
   });
 
-  it('the rose tokens are the same in both themes', () => {
-    expect(css).toMatch(/--tone-bad:\s*#f43f5e;/);
-    expect(css).toMatch(/--color-tone-bad-strong:\s*#e11d48;/);
-    // Dark blocks may lighten the rose *text* colour, never the solid fill.
+  it('the danger tokens are the same in both themes', () => {
+    expect(css).toMatch(/--tone-bad:\s*#d6455a;/);
+    expect(css).toMatch(/--color-tone-bad-strong:\s*#b93a4c;/);
+    // Dark blocks may lighten the danger *text* colour, never the solid fill.
     expect(css.match(/--tone-bad:/g)).toHaveLength(1);
   });
 
@@ -127,7 +127,7 @@ describe('server tile', () => {
     expect(tiles).toHaveLength(3);
     expect(tiles.map((tile) => tile.textContent)).toEqual(['g', 'g', 'f']);
     for (const tile of tiles) {
-      expect(tile.className).toContain('bg-panel-3');
+      expect(tile.className).toContain('bg-card');
       expect(PALETTE_BG.some((swatch) => tile.className.includes(swatch))).toBe(false);
     }
     expect(PALETTE_BG).toHaveLength(12);

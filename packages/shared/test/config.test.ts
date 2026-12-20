@@ -159,6 +159,15 @@ describe('config schema: valid configs', () => {
 });
 
 describe('config schema: invalid configs', () => {
+  it('accepts serversView list and grid, and refuses anything else', () => {
+    expect(expectValid({ settings: { serversView: 'grid' } }).settings.serversView).toBe('grid');
+    expect(expectValid({ settings: { serversView: 'list' } }).settings.serversView).toBe('list');
+    expect(expectValid({}).settings.serversView).toBeUndefined();
+    expect(problemsOf({ settings: { serversView: 'table' } })).toEqual([
+      'settings.serversView: must be "list" or "grid"',
+    ]);
+  });
+
   it.each([
     ['uppercase letters', 'GitHub'],
     ['starting with a digit', '1server'],

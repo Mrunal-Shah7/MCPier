@@ -44,6 +44,7 @@ export function statusPage(title: string, mark: Mark, body: string): string {
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
 <title>${escapeHtml(title)} · MCPier</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="icon" href="/favicon.png" type="image/png">
 <link rel="stylesheet" href="${OAUTH_STYLE_PATH}">
 </head>
@@ -106,29 +107,31 @@ export const SIGN_IN_LINK_INVALID_PAGE = statusPage(
 /** Static CSS with the dashboard's tokens (Sprint 7); light or dark from the system setting. */
 export const CALLBACK_CSS = `:root {
   color-scheme: light dark;
-  --bg: #f6f7f9;
+  --bg: #f7f8fb;
+  --tint: #ecebff;
   --panel: #ffffff;
-  --panel-2: #f8f9fb;
-  --border: #e3e7ec;
-  --text: #14181f;
-  --muted: #5d6675;
-  --ok: #047857;
-  --ok-soft: rgb(16 185 129 / 12%);
-  --bad: #be123c;
-  --bad-soft: rgb(244 63 94 / 12%);
+  --panel-2: #f7f8fb;
+  --border: #e5e7ed;
+  --text: #181925;
+  --muted: #686f82;
+  --ok: #07845b;
+  --ok-soft: #e8f8f1;
+  --bad: #c03c49;
+  --bad-soft: #ffecef;
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #0a0b0d;
-    --panel: #111317;
-    --panel-2: #161a1f;
-    --border: #232831;
-    --text: #e7e9ec;
-    --muted: #8a93a2;
-    --ok: #10b981;
-    --ok-soft: rgb(16 185 129 / 14%);
-    --bad: #fb7185;
-    --bad-soft: rgb(244 63 94 / 14%);
+    --bg: #171821;
+    --tint: #312e55;
+    --panel: #1b1d27;
+    --panel-2: #22242f;
+    --border: #303341;
+    --text: #f3f4fc;
+    --muted: #a5abc0;
+    --ok: #56ddb0;
+    --ok-soft: #133d34;
+    --bad: #ff929f;
+    --bad-soft: #492631;
   }
 }
 * { box-sizing: border-box; }
@@ -138,19 +141,19 @@ body {
   display: grid;
   place-items: center;
   padding: 16px;
-  background: var(--bg);
+  background: radial-gradient(ellipse at top, var(--tint), var(--bg) 70%);
   color: var(--text);
   font: 14px/1.5 "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
 }
 .card {
   width: 100%;
   max-width: 400px;
-  padding: 28px;
+  padding: 30px;
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: 13px;
   background: var(--panel);
   text-align: center;
-  box-shadow: 0 6px 18px rgb(0 0 0 / 8%);
+  box-shadow: 0 2px 4px rgb(31 35 64 / 2%), 0 1px 2px rgb(31 35 64 / 2%);
 }
 .mark {
   width: 44px;

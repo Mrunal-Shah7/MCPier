@@ -421,7 +421,7 @@ describe('the Connect page profile picker', () => {
     await selectOption(user, screen.getByLabelText('Profile'), 'work');
     expect(await screen.findByText(/\/mcp\/p\/work"/)).toBeInTheDocument();
     // Sprint 10: /connect redirects to the Clients page, which keeps the query string.
-    expect(currentLocation()).toBe('/clients?profile=work');
+    expect(currentLocation()).toBe('/clients?tab=manual&profile=work');
   });
 });
 

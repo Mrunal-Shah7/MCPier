@@ -309,7 +309,7 @@ describe('Settings: Code mode', () => {
         },
       }),
     });
-    renderApp('/settings');
+    renderApp('/settings?tab=tools');
     const panel = await screen.findByRole('region', { name: 'Code mode' });
     expect(within(panel).getByRole('radio', { name: 'Both' })).toBeChecked();
     expect(

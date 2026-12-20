@@ -7,7 +7,7 @@ _2026-12-10. Made from the code, SPEC.md (2.0.0, 2.1 and 6.6) and README.md. Mar
 | Change | Kind | What will change | Triage | State |
 |---|---|---|---|---|
 | [005](../changes/005-ui-review-fixes/spec.md) | full | Registry ranking and icon wait; snippets carry --home/--port; short paths | TR-009, TR-010, TR-019, TR-028, TR-030 | merged (PR 22) |
-| [013](../changes/013-redesign-features/build.md) | full | `/clients` in three tabs: Applications, Manual setup, History (`?tab=manual\|history`); `/connect` opens Manual setup | TR-046 | built (`feature/redesign`) |
+| [013](../changes/013-redesign-features/build.md) | full | `/clients` in three tabs: Applications, Manual setup, History (`?tab=manual\|history`); `/connect` opens Manual setup | TR-046 | merged (PR 31) |
 
 ## What it is for
 

@@ -1,6 +1,6 @@
 # Build note: The owner's redesign and its logo (TR-045)
 
-Branch `feature/redesign`, from `main`. Built 2026-12-20.
+Branch `feature/redesign`, from `main`. Built 2026-12-20; merged in PR 31.
 
 ## Problem
 

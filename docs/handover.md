@@ -9,10 +9,11 @@ entry before anything else. This file keeps the latest five entries; older ones 
 _One line per open branch: `` `branch` `` (TR-nnn, change NNN): what is left. Added when the branch is cut,
 removed after it merges._
 
-- `feature/redesign` (TR-045 and TR-046, changes 012 and 013): built, walked, committed with new README screenshots, pushed; left: the pull request and the owner's review.
-- `chore/release-2.2.0` (TR-044, change 011): built; left: its pull request, then the owner's `npm publish`.
+- `chore/record-pr-31` (TR-045, TR-046): records PR 31 (and PR 30) as merged; left: its pull request.
 
-Changes 009 (TR-043) and 010 (TR-042) are merged (PR 28), not released. 2.1.2 is published (PR 26).
+Changes 012 and 013 (TR-045, TR-046) are merged (PR 31), not released. 2.2.0 is published (PR 30).
+
+Changes 009 (TR-043) and 010 (TR-042) are merged (PR 28) and released in 2.2.0. 2.1.2 is published (PR 26).
 
 Change 007 (TR-040) is merged (PR 25); AC-7 against real GitHub is left for the owner after the release.
 

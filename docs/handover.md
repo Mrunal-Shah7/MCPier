@@ -9,9 +9,12 @@ entry before anything else. This file keeps the latest five entries; older ones 
 _One line per open branch: `` `branch` `` (TR-nnn, change NNN): what is left. Added when the branch is cut,
 removed after it merges._
 
-- `chore/release-2.3.0` (TR-048, change 015): built; left: its pull request, then the owner's `npm publish`.
+- `chore/release-2.3.1` (TR-052, change 018): built; left: its pull request, then the owner's `npm publish`.
 
-Changes 012 and 013 (TR-045, TR-046) are merged (PR 31; recorded in PR 32), to be released in 2.3.0. 2.2.0 is published (PR 30).
+Changes 016 and 017 (TR-049, TR-050) are merged (PR 33), to be released in 2.3.1. 2.3.0 is published (PR 33's
+first commit; changes 012, 013 and 015).
+
+Changes 012 and 013 (TR-045, TR-046) are merged (PR 31; recorded in PR 32) and released in 2.3.0. 2.2.0 is published (PR 30).
 
 Changes 009 (TR-043) and 010 (TR-042) are merged (PR 28) and released in 2.2.0. 2.1.2 is published (PR 26).
 

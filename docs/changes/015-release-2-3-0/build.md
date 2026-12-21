@@ -1,6 +1,6 @@
 # Build note: Release 2.3.0 (TR-048)
 
-Branch `chore/release-2.3.0`, from `main` at `9dbf2f8`. Built 2026-12-20.
+Branch `chore/release-2.3.0`, from `main` at `9dbf2f8`. Built 2026-12-20; merged in PR 33 and published by the owner.
 
 ## Problem
 

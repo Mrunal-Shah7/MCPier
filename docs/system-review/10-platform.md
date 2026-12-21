@@ -12,7 +12,7 @@ _2026-12-10. Made from the code, SPEC.md (2.0.0, sections 3, 6.4, 7.3 and 9) and
 | [009](../changes/009-images-in-results/spec.md) | full | A new admin route serving a call's stored images | TR-043 | merged (PR 28) |
 | [012](../changes/012-redesign/build.md) | light | The owner's redesign: violet theme, Geist fonts, new shell (sidebar search, gateway card, header breadcrumb, sidebar toggle), Servers overview tiles, and the new SVG mark as logo | TR-045 | merged (PR 31) |
 | [013](../changes/013-redesign-features/build.md) | full | The prototype's new features: Servers grid and search, the notifications drawer (replacing the header pills), Refresh, Settings and Clients as tabs; no screen index (owner) | TR-046 | merged (PR 31) |
-| [017](../changes/017-dashboard-polish/build.md) | light | Sidebar width per the design, one animation system for overlays (Motion), the hand cursor on every control, a solid header | TR-050 | built (`chore/release-2.3.0`) |
+| [017](../changes/017-dashboard-polish/build.md) | light | Sidebar width per the design, one animation system for overlays (Motion), the hand cursor on every control, a solid header | TR-050 | merged (PR 33) |
 
 ## What it is for
 

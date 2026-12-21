@@ -1,6 +1,6 @@
 # Build note: Dashboard polish after the redesign (TR-050)
 
-Branch `chore/release-2.3.0`, so it ships in 2.3.0 with the redesign. Built 2026-12-21. The layout is unchanged
+Branch `chore/release-2.3.0`, merged in PR 33. Built 2026-12-21; released in 2.3.1. The layout is unchanged
 (owner).
 
 ## Problem

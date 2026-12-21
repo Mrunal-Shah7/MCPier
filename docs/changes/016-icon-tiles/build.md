@@ -1,6 +1,6 @@
 # Build note: Server icons blank on the redesigned dashboard (TR-049)
 
-Branch `chore/release-2.3.0`, so the fix ships in 2.3.0 with the redesign that caused it. Built 2026-12-21.
+Branch `chore/release-2.3.0`, merged in PR 33. Built 2026-12-21. Released in 2.3.1: npm's 2.3.0 was packed before it.
 
 ## Problem
 

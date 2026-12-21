@@ -8,7 +8,7 @@
 
 Add your MCP servers once. Point every client at MCPier. Done.
 
-[![Version 2.3.0](https://img.shields.io/badge/version-2.3.0-10b981)](#install)
+[![Version 2.3.1](https://img.shields.io/badge/version-2.3.1-10b981)](#install)
 [![Platform: Windows](https://img.shields.io/badge/platform-Windows-0078d4)](#requirements)
 [![Node.js 24](https://img.shields.io/badge/node-24-339933)](https://nodejs.org/)
 [![MCP 2026-07-28](https://img.shields.io/badge/MCP-2026--07--28%20stateless-8b5cf6)](https://modelcontextprotocol.io/)
@@ -166,7 +166,7 @@ npm install -g mcpier-gateway
 mcpier --version
 ```
 
-The package is `mcpier-gateway`; the command it installs is `mcpier`. The last command prints `2.3.0`. No build tools are needed: the native parts install from prebuilt binaries.
+The package is `mcpier-gateway`; the command it installs is `mcpier`. The last command prints `2.3.1`. No build tools are needed: the native parts install from prebuilt binaries.
 
 To try it without installing:
 

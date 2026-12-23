@@ -1,6 +1,6 @@
 # Build note: Microsoft 365 sign-in sends `prompt` twice (TR-053)
 
-Branch `claude/project-thread-o8lpf8`, from `main` (`018b7c4`). Built 2026-12-23.
+Branch `claude/project-thread-o8lpf8`, from `main` (`018b7c4`). Built 2026-12-23; merged in PR 35, released in 2.3.2.
 
 ## Problem
 

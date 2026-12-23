@@ -1,6 +1,6 @@
 # Build note: Release 2.3.1 (TR-052)
 
-Branch `chore/release-2.3.1`, from `main` at `cdafc1e`. Built 2026-12-21.
+Branch `chore/release-2.3.1`, from `main` at `cdafc1e`. Built 2026-12-21; merged in PR 34 and published by the owner.
 
 ## Problem
 

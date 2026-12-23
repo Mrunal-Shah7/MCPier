@@ -9,11 +9,12 @@ entry before anything else. This file keeps the latest five entries; older ones 
 _One line per open branch: `` `branch` `` (TR-nnn, change NNN): what is left. Added when the branch is cut,
 removed after it merges._
 
-- `claude/project-thread-o8lpf8` (TR-053, change 019): built; left: review and merge, then a release. The hosted
-  Microsoft 365 server also needs the owner's own Entra app and Anthropic's allowlist (see its build note).
-- `chore/release-2.3.1` (TR-052, change 018): built; left: its pull request, then the owner's `npm publish`.
+- `chore/release-2.3.2` (TR-054, change 020): built; left: its pull request, then the owner's `npm publish`. The
+  hosted Microsoft 365 server also needs the owner's own Entra app and Anthropic's allowlist (change 019's note).
 
-Changes 016 and 017 (TR-049, TR-050) are merged (PR 33), to be released in 2.3.1. 2.3.0 is published (PR 33's
+Change 019 (TR-053) is merged (PR 35), to be released in 2.3.2. 2.3.1 is published (PR 34).
+
+Changes 016 and 017 (TR-049, TR-050) are merged (PR 33) and released in 2.3.1. 2.3.0 is published (PR 33's
 first commit; changes 012, 013 and 015).
 
 Changes 012 and 013 (TR-045, TR-046) are merged (PR 31; recorded in PR 32) and released in 2.3.0. 2.2.0 is published (PR 30).

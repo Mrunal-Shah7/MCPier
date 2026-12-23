@@ -844,6 +844,10 @@ export class OAuthService extends EventEmitter<OAuthServiceEvents> {
           `The authorization server cannot be used: ${(error as Error).message}`,
         );
       });
+      // Microsoft's endpoint already carries `prompt`, and for offline_access the SDK (2.3.1) appends
+      // its own instead of replacing it; a repeated parameter is refused (AADSTS9000411). Keep the SDK's.
+      const prompt = authorizationUrl.searchParams.getAll('prompt').at(-1);
+      if (prompt !== undefined) authorizationUrl.searchParams.set('prompt', prompt);
       const pending = this.pending.add({
         server: name,
         state,

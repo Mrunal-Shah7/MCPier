@@ -117,6 +117,34 @@ describe('the next scopes and their source', () => {
   });
 });
 
+describe('an authorization endpoint that already carries prompt (TR-053)', () => {
+  const promptsOf = (authorizationUrl: string) => new URL(authorizationUrl).searchParams.getAll('prompt');
+
+  it('offline_access replaces the prompt instead of adding a second one, and sign-in completes', async () => {
+    world = await startOAuthWorld({
+      fixture: { authorizationEndpointQuery: 'prompt=select_account&tenant=common' },
+    });
+    const started = await world.signIn();
+    expect(promptsOf(started.authorizationUrl)).toEqual(['consent']);
+    // The endpoint's other parameters stay.
+    expect(new URL(started.authorizationUrl).searchParams.get('tenant')).toBe('common');
+  });
+
+  it("without offline_access the endpoint's own prompt stays", async () => {
+    world = await startOAuthWorld({
+      fixture: { authorizationEndpointQuery: 'prompt=select_account', scopesSupported: ['mcp:tools'] },
+    });
+    const started = await world.signIn();
+    expect(promptsOf(started.authorizationUrl)).toEqual(['select_account']);
+  });
+
+  it('a plain endpoint gets one prompt, as before', async () => {
+    world = await startOAuthWorld();
+    const started = await world.signIn();
+    expect(promptsOf(started.authorizationUrl)).toEqual(['consent']);
+  });
+});
+
 describe('scope validation', () => {
   const entry = (scopes: unknown) => ({
     servers: [

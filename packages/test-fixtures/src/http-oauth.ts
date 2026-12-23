@@ -35,6 +35,8 @@ export interface OAuthFixtureOptions {
   requireScopeOn: 'all' | 'call';
   /** Make the authorization endpoint redirect back with this error. */
   rejectAuthorization?: { error: string; description?: string };
+  /** Query the advertised authorization endpoint already carries, such as "prompt=select_account". */
+  authorizationEndpointQuery?: string;
   /** Clients registered by hand ("in the provider's console"). */
   manualClients: { clientId: string; clientSecret?: string }[];
   /** Dynamic registration issues a client secret (default false: a public client). */
@@ -283,7 +285,7 @@ export async function startOAuthFixture(overrides: Partial<OAuthFixtureOptions> 
     if (request.method === 'GET' && path === '/.well-known/oauth-authorization-server') {
       return json({
         issuer,
-        authorization_endpoint: `${issuer}/authorize`,
+        authorization_endpoint: `${issuer}/authorize${options.authorizationEndpointQuery ? `?${options.authorizationEndpointQuery}` : ''}`,
         token_endpoint: `${issuer}/token`,
         ...(options.registration ? { registration_endpoint: `${issuer}/register` } : {}),
         revocation_endpoint: `${issuer}/revoke`,
@@ -337,6 +339,10 @@ export async function startOAuthFixture(overrides: Partial<OAuthFixtureOptions> 
     if (request.method === 'GET' && path === '/authorize') {
       const params = Object.fromEntries(url.searchParams.entries());
       log.authorizations.push(params);
+      // RFC 6749, 3.1: a parameter must not appear twice (Microsoft answers AADSTS9000411).
+      const names = [...url.searchParams.keys()];
+      const repeated = names.find((name, index) => names.indexOf(name) !== index);
+      if (repeated) return new Response(`The parameter '${repeated}' is duplicated.`, { status: 400 });
       const client = params.client_id ? await clientOf(params.client_id) : undefined;
       if (!client) return new Response('Unknown client', { status: 400 });
       const redirectUri = params.redirect_uri ?? '';

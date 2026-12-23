@@ -40,6 +40,7 @@ review says what is true. They are the owner's: changed only on the owner's word
 _One line per change folder, newest first: number, title, triage IDs, path, status. Added when the folder is
 created._
 
+- 019, Microsoft 365 sign-in sends `prompt` twice, TR-053, light, [changes/019-duplicate-prompt](changes/019-duplicate-prompt/build.md): built (`claude/project-thread-o8lpf8`).
 - 018, Release 2.3.1, TR-052, light, [changes/018-release-2-3-1](changes/018-release-2-3-1/build.md): built (`chore/release-2.3.1`).
 - 017, Dashboard polish after the redesign, TR-050, light, [changes/017-dashboard-polish](changes/017-dashboard-polish/build.md): merged (PR 33).
 - 016, Server icons blank on the redesigned dashboard, TR-049, light, [changes/016-icon-tiles](changes/016-icon-tiles/build.md): merged (PR 33).

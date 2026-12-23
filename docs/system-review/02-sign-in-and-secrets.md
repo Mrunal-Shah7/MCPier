@@ -35,6 +35,9 @@ servers (including sign-in started from the chat).
   server supports it, else dynamic client registration), PKCE, the browser flow with the loopback callback
   `/oauth/callback`, token refresh, step-up on 403, sign-out with revocation, and forgetting a registration
   (`packages/core/src/oauth/service.ts`) [code].
+- **One `prompt`:** when the authorization endpoint already carries `prompt` and the sign-in asks for
+  `offline_access`, the SDK's `prompt=consent` replaces it; other parameters of the endpoint stay
+  (`startSignIn`) [code; `packages/core/test/oauth-scopes.test.ts`].
 - **Token storage:** one record per OAuth connection in `oauth\<server>.json`, AES-256-GCM, bound to the server
   name; the 32-byte key is in Credential Manager under the internal account `OAuthStoreKey`
   (`packages/core/src/oauth/store.ts`) [code].
@@ -60,6 +63,7 @@ servers (including sign-in started from the chat).
 | # | Problem | Status |
 |---|---|---|
 | 1 | The Secrets page's delete confirmation has a see-through background; table rows show through its text [observed] (TR-007) | fixed, change 005 |
+| 2 | An authorization endpoint that already carries `prompt` got a second one with `offline_access`; Microsoft refuses it, AADSTS9000411 (TR-053) | fixed, change 019 |
 
 ## Questions
 

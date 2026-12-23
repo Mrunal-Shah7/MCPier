@@ -9,8 +9,8 @@ among the scopes ends on Microsoft's page with AADSTS9000411: the parameter `pro
 
 ## Cause
 
-The authorization endpoint this server advertises already carries `prompt=select_account` (public reports of the
-same error show the full address). For `offline_access` the MCP SDK's `startAuthorization` adds `prompt=consent`
+The authorization endpoint this server advertises already carries `prompt=select_account` (read from its
+`/.well-known/oauth-authorization-server` on 2026-12-23). For `offline_access` the MCP SDK's `startAuthorization` adds `prompt=consent`
 with `searchParams.append`, so the address holds both. MCPier calls it in `packages/core/src/oauth/service.ts`
 (`startSignIn`) and passed the result on unchanged. MCPier uses `@modelcontextprotocol/client` 2.3.1, which still
 appends; 2.6.0 uses `set`.
@@ -37,11 +37,14 @@ appends; 2.6.0 uses `set`.
 
 - The full suite on Windows.
 - The dashboard's sign-in button by hand; the tests start the sign-in through the admin API.
-- A real Microsoft sign-in. The server could not be reached from the build environment.
+- A real Microsoft sign-in; only the server's public metadata was read. It advertises `offline_access`, so MCPier
+  asks for it even when it is not among the configured scopes: removing it there does not avoid the bug.
 - Whether the hosted server then accepts MCPier. Anthropic's
   [setup page](https://claude.com/docs/cowork/3p/connectors-m365) describes it for Claude Desktop with an app
-  registered in the user's own Entra tenant and allowlisted by Anthropic. MCPier's redirect address ends in
-  `/oauth/callback`, not the page's `/callback`, so that app would need `http://127.0.0.1/oauth/callback`.
+  registered in the user's own Entra tenant and allowlisted by Anthropic. The server also offers dynamic
+  registration, which MCPier uses when no client ID is set; whether Microsoft accepts MCPier's redirect address
+  (`/oauth/callback`) for that client is unknown. The endpoint is Microsoft's `organizations` one: work or school
+  accounts only.
 
 ## Way back
 

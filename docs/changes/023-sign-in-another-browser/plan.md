@@ -1,6 +1,6 @@
 # Plan: Sign in another browser from the dashboard
 
-**Status:** Built
+**Status:** Merged (PR 38; agreed by the owner, 2026-12-24)
 **Triage:** [TR-057](../../triage.md) · **Spec:** [spec.md](spec.md) · **Branch:** `feature/sign-in-another-browser` from `main`
 **EGM review:** plan 2026-12-24: 2 blocker, 12 major, 3 nit; 15 fixed, 0 contested, 2 escalated, 0 declined
 

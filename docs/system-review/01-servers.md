@@ -6,7 +6,7 @@ _2026-12-10. Made from the code, SPEC.md (2.0.0) and README.md. Marks: see [READ
 
 | Change | Kind | What will change | Triage | State |
 |---|---|---|---|---|
-| [022](../changes/022-account-auth-types/spec.md) | full | Accounts with their own sign-in type: `auth`/`oauth` on HTTP accounts, the PATCH account route, Change sign-in and the no-credentials note on the Accounts panel, `account auth` and the SIGN-IN column in the CLI | [TR-056](../triage.md) | built |
+| [022](../changes/022-account-auth-types/spec.md) | full | Accounts with their own sign-in type: `auth`/`oauth` on HTTP accounts, the PATCH account route, Change sign-in and the no-credentials note on the Accounts panel, `account auth` and the SIGN-IN column in the CLI | [TR-056](../triage.md) | merged (PR 38) |
 | [012](../changes/012-redesign/build.md) | light | `/servers` in the redesign's layout: the attention panel, a "Gateway overview" of four tiles (calls, error rate, median latency, est. tokens over 24 hours, each against the 24 hours before), the filter, the full-width table, Recent calls; an Import JSON button (Paste JSON) | TR-045 | merged (PR 31) |
 | [013](../changes/013-redesign-features/build.md) | full | Servers as a table or a grid of cards (`settings.serversView`, stored by the gateway), a search box (name, description, transport) | TR-046 | merged (PR 31) |
 | [007](../changes/007-cards-switch-upstream/spec.md) | full | A change of the cards setting restarts ready servers on older connections | TR-040 | merged (PR 25) |

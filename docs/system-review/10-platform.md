@@ -13,7 +13,7 @@ _2026-12-10. Made from the code, SPEC.md (2.0.0, sections 3, 6.4, 7.3 and 9) and
 | [012](../changes/012-redesign/build.md) | light | The owner's redesign: violet theme, Geist fonts, new shell (sidebar search, gateway card, header breadcrumb, sidebar toggle), Servers overview tiles, and the new SVG mark as logo | TR-045 | merged (PR 31) |
 | [013](../changes/013-redesign-features/build.md) | full | The prototype's new features: Servers grid and search, the notifications drawer (replacing the header pills), Refresh, Settings and Clients as tabs; no screen index (owner) | TR-046 | merged (PR 31) |
 | [017](../changes/017-dashboard-polish/build.md) | light | Sidebar width per the design, one animation system for overlays (Motion), the hand cursor on every control, a solid header | TR-050 | merged (PR 33) |
-| [023](../changes/023-sign-in-another-browser/build.md) | full | Sign in another browser from Settings → Security | TR-057 | built |
+| [023](../changes/023-sign-in-another-browser/build.md) | full | Sign in another browser from Settings → Security | TR-057 | merged (PR 38) |
 
 ## What it is for
 

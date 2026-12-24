@@ -1,6 +1,7 @@
 # Build note: Four debug-run bugs that change what MCPier does (TR-067)
 
 Branch `fix/debug-run-59`, from `main` at `1f5e9e5`, together with [change 025](../025-debug-run-fixes/build.md). Built 2026-12-25.
+Merged as PR 40 (merge `a824982`).
 
 ## Problem
 

@@ -1,6 +1,6 @@
 # Plan: Four debug-run bugs that change what MCPier does
 
-**Status:** Built
+**Status:** Merged (PR 40)
 **Triage:** [TR-067](../../triage.md) · **Spec:** [spec.md](spec.md) · **Branch:** `fix/debug-run-59` from `main`
 **EGM review:** plan 2026-12-25: 0 blocker, 10 major, 15 nit; 24 fixed, 0 contested, 1 escalated, 0 declined
 **Agreed:** owner, 2026-12-25

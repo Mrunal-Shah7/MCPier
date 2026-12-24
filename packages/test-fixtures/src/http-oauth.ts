@@ -56,6 +56,11 @@ export interface OAuthFixtureOptions {
    * refused (AADSTS9010010: it does not match the scope).
    */
   protectedResourceMetadata: boolean;
+  /**
+   * An API key that also opens the MCP endpoint, without a token (a server that takes a header
+   * or OAuth; change 022). Unset by default.
+   */
+  apiKey?: { header: string; value: string };
 }
 
 export interface OAuthFixtureLog {
@@ -77,6 +82,11 @@ export interface OAuthFixtureLog {
     forbidden: number;
     /** The `Mcp-Method` of each 401, in order (a health check is `tools/list`). */
     unauthorizedMethods: string[];
+    /**
+     * The headers of each MCP request (names lower-cased), with the API key and any bearer token
+     * replaced by `<apiKey>` and `<token>`; `mcp-session-id` and transport headers are left out.
+     */
+    headers: Record<string, string>[];
   };
 }
 
@@ -208,7 +218,7 @@ export async function startOAuthFixture(overrides: Partial<OAuthFixtureOptions> 
     refreshes: 0,
     revocations: [],
     cimdFetches: [],
-    mcp: { ok: 0, unauthorized: 0, forbidden: 0, unauthorizedMethods: [] },
+    mcp: { ok: 0, unauthorized: 0, forbidden: 0, unauthorizedMethods: [], headers: [] },
   };
   const issued: string[] = [];
   const received: string[] = [];
@@ -491,6 +501,29 @@ export async function startOAuthFixture(overrides: Partial<OAuthFixtureOptions> 
       });
     }
     if (url.pathname !== '/mcp') return undefined;
+    const seen: Record<string, string> = {};
+    for (const [key, value] of request.headers.entries()) {
+      if (['accept', 'content-type', 'content-length', 'host', 'connection', 'user-agent'].includes(key))
+        continue;
+      if (
+        key.startsWith('mcp-') ||
+        key.startsWith('sec-') ||
+        key === 'accept-encoding' ||
+        key === 'accept-language'
+      )
+        continue;
+      seen[key] =
+        options.apiKey && key === options.apiKey.header.toLowerCase() && value === options.apiKey.value
+          ? '<apiKey>'
+          : key === 'authorization' && /^Bearer\s/i.test(value)
+            ? 'Bearer <token>'
+            : value;
+    }
+    log.mcp.headers.push(seen);
+    if (options.apiKey && request.headers.get(options.apiKey.header) === options.apiKey.value) {
+      log.mcp.ok++;
+      return handler.fetch(request);
+    }
     const bearer = /^Bearer\s+(\S+)$/i.exec(request.headers.get('authorization') ?? '')?.[1];
     const token = bearer ? accessTokens.get(bearer) : undefined;
     const scope = options.challengeScope === undefined ? 'mcp:tools' : options.challengeScope;

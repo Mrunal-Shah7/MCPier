@@ -1,4 +1,4 @@
-// `mcpier server account list | add | remove | default`, `mcpier tools call --account` and
+// `mcpier server account list | add | auth | remove | default`, `mcpier tools call --account` and
 // `mcpier profile accounts`: the built CLI against an in-process gateway with the stdio fixture,
 // whose env_echo tool shows which account's values a call ran with.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -25,6 +25,15 @@ beforeAll(async () => {
           args: [fixtureScripts.stdio],
           env: { WHO: 'personal' },
         },
+        // Change 022: remote servers whose accounts choose how they sign in (never reached here).
+        {
+          name: 'api',
+          transport: 'http',
+          url: 'http://127.0.0.1:9/mcp',
+          headers: { 'X-Region': 'eu' },
+          enabled: false,
+        },
+        { name: 'bare', transport: 'http', url: 'http://127.0.0.1:9/mcp', enabled: false },
       ],
       profiles: [{ name: 'office', servers: ['files'] }],
     },
@@ -60,8 +69,8 @@ describe('mcpier server account', () => {
 
     const list = await cli(['server', 'account', 'list', 'files']);
     expect(list.code, list.stderr).toBe(0);
-    expect(list.stdout).toMatch(/default \(default\)\s+-\s+ready\s+the server's own/);
-    expect(list.stdout).toMatch(/work\s+Work\s+starts on first use\s+WHO/);
+    expect(list.stdout).toMatch(/default \(default\)\s+-\s+-\s+ready\s+the server's own/);
+    expect(list.stdout).toMatch(/work\s+Work\s+-\s+starts on first use\s+WHO/);
 
     expect(await who()).toBe('personal');
     expect(await who('--account', 'work')).toBe('work');
@@ -103,5 +112,76 @@ describe('mcpier server account', () => {
     ]);
     expect(gone.code).toBe(1);
     expect(gone.stderr).toContain('has no account named "work"');
+  });
+
+  it('add --oauth with its own client, auth --headers, the SIGN-IN column and the no-credentials refusal', async () => {
+    const added = await cli([
+      'server',
+      'account',
+      'add',
+      'api',
+      'work',
+      '--oauth',
+      '--client-id',
+      'mcpiertest-client',
+      '--scope',
+      'read',
+      '--scope',
+      'write',
+    ]);
+    expect(added.code, added.stderr).toBe(0);
+    expect(added.stdout).toContain('Sign it in with: mcpier auth login api --account work');
+    const stored = () =>
+      (
+        t.gateway.config.config.servers.find((server) => server.name === 'api') as {
+          accounts?: Record<string, unknown>[];
+        }
+      ).accounts?.[0];
+    expect(stored()).toEqual({
+      name: 'work',
+      auth: 'oauth',
+      oauth: { clientId: 'mcpiertest-client', scopes: ['read', 'write'] },
+    });
+    const listed = await cli(['server', 'account', 'list', 'api']);
+    expect(listed.stdout).toMatch(/SIGN-IN/);
+    expect(listed.stdout).toMatch(/work\s+-\s+OAuth/);
+    expect(listed.stdout).toMatch(/default \(default\)\s+-\s+headers/);
+
+    const plain = await cli([
+      'server',
+      'account',
+      'add',
+      'api',
+      'x',
+      '--oauth',
+      '--client-id',
+      'c',
+      '--client-secret',
+      'plain',
+    ]);
+    expect(plain.code).toBe(1);
+    expect(plain.stderr).toContain('--client-secret takes a reference, secret:<name>');
+    expect((await cli(['server', 'account', 'add', 'api', 'x', '--client-id', 'c'])).stderr).toContain(
+      'need --oauth',
+    );
+
+    const switched = await cli(['server', 'account', 'auth', 'api', 'work', '--headers']);
+    expect(switched.code, switched.stderr).toBe(0);
+    expect(stored()).toEqual({ name: 'work', auth: 'none' });
+    expect((await cli(['server', 'account', 'auth', 'api', 'work'])).stderr).toContain(
+      'Give --oauth or --headers',
+    );
+
+    // The default account's sign-in is the server's own setting.
+    expect((await cli(['server', 'account', 'auth', 'api', 'default', '--oauth'])).code).toBe(0);
+    expect(
+      (t.gateway.config.config.servers.find((server) => server.name === 'api') as { auth?: string }).auth,
+    ).toBe('oauth');
+
+    const refused = await cli(['server', 'account', 'add', 'bare', 'work']);
+    expect(refused.code).toBe(1);
+    expect(refused.stderr).toContain(
+      'bare uses no credentials, so a second account has nothing of its own to set. Add a header or switch it to OAuth first.',
+    );
   });
 });

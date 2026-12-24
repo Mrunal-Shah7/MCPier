@@ -9,9 +9,9 @@ entry before anything else. This file keeps the latest five entries; older ones 
 _One line per open branch: `` `branch` `` (TR-nnn, change NNN): what is left. Added when the branch is cut,
 removed after it merges._
 
-- `feature/sign-in-another-browser` (TR-057, change 023): building; also holds change 022's intent, spec and
+- `feature/sign-in-another-browser` (TR-057, change 023): built, waiting for review; also holds change 022's intent, spec and
   plan.
-- `feature/account-auth-types` (TR-056, change 022): cut from the branch above; building.
+- `feature/account-auth-types` (TR-056, change 022): cut from the branch above; built, waiting for review.
 
 Change 021 (TR-055) is merged (PR 37), to be released in 2.3.3. 2.3.2 is published (PR 36).
 

@@ -203,6 +203,8 @@ export interface ListServersOutput {
     /** Its accounts this client may use (servers with more than one only), and which is the default. */
     accounts?: string[];
     defaultAccount?: string;
+    /** How each of those accounts of a remote server signs in (change 022): "headers" or "oauth". */
+    accountSignIn?: Record<string, 'headers' | 'oauth'>;
   }[];
 }
 
@@ -259,7 +261,24 @@ export function listServers(ctx: MetaToolContext, caller?: Pick<Caller, 'profile
       ...(detail ? { detail } : {}),
       tools: server.tools.enabled,
       ...(signInUrl ? { signInUrl } : {}),
-      ...(accounts ? { accounts: accounts.names, defaultAccount: accounts.default } : {}),
+      ...(accounts
+        ? {
+            accounts: accounts.names,
+            defaultAccount: accounts.default,
+            ...(server.transport === 'http'
+              ? {
+                  accountSignIn: Object.fromEntries(
+                    accounts.names.map((name) => [
+                      name,
+                      server.accounts?.find((account) => account.name === name)?.auth === 'oauth'
+                        ? ('oauth' as const)
+                        : ('headers' as const),
+                    ]),
+                  ),
+                }
+              : {}),
+          }
+        : {}),
     };
   });
   const needSignIn = servers.filter((server) => server.signInUrl);
@@ -268,7 +287,7 @@ export function listServers(ctx: MetaToolContext, caller?: Pick<Caller, 'profile
       `- ${server.name} (${server.status}${server.detail && server.status !== 'ready' ? `: ${server.detail}` : ''})` +
       `${server.description ? `: ${server.description}` : ''} — ${server.tools} tools` +
       (server.accounts
-        ? `; accounts: ${server.accounts.join(', ')} (default: ${server.defaultAccount}; pass "account" to call_tool to choose)`
+        ? `; accounts: ${server.accounts.map((name) => (server.accountSignIn ? `${name} (${server.accountSignIn[name]})` : name)).join(', ')} (default: ${server.defaultAccount}; pass "account" to call_tool to choose)`
         : ''),
   );
   const output: ListServersOutput = { servers };

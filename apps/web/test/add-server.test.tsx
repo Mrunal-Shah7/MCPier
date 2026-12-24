@@ -311,6 +311,53 @@ describe('Edit server', () => {
   });
 });
 
+describe('Edit server: leaving OAuth (change 022)', () => {
+  it('asks before signing out the accounts that sign in through the server', async () => {
+    let patch: Record<string, unknown> | undefined;
+    fakeApi(
+      baseRoutes({
+        'GET /api/servers/api': {
+          server: server({ name: 'api' }),
+          config: {
+            name: 'api',
+            transport: 'http',
+            url: 'https://api.example.test/mcp',
+            headers: {},
+            auth: 'oauth',
+            accounts: [{ name: 'work' }, { name: 'key', auth: 'none' }],
+            enabled: true,
+            timeoutMs: 60000,
+            startupTimeoutMs: 90000,
+            disabledTools: [],
+            protocol: 'auto',
+          },
+          tools: [],
+        },
+        'PATCH /api/servers/api': (call: { body: Record<string, unknown> }) => {
+          patch = call.body;
+          return { body: { server: server({ name: 'api' }) } };
+        },
+      }),
+    );
+    const user = userEvent.setup();
+    renderApp('/servers/api/edit');
+    await screen.findByLabelText('Name');
+    await user.click(
+      within(screen.getByRole('group', { name: 'Sign-in' })).getByRole('button', { name: 'None' }),
+    );
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+    // The default and "work" follow the server; "key" signs in with its headers.
+    expect(
+      await screen.findByText(
+        'Switching api to headers signs out 2 account(s) that sign in with OAuth through it and forgets their sign-ins.',
+      ),
+    ).toBeInTheDocument();
+    expect(patch).toBeUndefined();
+    await user.click(screen.getByRole('button', { name: 'Sign out and save' }));
+    await waitFor(() => expect(patch).toMatchObject({ auth: null }));
+  });
+});
+
 describe('entry-form helpers', () => {
   it('headers keep their scheme in config, and only the token is stored', () => {
     const form = { ...emptyForm(), name: 'api', transport: 'http' as const, url: 'https://x.example/mcp' };

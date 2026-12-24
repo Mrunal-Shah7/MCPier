@@ -1,6 +1,6 @@
 # Plan: Accounts with their own way of signing in
 
-**Status:** Agreed (owner, 2026-12-24)
+**Status:** Built (agreed by the owner, 2026-12-24)
 **Triage:** [TR-056](../../triage.md) · **Spec:** [spec.md](spec.md) · **Branch:** `feature/account-auth-types` from `feature/sign-in-another-browser` (its docs commit holds this change's intent, spec and plan)
 **EGM review:** plan 2026-12-24: 5 blocker, 14 major, 1 nit; 19 fixed, 0 contested, 3 escalated, 0 declined
 
@@ -147,4 +147,19 @@ the accounts, then delete every `mcpiertest-` secret created (the way back). Awk
 
 ## Decided while building
 
-None.
+- **Forget after the write, not before.** The routes call `oauth.beforeChange(server)`, which reads the stored
+  sign-in of each connection that uses OAuth now, and calls what it returns once `config.update` has written the
+  change: it revokes and deletes the sign-in of each connection that no longer uses OAuth or no longer exists.
+  Validation happens inside `config.update`, so forgetting first would sign accounts out of a change that is then
+  refused; the records are read first because the write starts the tidy-up (`reconcile`), which would delete them
+  before they could be revoked. A failure is logged and the change stands, as planned.
+- **`AccountListResponse.transport`** (not in the plan): the CLI's SIGN-IN column shows "-" for a stdio server's
+  accounts instead of "headers". `list_servers` names the sign-in type for remote servers only, for the same
+  reason (`accounts: default, work` stays as it was for stdio).
+- **An OAuth account of a header server has no rows for the server's secret headers** in Add account: it would
+  not send them.
+- **The fixture's header log** records every MCP request (401s too); the AC-1 test marks the work account's
+  requests with its own header to tell them from the default connection's.
+- The grep for `auth === 'oauth'` left these server-level readers, each correct as it is: `runtime.ts` and
+  `http-connector.ts` (they get the account entry), `server-detail.tsx` (the server's own Authorization card),
+  `entry-form.ts` and `add-server.tsx` (the server form), `import.ts` (importing a client's config).

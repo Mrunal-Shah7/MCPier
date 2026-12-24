@@ -180,6 +180,23 @@ describe('Server detail: problem banner', () => {
     renderApp('/servers/files');
     const banner = await screen.findByRole('region', { name: 'Problem' });
     expect(within(banner).getByRole('button', { name: 'Sign in to files' })).toBeInTheDocument();
+    expect(within(banner).getByText('Sign in to files to see its tools.')).toBeInTheDocument();
+  });
+
+  it('a signed-out server whose default account works says where its tools come from (TR-067)', async () => {
+    fakeApi({
+      'GET /api/status': status(),
+      'GET /api/servers/files': detail({
+        server: server({ status: { state: 'needs_auth', since: 'x' }, toolsFrom: 'work' }),
+      }),
+    });
+    renderApp('/servers/files');
+    const banner = await screen.findByRole('region', { name: 'Problem' });
+    expect(within(banner).getByText('Sign in to files to use its own account.')).toBeInTheDocument();
+    expect(
+      within(banner).getByText('Its tools work through the account work meanwhile.'),
+    ).toBeInTheDocument();
+    expect(within(banner).getByRole('button', { name: 'Sign in to files' })).toBeInTheDocument();
   });
 
   it('a command that is not found: no "crashed", no Try again, the PATH setting offered (TR-023)', async () => {

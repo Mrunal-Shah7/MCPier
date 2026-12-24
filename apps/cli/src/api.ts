@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs';
 import { gatewayUrl, probeHealth, readAdminToken, type DataPaths } from '@mcpier/core';
 import { ApiErrorResponseSchema, CLIENT_NAME_HEADER } from '@mcpier/shared';
-import { cliContext, resolvePort } from './context.js';
+import { cliContext, runningPort } from './context.js';
 import { CliError } from './errors.js';
 
 /** A failed admin API call, carrying the API's own error code and problems. */
@@ -31,7 +31,7 @@ export interface Api {
  */
 export async function connectApi(): Promise<Api> {
   const { paths } = cliContext();
-  const port = await resolvePort(paths);
+  const port = await runningPort(paths);
   const probe = await probeHealth(port);
   if (probe.kind !== 'mcpier') {
     throw new CliError('MCPier is not running.', { hint: 'Start it with: mcpier start' });

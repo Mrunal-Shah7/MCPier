@@ -372,4 +372,51 @@ describe('the Import page', () => {
     );
     await act(async () => {});
   });
+
+  it('50: the list stays while the next preview is prepared', async () => {
+    const withServers: ClientsResponse = {
+      ...CLIENTS,
+      clients: CLIENTS.clients.map((client) =>
+        client.client === 'cursor' ? { ...client, servers: ['github', 'linear'] } : client,
+      ),
+    };
+    let release: (() => void) | undefined;
+    let plans = 0;
+    const { fetchMock } = fakeApi(
+      routes({
+        'GET /api/clients': withServers,
+        'POST /api/clients/cursor/import/plan': (call: FakeCall) => {
+          const { remove = [], servers: selected = [] } = call.body as {
+            remove?: string[];
+            servers?: string[];
+          };
+          return {
+            body: preview({
+              kind: 'import',
+              client: 'cursor',
+              label: 'Cursor',
+              servers: servers(remove, selected) as never,
+            }),
+          };
+        },
+      }),
+    );
+    const real = fetchMock.getMockImplementation()!;
+    fetchMock.mockImplementation(async (input, init) => {
+      if (String(input).endsWith('/import/plan') && ++plans > 1)
+        await new Promise<void>((resolve) => (release = resolve));
+      return real(input, init);
+    });
+    const user = userEvent.setup();
+    renderApp('/clients/cursor/import');
+    const box = await screen.findByRole('checkbox', { name: 'Import github' });
+    await user.click(box);
+    await waitFor(() => expect(release).toBeDefined());
+    // The same row, still there and still focused, while the gateway prepares the preview.
+    expect(screen.getByRole('checkbox', { name: 'Import github' })).toBe(box);
+    expect(box).toHaveFocus();
+    expect(box).not.toBeChecked();
+    await act(async () => release!());
+    expect(screen.getByRole('checkbox', { name: 'Import github' })).toBe(box);
+  });
 });

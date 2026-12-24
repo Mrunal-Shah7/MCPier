@@ -19,9 +19,11 @@ export function ApprovalCard({ approval, className }: { approval: PendingApprova
   });
   const toolName = approval.tool.slice(approval.server.length + 2) || approval.tool;
   const who = approval.client.name ?? 'A client';
+  // Named when the server has more than one; the line then wraps, so it is never cut off.
+  const account = approval.account ? ` (account ${approval.account})` : '';
   return (
     <section
-      aria-label={`Approve ${approval.server} / ${toolName}`}
+      aria-label={`Approve ${approval.server} / ${toolName}${account}`}
       className={cn(
         'motion-enter bg-panel w-[min(26rem,calc(100vw-2rem))] rounded-xl border p-4 shadow-lg',
         className,
@@ -33,8 +35,14 @@ export function ApprovalCard({ approval, className }: { approval: PendingApprova
             {who}
             {approval.profile ? ` · profile ${approval.profile}` : ''} wants to run
           </p>
-          <p className="m-0 mt-0.5 truncate font-mono text-[13px] font-semibold">
+          <p
+            className={cn(
+              'm-0 mt-0.5 font-mono text-[13px] font-semibold',
+              account ? 'wrap-anywhere' : 'truncate',
+            )}
+          >
             {approval.server} / {toolName}
+            {account}
           </p>
         </div>
         {approval.destructive ? <ToneBadge tone="warn">Destructive</ToneBadge> : null}

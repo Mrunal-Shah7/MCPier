@@ -40,6 +40,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
+import { SecretInput } from '@/components/ui/secret-input';
 import { Label } from '@/components/ui/label';
 
 const withAccount = (path: string, account: string) => `${path}?${new URLSearchParams({ account })}`;
@@ -51,12 +52,7 @@ type SignInKind = 'none' | 'oauth';
  * with `-2`, `-3`… when that name is taken; never longer than a secret name may be.
  */
 export function clientSecretName(server: string, account: string, taken: Set<string>): string {
-  const base = proposedSecretName(`${server}-${account}`, 'client-secret');
-  for (let n = 1; ; n++) {
-    const suffix = n === 1 ? '' : `-${n}`;
-    const name = `${base.slice(0, SLUG_MAX_LENGTH - suffix.length).replace(/-+$/, '')}${suffix}`;
-    if (!taken.has(name)) return name;
-  }
+  return freeName(proposedSecretName(`${server}-${account}`, 'client-secret'), taken);
 }
 
 /** "How does this account sign in?": Headers or OAuth. */
@@ -107,6 +103,10 @@ interface ClientFields {
   clientId: string;
   clientSecret: string;
   scopes: string;
+  /** The stored reference of the client secret, kept while the same client ID stays and none is typed. */
+  keepsSecret?: string;
+  /** The client ID that secret belongs to. */
+  storedClientId?: string;
 }
 
 /** An OAuth account's own client: Client ID, Client secret (stored as a secret) and Scopes, all optional. */
@@ -141,10 +141,9 @@ function ClientFieldset({
         >
           Client secret
         </Label>
-        <Input
+        <SecretInput
           id="account-client-secret"
-          type="password"
-          autoComplete="off"
+          placeholder={value.keepsSecret ? 'Stored: leave empty to keep it' : undefined}
           disabled={!value.clientId.trim()}
           value={value.clientSecret}
           onChange={(event) => onChange({ ...value, clientSecret: event.target.value })}
@@ -168,6 +167,27 @@ function ClientFieldset({
 
 const EMPTY_CLIENT: ClientFields = { clientId: '', clientSecret: '', scopes: '' };
 
+/** An account's stored OAuth client, as the fields show it (its secret only as "stored"). */
+function storedClient(detail: ServerDetailResponse, account: string): ClientFields {
+  const oauth = (detail.config.accounts ?? []).find((entry) => entry.name === account)?.oauth;
+  return {
+    clientId: oauth?.clientId ?? '',
+    clientSecret: '',
+    scopes: (oauth?.scopes ?? []).join(' '),
+    ...(oauth?.clientSecret ? { keepsSecret: oauth.clientSecret } : {}),
+    ...(oauth?.clientId ? { storedClientId: oauth.clientId } : {}),
+  };
+}
+
+/** A name for a new secret that no stored one has (`-2`, `-3`… when it is taken). */
+function freeName(base: string, taken: ReadonlySet<string>): string {
+  for (let n = 1; ; n++) {
+    const suffix = n === 1 ? '' : `-${n}`;
+    const name = `${base.slice(0, SLUG_MAX_LENGTH - suffix.length).replace(/-+$/, '')}${suffix}`;
+    if (!taken.has(name)) return name;
+  }
+}
+
 /** The account's `oauth` block from the fields; a client secret is stored first, as `secret:<name>`. */
 async function oauthBlock(
   fields: ClientFields,
@@ -180,7 +200,7 @@ async function oauthBlock(
     const name = secretName();
     await api.put(API_PATHS.secret(name), { value: fields.clientSecret.trim() });
     clientSecret = `secret:${name}`;
-  }
+  } else if (clientId && clientId === fields.storedClientId) clientSecret = fields.keepsSecret;
   const block = {
     ...(clientId ? { clientId } : {}),
     ...(clientSecret ? { clientSecret } : {}),
@@ -275,18 +295,20 @@ function AddAccountDialog({ detail, onClose }: { detail: ServerDetailResponse; o
     try {
       // A value kept as a secret is stored first; the account holds only its reference.
       const values: Record<string, string> = {};
+      const stored = new Set((secrets.data?.secrets ?? []).map((secret) => secret.name));
       // An OAuth account of a header server sends none of the server's secret headers (change 022).
       for (const row of oauth && !serverOAuth ? rows.filter((item) => !item.secret) : rows) {
         const value = row.value.trim();
         if (!value) continue;
         if (row.secret) {
-          const secret = proposedSecretName(`${server}-${name}`, row.key);
+          const secret = freeName(proposedSecretName(`${server}-${name}`, row.key), stored);
           await api.put(API_PATHS.secret(secret), { value });
           values[row.key] = row.scheme ? `${row.scheme} secret:${secret}` : `secret:${secret}`;
         } else values[row.key] = value;
       }
-      const taken = new Set((secrets.data?.secrets ?? []).map((secret) => secret.name));
-      const block = oauth ? await oauthBlock(fields, () => clientSecretName(server, name, taken)) : undefined;
+      const block = oauth
+        ? await oauthBlock(fields, () => clientSecretName(server, name, stored))
+        : undefined;
       await api.post<AccountListResponse>(ACCOUNT_API_PATHS.list(server), {
         name,
         ...(label.trim() ? { label: label.trim() } : {}),
@@ -401,15 +423,15 @@ function AddAccountDialog({ detail, onClose }: { detail: ServerDetailResponse; o
                 </legend>
                 {visibleRows.map((row) => {
                   const index = rows.indexOf(row);
+                  const ValueInput = row.secret ? SecretInput : Input;
                   return (
                     <div
                       key={row.key}
                       className="grid items-center gap-2 sm:grid-cols-[minmax(0,10rem)_1fr_auto]"
                     >
                       <span className="wrap-anywhere font-mono text-xs">{row.key}</span>
-                      <Input
+                      <ValueInput
                         aria-label={`${row.key} for this account`}
-                        type={row.secret ? 'password' : 'text'}
                         autoComplete="off"
                         placeholder={row.scheme ? `${row.scheme} … (the token only)` : "The server's value"}
                         value={row.value}
@@ -477,7 +499,7 @@ function ChangeSignInDialog({
   const { notify } = useToast();
   const secrets = useSecrets();
   const [kind, setKind] = useState<SignInKind>(account.auth);
-  const [fields, setFields] = useState<ClientFields>(EMPTY_CLIENT);
+  const [fields, setFields] = useState<ClientFields>(() => storedClient(detail, account.name));
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>();
@@ -496,7 +518,8 @@ function ChangeSignInDialog({
             : undefined;
         await api.patch(ACCOUNT_API_PATHS.account(server, account.name), {
           auth: kind,
-          ...(block ? { oauth: block } : {}),
+          // The fields show what is stored, so what they hold now is what it becomes.
+          ...(kind === 'oauth' ? { oauth: block ?? null } : {}),
         });
       }
       void client.invalidateQueries({ queryKey: queryKeys.server(server) });

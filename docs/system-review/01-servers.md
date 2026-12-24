@@ -6,6 +6,7 @@ _2026-12-10. Made from the code, SPEC.md (2.0.0) and README.md. Marks: see [READ
 
 | Change | Kind | What will change | Triage | State |
 |---|---|---|---|---|
+| [025](../changes/025-debug-run-fixes/build.md) | light | The debug run's bugs | TR-059 to TR-066 | built (`fix/debug-run-59`) |
 | [022](../changes/022-account-auth-types/spec.md) | full | Accounts with their own sign-in type: `auth`/`oauth` on HTTP accounts, the PATCH account route, Change sign-in and the no-credentials note on the Accounts panel, `account auth` and the SIGN-IN column in the CLI | [TR-056](../triage.md) | merged (PR 38) |
 | [012](../changes/012-redesign/build.md) | light | `/servers` in the redesign's layout: the attention panel, a "Gateway overview" of four tiles (calls, error rate, median latency, est. tokens over 24 hours, each against the 24 hours before), the filter, the full-width table, Recent calls; an Import JSON button (Paste JSON) | TR-045 | merged (PR 31) |
 | [013](../changes/013-redesign-features/build.md) | full | Servers as a table or a grid of cards (`settings.serversView`, stored by the gateway), a search box (name, description, transport) | TR-046 | merged (PR 31) |
@@ -20,7 +21,7 @@ with several accounts per server and a logo for each.
 ## Who uses it, and where
 
 - **People:** the user, from the dashboard or the CLI.
-- **Screens or routes:** `/servers`, `/servers/new`, `/servers/:name` (Overview, Tools, Activity, Accounts),
+- **Screens or routes:** `/servers`, `/servers/+new`, `/servers/:name` (Overview, Tools, Activity, Accounts),
   `/servers/:name/edit` (Form and JSON) (`apps/web/src/App.tsx`, `apps/web/src/pages/servers.tsx`,
   `add-server.tsx`, `server-detail.tsx`; the grid card `components/server-card.tsx`, the stored view
   `lib/servers-view.ts`) [code]
@@ -82,6 +83,26 @@ with several accounts per server and a logo for each.
 - Add server names what is required, offers a slug for a name that is not one, and offers to split a whole
   command line into Command and Arguments; Paste JSON offers a free name for a taken one [tested:
   `apps/web/test/add-server.test.tsx`, TR-020 to TR-022].
+
+## Since change 025
+
+- Stopping, restarting or removing a server ends its process also while it is starting; a disable during a restart
+  wins [tested: `debug-run.test.ts`].
+- A server answering a call is not health-checked; a missed check is made once more before disconnecting [tested: `debug-run.test.ts`].
+- A changed secret restarts only running connections that use it [tested: `debug-run.test.ts`]. A removed server's log files go with it [tested: `debug-run.test.ts`].
+- Header names ignore case when an account's headers go over the server's; the same header twice is refused on save [tested: `debug-run.test.ts`].
+- The Add page is `/servers/+new`; `/servers/new` leads there unless a server is named "new" [tested: `debug-run.test.tsx`].
+- Paste JSON goes on with the servers not saved yet; the JSON tab's other keys are saved with the form [tested: `debug-run.test.tsx`].
+
+## Since change 026
+
+- When a server's own account is `needs_auth` and its default account is another one, the manager connects that account
+  (`connectStandIn`) and the server's tools are that account's list, available while it is ready; `ServerSummary.toolsFrom`
+  names it. The status stays the own account's. Without an own list, the tools stay listed as unavailable when that
+  connection drops. A stopped server is left alone [tested: `debug-run-behaviour.test.ts`].
+- Refresh tools refreshes the list that is shown. A card is left out while another account stands in [tested: `debug-run-behaviour.test.ts`].
+- Paste JSON leaves out a server that holds a placeholder (`placeholderProblem` in `packages/shared/src/import.ts`; see
+  review 08) [tested: `add-server.test.tsx`].
 
 ## Problems found
 

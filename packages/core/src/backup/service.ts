@@ -29,6 +29,7 @@ import {
   type BackupRestoreRequest,
   type BackupRestoreResponse,
   type McpierConfig,
+  type ProfileAccountRule,
   type RestoreServerChoice,
   type ServerEntry,
   approvalSettings,
@@ -148,6 +149,18 @@ function same(a: string, b: string): boolean {
   );
 }
 
+/** A profile's account rules for the servers `to` names (renamed ones under their new name). */
+function accountRules(
+  rules: Record<string, ProfileAccountRule> | undefined,
+  to: (server: string) => string | undefined,
+): { accounts?: Record<string, ProfileAccountRule> } {
+  const kept = Object.entries(rules ?? {}).flatMap(([server, rule]) => {
+    const name = to(server);
+    return name ? [[name, structuredClone(rule)] as const] : [];
+  });
+  return kept.length > 0 ? { accounts: Object.fromEntries(kept) } : {};
+}
+
 interface Planned {
   /** The entry as it will be saved (paths moved); `preview.problem` says when it is not valid. */
   entry: Record<string, unknown>;
@@ -201,6 +214,7 @@ export class BackupService {
         name: profile.name,
         ...(profile.description ? { description: profile.description } : {}),
         servers: profile.servers.filter((server) => names.has(server)),
+        ...accountRules(profile.accounts, (server) => (names.has(server) ? server : undefined)),
       }))
       // A profile goes along when it lists a chosen server (or when every server goes).
       .filter((profile) => !chosen || profile.servers.length > 0);
@@ -487,13 +501,24 @@ export class BackupService {
                 entry !== null &&
                 (entry as { name?: unknown }).name === profile.name,
             );
-            raw[index] = { ...(raw[index] as object), servers: [...known.servers, ...added] };
+            // The servers it gains bring their account limits; the rules it has stay.
+            const gained = accountRules(profile.accounts, (server) =>
+              added.includes(finalName(server)) ? finalName(server) : undefined,
+            );
+            raw[index] = {
+              ...(raw[index] as object),
+              servers: [...known.servers, ...added],
+              ...(gained.accounts ? { accounts: { ...gained.accounts, ...known.accounts } } : {}),
+            };
             profilesUpdated.push(profile.name);
           } else {
             raw.push({
               name: profile.name,
               ...(profile.description ? { description: profile.description } : {}),
               servers,
+              ...accountRules(profile.accounts, (server) =>
+                servers.includes(finalName(server)) ? finalName(server) : undefined,
+              ),
             });
             profilesCreated.push(profile.name);
           }

@@ -408,6 +408,7 @@ export async function startGateway(options: GatewayOptions): Promise<RunningGate
       logger,
       ...(options.now ? { now: options.now } : {}),
       ...(options.clients?.faults ? { faults: options.clients.faults } : {}),
+      port,
       profiles: () => configService.profiles.map((profile) => profile.name),
       expected: (client, profile) => {
         const npx = install.mode === 'npx';

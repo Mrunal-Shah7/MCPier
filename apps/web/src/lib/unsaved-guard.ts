@@ -5,6 +5,16 @@ import { useEffect } from 'react';
 
 export const UNSAVED_MESSAGE = 'You have unsaved changes. Leave without saving?';
 
+/** Pages with unsaved changes now (for what moves on without a link: quick search). */
+let dirtyPages = 0;
+
+/** Whether the user agrees to go to this path (asked only with unsaved changes, for another page). */
+export function mayLeaveFor(to: string): boolean {
+  if (dirtyPages === 0) return true;
+  if (new URL(to, window.location.href).pathname === window.location.pathname) return true;
+  return window.confirm(UNSAVED_MESSAGE);
+}
+
 export function useUnsavedGuard(dirty: boolean): void {
   useEffect(() => {
     if (!dirty) return;
@@ -23,9 +33,11 @@ export function useUnsavedGuard(dirty: boolean): void {
         event.stopPropagation();
       }
     };
+    dirtyPages++;
     window.addEventListener('beforeunload', onBeforeUnload);
     document.addEventListener('click', onClick, true);
     return () => {
+      dirtyPages--;
       window.removeEventListener('beforeunload', onBeforeUnload);
       document.removeEventListener('click', onClick, true);
     };

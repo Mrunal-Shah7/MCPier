@@ -11,6 +11,7 @@ import {
   refreshRow,
   splitCommandLine,
 } from '@/lib/entry-form';
+import { parseImportBlock } from '@mcpier/shared';
 import { clashingName, freeName, renamePastedKey } from '@/pages/add-server';
 import { fakeApi, renderApp, server, status } from './helpers';
 
@@ -483,6 +484,42 @@ describe('Add server: the 2026-12-11 review (TR-020 to TR-022)', () => {
       JSON.stringify({ mcpServers: { 'files-2': { command: 'npx', args: [] } } }, null, 2),
     );
     expect(calls.filter((call) => call.path === '/api/import')).toHaveLength(2);
+  });
+
+  it('a server left out for a placeholder says so, and is imported once the text is changed (TR-067)', async () => {
+    const block = (token: string) =>
+      JSON.stringify({ mcpServers: { gh: { command: 'npx', args: [], env: { API_TOKEN: token } } } });
+    const { calls } = fakeApi({
+      'GET /api/status': status(),
+      'GET /api/servers': { servers: [] },
+      'GET /api/secrets': { secrets: [], missing: [] },
+      // The real parser, as the gateway runs it.
+      'POST /api/import': (call: { body: unknown }) => {
+        const parsed = parseImportBlock((call.body as { source: unknown }).source);
+        return {
+          body: { shape: parsed.shape, entries: parsed.candidates, errors: parsed.errors, created: [] },
+        };
+      },
+    });
+    const user = userEvent.setup();
+    renderApp('/servers/new');
+    await user.click(await screen.findByRole('tab', { name: 'Paste JSON' }));
+    const area = screen.getByLabelText('A mcpServers block');
+    await user.click(area);
+    await user.paste(block('${input:token}'));
+    await user.click(screen.getByRole('button', { name: 'Preview' }));
+    expect(await screen.findByText('gh: not imported')).toBeInTheDocument();
+    expect(
+      screen.getByText('API_TOKEN holds the placeholder ${input:token}: put the real value in its place.'),
+    ).toBeInTheDocument();
+    expect(calls.some((call) => call.method === 'PUT')).toBe(false);
+
+    await user.clear(area);
+    await user.click(area);
+    await user.paste(block('a-real-token'));
+    await user.click(screen.getByRole('button', { name: 'Preview' }));
+    expect(await screen.findByText('gh', { selector: 'b' })).toBeInTheDocument();
+    expect(screen.queryByText('gh: not imported')).toBeNull();
   });
 });
 

@@ -6,6 +6,7 @@ _2026-12-10. Made from the code and README.md; SPEC.md does not describe it. Mar
 
 | Change | Kind | What will change | Triage | State |
 |---|---|---|---|---|
+| [025](../changes/025-debug-run-fixes/build.md) | light | The debug run's bugs | TR-059 to TR-066 | built (`fix/debug-run-59`) |
 | — | | None yet | | |
 
 ## What it is for
@@ -43,6 +44,11 @@ another computer in one file.
 - scrypt memory is capped, so a crafted file cannot make the gateway allocate more or work for minutes [code].
 - No value is logged or returned in an error (`backup/crypto.ts`) [code].
 - A wrong passphrase is its own error (`BackupPassphraseError`) [code].
+
+## Since change 025
+
+- A profile's account limits travel in the backup, under a renamed server's new name [tested: `backup.test.ts`].
+- A file without a profiles list opens [code].
 
 ## Problems found
 

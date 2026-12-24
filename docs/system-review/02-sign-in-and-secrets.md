@@ -6,6 +6,7 @@ _2026-12-10. Made from the code, SPEC.md (2.0.0, 7.1 and 7.2) and README.md. Mar
 
 | Change | Kind | What will change | Triage | State |
 |---|---|---|---|---|
+| [025](../changes/025-debug-run-fixes/build.md) | light | The debug run's bugs | TR-059 to TR-066 | built (`fix/debug-run-59`) |
 | [022](../changes/022-account-auth-types/spec.md) | full | Each account chooses headers or OAuth; OAuth sign-ins are per connection (`accountEntry` + `isOAuthEntry`); `beforeChange` revokes and forgets a sign-in a change takes out of OAuth, once written | [TR-056](../triage.md) | merged (PR 38) |
 
 ## What it is for
@@ -60,6 +61,13 @@ servers (including sign-in started from the chat).
   before anything is stored (`packages/core/src/secrets/redact.ts`) [code; `packages/core/test/secrets.test.ts`].
 - Sign-in links and the hand-off code never reach a request log (query string not logged) [code].
 - Deleting a secret that a server references needs an explicit "delete anyway" [code; SPEC.md 8].
+
+## Since change 025
+
+- A client registration the provider refuses is dropped, and after two unanswered sign-ins MCPier registers again [tested: `debug-run.test.ts`].
+- Deleting a server revokes its sign-ins [tested: `debug-run.test.ts`]. An account's own OAuth client counts when it follows an OAuth server [tested: `debug-run.test.ts`].
+- Secret fields are masked text fields where the browser can mask one, so no saved login is filled in [observed: built-in
+  browser]. A new secret with an existing name says it replaces it [tested: `debug-run.test.tsx`].
 
 ## Problems found
 

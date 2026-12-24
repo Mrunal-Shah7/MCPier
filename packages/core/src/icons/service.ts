@@ -247,7 +247,7 @@ export class IconService extends EventEmitter<{ changed: [server: string] }> {
         IconVariant | undefined,
       ][]) {
         if (!variant) continue;
-        const file = `${entry.name}${name === 'default' ? '' : `-${name}`}.${ICON_EXTENSIONS[variant.contentType]}`;
+        const file = `${entry.name}${name === 'default' ? '' : `.${name}`}.${ICON_EXTENSIONS[variant.contentType]}`;
         this.writeAtomically(file, variant.bytes);
         keep.add(file);
         meta.variants[name] = {
@@ -307,14 +307,26 @@ export class IconService extends EventEmitter<{ changed: [server: string] }> {
     }
   }
 
-  /** Deletes a server's icon files except `keep` (metadata included unless kept). */
+  /**
+   * Deletes a server's icon files except `keep`. A theme's file is `<server>.light.png`: a dot, which
+   * no server name has. It used to be `<server>-light.png` (TR-062), which is also the file of a server
+   * named `<server>-light`: such a file goes only when this server's metadata lists it and no
+   * other server's does.
+   */
   private removeFiles(server: string, keep: Set<string> = new Set()): void {
     if (!existsSync(this.options.dir)) return;
     const pattern = new RegExp(
-      `^${server}(?:-light|-dark)?\\.(?:${Object.values(ICON_EXTENSIONS).join('|')})$`,
+      `^${server}(?:\\.light|\\.dark)?\\.(?:${Object.values(ICON_EXTENSIONS).join('|')})$`,
+    );
+    const filesOf = (meta: IconMeta | undefined) =>
+      Object.values(meta?.variants ?? {}).map((variant) => variant.file);
+    const listed = new Set(filesOf(this.metas.get(server)));
+    const others = new Set(
+      [...this.metas].filter(([name]) => name !== server).flatMap(([, meta]) => filesOf(meta)),
     );
     for (const name of readdirSync(this.options.dir)) {
-      if (pattern.test(name) && !keep.has(name)) rmSync(join(this.options.dir, name), { force: true });
+      if (keep.has(name) || others.has(name)) continue;
+      if (pattern.test(name) || listed.has(name)) rmSync(join(this.options.dir, name), { force: true });
     }
   }
 

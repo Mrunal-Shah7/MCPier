@@ -20,6 +20,8 @@ import {
 } from '@mcpier/shared';
 import { ConflictError, InvalidRequestError, NotFoundError } from '../manager/errors.js';
 import type { AppServices } from './app.js';
+import { removeAccountFromProfiles } from './profile-routes.js';
+import { refuseHeaderTwice } from './routes.js';
 
 async function body(c: Context): Promise<Record<string, unknown>> {
   let parsed: unknown;
@@ -127,7 +129,7 @@ export function registerAccountRoutes(app: Hono, services: AppServices): void {
   // Every account change: the sign-ins it takes out of OAuth are revoked and forgotten once it is written.
   const edit = async (
     server: string,
-    change: (accounts: ServerAccount[], entry: McpierConfig['servers'][number]) => void,
+    change: (accounts: ServerAccount[], entry: McpierConfig['servers'][number], draft: McpierConfig) => void,
   ) => {
     const release = await oauth.beforeChange(manager.entry(server));
     await write(server, change);
@@ -136,15 +138,16 @@ export function registerAccountRoutes(app: Hono, services: AppServices): void {
 
   const write = (
     server: string,
-    change: (accounts: ServerAccount[], entry: McpierConfig['servers'][number]) => void,
+    change: (accounts: ServerAccount[], entry: McpierConfig['servers'][number], draft: McpierConfig) => void,
   ) =>
     config.update((draft) => {
       const entry = draft.servers.find((candidate) => candidate.name === server);
       if (!entry) throw new NotFoundError(`No server named "${server}".`);
       const accounts = [...(entry.accounts ?? [])];
-      change(accounts, entry);
+      change(accounts, entry, draft);
       if (accounts.length > 0) entry.accounts = accounts;
       else delete entry.accounts;
+      refuseHeaderTwice(entry);
       if (
         entry.defaultAccount !== undefined &&
         !accounts.some((account) => account.name === entry.defaultAccount)
@@ -242,7 +245,8 @@ export function registerAccountRoutes(app: Hono, services: AppServices): void {
 
   app.delete(ROUTES.account, async (c) => {
     const { server, account } = accountOfRoute(c);
-    await edit(server, (accounts) => {
+    await edit(server, (accounts, _entry, draft) => {
+      removeAccountFromProfiles(draft, server, account);
       accounts.splice(
         accounts.findIndex((entry) => entry.name === account),
         1,

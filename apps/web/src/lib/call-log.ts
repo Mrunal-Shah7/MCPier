@@ -1,6 +1,14 @@
 // The Call log page's data: filters kept in the page URL, the queries, and how a live
 // `call_recorded` event is matched against the filters.
-import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  useInfiniteQuery,
+  useMutation,
+  useQuery,
+  useQueryClient,
+  type Query,
+  type QueryClient,
+  type QueryKey,
+} from '@tanstack/react-query';
 import {
   CALL_LOG_PATHS,
   CALL_OUTCOME_NAMES,
@@ -15,6 +23,23 @@ import {
   type SearchListResponse,
 } from '@mcpier/shared';
 import { api } from './api';
+
+const catchingUp = new WeakSet<Query>();
+
+/**
+ * For a live call that arrives while its list is being fetched: the answer on its way may be older
+ * than the call and would take it off the list again, so the list is fetched once more after it.
+ */
+export function catchUpAfterFetch(client: QueryClient, queryKey: QueryKey): void {
+  const query = client.getQueryCache().find({ queryKey, exact: true });
+  if (!query || query.state.fetchStatus !== 'fetching' || catchingUp.has(query)) return;
+  catchingUp.add(query);
+  const again = () => {
+    catchingUp.delete(query);
+    void client.invalidateQueries({ queryKey, exact: true });
+  };
+  void (query.promise ?? Promise.resolve()).then(again, again);
+}
 
 export const RANGES = [
   { key: '1h', label: 'Last hour', ms: 3_600_000 },

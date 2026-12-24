@@ -55,7 +55,10 @@ const readable = (server: ServerSummary) => server.status.detailMessage ?? serve
 function problemOf(server: ServerSummary): string {
   switch (server.status.state) {
     case 'needs_auth':
-      return 'needs you to sign in before its tools appear';
+      // Its tools may work already, through its default account.
+      return server.toolsFrom
+        ? 'needs you to sign in to use its own account'
+        : 'needs you to sign in before its tools appear';
     case 'crashed':
       return 'crashed and stopped';
     case 'error':
@@ -347,7 +350,7 @@ export function ServersPage() {
   const week = useUsage({ range: '7d' });
   const addButton = (
     <Button asChild>
-      <Link to="/servers/new">
+      <Link to="/servers/+new">
         <PlusIcon aria-hidden="true" />
         Add server
       </Link>
@@ -355,7 +358,7 @@ export function ServersPage() {
   );
   const importButton = (
     <Button variant="outline" asChild>
-      <Link to="/servers/new?tab=paste" aria-label="Import JSON">
+      <Link to="/servers/+new?tab=paste" aria-label="Import JSON">
         <UploadIcon aria-hidden="true" />
         <span className="max-md:hidden">Import JSON</span>
       </Link>

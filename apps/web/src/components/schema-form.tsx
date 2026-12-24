@@ -1,7 +1,7 @@
 // MCPier's own form renderer for tool input (and elicitation) schemas. It draws strings,
 // numbers, integers, booleans, arrays of those and nested objects; anything else is a JSON
 // editor for that field. It never validates: the gateway does (the validate route).
-import { useEffect, useId, useState } from 'react';
+import { createContext, useContext, useEffect, useId, useState } from 'react';
 import { PlusIcon, Trash2Icon } from 'lucide-react';
 import type { ArgumentProblem } from '@mcpier/shared';
 import { inputTypeFor, isWithin, pathKey, type Field, type PrimitiveField } from '@/lib/schema-form';
@@ -221,6 +221,9 @@ function PrimitiveInput({
   );
 }
 
+/** Told which JSON editors hold text that is not JSON: the value they last gave is then not what is shown. */
+export const JsonTextState = createContext<((id: string, invalid: boolean) => void) | undefined>(undefined);
+
 /** One field edited as JSON text: the fallback for what the form does not draw. */
 export function JsonEditor({
   id,
@@ -241,6 +244,11 @@ export function JsonEditor({
 }) {
   const [text, setText] = useState(value === undefined ? '' : JSON.stringify(value, null, 2));
   const [parseError, setParseError] = useState<string | undefined>();
+  const tell = useContext(JsonTextState);
+  useEffect(() => {
+    tell?.(id, parseError !== undefined);
+    return () => tell?.(id, false);
+  }, [tell, id, parseError]);
   useEffect(() => {
     setText((current) => {
       // Cleared by the user: an empty value ({} for a whole input) keeps the editor empty.
@@ -447,7 +455,14 @@ function ArrayField({
               field={field.items}
               value={item}
               invalid={invalid}
-              onChange={(next) => set(items.map((old, at) => (at === index ? next : old)))}
+              // A cleared text item is an empty text: nothing would become null in the JSON sent.
+              onChange={(next) =>
+                set(
+                  items.map((old, at) =>
+                    at === index ? (next ?? (field.items.kind === 'string' ? '' : next)) : old,
+                  ),
+                )
+              }
             />
             <Button
               type="button"

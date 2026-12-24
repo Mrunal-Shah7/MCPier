@@ -9,7 +9,9 @@ entry before anything else. This file keeps the latest five entries; older ones 
 _One line per open branch: `` `branch` `` (TR-nnn, change NNN): what is left. Added when the branch is cut,
 removed after it merges._
 
-- `chore/release-2.4.0` (TR-058, change 024): built; left: its pull request, then the owner's `npm publish`.
+- `fix/debug-run-59` (TR-059 to TR-069, changes 025 and 026): built; left: its pull request and merge.
+
+Change 024 (TR-058) is merged (PR 39); 2.4.0 waits for the owner's `npm publish`.
 
 Changes 022 and 023 (TR-056, TR-057) are merged (PR 38) and change 021 (TR-055) is merged (PR 37), to be
 released in 2.4.0. 2.3.2 is published (PR 36).
@@ -26,6 +28,19 @@ Changes 009 (TR-043) and 010 (TR-042) are merged (PR 28) and released in 2.2.0. 
 Change 007 (TR-040) is merged (PR 25); AC-7 against real GitHub is left for the owner after the release.
 
 2.1.1 is published (PR 24).
+
+## 2026-12-24 - The debug run and its fixes (TR-059 to TR-067, changes 025 and 026)
+
+- **Done:** 59 bugs found; 55 fixed on `fix/debug-run-59` with tests (change 025). The other four change behaviour: intent
+  and spec written (change 026).
+- **Left for the owner:** the go-ahead to commit and open the pull request; the plan of change 026, and
+  whether to run EGM on it; `npm publish` of 2.4.0, or of a release with these fixes instead.
+- **Next:** change 026 once its plan is agreed.
+- **Still running:** nothing. The test gateway is stopped and its folder removed.
+- **Settings changed and not put back:** the owner's `config.json` has an empty `profiles` list from the walk.
+- **Slowed down by:**
+  - The dashboard tests' one-second waits (TR-016); raised to five, which ended most random failures.
+  - The push guard also stops `git stash push` while the docs have errors.
 
 ## 2026-12-20 - The redesign and its logo (TR-045, TR-046, changes 012 and 013)
 

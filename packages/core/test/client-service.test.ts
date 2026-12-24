@@ -3,9 +3,17 @@
 // replace, changed-since check, read-back with restore, unreadable files never written, the backup
 // limit and folder permissions, names-only history), Undo and Restore, and the test guard. Every
 // file lives under a temporary stand-in for the user's folders.
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { connectSnippet, type ClientId } from '@mcpier/shared';
 import {
@@ -398,5 +406,28 @@ describe('the test guard', () => {
     });
     expect(guarded.status(client).state).toBe('guarded');
     await expect(guarded.planApply(client)).rejects.toThrow('Refusing to touch the real client location');
+  });
+});
+
+describe('undoing the Apply that made the file (change 025, bug 52)', () => {
+  it('removes the file again, unless something else is in it by then', async () => {
+    const t = setup();
+    const { file } = t.service.status('cursor');
+    mkdirSync(dirname(file), { recursive: true });
+    rmSync(file, { force: true });
+    const undoOf = async () => {
+      const { change } = await t.service.confirm((await t.service.planApply('cursor')).planId);
+      return change.id;
+    };
+    const first = await undoOf();
+    await t.service.confirm((await t.service.planUndo(first)).planId);
+    expect(existsSync(file)).toBe(false);
+
+    const second = await undoOf();
+    const now = JSON.parse(readFileSync(file, 'utf8')) as { mcpServers: Record<string, unknown> };
+    now.mcpServers.mine = other;
+    writeFileSync(file, JSON.stringify(now));
+    await t.service.confirm((await t.service.planUndo(second)).planId);
+    expect(JSON.parse(readFileSync(file, 'utf8'))).toEqual({ mcpServers: { mine: other } });
   });
 });

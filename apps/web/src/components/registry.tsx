@@ -9,6 +9,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { ArrowUpCircleIcon, ChevronDownIcon, ExternalLinkIcon, SearchIcon } from 'lucide-react';
 import {
   API_PATHS,
+  proposedSecretName,
   REGISTRY_API_PATHS,
   type RegistryOptionKind,
   type RegistryPrefillResponse,
@@ -43,6 +44,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
+import { SecretInput } from '@/components/ui/secret-input';
 import { Select } from '@/components/ui/select';
 import { cn } from '@/lib/utils';
 
@@ -260,14 +262,23 @@ function ResultRow({
           aria-label="Registry server details"
           className="motion-enter border-t px-3.5 py-3 sm:pl-[3.6rem]"
         >
-          <Details name={result.name} onAdd={onAdd} />
+          <Details name={result.name} latest={result.version} onAdd={onAdd} />
         </div>
       ) : null}
     </li>
   );
 }
 
-function Details({ name, onAdd }: { name: string; onAdd: (prefill: RegistryPrefillResponse) => void }) {
+function Details({
+  name,
+  latest,
+  onAdd,
+}: {
+  name: string;
+  /** The newest version (the list shows it), whichever one is chosen here. */
+  latest: string;
+  onAdd: (prefill: RegistryPrefillResponse) => void;
+}) {
   const [version, setVersion] = useState('latest');
   const details = useRegistryServer(name, version);
   const versions = useRegistryVersions(name);
@@ -317,7 +328,7 @@ function Details({ name, onAdd }: { name: string; onAdd: (prefill: RegistryPrefi
         <label className="flex items-center gap-2">
           <span className="text-muted-foreground">Version</span>
           <Select value={version} onChange={(event) => setVersion(event.target.value)} aria-label="Version">
-            <option value="latest">Latest ({server.version})</option>
+            <option value="latest">Latest ({latest})</option>
             {(versions.data?.versions ?? []).map((entry) => (
               <option key={entry.version} value={entry.version}>
                 {entry.version}
@@ -643,10 +654,7 @@ function UpdateDialog({ server, onClose }: { server: string; onClose: () => void
         const value = values[variable.id]?.trim();
         if (!value) continue;
         if (variable.secret) {
-          const name = `${server}-${variable.key}`
-            .toLowerCase()
-            .replace(/[^a-z0-9]+/g, '-')
-            .replace(/^-+|-+$/g, '');
+          const name = proposedSecretName(server, variable.key);
           await api.put(API_PATHS.secret(name), { value });
           given[variable.id] = `secret:${name}`;
         } else given[variable.id] = value;
@@ -692,28 +700,30 @@ function UpdateDialog({ server, onClose }: { server: string; onClose: () => void
                 No longer used: {plan.removed.map((variable) => variable.key).join(', ')}
               </p>
             ) : null}
-            {plan.inputs.map((variable) => (
-              <label key={variable.id} className="block space-y-1 text-xs">
-                <span>
-                  <span className="font-mono">{variable.key}</span> (
-                  {plan.added.includes(variable) || plan.added.some((entry) => entry.id === variable.id)
-                    ? 'new'
-                    : 'needed'}
-                  {variable.required ? ', required' : ''}
-                  {variable.secret ? ', stored as a secret' : ''})
-                </span>
-                <Input
-                  type={variable.secret ? 'password' : 'text'}
-                  autoComplete="off"
-                  value={values[variable.id] ?? ''}
-                  placeholder={variable.default ?? ''}
-                  onChange={(event) =>
-                    setValues((current) => ({ ...current, [variable.id]: event.target.value }))
-                  }
-                  aria-label={variable.key}
-                />
-              </label>
-            ))}
+            {plan.inputs.map((variable) => {
+              const ValueInput = variable.secret ? SecretInput : Input;
+              return (
+                <label key={variable.id} className="block space-y-1 text-xs">
+                  <span>
+                    <span className="font-mono">{variable.key}</span> (
+                    {plan.added.includes(variable) || plan.added.some((entry) => entry.id === variable.id)
+                      ? 'new'
+                      : 'needed'}
+                    {variable.required ? ', required' : ''}
+                    {variable.secret ? ', stored as a secret' : ''})
+                  </span>
+                  <ValueInput
+                    autoComplete="off"
+                    value={values[variable.id] ?? ''}
+                    placeholder={variable.default ?? ''}
+                    onChange={(event) =>
+                      setValues((current) => ({ ...current, [variable.id]: event.target.value }))
+                    }
+                    aria-label={variable.key}
+                  />
+                </label>
+              );
+            })}
           </div>
         ) : null}
         {error ? <ErrorMessage error={error} title="Cannot update" /> : null}

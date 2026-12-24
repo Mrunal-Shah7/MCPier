@@ -213,6 +213,12 @@ function openChecked(file: string, open: DatabaseOpener): Db {
   }
 }
 
+/**
+ * Errors that say nothing about the file being damaged: another process holds it, or Windows will
+ * not let it be opened or written now. The file is left exactly as it is.
+ */
+const NOT_DAMAGED = /^SQLITE_(BUSY|LOCKED|CANTOPEN|PERM|READONLY|IOERR|FULL|NOMEM|PROTOCOL)/;
+
 export interface OpenedDatabase {
   db?: Db;
   /** Why the database could not be used at all (the caller falls back to the log recorder). */
@@ -225,7 +231,8 @@ export interface OpenedDatabase {
  * Opens `mcpier.db` in WAL mode and brings its schema up to date. A file that cannot be
  * opened or fails `quick_check` is moved aside as `<file>.corrupt-<time>` (with its `-wal` and
  * `-shm` files, so a stale WAL is never replayed into the new database), a new one is created,
- * and one line is logged. If even that fails, `problem` says why and no database is returned.
+ * and one line is logged. If even that fails, `problem` says why and no database is returned. A file
+ * that is only locked or not reachable now is not damaged: it stays, and `problem` says so.
  */
 export function openDatabase(
   file: string,
@@ -236,6 +243,11 @@ export function openDatabase(
     return { db: openChecked(file, open) };
   } catch (error) {
     const reason = (error as Error)?.message ?? String(error);
+    if (existsSync(file) && NOT_DAMAGED.test(String((error as { code?: unknown })?.code ?? ''))) {
+      const problem = `mcpier.db could not be opened now (${reason}); it was left as it is, and calls are not recorded until MCPier restarts`;
+      logger.warn({ file }, problem);
+      return { problem };
+    }
     const stamp = new Date().toISOString().replace(/[:.]/g, '-');
     const movedTo = `${file}.corrupt-${stamp}`;
     try {

@@ -106,6 +106,8 @@ export interface ClientServiceOptions {
   now?: () => number;
   /** MCPier's entry for a client and profile (the snippet generator), or why it cannot be given. */
   expected: (client: ClientId, profile: string) => ClientEntrySpec | string;
+  /** The port MCPier listens on: tells its own entry from another local server's. */
+  port?: number;
   /** The named profiles that exist. */
   profiles: () => string[];
   importer?: ClientImporter;
@@ -232,7 +234,7 @@ export class ClientService {
         servers: [],
       };
     }
-    const recognised = recognise(document.parsed.entries);
+    const recognised = recognise(document.parsed.entries, this.options.port);
     const ours = new Set(recognised.map((entry) => entry.name));
     return {
       ...common,
@@ -290,7 +292,7 @@ export class ClientService {
     others: readonly string[],
   ): { edits: EntryEdit[]; ours: Record<string, unknown>; notes: string[] } {
     const entries = document.parsed.entries;
-    const recognised = recognise(entries);
+    const recognised = recognise(entries, this.options.port);
     const states = entryStates({
       recognised,
       expected: (profile) => this.options.expected(target.client, profile),
@@ -438,7 +440,9 @@ export class ClientService {
     if (!this.options.importer) throw new ClientError('invalid', 'Import is not available here.');
     const target = this.target(client);
     const document = this.readFor(target);
-    const recognised = new Set(recognise(document.parsed.entries).map((entry) => entry.name));
+    const recognised = new Set(
+      recognise(document.parsed.entries, this.options.port).map((entry) => entry.name),
+    );
     const theirs = [...document.parsed.entries].filter(([name]) => !recognised.has(name));
     for (const name of [...(request.servers ?? []), ...(request.remove ?? [])]) {
       if (!theirs.some(([key]) => key === name)) {
@@ -516,7 +520,8 @@ export class ClientService {
         value: original.value as Record<string, unknown>,
         ...(original.raw !== undefined ? { raw: original.raw } : {}),
       });
-      if (pointsAtMcpier(original.value) || profileFromName(name) !== undefined) ours[name] = original.value;
+      if (pointsAtMcpier(original.value, this.options.port) || profileFromName(name) !== undefined)
+        ours[name] = original.value;
     }
     const notes: string[] = [];
     if (change.kind === 'import' && change.servers && change.servers.length > 0) {
@@ -557,7 +562,7 @@ export class ClientService {
       removed: [...was.keys()].filter((name) => !will.has(name)),
     };
     const ours: Record<string, unknown> = {};
-    for (const entry of recognise(will))
+    for (const entry of recognise(will, this.options.port))
       if ([...names.added, ...names.changed].includes(entry.name)) ours[entry.name] = entry.value;
     const notes = ['Restore replaces the whole file with the backup; anything changed since is lost.'];
     if (!document.parsed.ok)
@@ -641,9 +646,16 @@ export class ClientService {
     const document = documentFromBytes(target, current, true);
     const next = plan.restore ? plan.restore.bytes : Buffer.from(renderEdits(document, plan.edits), 'utf8');
     const backup = current ? this.saveBackup(target, current) : null;
-    writeAtomic(target.file, next);
+    // Undoing the change that created the file, with nothing else in it since: the file goes too.
+    const removeFile = this.createdFile(plan.undoes) && isEmptyClientFile(target, next);
+    if (removeFile) rmSync(target.file, { force: true });
+    else writeAtomic(target.file, next);
     this.options.faults?.afterWrite?.(target.file);
-    const problem = this.readBack(plan, next);
+    const problem = removeFile
+      ? existsSync(target.file)
+        ? 'the file is still there'
+        : undefined
+      : this.readBack(plan, next);
     if (problem) {
       // Put the file back as it was.
       if (current) writeAtomic(target.file, current);
@@ -693,6 +705,13 @@ export class ClientService {
     );
     this.onChange(change);
     return change;
+  }
+
+  /** Whether a recorded change made the client's file (there was none before it). */
+  private createdFile(changeId: string | undefined): boolean {
+    if (!changeId) return false;
+    const change = this.readChanges().find((entry) => entry.id === changeId);
+    return change !== undefined && change.backup === null && change.kind !== 'undo';
   }
 
   /** Why the file on disk is not what the plan meant, or undefined when it is. */
@@ -838,6 +857,16 @@ export class ClientService {
       Buffer.from(`${JSON.stringify({ version: 1, changes } satisfies ChangesFile, null, 2)}\n`, 'utf8'),
     );
   }
+}
+
+/** Whether a client file holds nothing but what MCPier's own Apply writes around its entry. */
+function isEmptyClientFile(target: ClientTarget, bytes: Buffer): boolean {
+  const text = bytes
+    .toString('utf8')
+    .replace(/^\uFEFF/, '')
+    .trim();
+  if (target.format === 'toml') return text === '';
+  return text.replace(/\s+/g, '') === '{}' || text.replace(/\s+/g, '') === `{"${target.container}":{}}`;
 }
 
 /** `2026-…Z.json` → `2026-…Z.after.json`. */

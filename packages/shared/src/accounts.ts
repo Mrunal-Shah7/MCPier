@@ -53,6 +53,28 @@ function withoutCredentials(headers: Record<string, string>): Record<string, str
   );
 }
 
+/** Two spellings of one header (`Authorization`, `authorization`) in the same list, if there are. */
+export function headerTwice(headers: Record<string, string> | undefined): string | undefined {
+  const seen = new Set<string>();
+  for (const key of Object.keys(headers ?? {})) {
+    if (seen.has(key.toLowerCase())) return key;
+    seen.add(key.toLowerCase());
+  }
+  return undefined;
+}
+
+/** The account's headers over the server's. Header names ignore case, so `authorization` replaces `Authorization`. */
+function mergeHeaders(
+  base: Record<string, string>,
+  own: Record<string, string> | undefined,
+): Record<string, string> {
+  const replaced = new Set(Object.keys(own ?? {}).map((key) => key.toLowerCase()));
+  return {
+    ...Object.fromEntries(Object.entries(base).filter(([key]) => !replaced.has(key.toLowerCase()))),
+    ...own,
+  };
+}
+
 /** An OAuth account's client settings, field by field: its own, else an OAuth server's. */
 function accountOAuth(server: ServerEntry & { transport: 'http' }, own: OAuthClientConfig | undefined) {
   const base = server.auth === 'oauth' ? server.oauth : undefined;
@@ -81,8 +103,14 @@ export function accountEntry(entry: ServerEntry, account: string): ServerEntry {
   if (entry.transport === 'stdio') return { ...entry, name, env: { ...entry.env, ...settings.env } };
   const auth = accountAuth(entry, account);
   if (settings.auth === undefined) {
-    // It follows its server: exactly as before change 022.
-    return { ...entry, name, headers: { ...entry.headers, ...settings.headers } };
+    // It follows its server, with its own OAuth client when it has one and the server uses OAuth.
+    const own = entry.auth === 'oauth' && settings.oauth ? accountOAuth(entry, settings.oauth) : undefined;
+    return {
+      ...entry,
+      name,
+      headers: mergeHeaders(entry.headers, settings.headers),
+      ...(own ? { oauth: own } : {}),
+    };
   }
   const inherited =
     auth === 'oauth' && entry.auth !== 'oauth' ? withoutCredentials(entry.headers) : entry.headers;
@@ -92,7 +120,7 @@ export function accountEntry(entry: ServerEntry, account: string): ServerEntry {
     ...rest,
     name,
     auth,
-    headers: { ...inherited, ...settings.headers },
+    headers: mergeHeaders(inherited, settings.headers),
     ...(oauth ? { oauth } : {}),
   };
 }

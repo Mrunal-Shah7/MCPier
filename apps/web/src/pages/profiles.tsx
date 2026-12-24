@@ -20,6 +20,7 @@ import {
   type ProfileDraft,
 } from '@/lib/profiles';
 import { useServers } from '@/lib/queries';
+import { useUnsavedGuard } from '@/lib/unsaved-guard';
 import { useUsage } from '@/lib/usage';
 import { cn } from '@/lib/utils';
 import {
@@ -310,7 +311,7 @@ function ServerChecklist({
       {servers.length === 0 ? (
         <p className="text-muted-foreground m-0 text-sm">
           No servers yet.{' '}
-          <Link to="/servers/new" className="underline">
+          <Link to="/servers/+new" className="underline">
             Add one
           </Link>
           , then come back.
@@ -475,8 +476,10 @@ function ProfileForm({ editing, initial }: { editing?: ProfileInfo; initial: Pro
   const servers = useServers();
   const { notify } = useToast();
   const save = useSaveProfile(editing?.name);
+  const [initialDraft] = useState<ProfileDraft>(initial);
   const [draft, setDraft] = useState<ProfileDraft>(initial);
   const [shown, setShown] = useState(false);
+  useUnsavedGuard(!save.isSuccess && JSON.stringify(draft) !== JSON.stringify(initialDraft));
   const nameProblem = editing ? undefined : draft.name ? profileNameProblem(draft.name) : 'is required';
   const placed = placeProblems(save.error);
   const list = useMemo(

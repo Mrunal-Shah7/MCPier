@@ -1,10 +1,12 @@
 import { existsSync } from 'node:fs';
 import {
+  AdminClient,
   ConfigError,
   dataPaths,
   effectivePort,
   getPlatform,
   loadConfig,
+  readAdminToken,
   readPidFile,
   resolveDataDir,
   type DataPaths,
@@ -40,6 +42,24 @@ export async function resolvePort(paths: DataPaths): Promise<number> {
       : readPidFile(paths.pidFile)?.port;
     if (fallback === undefined) throw error;
     return fallback;
+  }
+}
+
+/**
+ * The port this data directory's gateway answers on now. It is the one in `gateway.pid` when that
+ * gateway is still up, which differs from the settings after the port was changed and before MCPier
+ * is restarted; otherwise the one MCPier would start on.
+ */
+export async function runningPort(paths: DataPaths): Promise<number> {
+  const port = await resolvePort(paths);
+  const recorded = readPidFile(paths.pidFile);
+  if (!recorded || recorded.port === port || !existsSync(paths.adminToken)) return port;
+  try {
+    // Its own status, with this directory's token: never another gateway that took the port since.
+    const status = await new AdminClient(recorded.port, readAdminToken(paths.adminToken)).status();
+    return status.pid === recorded.pid ? recorded.port : port;
+  } catch {
+    return port;
   }
 }
 

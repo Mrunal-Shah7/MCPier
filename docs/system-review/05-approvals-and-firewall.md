@@ -7,6 +7,7 @@ _2026-12-10. Made from the code and README.md; SPEC.md does not describe either.
 
 | Change | Kind | What will change | Triage | State |
 |---|---|---|---|---|
+| [025](../changes/025-debug-run-fixes/build.md) | light | The debug run's bugs | TR-059 to TR-066 | built (`fix/debug-run-59`) |
 | [013](../changes/013-redesign-features/build.md) | full | Pending approvals also listed, and answerable, in the header's notifications drawer; Approvals and Firewall move to Settings → Security | TR-046 | merged (PR 31) |
 
 ## What it is for
@@ -60,6 +61,19 @@ prompt injection before the model sees it (firewall).
 - An approval never outlives a restart [code].
 - Arguments shown in the dashboard card are redacted [code; README.md].
 
+## Since change 025
+
+- An unanswered request ends on time and the dashboard hears of it [tested: `debug-run.test.ts`].
+
+## Since change 026
+
+- An approval, a pending request and "Always approve" cover one account. The question, the card and Settings name it
+  when the server has several; `DELETE /api/approvals/always` takes `&account=` [tested: `debug-run-behaviour.test.ts`,
+  `approvals.test.tsx`]. `alwaysAsk` and `neverAsk` still cover every account [code].
+- `role_markup` flags "System:" or "Assistant:" only when an order to the model follows on that line or the next
+  (`roleOrder`); `tool_steering` needs a `server__tool` name, or "the tool" with "now" or "immediately"; `concealment` needs
+  the hidden thing to be this text, the call or the instruction [tested: `firewall.test.ts`].
+
 ## Problems found
 
 | # | Problem | Status |
@@ -67,6 +81,7 @@ prompt injection before the model sees it (firewall).
 | 1 | One dashboard approval runs every identical call that joined the request [code] (TR-012) | fixed, change 002 |
 | 2 | An approved call's signed state can be replayed for 15 minutes [code] (TR-013) | fixed, change 002 |
 | 3 | An approval's 10 minutes count from the request, not from the approval [code] (TR-015) | fixed, change 005 |
+| 4 | "system" followed by 100,000 spaces in a result held the gateway for about 15 seconds [observed] (TR-067) | fixed, change 026 |
 
 ## Questions
 

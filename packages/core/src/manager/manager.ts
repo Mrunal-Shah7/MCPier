@@ -83,6 +83,12 @@ function connectionOf(entry: ServerEntry): Record<string, unknown> {
   return Object.fromEntries(CONNECTION_FIELDS.map((field) => [field, record[field]]));
 }
 
+/** The secrets one connection uses itself, without those only the server's other accounts use. */
+function ownSecretNames(entry: ServerEntry): string[] {
+  const { accounts: _accounts, ...own } = entry;
+  return referencedSecretNames(own as ServerEntry);
+}
+
 /** What a call returns: a tool result, or the upstream asking for input first. */
 export type CallOutcome =
   | { kind: 'result'; result: CallToolResult; durationMs: number }
@@ -104,7 +110,8 @@ export class ServerManager extends EventEmitter<ManagerEvents> {
   private readonly runtimes = new Map<string, ServerRuntime>();
   /**
    * The other accounts' connections, by server then account. One is made the first time a call
-   * uses that account, and lives until the account, or its server, is removed or disabled.
+   * uses that account (or when it stands in for the server's own, see `standIn`), and lives until
+   * the account, or its server, is removed or disabled.
    */
   private readonly accountRuntimes = new Map<string, Map<string, ServerRuntime>>();
   private settings: Settings | undefined;
@@ -158,7 +165,16 @@ export class ServerManager extends EventEmitter<ManagerEvents> {
       guard: this.options.guard,
       ...(this.options.oauth ? { oauth: this.options.oauth } : {}),
     });
-    runtime.on('status', (info) => this.emit('accountStatus', server, account, info));
+    // The server's tools may come from this account: its list and availability follow it then.
+    const listed = () => {
+      const base = this.runtimes.get(server);
+      if (base && this.standIn(base) === runtime) this.emit('tools', server);
+    };
+    runtime.on('status', (info) => {
+      this.emit('accountStatus', server, account, info);
+      listed();
+    });
+    runtime.on('tools', listed);
     return runtime;
   }
 
@@ -176,7 +192,16 @@ export class ServerManager extends EventEmitter<ManagerEvents> {
       guard: this.options.guard,
       ...(this.options.oauth ? { oauth: this.options.oauth } : {}),
     });
-    runtime.on('status', (info) => this.emit('status', entry.name, info));
+    runtime.on('status', (info) => {
+      this.emit('status', entry.name, info);
+      if (info.state === 'needs_auth') this.connectStandIn(entry.name);
+      // The list may now come from another account, or from this one again.
+      if (
+        this.runtimes.get(entry.name) === runtime &&
+        serverDefaultAccount(runtime.entry) !== DEFAULT_ACCOUNT
+      )
+        this.emit('tools', entry.name);
+    });
     runtime.on('tools', () => {
       // Only a successful listing emits `tools`: keep it for the next run.
       this.options.toolCache?.save(entry.name, runtime.tools);
@@ -209,7 +234,11 @@ export class ServerManager extends EventEmitter<ManagerEvents> {
       if (!wanted.has(name)) {
         this.runtimes.delete(name);
         this.options.toolCache?.remove(name);
-        void runtime.dispose().then(() => this.emit('tools', name));
+        void runtime.dispose().then(() => {
+          // Unless a server of that name was added again meanwhile.
+          if (!this.runtimes.has(name)) runtime.log.deleteFiles();
+          this.emit('tools', name);
+        });
         this.options.logger.info({ server: name }, 'Server removed');
       }
     }
@@ -246,7 +275,38 @@ export class ServerManager extends EventEmitter<ManagerEvents> {
       ) {
         this.emit('tools', entry.name);
       }
+      if (serverDefaultAccount(previous) !== serverDefaultAccount(entry)) this.connectStandIn(entry.name);
     }
+  }
+
+  /**
+   * The default account to stand in for the server's own: when the own one needs sign-in and calls
+   * use another account by default, that one can still list the tools (TR-067). Undefined when the
+   * own account is the default, is not waiting for a sign-in, or the server is disabled.
+   */
+  private standInAccount(runtime: ServerRuntime): string | undefined {
+    if (!runtime.entry.enabled || runtime.status.state !== 'needs_auth') return undefined;
+    const account = serverDefaultAccount(runtime.entry);
+    return account === DEFAULT_ACCOUNT ? undefined : account;
+  }
+
+  /** The connection that stands in for the server's own, once it was made (ready or not). */
+  private standIn(runtime: ServerRuntime): ServerRuntime | undefined {
+    const account = this.standInAccount(runtime);
+    return account === undefined ? undefined : this.accountRuntimes.get(runtime.name)?.get(account);
+  }
+
+  /** Connects the account that stands in for the server's own; nothing to do when it runs. */
+  private connectStandIn(server: string): void {
+    const runtime = this.runtimes.get(server);
+    const account = runtime && this.standInAccount(runtime);
+    if (!account) return;
+    this.useAccount(server, account).catch((error: unknown) =>
+      this.options.logger.warn(
+        { server, account, err: { message: (error as Error).message } },
+        'Connecting the default account for its tools failed',
+      ),
+    );
   }
 
   /**
@@ -263,7 +323,9 @@ export class ServerManager extends EventEmitter<ManagerEvents> {
       for (const [account, runtime] of accounts) {
         if (!entry || !findAccount(entry, account)) {
           accounts.delete(account);
-          void runtime.dispose();
+          void runtime.dispose().then(() => {
+            if (!this.accountRuntimes.get(server)?.has(account)) runtime.log.deleteFiles();
+          });
           this.options.logger.info({ server, account }, 'Account removed');
           continue;
         }
@@ -394,39 +456,28 @@ export class ServerManager extends EventEmitter<ManagerEvents> {
     await runtime.restart();
   }
 
+  /** Lists the tools again, on the connection they come from. */
   async refreshTools(name: string): Promise<void> {
-    await this.runtime(name).refreshTools();
+    const runtime = this.runtime(name);
+    const standIn = this.standIn(runtime);
+    await (standIn?.status.state === 'ready' ? standIn : runtime).refreshTools();
   }
 
   /**
-   * Restarts every enabled server whose env or headers reference this secret, and every running
-   * account connection that uses it.
+   * Restarts what uses this secret: a server whose own values refer to it, and every running
+   * account connection that does. Disabled servers, and ones the user stopped, stay as they are.
+   * Answers the names of the servers it restarted.
    */
   async restartReferencing(secret: string): Promise<string[]> {
-    const names = this.serversReferencing(secret);
-    const accounts = [...this.accountRuntimes.values()].flatMap((map) =>
-      [...map.values()].filter(
-        (runtime) =>
-          runtime.status.state !== 'stopped' &&
-          runtime.entry.enabled &&
-          referencedSecretNames(runtime.entry).includes(secret),
-      ),
+    const accounts = [...this.accountRuntimes.values()].flatMap((map) => [...map.values()]);
+    const using = [...this.runtimes.values(), ...accounts].filter(
+      (runtime) =>
+        runtime.entry.enabled &&
+        runtime.status.state !== 'stopped' &&
+        ownSecretNames(runtime.entry).includes(secret),
     );
-    await Promise.all([
-      ...names.map((name) => {
-        const runtime = this.runtimes.get(name)!;
-        return runtime.entry.enabled ? runtime.restart() : Promise.resolve();
-      }),
-      ...accounts.map((runtime) => runtime.restart()),
-    ]);
-    return names;
-  }
-
-  serversReferencing(secret: string): string[] {
-    return [...this.runtimes.values()]
-      .filter((runtime) => referencedSecretNames(runtime.entry).includes(secret))
-      .map((runtime) => runtime.name)
-      .sort();
+    await Promise.all(using.map((runtime) => runtime.restart()));
+    return [...new Set(using.map((runtime) => parseConnectionName(runtime.name).server))].sort();
   }
 
   status(name: string): ServerStatusInfo {
@@ -471,6 +522,7 @@ export class ServerManager extends EventEmitter<ManagerEvents> {
     const uptime = runtime.uptimeSeconds;
     if (uptime !== undefined) summary.uptimeSeconds = uptime;
     if (runtime.entry.accounts?.length) summary.accounts = this.accounts(runtime.name);
+    if (this.standIn(runtime)?.status.state === 'ready') summary.toolsFrom = this.standInAccount(runtime)!;
     return summary;
   }
 
@@ -487,8 +539,21 @@ export class ServerManager extends EventEmitter<ManagerEvents> {
     return counts;
   }
 
+  /**
+   * A server's tools: its own list, or the list of the account that stands in for it. A stand-in
+   * whose connection dropped keeps its tools listed (unavailable) only when there is no own list.
+   */
   private toolsOf(runtime: ServerRuntime): ToolInfo[] {
-    return catalogEntries(runtime.entry, runtime.tools, runtime.status.state === 'ready');
+    const standIn = this.standIn(runtime);
+    const ready = standIn?.status.state === 'ready';
+    if (!standIn || (!ready && runtime.tools.length > 0))
+      return catalogEntries(runtime.entry, runtime.tools, runtime.status.state === 'ready');
+    return catalogEntries(runtime.entry, standIn.tools, ready).map((tool) => {
+      if (!tool.ui?.resourceUri) return tool;
+      // A card is read through the server's own account, which needs sign-in: no card for now.
+      const { resourceUri: _card, ...ui } = tool.ui;
+      return { ...tool, ui };
+    });
   }
 
   /** The catalog: every known tool, optionally for one server, sorted by full name. */

@@ -1,6 +1,7 @@
 # Build note: Release 2.4.0 (TR-058)
 
 Branch `chore/release-2.4.0`, from `main` at `9f20176`. Built 2026-12-24.
+Merged as PR 39 (merge `1f5e9e5`).
 
 ## Problem
 

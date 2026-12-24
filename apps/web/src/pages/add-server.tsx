@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { CheckIcon, ChevronDownIcon, RefreshCwIcon } from 'lucide-react';
@@ -46,6 +46,7 @@ import { ValueRows } from '@/components/value-rows';
 import { Button } from '@/components/ui/button';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { Input } from '@/components/ui/input';
+import { SecretInput } from '@/components/ui/secret-input';
 import { Label } from '@/components/ui/label';
 import { Select } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
@@ -193,10 +194,8 @@ function OAuthClientFields({
         {form.oauthSecretMode === 'new-secret' ? (
           <>
             <Field label="Client secret value" htmlFor="oauth-secret-value">
-              <Input
+              <SecretInput
                 id="oauth-secret-value"
-                type="password"
-                autoComplete="off"
                 value={form.oauthSecretValue}
                 onChange={(event) => set({ oauthSecretValue: event.target.value })}
               />
@@ -691,6 +690,9 @@ function PasteJson() {
   const client = useQueryClient();
   const servers = useServers();
   const { notify } = useToast();
+  // Servers saved so far, also when a later one was refused: Save then goes on with the rest.
+  const saved = useRef<string[]>([]);
+  const existingSecrets = new Set((useSecrets().data?.secrets ?? []).map((secret) => secret.name));
 
   const previewMutation = useMutation({
     mutationFn: async (source: string = text) => {
@@ -706,6 +708,7 @@ function PasteJson() {
     onSuccess: (result) => {
       setPreview(result);
       setCreated([]);
+      saved.current = [];
       // Credential-looking values default to "store as secret", with a proposed name.
       const names = new Map<string, string>();
       for (const entry of result.response.entries) {
@@ -724,6 +727,7 @@ function PasteJson() {
       if (!preview) return [];
       const names: string[] = [];
       for (const candidate of preview.response.entries) {
+        if (saved.current.includes(candidate.name)) continue;
         const built = entryFromCandidate(
           candidate,
           preview.pasted,
@@ -733,20 +737,33 @@ function PasteJson() {
         );
         await storeSecretsThen(built.secrets, () => api.post<ServerResponse>(API_PATHS.servers, built.entry));
         names.push(candidate.name);
+        saved.current = [...saved.current, candidate.name];
+        setCreated(saved.current);
       }
       return names;
     },
     onSuccess: (names) => {
-      setCreated(names);
       void client.invalidateQueries({ queryKey: queryKeys.servers });
       void client.invalidateQueries({ queryKey: queryKeys.secrets });
       notify('success', `Added ${names.join(', ')}.`);
     },
     onError: (error) => {
       const { message, problems } = describeError(error);
-      notify('error', 'Could not save', [message, ...problems].join('\n'));
+      const done = saved.current;
+      void client.invalidateQueries({ queryKey: queryKeys.servers });
+      void client.invalidateQueries({ queryKey: queryKeys.secrets });
+      notify(
+        'error',
+        done.length > 0 ? 'Not every server was saved' : 'Could not save',
+        [
+          message,
+          ...problems,
+          ...(done.length > 0 ? [`Already added: ${done.join(', ')}. Save goes on with the rest.`] : []),
+        ].join('\n'),
+      );
     },
   });
+  const remaining = (preview?.response.entries ?? []).filter((entry) => !created.includes(entry.name)).length;
 
   const statusOf = (name: string) => servers.data?.servers.find((server) => server.name === name);
 
@@ -935,6 +952,13 @@ function PasteJson() {
                           }
                         />
                       ) : null}
+                      {name !== undefined &&
+                      existingSecrets.has(name) &&
+                      !created.includes(candidate.name) ? (
+                        <span role="alert" className="text-tone-warn-text text-xs">
+                          This secret exists: saving replaces its value.
+                        </span>
+                      ) : null}
                     </div>
                   );
                 })}
@@ -953,11 +977,10 @@ function PasteJson() {
               </div>
             ))}
           </div>
-          {preview.response.entries.length > 0 && created.length === 0 ? (
+          {remaining > 0 ? (
             <div className="border-t px-3.5 py-3">
               <Button type="button" disabled={saveMutation.isPending} onClick={() => saveMutation.mutate()}>
-                Save {preview.response.entries.length}{' '}
-                {preview.response.entries.length === 1 ? 'server' : 'servers'}
+                Save {remaining} {remaining === 1 ? 'server' : 'servers'}
               </Button>
             </div>
           ) : null}
@@ -985,6 +1008,8 @@ export function AddServerPage() {
   const [profiles, setProfiles] = useState<string[]>([]);
   // From the registry (Sprint 10): provenance, the notice and the required variables.
   const [registry, setRegistry] = useState<RegistryDraft | undefined>();
+  const [untouched] = useState(() => JSON.stringify(buildEntry(emptyForm(), 'save').entry));
+  useUnsavedGuard(pendingSecrets(form) || JSON.stringify(buildEntry(form, 'save').entry) !== untouched);
   const save = useMutation({
     mutationFn: (current: EntryForm) => {
       if (registry) {
@@ -1143,6 +1168,9 @@ function EditServer({ name, stored }: { name: string; stored: ServerEntry }) {
   const [switchProblem, setSwitchProblem] = useState<string | undefined>();
   const [moving, setMoving] = useState<{ location: 'env' | 'header'; key: string } | undefined>();
   const [savedJson, setSavedJson] = useState(initialJson);
+  // The entry as changed on the JSON tab and not saved yet: the form shows only some of its keys, so
+  // the others (disabled tools, accounts) are kept here and saved with the form.
+  const [fromJson, setFromJson] = useState<Record<string, unknown> | undefined>();
   // Change 022: saving the server out of OAuth signs out the accounts that sign in through it.
   const [leaving, setLeaving] = useState<EntryForm | undefined>();
   const signedOut =
@@ -1156,13 +1184,20 @@ function EditServer({ name, stored }: { name: string; stored: ServerEntry }) {
   const formDirty =
     JSON.stringify(buildEntry(form, 'save').entry) !== JSON.stringify(buildEntry(initialForm, 'save').entry);
   const jsonDirty = json !== savedJson;
-  useUnsavedGuard(tab === 'json' ? jsonDirty : formDirty || pendingSecrets(form));
+  useUnsavedGuard(tab === 'json' ? jsonDirty : formDirty || fromJson !== undefined || pendingSecrets(form));
 
   const save = useMutation({
     mutationFn: (current: EntryForm) => {
       const built = buildEntry(current, 'save');
       const { name: _name, ...fields } = built.entry;
+      if (fromJson) {
+        const entry = JSON.parse(jsonFromForm(current, fromJson as unknown as ServerEntry)) as unknown;
+        return storeSecretsThen(built.secrets, () => api.put<ServerResponse>(API_PATHS.server(name), entry));
+      }
       const patch: Record<string, unknown> = { ...fields };
+      // A cleared time limit goes back to the default.
+      if (!current.timeoutMs.trim()) patch.timeoutMs = null;
+      if (!current.startupTimeoutMs.trim()) patch.startupTimeoutMs = null;
       if (!current.description.trim()) patch.description = null;
       if (!current.icon.trim()) patch.icon = null;
       if (current.transport === 'http' && current.auth !== 'oauth') patch.auth = null;
@@ -1186,7 +1221,8 @@ function EditServer({ name, stored }: { name: string; stored: ServerEntry }) {
         setSwitchProblem('Save the form first: it has values waiting to be stored as secrets.');
         return;
       }
-      if (formDirty) setJson(jsonFromForm(form, stored));
+      if (formDirty || fromJson)
+        setJson(jsonFromForm(form, (fromJson as unknown as ServerEntry | undefined) ?? stored));
       setTab('json');
     } else if (next === 'form' && tab === 'json') {
       const analysis = analyzeEntryJson(json, name);
@@ -1194,6 +1230,7 @@ function EditServer({ name, stored }: { name: string; stored: ServerEntry }) {
         setSwitchProblem('The JSON has problems; fix them before going back to the form.');
         return;
       }
+      setFromJson(jsonDirty ? analysis.entry : undefined);
       setForm(formFromEntry(analysis.entry as unknown as ServerEntry));
       setTab('form');
     }
@@ -1257,6 +1294,7 @@ function EditServer({ name, stored }: { name: string; stored: ServerEntry }) {
                     onText={setJson}
                     onSaved={(entry) => {
                       setSavedJson(json);
+                      setFromJson(undefined);
                       setForm(formFromEntry(entry as unknown as ServerEntry));
                     }}
                     onMoveToSecret={setMoving}

@@ -57,6 +57,7 @@ export class HttpConnector extends EventEmitter<ConnectorEvents> implements Conn
   /** Set after the first connect, so re-initializing skips the version probe. */
   private era: 'legacy' | 'modern' | undefined;
   private reconnecting: Promise<void> | undefined;
+  private closed = false;
 
   constructor(
     private readonly entry: HttpServerEntry,
@@ -89,6 +90,7 @@ export class HttpConnector extends EventEmitter<ConnectorEvents> implements Conn
         return;
       } catch (error) {
         await this.discard();
+        if (this.closed) throw new ConnectError(`Server "${this.entry.name}" was stopped while connecting.`);
         const needsAuth = await this.options.oauth?.classify(error);
         if (needsAuth) {
           this.options.log.write('mcpier', `Not connected: ${needsAuth.message}`);
@@ -97,6 +99,8 @@ export class HttpConnector extends EventEmitter<ConnectorEvents> implements Conn
         if (isNetworkError(error) && attempt < NETWORK_RETRIES) {
           attempt++;
           await delay(NETWORK_RETRY_DELAY_MS * attempt);
+          if (this.closed)
+            throw new ConnectError(`Server "${this.entry.name}" was stopped while connecting.`);
           continue;
         }
         const message = this.explain(error);
@@ -184,8 +188,12 @@ export class HttpConnector extends EventEmitter<ConnectorEvents> implements Conn
           `Session re-initialized (session ${shortId(this.transport?.sessionId)})`,
         );
       } catch (error) {
+        const needsAuth = await this.options.oauth?.classify(error);
+        if (needsAuth) throw needsAuth;
         const message = this.explain(error);
         this.options.log.write('mcpier', `Re-initializing failed: ${message}`);
+        // No session any more: the runtime says so at once and reconnects, instead of staying "ready".
+        if (!this.closed) this.emit('lost', message);
         throw new ConnectError(message);
       }
     })().finally(() => {
@@ -269,6 +277,7 @@ export class HttpConnector extends EventEmitter<ConnectorEvents> implements Conn
   }
 
   async close(): Promise<void> {
+    this.closed = true;
     const hadClient = Boolean(this.client);
     // A legacy session is ended politely; servers that do not support it answer 405.
     await this.transport?.terminateSession().catch(() => {});

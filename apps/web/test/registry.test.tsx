@@ -5,6 +5,7 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
+import { proposedSecretName, SLUG_MAX_LENGTH, slugProblem } from '@mcpier/shared';
 import type {
   RegistryPrefillResponse,
   RegistrySearchResponse,
@@ -358,6 +359,70 @@ describe('provenance and updates', () => {
     await user.type(within(dialog).getByLabelText('REGION'), 'eu');
     await user.click(update);
     await waitFor(() => expect(calls[0]?.body).toEqual({ to: '1.1.0', values: { 'env:REGION': 'eu' } }));
+  });
+
+  it('57: a new secret of an update gets a name that fits, however long the variable is', async () => {
+    const key = 'A_VERY_LONG_VARIABLE_NAME_FOR_THE_ACCESS_TOKEN_OF_THIS_SERVICE';
+    const variable = { id: `env:${key}`, location: 'env', key, required: true, secret: true };
+    const sent: FakeCall[] = [];
+    const stored = Object.fromEntries(
+      [proposedSecretName('files', key)].map((name) => [
+        `PUT /api/secrets/${name}`,
+        (call: FakeCall) => {
+          sent.push(call);
+          return { body: { secrets: [], missing: [] } };
+        },
+      ]),
+    );
+    fakeApi({
+      'GET /api/status': status(),
+      'GET /api/servers': { servers: [server()] },
+      'GET /api/servers/files': {
+        server: server(),
+        config: {
+          name: 'files',
+          transport: 'stdio',
+          command: 'npx',
+          args: ['-y', '@owner/files@1.0.0'],
+          env: {},
+          enabled: true,
+          timeoutMs: 60000,
+          startupTimeoutMs: 90000,
+          disabledTools: [],
+          protocol: 'auto',
+          registry: { name: 'io.github.owner/files', version: '1.0.0', option: 'npm' },
+        },
+        tools: [],
+      },
+      'GET /api/registry/updates': UPDATES,
+      'POST /api/servers/files/update/plan': {
+        server: 'files',
+        from: '1.0.0',
+        to: '1.1.0',
+        before: 'a',
+        after: 'b',
+        added: [variable],
+        removed: [],
+        required: [variable.id],
+        inputs: [variable],
+      },
+      ...stored,
+      'POST /api/servers/files/update': (call: FakeCall) => {
+        sent.push(call);
+        return { body: { server: server() } };
+      },
+    });
+    const user = userEvent.setup();
+    renderApp('/servers/files');
+    await user.click(await screen.findByRole('button', { name: 'Update 1.1.0' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Update files' });
+    await user.type(await within(dialog).findByLabelText(new RegExp(key)), 'mcpiertest-value');
+    await user.click(within(dialog).getByRole('button', { name: 'Update' }));
+    await waitFor(() => expect(sent).toHaveLength(2));
+    const name = decodeURIComponent(sent[0]!.path.split('/').at(-1)!);
+    expect(name.length).toBeLessThanOrEqual(SLUG_MAX_LENGTH);
+    expect(slugProblem(name)).toBeUndefined();
+    expect(sent[1]!.body).toEqual({ to: '1.1.0', values: { [variable.id]: `secret:${name}` } });
   });
 
   it('a deprecated or gone server shows its note and no update', async () => {

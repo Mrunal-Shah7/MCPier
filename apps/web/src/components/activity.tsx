@@ -11,7 +11,7 @@ import {
   type ServerLogResponse,
 } from '@mcpier/shared';
 import { api } from '@/lib/api';
-import { formatMs, formatRate } from '@/lib/call-log';
+import { catchUpAfterFetch, formatMs, formatRate } from '@/lib/call-log';
 import { useLiveEvents } from '@/lib/live';
 import { readSse } from '@/lib/sse';
 import { formatDurationMs, formatTokens, useUsage } from '@/lib/usage';
@@ -74,6 +74,7 @@ function ServerCalls({
             return { ...old, pages: [{ ...first!, calls: [call, ...first!.calls] }, ...rest] };
           },
         );
+        catchUpAfterFetch(client, activityKey(server, profile));
       }),
     [events, client, server, profile],
   );

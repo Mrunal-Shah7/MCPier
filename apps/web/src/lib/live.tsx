@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useSyncExternalStore, type ReactN
 import { useQueryClient } from '@tanstack/react-query';
 import { createLiveEvents, type LiveEvents, type StreamState } from './events';
 import { applyEvent } from './queries';
+import { canShareEvents, createSharedLiveEvents } from './shared-events';
 
 const LiveContext = createContext<LiveEvents | undefined>(undefined);
 
@@ -13,7 +14,8 @@ export function LiveEventsProvider({ events, children }: { events?: LiveEvents; 
 
 let shared: LiveEvents | undefined;
 function defaultEvents(): LiveEvents {
-  shared ??= createLiveEvents();
+  // One stream for all of this browser's tabs, where the browser allows sharing it.
+  shared ??= canShareEvents() ? createSharedLiveEvents() : createLiveEvents();
   return shared;
 }
 

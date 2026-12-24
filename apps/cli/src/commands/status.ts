@@ -10,7 +10,7 @@ import {
 import { INSTALL_MODE_LABELS, UPDATE_PATHS, type UpdateStatus } from '@mcpier/shared';
 import { updateLine } from '../format.js';
 import { CliError } from '../errors.js';
-import { cliContext, formatUptime, resolvePort } from '../context.js';
+import { cliContext, formatUptime, resolvePort, runningPort } from '../context.js';
 
 /** Exit code for "not running", so scripts can tell it apart from an error. */
 export const EXIT_NOT_RUNNING = 3;
@@ -24,7 +24,8 @@ export async function statusCommand(options: { json?: boolean; cliEntry?: string
         `  ${'Install:'.padEnd(16)}${install.mode} (${INSTALL_MODE_LABELS[install.mode]}): ${install.root}`,
       );
   };
-  const port = await resolvePort(paths);
+  const port = await runningPort(paths);
+  const configured = await resolvePort(paths);
 
   const probe = await probeHealth(port);
   if (probe.kind !== 'mcpier') {
@@ -65,6 +66,11 @@ export async function statusCommand(options: { json?: boolean; cliEntry?: string
     ['Servers', serversLine(status.servers)],
   ];
   for (const [label, value] of rows) console.log(`  ${`${label}:`.padEnd(16)}${value}`);
+  if (configured !== port) {
+    console.log(
+      `  The settings say port ${configured}: it applies after "mcpier stop" and "mcpier start"; then update your clients.`,
+    );
+  }
   installLine();
   const update = await fetch(`${gatewayUrl(port)}${UPDATE_PATHS.status}`, {
     headers: { authorization: `Bearer ${readAdminToken(paths.adminToken)}` },

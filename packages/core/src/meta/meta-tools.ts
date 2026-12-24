@@ -251,13 +251,16 @@ export function accountsFor(
 export function listServers(ctx: MetaToolContext, caller?: Pick<Caller, 'profile'>): CallToolResult {
   const profile = caller?.profile !== DEFAULT_PROFILE ? caller?.profile : undefined;
   const servers = profileView(ctx.manager, ctx.profiles, profile).servers.map((server: ServerSummary) => {
-    const detail = statusHint(server.status.state, server.status.detail);
-    const signInUrl = server.status.state === 'needs_auth' ? ctx.signInLink?.(server.name) : undefined;
     const accounts = accountsFor(ctx, server, profile);
+    // Its own account needs sign-in, but the account these calls use works: the server does too.
+    const works = server.toolsFrom !== undefined && accounts?.default === server.toolsFrom;
+    const state = works ? ('ready' as const) : server.status.state;
+    const detail = works ? undefined : statusHint(state, server.status.detail);
+    const signInUrl = state === 'needs_auth' ? ctx.signInLink?.(server.name) : undefined;
     return {
       name: server.name,
       ...(server.description ? { description: server.description } : {}),
-      status: server.status.state,
+      status: state,
       ...(detail ? { detail } : {}),
       tools: server.tools.enabled,
       ...(signInUrl ? { signInUrl } : {}),
@@ -282,12 +285,14 @@ export function listServers(ctx: MetaToolContext, caller?: Pick<Caller, 'profile
     };
   });
   const needSignIn = servers.filter((server) => server.signInUrl);
+  // With code mode alone there is no call_tool: tools run from a script.
+  const codeOnly = codeModeSettings(ctx.settings()).exposure === 'code';
   const lines = servers.map(
     (server) =>
       `- ${server.name} (${server.status}${server.detail && server.status !== 'ready' ? `: ${server.detail}` : ''})` +
       `${server.description ? `: ${server.description}` : ''} — ${server.tools} tools` +
       (server.accounts
-        ? `; accounts: ${server.accounts.map((name) => (server.accountSignIn ? `${name} (${server.accountSignIn[name]})` : name)).join(', ')} (default: ${server.defaultAccount}; pass "account" to call_tool to choose)`
+        ? `; accounts: ${server.accounts.map((name) => (server.accountSignIn ? `${name} (${server.accountSignIn[name]})` : name)).join(', ')} (default: ${server.defaultAccount}; ${codeOnly ? 'pass { account } as the second argument in a script' : 'pass "account" to call_tool'} to choose)`
         : ''),
   );
   const output: ListServersOutput = { servers };
@@ -300,7 +305,7 @@ export function listServers(ctx: MetaToolContext, caller?: Pick<Caller, 'profile
             ? profile
               ? `No servers are in the MCPier profile "${profile}" yet. Ask the user to add servers to this profile in MCPier (the Profiles page of the dashboard, or: mcpier profile add-server ${profile} <server>).`
               : 'No servers are connected through MCPier yet.'
-            : `Servers connected through MCPier:\n${lines.join('\n')}\n\nUse search_tools to find a tool, then call_tool to run it.` +
+            : `Servers connected through MCPier:\n${lines.join('\n')}\n\nUse search_tools to find a tool, then ${codeOnly ? 'run it from a script given to execute' : 'call_tool to run it'}.` +
               (needSignIn.length > 0
                 ? `\n\nTo use a server that needs sign-in, give the user its sign-in link (it opens in their browser, works once and expires in 10 minutes):\n` +
                   needSignIn.map((server) => `- ${server.name}: ${server.signInUrl}`).join('\n')
@@ -507,23 +512,24 @@ export const APPROVAL_INPUT_KEY = 'mcpier_approval';
 const DENIED_MESSAGE = (tool: string) =>
   `The user denied running ${tool}. Do not run it again unless the user asks you to.`;
 
-const AWAITING_APPROVAL_MESSAGE = (tool: string, port: number) =>
+const AWAITING_APPROVAL_MESSAGE = (tool: string, port: number, account?: string) =>
   `${tool} needs the user's approval before it runs, and this client cannot ask them in the chat. ` +
   `Ask the user to approve it in the MCPier dashboard (http://127.0.0.1:${port}/), then call ${tool} again ` +
-  'with the same arguments. The request stays open for 10 minutes.';
+  `with the same arguments${account ? ' and account' : ''}. The request stays open for 10 minutes.`;
 
-/** MCPier's approval question: Approve once, Always approve, or Deny. */
+/** MCPier's approval question: Approve once, Always approve, or Deny. `account`: when there are several. */
 export function approvalForm(
   tool: { fullName: string; server: string; name: string; destructiveHint?: boolean },
   client: ClientIdentity,
   shownArgs: unknown,
+  account?: string,
 ): ElicitFormParams {
   const json = JSON.stringify(shownArgs, null, 2);
   const args = json.length > 1000 ? `${json.slice(0, 999)}…` : json;
   return {
     mode: 'form',
     message:
-      `Allow ${client.name ?? 'this client'} to run ${tool.server} / ${tool.name}?` +
+      `Allow ${client.name ?? 'this client'} to run ${tool.server} / ${tool.name}${account ? ` (account ${account})` : ''}?` +
       (tool.destructiveHint ? ' The tool says it can delete or overwrite data.' : '') +
       (json === '{}' ? '' : `\n\nArguments:\n${args}`),
     requestedSchema: {
@@ -534,7 +540,10 @@ export function approvalForm(
           title: 'Decision',
           oneOf: [
             { const: 'approve', title: 'Approve once' },
-            { const: 'always', title: `Always approve ${tool.fullName}` },
+            {
+              const: 'always',
+              title: `Always approve ${tool.fullName}${account ? ` with account ${account}` : ''}`,
+            },
             { const: 'deny', title: 'Deny' },
           ],
           default: 'approve',
@@ -769,6 +778,9 @@ export async function runCallTool(
   const approvals = ctx.approvals;
   const gated = approvals !== undefined && needsApproval(approvalSettings(ctx.settings()), tool);
   const argsHash = gated ? argumentsHash(args) : undefined;
+  // An approval covers one account. It is named where the server has several; otherwise the only
+  // one is meant.
+  const askedAccount = (ctx.manager.summary(tool.server).accounts?.length ?? 0) > 1 ? account : undefined;
   let approved = false;
   // The client's answers go upstream, unless they answered MCPier's own question.
   let forwardAnswers = true;
@@ -780,8 +792,9 @@ export async function runCallTool(
     if (!check.ok) return finish('failed', text(INVALID_STATE_MESSAGE, true));
     const asked = check.state.approval;
     if (asked) {
-      // An approval covers exactly the arguments it was asked about.
-      if (asked.args !== argumentsHash(args)) return finish('failed', text(INVALID_STATE_MESSAGE, true));
+      // An approval covers exactly the arguments and the account it was asked about.
+      if (asked.args !== argumentsHash(args) || asked.account !== askedAccount)
+        return finish('failed', text(INVALID_STATE_MESSAGE, true));
       if (asked.approved) {
         // The approved round runs once: a replayed state would run the tool again unasked.
         if (asked.round === undefined || !approvals?.useRound(asked.round))
@@ -791,7 +804,7 @@ export async function runCallTool(
       } else {
         const answer = approvalAnswer(caller.inputResponses?.[APPROVAL_INPUT_KEY]);
         if (answer === 'deny') return finish('denied', text(DENIED_MESSAGE(name), true));
-        if (answer === 'always') approvals?.allowAlways(caller.profile, name);
+        if (answer === 'always') approvals?.allowAlways(caller.profile, name, askedAccount);
         approved = true;
         forwardAnswers = false;
       }
@@ -804,13 +817,13 @@ export async function runCallTool(
 
   if (gated && !approved && approvals) {
     if (
-      approvals.isAlwaysApproved(caller.profile, name) ||
-      approvals.takeApproved(caller.profile, name, argsHash!)
+      approvals.isAlwaysApproved(caller.profile, name, askedAccount) ||
+      approvals.takeApproved(caller.profile, name, argsHash!, askedAccount)
     ) {
       approved = true;
     } else {
       const shownArgs = recordedBodies(ctx, server, args, undefined, account).arguments;
-      const form = approvalForm(tool, caller.client, shownArgs);
+      const form = approvalForm(tool, caller.client, shownArgs, askedAccount);
       const formCapable =
         offersElicitation &&
         (Object.keys(caller.elicitation!).length === 0 || caller.elicitation!.form !== undefined);
@@ -823,7 +836,11 @@ export async function runCallTool(
             server: tool.server,
             tool: name,
             profile: scope.profile,
-            approval: { args: argsHash!, approved: false },
+            approval: {
+              args: argsHash!,
+              approved: false,
+              ...(askedAccount ? { account: askedAccount } : {}),
+            },
           }),
         });
       }
@@ -832,7 +849,7 @@ export async function runCallTool(
         if (response) {
           const answer = approvalAnswer(response);
           if (answer === 'deny') return finish('denied', text(DENIED_MESSAGE(name), true));
-          if (answer === 'always') approvals.allowAlways(caller.profile, name);
+          if (answer === 'always') approvals.allowAlways(caller.profile, name, askedAccount);
           approved = true;
         }
       }
@@ -843,6 +860,7 @@ export async function runCallTool(
             tool: name,
             server: tool.server,
             ...(caller.profile ? { profile: caller.profile } : {}),
+            ...(askedAccount ? { account: askedAccount } : {}),
             client: caller.client,
             arguments: shownArgs as Record<string, unknown>,
             argsHash: argsHash!,
@@ -862,7 +880,7 @@ export async function runCallTool(
           awaitingApproval = true;
           return finish(
             'input_required',
-            text(AWAITING_APPROVAL_MESSAGE(name, ctx.port ?? ctx.settings().port), true),
+            text(AWAITING_APPROVAL_MESSAGE(name, ctx.port ?? ctx.settings().port, askedAccount), true),
           );
         }
         approved = true;
@@ -872,8 +890,10 @@ export async function runCallTool(
 
   // 6. The call itself.
   try {
+    // Always named: without one the manager would use the server's default account, which may be
+    // another account than the "default" the call asked for (or the profile allows).
     const outcome = await ctx.manager.callTool(name, args, {
-      ...(account !== DEFAULT_ACCOUNT ? { account } : {}),
+      account,
       signal: caller.signal,
       traceMeta: traceMetaOf(caller.meta),
       ...(offersElicitation ? { elicitation: caller.elicitation } : {}),
@@ -904,6 +924,7 @@ export async function runCallTool(
                   args: argsHash!,
                   approved: true,
                   round: approvals!.grantRound(REQUEST_STATE_TTL_MS),
+                  ...(askedAccount ? { account: askedAccount } : {}),
                 },
               }
             : {}),

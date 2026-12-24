@@ -6,6 +6,7 @@ import { useNavigate } from 'react-router';
 import { Dialog as DialogPrimitive } from '@animate-ui/react/primitives/radix-ui';
 import { CornerDownLeftIcon, SearchIcon } from 'lucide-react';
 import { useServers, useTools } from '@/lib/queries';
+import { mayLeaveFor } from '@/lib/unsaved-guard';
 import { cn } from '@/lib/utils';
 import { ServerTile } from '@/components/server-tile';
 
@@ -26,9 +27,9 @@ interface Entry {
 
 /** Things to do from anywhere: each opens the page where it is done. */
 const ACTIONS: { label: string; to: string }[] = [
-  { label: 'Add a server', to: '/servers/new' },
-  { label: 'Add a server from pasted JSON', to: '/servers/new?tab=paste' },
-  { label: 'Add a server from the MCP registry', to: '/servers/new?tab=registry' },
+  { label: 'Add a server', to: '/servers/+new' },
+  { label: 'Add a server from pasted JSON', to: '/servers/+new?tab=paste' },
+  { label: 'Add a server from the MCP registry', to: '/servers/+new?tab=registry' },
   { label: 'Try a tool', to: '/tools?tab=try' },
   { label: 'Run a script', to: '/tools?tab=try&mode=script' },
   { label: 'Search tools as a model would', to: '/tools' },
@@ -76,7 +77,7 @@ export function QuickSearchButton({
       aria-label={label}
       onClick={onOpen}
       className={cn(
-        'border-line-2 bg-card text-muted-foreground hover:text-foreground shadow-control motion-control flex h-9 w-full min-w-0 items-center gap-2.5 rounded-lg border px-2.5 text-[13px]',
+        'border-line-2 bg-card text-muted-foreground hover:text-foreground shadow-control motion-control flex h-9 w-full min-w-0 shrink-0 items-center gap-2.5 rounded-lg border px-2.5 text-[13px]',
         className,
       )}
     >
@@ -118,6 +119,18 @@ export function CommandPalette({
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [setOpen]);
+
+  // Every opening starts afresh, whatever opened it (the shortcut, a button).
+  useEffect(() => {
+    if (!open) return;
+    setQuery('');
+    setActive(0);
+  }, [open]);
+  /** Moves the choice with the arrow keys and keeps it in view (the pointer never scrolls the list). */
+  const moveTo = (index: number) => {
+    setActive(index);
+    listRef.current?.children[index]?.scrollIntoView?.({ block: 'nearest' });
+  };
 
   const tools = useTools();
   const entries = useMemo<Entry[]>(() => {
@@ -173,7 +186,7 @@ export function CommandPalette({
   }, [pages, servers.data, tools.data, query]);
 
   const go = (entry: Entry | undefined) => {
-    if (!entry) return;
+    if (!entry || !mayLeaveFor(entry.to)) return;
     setOpen(false);
     void navigate(entry.to);
   };
@@ -181,16 +194,7 @@ export function CommandPalette({
   const icons = new Map(servers.data?.servers.map((server) => [server.name, server.icon]));
 
   return (
-    <DialogPrimitive.Root
-      open={open}
-      onOpenChange={(next) => {
-        setOpen(next);
-        if (next) {
-          setQuery('');
-          setActive(0);
-        }
-      }}
-    >
+    <DialogPrimitive.Root open={open} onOpenChange={setOpen}>
       <DialogPrimitive.Portal>
         <DialogPrimitive.Overlay
           data-slot="dialog-overlay"
@@ -220,10 +224,10 @@ export function CommandPalette({
               onKeyDown={(event) => {
                 if (event.key === 'ArrowDown') {
                   event.preventDefault();
-                  setActive((index) => Math.min(index + 1, entries.length - 1));
+                  moveTo(Math.max(0, Math.min(active + 1, entries.length - 1)));
                 } else if (event.key === 'ArrowUp') {
                   event.preventDefault();
-                  setActive((index) => Math.max(index - 1, 0));
+                  moveTo(Math.max(active - 1, 0));
                 } else if (event.key === 'Enter') {
                   event.preventDefault();
                   go(entries[active]);

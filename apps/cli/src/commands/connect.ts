@@ -1,5 +1,6 @@
 import { installInfo } from '@mcpier/core';
 import {
+  CLIENT_LABELS,
   CONNECT_CLIENTS,
   mcpierCommand,
   PACKAGE_NAME,
@@ -31,7 +32,11 @@ function printSnippet(snippet: ClientSnippet): void {
   console.log('');
   for (const step of snippet.steps) console.log(`- ${step}`);
   console.log('');
-  console.log('MCPier never edits client config files; paste this yourself.');
+  console.log(
+    snippet.client in CLIENT_LABELS
+      ? `Paste this yourself, or let MCPier write it (it shows the change first and keeps a backup): mcpier apply ${snippet.client}`
+      : 'Paste this yourself.',
+  );
 }
 
 /** `mcpier connect [client]`: setup snippets with this machine's real paths and port. */

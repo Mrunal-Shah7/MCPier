@@ -80,6 +80,61 @@ function stored(profile: ProfileEntry): ProfileEntry {
   };
 }
 
+/** The rule objects of a profile as written, or undefined when it has none MCPier can read. */
+function rawRules(entry: unknown): Record<string, unknown> | undefined {
+  const rules = (entry as { accounts?: unknown } | null)?.accounts;
+  return typeof rules === 'object' && rules !== null && !Array.isArray(rules)
+    ? (rules as Record<string, unknown>)
+    : undefined;
+}
+
+/** Takes a removed server out of every profile: its place in the list and its account rule. */
+export function removeServerFromProfiles(draft: McpierConfig, server: string): void {
+  if (!Array.isArray(draft.profiles)) return;
+  for (const entry of draft.profiles as unknown[]) {
+    if (typeof entry !== 'object' || entry === null || Array.isArray(entry)) continue;
+    const profile = entry as Record<string, unknown>;
+    if (Array.isArray(profile.servers)) profile.servers = profile.servers.filter((name) => name !== server);
+    const rules = rawRules(profile);
+    if (!rules || !(server in rules)) continue;
+    delete rules[server];
+    if (Object.keys(rules).length === 0) delete profile.accounts;
+  }
+}
+
+/**
+ * Takes a removed account out of the profiles' rules for its server. A profile that may use only
+ * that account is never opened to the others by this: the removal is refused, naming it.
+ */
+export function removeAccountFromProfiles(draft: McpierConfig, server: string, account: string): void {
+  if (!Array.isArray(draft.profiles)) return;
+  const blocked: string[] = [];
+  for (const entry of draft.profiles as unknown[]) {
+    const rules = rawRules(entry);
+    const rule = rules?.[server] as { default?: unknown; only?: unknown } | null | undefined;
+    if (!rules || typeof rule !== 'object' || rule === null) continue;
+    if (Array.isArray(rule.only) && rule.only.includes(account)) {
+      const rest = rule.only.filter((name) => name !== account);
+      if (rest.length === 0) {
+        blocked.push(String((entry as { name?: unknown }).name));
+        continue;
+      }
+      rule.only = rest;
+    }
+    if (rule.default === account) delete rule.default;
+    if (rule.default === undefined && rule.only === undefined) delete rules[server];
+    if (Object.keys(rules).length === 0) delete (entry as { accounts?: unknown }).accounts;
+  }
+  if (blocked.length > 0) {
+    const names = blocked.map((name) => `"${name}"`).join(', ');
+    throw new ConflictError(
+      `The account "${account}" is the only one of "${server}" that ${blocked.length === 1 ? `the profile ${names} may use` : `the profiles ${names} may use`}. ` +
+        'Choose another account there first (Profiles, Edit), or take the server out of the profile.',
+      'conflict',
+    );
+  }
+}
+
 /** Account rules a request gives: each server listed in the profile, each account one it has. */
 function checkAccountRules(
   rules: Record<string, { default?: string; only?: string[] }> | undefined,

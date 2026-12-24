@@ -30,7 +30,15 @@ export interface ValueRow {
   existingSecret: string;
   /** The user changed the mode, so it is no longer chosen automatically. */
   modeTouched: boolean;
+  /** From the registry: the server works without it, so left as it came it is simply not saved. */
+  optional?: boolean;
+  /** The start of the value the registry gives (`Bearer `): not a value on its own. */
+  prefilled?: string;
 }
+
+/** Whether a row still has no value of its own: empty, or only the registry's start of one. */
+export const rowIsEmpty = (row: ValueRow) =>
+  row.mode !== 'existing-secret' && (row.value === '' || row.value.trim() === row.prefilled?.trim());
 
 export interface EntryForm {
   name: string;
@@ -132,7 +140,7 @@ function buildMap(
   const secrets: SecretToStore[] = [];
   for (const row of rows) {
     const key = row.key.trim();
-    if (!key) continue;
+    if (!key || (row.optional && rowIsEmpty(row))) continue;
     if (row.mode === 'existing-secret') {
       const scheme = location === 'header' ? row.value.trim() : '';
       map[key] = `${scheme ? `${scheme} ` : ''}secret:${row.existingSecret}`;
@@ -241,9 +249,12 @@ export function rowProblems(form: EntryForm): string[] {
       if (row.value) problems.push(`${label} with a value but no name.`);
       continue;
     }
-    if (seen.has(key)) problems.push(`${label} "${key}" appears twice.`);
-    seen.add(key);
-    if (row.mode === 'new-secret' && !row.value)
+    // Header names ignore case: `authorization` and `Authorization` would both be sent.
+    const same = form.transport === 'http' ? key.toLowerCase() : key;
+    if (seen.has(same)) problems.push(`${label} "${key}" appears twice.`);
+    seen.add(same);
+    if (row.optional && rowIsEmpty(row)) continue;
+    if (row.mode === 'new-secret' && rowIsEmpty(row))
       problems.push(`${label} "${key}": enter the value to store as a secret.`);
     if (row.mode === 'existing-secret' && !row.existingSecret)
       problems.push(`${label} "${key}": choose a secret.`);

@@ -27,6 +27,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
+import { SecretInput } from '@/components/ui/secret-input';
 import { Label } from '@/components/ui/label';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 
@@ -37,10 +38,13 @@ function SetSecretDialog({
   open,
   onOpenChange,
   name: fixedName,
+  existing = [],
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   name?: string;
+  /** The secrets there are, to say so before a new one replaces one of them. */
+  existing?: readonly Secret[];
 }) {
   const [name, setName] = useState('');
   const [value, setValue] = useState('');
@@ -63,10 +67,12 @@ function SetSecretDialog({
     onError: () => setValue(''),
   });
   const nameProblem = fixedName || !name ? undefined : slugProblem(name);
+  const clash = fixedName ? undefined : existing.find((secret) => secret.name === name);
   const valueProblem = value ? secretValueProblem(value) : undefined;
   const close = (next: boolean) => {
     if (!next) {
       setValue('');
+      setName('');
       set.reset();
     }
     onOpenChange(next);
@@ -93,12 +99,21 @@ function SetSecretDialog({
               <Label htmlFor="secret-name">Name</Label>
               <Input
                 id="secret-name"
+                autoComplete="off"
+                data-1p-ignore=""
+                data-lpignore="true"
                 value={name}
                 aria-invalid={nameProblem !== undefined}
                 onChange={(event) => setName(event.target.value)}
               />
               {nameProblem ? (
                 <p className="text-tone-bad-text text-xs">Name {nameProblem}.</p>
+              ) : clash ? (
+                <p role="alert" className="text-tone-warn-text text-xs">
+                  A secret named {clash.name} exists
+                  {clash.usedBy.length > 0 ? `, used by ${clash.usedBy.join(', ')}` : ''}. Saving replaces its
+                  value; the old one cannot be brought back.
+                </p>
               ) : (
                 <p className="text-muted-foreground text-xs">
                   Referenced in config as secret:{name || '<name>'}
@@ -108,13 +123,7 @@ function SetSecretDialog({
           )}
           <div className="space-y-1.5">
             <Label htmlFor="secret-value">Value</Label>
-            <Input
-              id="secret-value"
-              type="password"
-              autoComplete="off"
-              value={value}
-              onChange={(event) => setValue(event.target.value)}
-            />
+            <SecretInput id="secret-value" value={value} onChange={(event) => setValue(event.target.value)} />
             {valueProblem ? <p className="text-tone-bad-text text-xs">The value {valueProblem}.</p> : null}
           </div>
           {set.error ? <ErrorMessage error={set.error} title="Could not save the secret" /> : null}
@@ -126,7 +135,7 @@ function SetSecretDialog({
               type="submit"
               disabled={!effectiveName || !value || set.isPending || !!nameProblem || !!valueProblem}
             >
-              Save secret
+              {clash ? 'Replace secret' : 'Save secret'}
             </Button>
           </DialogFooter>
         </form>
@@ -141,6 +150,11 @@ function DeleteSecretDialog({ secret, onClose }: { secret: Secret | undefined; o
   const client = useQueryClient();
   const { notify } = useToast();
   const used = (secret?.usedBy.length ?? 0) > 0;
+  // The tick is for this secret only: every way out of the dialog clears it.
+  const close = () => {
+    setForce(false);
+    onClose();
+  };
   const remove = useMutation({
     mutationFn: () =>
       api.delete<SecretDeleteResponse>(`${API_PATHS.secret(secret!.name)}${used ? '?force=true' : ''}`),
@@ -153,8 +167,7 @@ function DeleteSecretDialog({ secret, onClose }: { secret: Secret | undefined; o
           ? `Restarted ${response.restarted.join(', ')}; they now report a missing secret.`
           : undefined,
       );
-      setForce(false);
-      onClose();
+      close();
     },
     onError: (error) => notify('error', `Could not delete ${secret?.name}`, describeError(error).message),
   });
@@ -162,10 +175,7 @@ function DeleteSecretDialog({ secret, onClose }: { secret: Secret | undefined; o
     <Dialog
       open={secret !== undefined}
       onOpenChange={(open) => {
-        if (!open) {
-          setForce(false);
-          onClose();
-        }
+        if (!open) close();
       }}
     >
       <DialogContent>
@@ -195,7 +205,7 @@ function DeleteSecretDialog({ secret, onClose }: { secret: Secret | undefined; o
           </label>
         ) : null}
         <DialogFooter>
-          <Button type="button" variant="ghost" onClick={onClose}>
+          <Button type="button" variant="ghost" onClick={close}>
             Cancel
           </Button>
           <Button
@@ -348,7 +358,7 @@ export function SecretsPage() {
           </Stack>
         </div>
       )}
-      <SetSecretDialog open={creating} onOpenChange={setCreating} />
+      <SetSecretDialog open={creating} onOpenChange={setCreating} existing={secrets.data?.secrets ?? []} />
       <SetSecretDialog
         key={replacing}
         open={replacing !== undefined}

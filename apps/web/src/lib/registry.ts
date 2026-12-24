@@ -12,7 +12,7 @@ import {
   type RegistryVersionsResponse,
 } from '@mcpier/shared';
 import { api } from './api';
-import { emptyForm, newRow, type EntryForm, type ValueRow } from './entry-form';
+import { emptyForm, newRow, rowIsEmpty, type EntryForm, type ValueRow } from './entry-form';
 
 export const registryKeys = {
   search: (query: string, cursor?: string) => ['registry', 'search', query, cursor ?? ''] as const,
@@ -128,10 +128,14 @@ export function formFromPrefill(prefill: RegistryPrefillResponse): { form: Entry
     const variables = prefill.option.variables.filter((variable) => variable.location === location);
     const keys = [...new Set([...variables.map((variable) => variable.key), ...Object.keys(map)])];
     return keys.map((key) => {
-      const secret = variables.some((variable) => variable.key === key && variable.secret);
+      const mine = variables.filter((variable) => variable.key === key);
+      const secret = mine.some((variable) => variable.secret);
+      const prefix = mine.find((variable) => variable.prefix)?.prefix;
       return newRow({
         key,
-        value: map[key] ?? '',
+        value: map[key] ?? prefix ?? '',
+        ...(prefix ? { prefilled: prefix } : {}),
+        ...(mine.length > 0 && !mine.some((variable) => variable.required) ? { optional: true } : {}),
         mode: secret ? 'new-secret' : 'plain',
         secretName: proposedSecretName(name, key),
         modeTouched: true,
@@ -192,7 +196,9 @@ function missingFields(form: EntryForm, draft: RegistryDraft): string[] {
         (candidate) => candidate.key.trim() === key,
       );
       if (!row) return true;
-      return row.mode === 'existing-secret' ? !row.existingSecret : row.value.trim() === '';
+      return row.mode === 'existing-secret'
+        ? !row.existingSecret
+        : row.value.trim() === '' || rowIsEmpty(row);
     })
     .map(({ key }) => key);
 }

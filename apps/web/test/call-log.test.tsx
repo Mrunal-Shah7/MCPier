@@ -130,6 +130,28 @@ describe('Call log: filters', () => {
   });
 });
 
+describe('Call log: charts (56)', () => {
+  const usagePaths = (calls: FakeCall[]) =>
+    calls.filter((c) => c.path.startsWith('/api/usage')).map((c) => c.path);
+  const usage = { series: [{ start: 'x', calls: 2, errors: 0 }] };
+
+  it('follow the profile the list is filtered by', async () => {
+    const { calls } = fakeApi(routes({ 'GET /api/usage': usage }));
+    renderApp('/calls?range=7d&profile=work');
+    await screen.findByRole('table', { name: 'Calls' });
+    await waitFor(() => expect(usagePaths(calls)).toEqual(['/api/usage?range=7d&profile=work']));
+  });
+
+  it('are left out for a range they cannot show', async () => {
+    const { calls } = fakeApi(routes({ 'GET /api/usage': usage }));
+    renderApp('/calls?range=1h');
+    const strip = await screen.findByRole('region', { name: 'Stats' });
+    await screen.findByRole('table', { name: 'Calls' });
+    expect(usagePaths(calls)).toEqual([]);
+    expect(within(strip).queryByLabelText('Calls per bucket')).toBeNull();
+  });
+});
+
 describe('Call log: list', () => {
   it('loads more with the cursor', async () => {
     const { calls } = fakeApi(
@@ -148,6 +170,36 @@ describe('Call log: list', () => {
     expect(await within(table).findByText('files__older')).toBeInTheDocument();
     expect(callsPaths(calls).some((c) => c.path.includes('cursor=next1'))).toBe(true);
     expect(screen.queryByRole('button', { name: 'Load more' })).not.toBeInTheDocument();
+  });
+
+  it('a call that arrives while the list is fetched again is not lost', async () => {
+    let answers = 0;
+    let release: (() => void) | undefined;
+    const { fetchMock } = fakeApi(
+      routes({
+        'GET /api/calls': () => ({
+          body: { calls: ++answers > 2 ? [call(9, { tool: 'files__just_now' }), call(3)] : [call(3)] },
+        }),
+      }),
+    );
+    const real = fetchMock.getMockImplementation()!;
+    fetchMock.mockImplementation(async (input, init) => {
+      // The second answer was made before the call was recorded, and arrives after it.
+      const answer = await real(input, init);
+      if (String(input).startsWith('/api/calls?') && answers === 2)
+        await new Promise<void>((resolve) => (release = resolve));
+      return answer;
+    });
+    const { events } = renderApp('/calls');
+    const table = await screen.findByRole('table', { name: 'Calls' });
+    act(() => events.reconnect());
+    await waitFor(() => expect(release).toBeDefined());
+    act(() => events.emit({ type: 'call_recorded', data: call(9, { tool: 'files__just_now' }) }));
+    await waitFor(() => expect(table.querySelector('[data-call="9"]')).not.toBeNull());
+    await act(async () => release!());
+    await waitFor(() => expect(answers).toBe(3));
+    await act(async () => {});
+    expect(table.querySelector('[data-call="9"]')).not.toBeNull();
   });
 
   it('shows a new call at once at the top, when it matches the filters', async () => {

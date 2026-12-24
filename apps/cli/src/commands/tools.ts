@@ -65,6 +65,17 @@ interface ContentBlock {
   resource?: { uri?: string; text?: string };
 }
 
+const asksForInput = (result: Record<string, unknown>) => result.resultType === 'input_required';
+
+/** The messages of the server's questions (never their answers: there are none). */
+function questionsOf(result: Record<string, unknown>): string[] {
+  const requests = Object.values((result.inputRequests ?? {}) as Record<string, unknown>);
+  return requests.flatMap((request) => {
+    const message = (request as { params?: { message?: unknown } } | null)?.params?.message;
+    return typeof message === 'string' && message ? [message] : [];
+  });
+}
+
 export async function toolsCall(
   fullName: string,
   options: { args?: string; json?: boolean; account?: string },
@@ -89,7 +100,13 @@ export async function toolsCall(
   });
   if (options.json) {
     printJson(response);
-    return response.result.isError === true ? 1 : 0;
+    return response.result.isError === true || asksForInput(response.result) ? 1 : 0;
+  }
+  if (asksForInput(response.result)) {
+    console.error(`${fullName} did not finish: it asks for input, which this command cannot give.`);
+    for (const question of questionsOf(response.result)) console.error(`  ${question}`);
+    console.error('Run it from the dashboard (Tools, Try a tool), where you can answer.');
+    return 1;
   }
   const result = response.result as {
     content?: ContentBlock[];

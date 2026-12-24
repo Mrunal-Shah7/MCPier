@@ -11,6 +11,7 @@ import {
   DEFAULT_PROFILE,
   EditServerRequestSchema,
   ImportRequestSchema,
+  headerTwice,
   jsonErrorMessage,
   parseImportBlock,
   planClientSecrets,
@@ -28,6 +29,7 @@ import {
   type SecretListResponse,
   type SecretSetResponse,
   type ServerDetailResponse,
+  type ServerEntry,
   type ServerListResponse,
   type ServerLogResponse,
   type ServerRemovedResponse,
@@ -52,7 +54,7 @@ import { InvalidCursorError } from '../store/call-log.js';
 import { CallTimeoutError } from '../upstream/types.js';
 import { RegistryUnavailableError } from '../registry/client.js';
 import type { AppServices } from './app.js';
-import { addToProfiles, profilesByServer } from './profile-routes.js';
+import { addToProfiles, profilesByServer, removeServerFromProfiles } from './profile-routes.js';
 import { toolSignature } from '../meta/signature.js';
 
 /** Each tool with the signature a script would call (Server detail → Tools). */
@@ -124,6 +126,27 @@ function validateEntry(entry: unknown): void {
       result.problems.map((problem) => problem.replace(/^servers\[0\]\.?/, '') || problem),
     );
   }
+  refuseHeaderTwice(entry as ServerEntry);
+}
+
+/**
+ * Refuses a header written twice in different case: both would be sent. Checked when an entry is
+ * saved, not when config.json is read, so an old file with one still starts.
+ */
+export function refuseHeaderTwice(entry: ServerEntry): void {
+  if (entry.transport !== 'http') return;
+  const lists: [string, Record<string, string> | undefined][] = [
+    ['headers', entry.headers],
+    ...(entry.accounts ?? []).map((account): [string, Record<string, string> | undefined] => [
+      `accounts.${account.name}.headers`,
+      account.headers,
+    ]),
+  ];
+  const problems = lists.flatMap(([at, headers]) => {
+    const twice = headerTwice(headers);
+    return twice ? [`${at}: "${twice}" is given twice (header names ignore case)`] : [];
+  });
+  if (problems.length > 0) throw new InvalidRequestError('The server entry is invalid.', problems);
 }
 
 /** Rewrites config-level problem paths (`servers[3].url`) to entry-level ones for one server. */
@@ -136,19 +159,6 @@ function entryProblems(error: unknown, index: number): never {
     );
   }
   throw error;
-}
-
-/**
- * Takes a server out of every profile as written in the config (entries MCPier ignores are left
- * exactly as they are, so a hand edit is never rewritten).
- */
-export function removeFromProfiles(draft: McpierConfig, server: string): void {
-  if (!Array.isArray(draft.profiles)) return;
-  for (const entry of draft.profiles as unknown[]) {
-    if (typeof entry !== 'object' || entry === null || Array.isArray(entry)) continue;
-    const profile = entry as Record<string, unknown>;
-    if (Array.isArray(profile.servers)) profile.servers = profile.servers.filter((name) => name !== server);
-  }
 }
 
 const STDIO_ONLY = ['command', 'args', 'env'];
@@ -248,6 +258,15 @@ export async function rawToolCall(
     }
     if (error instanceof CallTimeoutError) {
       return refused(options.signal?.aborted ? 'cancelled' : 'timeout', error);
+    }
+    // The tool asks for input, and a raw call has nobody to ask: a current server refuses it.
+    if ((error as { code?: unknown }).code === -32021) {
+      return refused(
+        'input_required',
+        new ConflictError(
+          `${fullName} asks for input, which a raw call cannot give. Run it from the dashboard (Tools, Try a tool, As the model sees it), where you can answer.`,
+        ),
+      );
     }
     // An error from the upstream server (bad arguments, unknown tool, transport failure).
     const name = parts?.server ?? '';
@@ -365,6 +384,7 @@ export function registerApiRoutes(app: Hono, services: AppServices, logger: Logg
           if (value === null) delete merged[key];
           else merged[key] = value;
         }
+        refuseHeaderTwice(merged as unknown as ServerEntry);
         draft.servers[index] = merged as unknown as McpierConfig['servers'][number];
       })
       .catch((error: unknown) => entryProblems(error, index));
@@ -405,12 +425,16 @@ export function registerApiRoutes(app: Hono, services: AppServices, logger: Logg
 
   app.delete('/api/servers/:name', async (c) => {
     const name = c.req.param('name');
+    requireServer(name);
+    // Its sign-ins (each account's too) are revoked where the provider allows, once it is gone.
+    const release = await oauth.beforeChange(manager.entry(name));
     // The server leaves every profile in the same atomic write (decision record D-084).
     await config.update((draft) => {
       serverIndex(draft, name);
       draft.servers = draft.servers.filter((server) => server.name !== name);
-      removeFromProfiles(draft, name);
+      removeServerFromProfiles(draft, name);
     });
+    await release(undefined);
     return c.json({ removed: name } satisfies ServerRemovedResponse);
   });
 

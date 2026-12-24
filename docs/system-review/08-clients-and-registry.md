@@ -6,6 +6,7 @@ _2026-12-10. Made from the code, SPEC.md (2.0.0, 2.1 and 6.6) and README.md. Mar
 
 | Change | Kind | What will change | Triage | State |
 |---|---|---|---|---|
+| [025](../changes/025-debug-run-fixes/build.md) | light | The debug run's bugs | TR-059 to TR-066 | built (`fix/debug-run-59`) |
 | [005](../changes/005-ui-review-fixes/spec.md) | full | Registry ranking and icon wait; snippets carry --home/--port; short paths | TR-009, TR-010, TR-019, TR-028, TR-030 | merged (PR 22) |
 | [013](../changes/013-redesign-features/build.md) | full | `/clients` in three tabs: Applications, Manual setup, History (`?tab=manual\|history`); `/connect` opens Manual setup | TR-046 | merged (PR 31) |
 
@@ -72,6 +73,20 @@ updates.
   dashboard loads two icons at a time [tested: `registry-api.test.ts`, TR-019; the dashboard side walked].
 - A gateway started with `MCPIER_HOME` or `MCPIER_PORT` puts `--home` and `--port` in every stdio snippet
   [tested: `packages/shared/test/connect.test.ts`, TR-009].
+
+## Since change 025
+
+- An entry at `/mcp` is MCPier's only on MCPier's port, or by its name [tested: `debug-run.test.ts`]. Undoing the Apply that made a file removes it
+  [tested: `client-service.test.ts`].
+- A registry update keeps the user's own arguments and command; several words find joined names; a check that reached
+  nothing is repeated in an hour [tested: `debug-run.test.ts`].
+
+## Since change 026
+
+- Import, Paste JSON, `mcpier server import` and `POST /api/import` leave out a server whose env variable, header, URL or
+  OAuth client ID or secret holds `${...}`, name the field and the placeholder, and store nothing for it. Command
+  arguments stay as written. Import keeps such an entry in the client [tested: `import.test.ts`, `client-import.test.ts`,
+  `commands.test.ts`, `debug-run-behaviour.test.ts`].
 
 ## Problems found
 

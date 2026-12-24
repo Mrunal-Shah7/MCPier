@@ -2,7 +2,7 @@ import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync, existsSy
 import { createServer, type Server } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { ServerEntrySchema, type HttpServerEntry, type StdioServerEntry } from '@mcpier/shared';
 import {
   fixtureScripts,
@@ -384,6 +384,31 @@ describe('HTTP connector: legacy server (2025-11-25 sessions)', () => {
     await connector.check(2000);
     await connector.check(2000);
     expect(fixture.sessionIds()).toEqual(after);
+  });
+
+  it('29: a session that cannot be opened again is reported lost', async () => {
+    const own = await startLegacyServer();
+    const { connector } = await makeHttp(httpEntry('legacy-lost', own.url));
+    await connector.connect();
+    const lost: string[] = [];
+    connector.on('lost', (reason) => lost.push(reason));
+    // The session is gone (404), and so is the next initialize.
+    const real = globalThis.fetch;
+    let gone = false;
+    const refusing = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      if (gone) return new Response('gone', { status: 500 });
+      const answer = await real(input, init);
+      if (answer.status === 404) gone = true;
+      return answer;
+    });
+    try {
+      await own.expireSessions();
+      await expect(connector.callTool('echo', { text: 'x' }, { timeoutMs: 5000 })).rejects.toThrow();
+      expect(lost).toHaveLength(1);
+    } finally {
+      refusing.mockRestore();
+      await own.close();
+    }
   });
 
   it('fails clearly when pinned to 2026-07-28', async () => {

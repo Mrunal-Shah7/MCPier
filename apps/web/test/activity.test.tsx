@@ -130,6 +130,34 @@ describe('Activity tab: calls', () => {
     );
   });
 
+  it('a call that arrives while the list is fetched again is not lost', async () => {
+    let answers = 0;
+    let release: (() => void) | undefined;
+    const { fetchMock } = setup({
+      'GET /api/calls': () => ({
+        body: { calls: ++answers > 2 ? [call(9, { tool: 'files__just_now' }), call(3)] : [call(3)] },
+      }),
+    });
+    const real = fetchMock.getMockImplementation()!;
+    fetchMock.mockImplementation(async (input, init) => {
+      // The second answer was made before the call was recorded, and arrives after it.
+      const answer = await real(input, init);
+      if (String(input).startsWith('/api/calls?') && answers === 2)
+        await new Promise<void>((resolve) => (release = resolve));
+      return answer;
+    });
+    const { events } = renderApp('/servers/files?tab=activity');
+    const table = await screen.findByRole('table', { name: 'Server calls' });
+    act(() => events.reconnect());
+    await waitFor(() => expect(release).toBeDefined());
+    act(() => events.emit({ type: 'call_recorded', data: call(9, { tool: 'files__just_now' }) }));
+    await waitFor(() => expect(table.querySelector('[data-call="9"]')).not.toBeNull());
+    await act(async () => release!());
+    await waitFor(() => expect(answers).toBe(3));
+    await act(async () => {});
+    expect(table.querySelector('[data-call="9"]')).not.toBeNull();
+  });
+
   it("a recorded call of this server appears at the top, live; another server's does not", async () => {
     const { calls } = setup();
     const { events } = renderApp('/servers/files?tab=activity');

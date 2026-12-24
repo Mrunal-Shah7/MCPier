@@ -508,7 +508,7 @@ describe('the cache', () => {
     expect(icons.info('local').themes).toEqual(['light', 'dark']);
     expect(readFileSync(icons.file('local', 'dark')!.path).equals(ICON_HOST_FILES.dark)).toBe(true);
     expect(readFileSync(icons.file('local', 'light')!.path).equals(ICON_HOST_FILES.light)).toBe(true);
-    expect(readdirSync(dir).sort()).toEqual(['local-dark.png', 'local-light.png', 'local.json', 'local.png']);
+    expect(readdirSync(dir).sort()).toEqual(['local.dark.png', 'local.json', 'local.light.png', 'local.png']);
     icons.remove('local');
     expect(readdirSync(dir)).toEqual([]);
     expect(icons.info('local')).toEqual({ available: false });

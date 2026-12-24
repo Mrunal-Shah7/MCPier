@@ -41,7 +41,8 @@ const STOP_WORDS = new Set([
 
 /** A query's words, without stop words (unless it is nothing but stop words). */
 export function queryWords(query: string): string[] {
-  const words = splitWords(query);
+  // A lone symbol ("echo ?", "text & back") is not a word: nothing could ever match it.
+  const words = splitWords(query).filter((word) => /[\p{L}\p{N}]/u.test(word));
   const kept = words.filter((word) => !STOP_WORDS.has(word));
   return kept.length > 0 ? kept : words;
 }

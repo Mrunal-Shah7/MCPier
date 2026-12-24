@@ -1,5 +1,6 @@
+import { rmSync } from 'node:fs';
 import { join } from 'node:path';
-import { RotatingFileSink } from '../logger.js';
+import { ROTATED_FILES_KEPT, RotatingFileSink } from '../logger.js';
 import type { Redactor } from '../secrets/redact.js';
 
 /** Where a server log line came from. */
@@ -53,6 +54,20 @@ export class ServerLog {
     this.closed = true;
     this.sink?.close();
     this.sink = undefined;
+  }
+
+  /** Deletes a removed server's log, so a later server of the same name starts with an empty one. */
+  deleteFiles(): void {
+    for (const file of [
+      this.file,
+      ...Array.from({ length: ROTATED_FILES_KEPT }, (_, i) => `${this.file}.${i + 1}`),
+    ]) {
+      try {
+        rmSync(file, { force: true });
+      } catch {
+        // Another program holds it open: it stays.
+      }
+    }
   }
 }
 

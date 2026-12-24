@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -25,6 +25,7 @@ import {
 } from '@mcpier/shared';
 import { cn } from '@/lib/utils';
 import { api, describeError } from '@/lib/api';
+import { useUnsavedGuard } from '@/lib/unsaved-guard';
 import { useCheckForUpdate, useUpdateStatus } from '@/lib/update';
 import { queryKeys, useApprovals, useServers, useSettings, useStatus } from '@/lib/queries';
 import { CheckIcon } from 'lucide-react';
@@ -187,6 +188,20 @@ function changedFields(saved: SettingsForm, form: SettingsForm): string[] {
     (key) => JSON.stringify(saved[key]) !== JSON.stringify(form[key]),
   );
   return [...new Set(keys.map((key) => FIELD_LABELS[key]))];
+}
+
+/**
+ * The form after the saved settings changed (saved here, or changed by the CLI or another tab): the
+ * fields edited here keep their edit, every other field shows what is saved now.
+ */
+export function rebaseForm(form: SettingsForm, was: SettingsForm, now: SettingsForm): SettingsForm {
+  const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+  return Object.fromEntries(
+    (Object.keys(now) as (keyof SettingsForm)[]).map((key) => [
+      key,
+      same(form[key], was[key]) ? now[key] : form[key],
+    ]),
+  ) as unknown as SettingsForm;
 }
 
 /** The patch the gateway receives: every field, with an empty CIMD URL removed. */
@@ -397,9 +412,9 @@ function ApprovalsPanel({ form, set }: { form: SettingsForm; set: (change: Parti
   const approvals = useApprovals();
   const client = useQueryClient();
   const revoke = useMutation({
-    mutationFn: ({ tool, profile }: { tool: string; profile?: string }) =>
+    mutationFn: ({ tool, profile, account }: { tool: string; profile?: string; account?: string }) =>
       api.delete<ApprovalListResponse>(
-        `${APPROVAL_API_PATHS.always}?${new URLSearchParams({ tool, ...(profile ? { profile } : {}) })}`,
+        `${APPROVAL_API_PATHS.always}?${new URLSearchParams({ tool, ...(profile ? { profile } : {}), ...(account ? { account } : {}) })}`,
       ),
     onSuccess: (response) => client.setQueryData(queryKeys.approvals, response),
   });
@@ -469,21 +484,31 @@ function ApprovalsPanel({ form, set }: { form: SettingsForm; set: (change: Parti
           ) : (
             <ul aria-labelledby="setting-always-label" className="m-0 list-none space-y-1 p-0">
               {always.map((entry) => (
-                <li key={`${entry.profile ?? ''}:${entry.tool}`} className="flex items-center gap-2">
-                  <span className="min-w-0 flex-1 truncate font-mono text-[12.5px]">
+                <li
+                  key={`${entry.profile ?? ''}:${entry.account ?? ''}:${entry.tool}`}
+                  className="flex items-center gap-2"
+                >
+                  <span
+                    className={cn(
+                      'min-w-0 flex-1 font-mono text-[12.5px]',
+                      entry.account ? 'wrap-anywhere' : 'truncate',
+                    )}
+                  >
                     {entry.tool.replace('__', ' / ')}
+                    {entry.account ? ` (account ${entry.account})` : ''}
                     {entry.profile ? <span className="text-faint"> · {entry.profile}</span> : null}
                   </span>
                   <Button
                     type="button"
                     variant="ghost"
                     size="sm"
-                    aria-label={`Stop always approving ${entry.tool}`}
+                    aria-label={`Stop always approving ${entry.tool}${entry.account ? ` (account ${entry.account})` : ''}`}
                     disabled={revoke.isPending}
                     onClick={() =>
                       revoke.mutate({
                         tool: entry.tool,
                         ...(entry.profile ? { profile: entry.profile } : {}),
+                        ...(entry.account ? { account: entry.account } : {}),
                       })
                     }
                   >
@@ -650,15 +675,30 @@ export function SettingsPage() {
   const [showCimd, setShowCimd] = useState(false);
   const [search, setSearch] = useSearchParams();
   const tab = SETTINGS_TABS.find(([value]) => value === search.get('tab'))?.[0] ?? 'general';
+  /** What was saved when the form was last brought up to date. */
+  const base = useRef<SettingsForm | undefined>(undefined);
+  /** The whole form as it was sent to be saved. */
+  const submitted = useRef<SettingsForm | undefined>(undefined);
   useEffect(() => {
-    if (settings.data && !form) setForm(toForm(settings.data.settings));
-  }, [settings.data, form]);
+    if (!settings.data) return;
+    const now = toForm(settings.data.settings);
+    const was = base.current;
+    base.current = now;
+    setForm((current) => (current && was ? rebaseForm(current, was, now) : now));
+  }, [settings.data]);
+  useUnsavedGuard(
+    form !== undefined &&
+      settings.data !== undefined &&
+      changedFields(toForm(settings.data.settings), form).length > 0,
+  );
   const save = useMutation({
     mutationFn: (patch: Record<string, unknown>) =>
       api.patch<SettingsUpdateResponse>(DASHBOARD_API_PATHS.settings, patch),
     onSuccess: (response) => {
+      // The form follows from the settings: what was just saved is no longer an edit, the rest stays.
+      if (submitted.current) base.current = submitted.current;
+      submitted.current = undefined;
       client.setQueryData(queryKeys.settings, { settings: response.settings });
-      setForm(toForm(response.settings));
       notify('success', 'Settings saved.', response.notes.join('\n') || undefined);
     },
   });
@@ -714,8 +754,10 @@ export function SettingsPage() {
           noValidate
           onSubmit={(event) => {
             event.preventDefault();
-            if (problems.size === 0) save.mutate(settingsPatch(form));
-            else {
+            if (problems.size === 0) {
+              submitted.current = form;
+              save.mutate(settingsPatch(form));
+            } else {
               // A field with a problem may be on another tab: show the first one that has one.
               const first = SETTINGS_TABS.find(([value]) => problemCounts.has(value))?.[0];
               if (first && first !== tab)
@@ -987,7 +1029,9 @@ export function SettingsPage() {
               {changed.length} unsaved {changed.length === 1 ? 'change' : 'changes'}:
             </span>{' '}
             <span className="text-muted-foreground">{changed.join(', ')}</span>
-            {restarts ? <span className="text-faint"> · changing the port restarts MCPier</span> : null}
+            {restarts ? (
+              <span className="text-faint"> · the new port applies after you restart MCPier</span>
+            ) : null}
           </p>
           <Button type="button" variant="ghost" onClick={() => setForm(saved)} disabled={save.isPending}>
             Discard

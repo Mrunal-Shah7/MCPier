@@ -1,6 +1,6 @@
 # Plan: Sign in another browser from the dashboard
 
-**Status:** Agreed (owner, 2026-12-24)
+**Status:** Built
 **Triage:** [TR-057](../../triage.md) · **Spec:** [spec.md](spec.md) · **Branch:** `feature/sign-in-another-browser` from `main`
 **EGM review:** plan 2026-12-24: 2 blocker, 12 major, 3 nit; 15 fixed, 0 contested, 2 escalated, 0 declined
 
@@ -137,4 +137,6 @@ found).
 
 ## Decided while building
 
-None.
+- `SignInLinkDialog` takes no props and renders its own **Sign in another browser** button, which opens the
+  dialog and asks for the code in the same click (the plan had the panel hold the button and pass `open` and
+  `onOpenChange`). It keeps the code request on the click and the mutation's state inside one component.

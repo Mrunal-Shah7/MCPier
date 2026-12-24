@@ -201,7 +201,7 @@ mcpier open
 
 Then connect a client, for example `mcpier apply claude-code`.
 
-Bookmark **`http://127.0.0.1:47800/`**. A browser signed in once stays signed in for 30 days after its last visit; sign browsers out under Settings → Signed-in browsers or with `mcpier sessions`.
+Bookmark **`http://127.0.0.1:47800/`**. A browser signed in once stays signed in for 30 days after its last visit; sign browsers out under Settings → Signed-in browsers or with `mcpier sessions`. To sign in another browser or a private window, use Settings → Security → **Sign in another browser** and paste the link there.
 
 To bring servers over from an existing client:
 

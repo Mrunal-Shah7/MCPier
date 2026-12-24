@@ -13,6 +13,7 @@ _2026-12-10. Made from the code, SPEC.md (2.0.0, sections 3, 6.4, 7.3 and 9) and
 | [012](../changes/012-redesign/build.md) | light | The owner's redesign: violet theme, Geist fonts, new shell (sidebar search, gateway card, header breadcrumb, sidebar toggle), Servers overview tiles, and the new SVG mark as logo | TR-045 | merged (PR 31) |
 | [013](../changes/013-redesign-features/build.md) | full | The prototype's new features: Servers grid and search, the notifications drawer (replacing the header pills), Refresh, Settings and Clients as tabs; no screen index (owner) | TR-046 | merged (PR 31) |
 | [017](../changes/017-dashboard-polish/build.md) | light | Sidebar width per the design, one animation system for overlays (Motion), the hand cursor on every control, a solid header | TR-050 | merged (PR 33) |
+| [023](../changes/023-sign-in-another-browser/build.md) | full | Sign in another browser from Settings → Security | TR-057 | built |
 
 ## What it is for
 
@@ -43,7 +44,8 @@ npm package.
 - **Admin API** (`/api`): the admin token from the `admin-token` file as `Authorization: Bearer`, or a browser
   session cookie; one error shape `{ error: { code, message } }` [code].
 - **Dashboard sign-in:** `mcpier open` gets a one-time code (`POST /api/session/code`) and opens
-  `/auth/handoff?code=…`; the browser gets cookie `mcpier_session`, 30 days after last use
+  `/auth/handoff?code=…`, or the dashboard's Sign in another browser dialog
+  (`components/sign-in-link-dialog.tsx`), which asks for the same code with the browser's session; the browser gets cookie `mcpier_session`, 30 days after last use
   (`SESSION_IDLE_DAYS`), at most 20 sessions (`SESSION_LIMIT`), stored as a SHA-256 hash in `sessions.json`
   [code]. Sign out: `/auth/signout`, `/api/sessions/*`, `mcpier sessions revoke` [code].
 - **Public routes** (outside `/api`): `/healthz`, `/mcp` and everything under `/mcp/`, `/auth/handoff`,

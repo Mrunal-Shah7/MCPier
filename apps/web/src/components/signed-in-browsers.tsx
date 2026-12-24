@@ -5,12 +5,14 @@ import { queryKeys } from '@/lib/queries';
 import { formatRelative, formatTime, LoadingRows } from '@/components/common';
 import { InfoTip, Panel, PanelBody, PanelHeader } from '@/components/kit';
 import { ToneBadge } from '@/components/status-badge';
+import { SignInLinkDialog } from '@/components/sign-in-link-dialog';
 import { useToast } from '@/components/toaster';
 import { Button } from '@/components/ui/button';
 
 /**
- * Settings → Signed-in browsers (Sprint 9): each browser signed in through `mcpier open` or
- * `mcpier start`, with its own Sign out, and "Sign out all other browsers". Signing out this
+ * Settings → Signed-in browsers (Sprint 9): each browser signed in through `mcpier open`,
+ * `mcpier start` or Sign in another browser (change 023), with its own Sign out, and "Sign out all
+ * other browsers". Signing out this
  * browser shows the signed-out page (the gateway answers 401 from then on).
  */
 export function SignedInBrowsers() {
@@ -49,8 +51,8 @@ export function SignedInBrowsers() {
         title="Signed-in browsers"
         actions={
           <InfoTip label="About signed-in browsers">
-            Each browser stays signed in for 30 days after it was last used. Sign in another one with: mcpier
-            open
+            Each browser stays signed in for 30 days after it was last used. To sign in another browser or a
+            private window, use Sign in another browser below, or run: mcpier open
           </InfoTip>
         }
       />
@@ -96,17 +98,20 @@ export function SignedInBrowsers() {
             </li>
           ))}
         </ul>
-        {otherCount > 0 ? (
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            disabled={others.isPending}
-            onClick={() => others.mutate()}
-          >
-            Sign out all other browsers
-          </Button>
-        ) : null}
+        <div className="flex flex-wrap gap-2">
+          <SignInLinkDialog />
+          {otherCount > 0 ? (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={others.isPending}
+              onClick={() => others.mutate()}
+            >
+              Sign out all other browsers
+            </Button>
+          ) : null}
+        </div>
       </PanelBody>
     </Panel>
   );

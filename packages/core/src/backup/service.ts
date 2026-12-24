@@ -7,6 +7,8 @@
 // (keep or overwrite), stores the secrets first, and saves the config once.
 import { homedir } from 'node:os';
 import {
+  accountAuth,
+  accountNames,
   BACKUP_FORMAT,
   BACKUP_PASSPHRASE_MIN_LENGTH,
   BACKUP_VERSION,
@@ -307,7 +309,10 @@ export class BackupService {
           paths,
           ...(commandMissing ? { commandMissing } : {}),
           secrets: valid ? referencedSecretNames(valid) : [],
-          oauth: valid?.transport === 'http' && valid.auth === 'oauth',
+          // Any connection that signs in with OAuth (change 022: an account may, on a header server).
+          oauth: valid
+            ? accountNames(valid).some((account) => accountAuth(valid, account) === 'oauth')
+            : false,
           ...(problem ? { problem } : {}),
         },
       };

@@ -25,10 +25,12 @@ import { registryAdd, registrySearch, registryShow, serverUpdate } from './comma
 import { backupCommand, restoreCommand } from './commands/backup.js';
 import {
   accountAdd,
+  accountAuth,
   accountDefault,
   accountList,
   accountRemove,
   profileAccounts,
+  type AccountAddOptions,
 } from './commands/account.js';
 import {
   applyCommand,
@@ -274,13 +276,16 @@ const account = server
   .addHelpText(
     'after',
     `
-Each account sets its own values for some env variables (stdio) or headers (http), and an
-OAuth server's account signs in on its own. Clients choose one with "account" in call_tool.
+Each account sets its own values for some env variables (stdio) or headers (http). A remote
+server's account signs in with headers or with OAuth, on its own. Clients choose one with
+"account" in call_tool.
 ${examples(
   'mcpier server account list github',
   'mcpier secret set github-work-token',
   'mcpier server account add github work --label "Work" --header "Authorization=Bearer secret:github-work-token"',
   'mcpier server account add notion work && mcpier auth login notion --account work',
+  'mcpier server account add api work --oauth --client-id my-client && mcpier auth login api --account work',
+  'mcpier server account auth api work --headers',
   'mcpier server account default github work',
 )}`,
   );
@@ -297,13 +302,23 @@ account
   .option('--label <text>', 'a name to show for it')
   .option('--env <KEY=value>', 'its own value for an env variable (stdio), repeatable', collect)
   .option('--header <KEY=value>', 'its own value for a header (http), repeatable', collect)
+  .option('--oauth', 'it signs in with OAuth (http), whatever the server uses')
+  .option('--headers', 'it signs in with its headers (http), whatever the server uses')
+  .option('--client-id <id>', 'with --oauth: its own OAuth client ID')
+  .option('--client-secret <secret:name>', 'with --client-id: its client secret, as a secret reference')
+  .option('--scope <scope>', 'with --oauth: a scope it asks for, repeatable', collect)
   .option('--json', 'print machine-readable JSON')
-  .action(
-    (
-      serverName: string,
-      accountName: string,
-      options: { label?: string; env?: string[]; header?: string[]; json?: boolean },
-    ) => run(() => accountAdd(serverName, accountName, options)),
+  .action((serverName: string, accountName: string, options: AccountAddOptions) =>
+    run(() => accountAdd(serverName, accountName, options)),
+  );
+
+account
+  .command('auth <server> <account>')
+  .description('how an account signs in: --oauth or --headers ("default" changes the server\'s own)')
+  .option('--oauth', 'sign in with OAuth')
+  .option('--headers', 'sign in with headers (signs it out of OAuth)')
+  .action((serverName: string, accountName: string, options: { oauth?: boolean; headers?: boolean }) =>
+    run(() => accountAuth(serverName, accountName, options)),
   );
 
 account

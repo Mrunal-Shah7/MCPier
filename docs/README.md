@@ -40,8 +40,9 @@ review says what is true. They are the owner's: changed only on the owner's word
 _One line per change folder, newest first: number, title, triage IDs, path, status. Added when the folder is
 created._
 
-- 022, Accounts with their own way of signing in, TR-056, full, [changes/022-account-auth-types](changes/022-account-auth-types/intent.md): intent drafted.
-- 021, Microsoft 365 sign-in refused with AADSTS9010010, TR-055, light, [changes/021-oauth-no-resource](changes/021-oauth-no-resource/build.md): built (`fix/oauth-no-resource`).
+- 023, Sign in another browser from the dashboard, TR-057, full, [changes/023-sign-in-another-browser](changes/023-sign-in-another-browser/build.md): built (`feature/sign-in-another-browser`).
+- 022, Accounts with their own way of signing in, TR-056, full, [changes/022-account-auth-types](changes/022-account-auth-types/build.md): built.
+- 021, Microsoft 365 sign-in refused with AADSTS9010010, TR-055, light, [changes/021-oauth-no-resource](changes/021-oauth-no-resource/build.md): merged (PR 37).
 - 020, Release 2.3.2, TR-054, light, [changes/020-release-2-3-2](changes/020-release-2-3-2/build.md): merged (PR 36).
 - 019, Microsoft 365 sign-in sends `prompt` twice, TR-053, light, [changes/019-duplicate-prompt](changes/019-duplicate-prompt/build.md): merged (PR 35).
 - 018, Release 2.3.1, TR-052, light, [changes/018-release-2-3-1](changes/018-release-2-3-1/build.md): merged (PR 34).

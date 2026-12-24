@@ -153,11 +153,14 @@ export function CopyButton({
   text,
   label,
   iconOnly = false,
+  copiedText = 'Copied',
 }: {
   text: string;
   label: string;
   /** Just the icon (a small ghost button), for tight places such as the sidebar. */
   iconOnly?: boolean;
+  /** What the button says for two seconds after copying. */
+  copiedText?: string;
 }) {
   const [copied, setCopied] = useState(false);
   return (
@@ -166,7 +169,7 @@ export function CopyButton({
       variant={iconOnly ? 'ghost' : 'outline'}
       size={iconOnly ? 'icon-xs' : 'sm'}
       aria-label={label}
-      title={iconOnly ? (copied ? 'Copied' : 'Copy') : undefined}
+      title={iconOnly ? (copied ? copiedText : 'Copy') : undefined}
       onClick={() => {
         void navigator.clipboard?.writeText(text).then(() => {
           setCopied(true);
@@ -175,7 +178,7 @@ export function CopyButton({
       }}
     >
       {copied ? <CheckIcon aria-hidden="true" className="motion-settle" /> : <CopyIcon aria-hidden="true" />}
-      {iconOnly ? null : copied ? 'Copied' : 'Copy'}
+      {iconOnly ? null : copied ? copiedText : 'Copy'}
     </Button>
   );
 }

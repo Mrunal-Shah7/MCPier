@@ -54,7 +54,13 @@ describe('OAuth sign-in', () => {
     // No tokens: needs_auth, and nothing was sent to the server.
     await waitForStatus(w.t.gateway, OAUTH_SERVER, 'needs_auth');
     expect(status(w).detail).toBe('Sign in required');
-    expect(w.fixture.log.mcp).toEqual({ ok: 0, unauthorized: 0, forbidden: 0, unauthorizedMethods: [] });
+    expect(w.fixture.log.mcp).toEqual({
+      ok: 0,
+      unauthorized: 0,
+      forbidden: 0,
+      unauthorizedMethods: [],
+      headers: [],
+    });
 
     const started = await w.startSignIn();
     expect(started.registrationMethod).toBe('dynamic');

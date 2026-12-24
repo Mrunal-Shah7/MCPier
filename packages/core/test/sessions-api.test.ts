@@ -178,6 +178,32 @@ describe('one host name for the dashboard', () => {
 });
 
 describe('the session routes', () => {
+  it('a code asked for by a signed-in browser signs another browser in', async () => {
+    const before = (await list()).sessions.length;
+    const first = await signIn();
+    // Settings → Sign in another browser: the dashboard asks with its session cookie, no token.
+    const asked = await fetch(url(DASHBOARD_API_PATHS.sessionCode), {
+      method: 'POST',
+      headers: { cookie: first.cookie, origin: t.gateway.url },
+    });
+    expect(asked.status).toBe(200);
+    expect(asked.headers.get('cache-control')).toBe('no-store');
+    const code = (await asked.json()) as SessionCodeResponse;
+    expect(code.path).toBe(`${AUTH_PATHS.handoff}?code=${encodeURIComponent(code.code)}`);
+    // The other browser, with no cookie, opens the link.
+    const opened = await fetch(url(code.path), { redirect: 'manual' });
+    expect(opened.status).toBe(302);
+    const setCookie = opened.headers
+      .getSetCookie()
+      .find((value) => value.startsWith(`${SESSION_COOKIE_NAME}=`))!;
+    const second = setCookie.split(';')[0]!;
+    tokens.push(second.slice(SESSION_COOKIE_NAME.length + 1));
+    expect(second).not.toBe(first.cookie);
+    expect((await status(second)).status).toBe(200);
+    expect((await status(first.cookie)).status).toBe(200);
+    expect((await list()).sessions.length).toBe(before + 2);
+  });
+
   it('list: id, label, host, times and which is the caller; never the hash', async () => {
     const { cookie } = await signIn({ 'user-agent': 'Mozilla/5.0 (Windows NT 10.0) Firefox/140.0' });
     const answer = (await (

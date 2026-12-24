@@ -4,6 +4,7 @@ import { createAdaptorServer } from '@hono/node-server';
 import {
   accountConnectionName,
   DEFAULT_ACCOUNT,
+  accountAuth,
   findAccount,
   AUTH_PATHS,
   connectSnippet,
@@ -317,13 +318,14 @@ export async function startGateway(options: GatewayOptions): Promise<RunningGate
       ...(store.toolCache ? { toolCache: store.toolCache } : {}),
     });
 
-    // In-chat sign-in: links the model hands to the user, for OAuth servers only.
+    // In-chat sign-in: links the model hands to the user, for connections that use OAuth only.
     const signInLinks = new SignInLinks(options.now);
     const signInLink = (server: string, account: string = DEFAULT_ACCOUNT): string | undefined => {
       if (!manager.has(server)) return undefined;
       const entry = manager.entry(server);
-      if (entry.transport !== 'http' || entry.auth !== 'oauth') return undefined;
       if (account !== DEFAULT_ACCOUNT && !findAccount(entry, account)) return undefined;
+      // Change 022: an account may sign in with OAuth on a header server, or with headers on an OAuth one.
+      if (accountAuth(entry, account) !== 'oauth') return undefined;
       // An account signs in on its own: the link names its connection (`server@account`).
       const code = signInLinks.issue(accountConnectionName(server, account));
       return `http://127.0.0.1:${port}${AUTH_PATHS.connect}?${new URLSearchParams({ code })}`;

@@ -1,6 +1,6 @@
 # Intent: Accounts with their own way of signing in
 
-**Status:** Draft
+**Status:** Accepted (owner, 2026-12-24)
 **Triage:** [TR-056](../../triage.md) · **Raised by:** Owner · **Written:** 2026-12-24 by Owner, with Claude
 **From:** none
 **Build order:** none
@@ -20,8 +20,8 @@ entry.
 
 ## Proposed outcome
 
-- Each extra account of an HTTP server chooses how it signs in: with headers, or with its own OAuth sign-in,
-  whatever the server's own (default) account uses. Calls, profiles, the call log, firewall and approvals treat
+- Every account of an HTTP server, the default one included, chooses how it signs in: with headers, or with its
+  own OAuth sign-in (optionally with its own client ID). Calls, profiles, the call log, firewall and approvals treat
   it as they treat any account today.
 - The dashboard and the CLI show each account's way of signing in, and its state (connected, needs sign-in).
 - A server that uses no credentials does not offer **Add account**; it says why, and what makes accounts
@@ -45,16 +45,13 @@ entry.
 
 ## Open questions
 
-1. Should the default account of an OAuth server also be able to use headers (the server entry is OAuth, and only
-   extra accounts differ), or is the choice only for extra accounts? _Suggested: only extra accounts; the server's
-   own setting stays the default account's._
-2. A server with no credentials: hide **Add account** (with a note), or keep it for header accounts that the
-   server itself does not need? _Suggested: hide it while the server has no headers and is not OAuth; offer it
-   again as soon as either is set._
-3. A stdio server with no environment variables: hide **Add account** there too? _Suggested: yes, by the same
-   rule: an account must have something of its own to set._
-4. When an OAuth account's provider needs its own client ID (a configured `oauth.clientId`), may an account set
-   its own, or does it share the server's? _Suggested: share the server's for now._
+Answered by the owner, 2026-12-24:
+
+1. Both the default account and extra accounts choose, and can change, how they sign in. (The default account's
+   way is the server entry's own.)
+2. A server with no credentials hides **Add account**.
+3. A stdio server with no environment variables hides it too.
+4. An OAuth account may set its own client ID.
 
 ## Revisions
 

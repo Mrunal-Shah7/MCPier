@@ -47,7 +47,8 @@ Clients add MCPier once, at `http://127.0.0.1:47800/mcp` or through the stdio br
 
 ### Several accounts per server
 
-- **One server, several logins:** a server's own credentials are its `default` account. Add more on the server's page (**Accounts**) or with `mcpier server account add`. Each account sets its own values for some env variables (stdio) or headers (http), and an OAuth server's account signs in on its own (`mcpier auth login <server> --account <name>`).
+- **One server, several logins:** a server's own credentials are its `default` account. Add more on the server's page (**Accounts**) or with `mcpier server account add`. Each account sets its own values for some env variables (stdio) or headers (http).
+- **Each account its own sign-in:** every account of a remote server, the default one included, signs in with **Headers** (such as an API key) or **OAuth** (its own browser sign-in, optionally with its own client ID), whatever the server uses; **Change sign-in** on its row (or `mcpier server account auth`) switches it. An OAuth account of a header server sends none of the server's secret headers. Leaving OAuth signs the account out and forgets its sign-in. A server with no credentials (no headers and no OAuth, or a stdio server with no env variables) offers no **Add account**: a second account would have nothing of its own.
 - **The model chooses:** `list_servers` names each server's accounts and its default; `call_tool` takes `"account"`, and a script passes `{ account }` after the arguments. A call that names none uses the default. An account other than `default` connects the first time a call uses it. A setup without accounts sees exactly the same tools as before.
 - **Per profile:** a profile can choose a server's default account and limit which accounts its clients may use. The call log records the account of each call and filters by it; firewall and approval rules apply to every account alike.
 
@@ -201,7 +202,7 @@ mcpier open
 
 Then connect a client, for example `mcpier apply claude-code`.
 
-Bookmark **`http://127.0.0.1:47800/`**. A browser signed in once stays signed in for 30 days after its last visit; sign browsers out under Settings → Signed-in browsers or with `mcpier sessions`.
+Bookmark **`http://127.0.0.1:47800/`**. A browser signed in once stays signed in for 30 days after its last visit; sign browsers out under Settings → Signed-in browsers or with `mcpier sessions`. To sign in another browser or a private window, use Settings → Security → **Sign in another browser** and paste the link there.
 
 To bring servers over from an existing client:
 
@@ -282,7 +283,8 @@ Every command has `--help`, and most accept `--json`.
 | Command                                            | What it does                                                                                           |
 | -------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
 | `mcpier server account list <server>`              | A server's accounts, which is the default, and whether each is connected                               |
-| `mcpier server account add <server> <account>`     | Add an account (`--label`, `--env KEY=value`, `--header KEY=value`)                                    |
+| `mcpier server account add <server> <account>`     | Add an account (`--label`, `--env KEY=value`, `--header KEY=value`, `--oauth` with `--client-id`, `--client-secret secret:<name>`, `--scope`) |
+| `mcpier server account auth <server> <account>`    | How an account signs in: `--oauth` or `--headers` (`default` changes the server's own)                 |
 | `mcpier server account default <server> <account>` | The account calls use when they name none (`remove` takes one away)                                    |
 | `mcpier profile accounts <profile> <server>`       | A profile's default account for a server, and the only ones allowed (`--default`, `--only`, `--clear`) |
 | `mcpier auth login <server> --account <name>`      | Sign in one account of an OAuth server (also `status`, `refresh`, `logout`)                            |

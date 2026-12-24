@@ -163,67 +163,6 @@ const registryProvenance = z.looseObject({
   option: z.enum(['npm', 'pypi', 'remote'], { error: 'must be "npm", "pypi" or "remote"' }),
 });
 
-/** The account a server's own credentials make (its env or headers, its own sign-in). */
-export const DEFAULT_ACCOUNT = 'default';
-
-/**
- * Another account of the same server: its own values for some env variables (stdio) or headers
- * (http), and, for an OAuth server, its own sign-in. Anything it does not set comes from the
- * server entry. `name` is a slug, unique in the server, and never "default".
- */
-export const ServerAccountSchema = z.looseObject({
-  name: slug.superRefine((value, ctx) => {
-    if (value === DEFAULT_ACCOUNT) {
-      ctx.addIssue({
-        code: 'custom',
-        message: `"${DEFAULT_ACCOUNT}" is the account of the server's own credentials; choose another name`,
-      });
-    }
-  }),
-  label: z.string().max(80, { error: 'must be at most 80 characters' }).optional(),
-  env: stringMap('env').optional(),
-  headers: stringMap('header').optional(),
-});
-
-const serverCommon = {
-  registry: registryProvenance.optional(),
-  /** More accounts of this server (the entry itself is the "default" account). */
-  accounts: z.array(ServerAccountSchema).optional(),
-  /** The account calls use when none is named (default: "default"). */
-  defaultAccount: slug.optional(),
-  name: slug,
-  description: z.string().optional(),
-  /**
-   * The server's logo, overriding what MCPier finds: an `https` URL, an absolute path to a
-   * .png, .jpg, .webp, .ico or .svg file, or `"none"` for the letter tile.
-   */
-  icon: iconField.optional(),
-  enabled: z.boolean({ error: 'must be true or false' }).default(true),
-  timeoutMs: z
-    .int({ error: 'must be a whole number of milliseconds' })
-    .min(1, { error: 'must be at least 1' })
-    .default(DEFAULT_TIMEOUT_MS),
-  disabledTools: z.array(z.string().min(1, { error: 'must not be empty' })).default([]),
-  /**
-   * Protocol negotiation: `auto` (default) tries what works, `legacy` always uses the 2025
-   * `initialize` handshake, `modern` always uses 2026-07-28.
-   */
-  protocol: z.enum(PROTOCOL_MODES, { error: 'must be "auto", "legacy" or "modern"' }).default('auto'),
-  /** How long connecting may take before the start counts as failed (first npx/uvx runs download). */
-  startupTimeoutMs: z
-    .int({ error: 'must be a whole number of milliseconds' })
-    .min(1000, { error: 'must be at least 1000' })
-    .default(DEFAULT_STARTUP_TIMEOUT_MS),
-};
-
-export const StdioServerSchema = z.looseObject({
-  ...serverCommon,
-  transport: z.literal('stdio'),
-  command: z.string({ error: 'is required' }).min(1, { error: 'must not be empty' }),
-  args: z.array(z.string()).default([]),
-  env: stringMap('env').default({}),
-});
-
 /** A whole `secret:<name>` reference; a plain value is refused (client secrets are never stored in config). */
 const secretRefOnly = z.string().superRefine((value, ctx) => {
   const parsed = parseSecretRef(value, 'env');
@@ -286,6 +225,75 @@ export const OAuthClientSchema = z
     }
   });
 
+/** The account a server's own credentials make (its env or headers, its own sign-in). */
+export const DEFAULT_ACCOUNT = 'default';
+
+/**
+ * Another account of the same server: its own values for some env variables (stdio) or headers
+ * (http), and its own way of signing in (http): headers, or its own OAuth sign-in. Anything it
+ * does not set comes from the server entry. `name` is a slug, unique in the server, and never
+ * "default".
+ */
+export const ServerAccountSchema = z.looseObject({
+  name: slug.superRefine((value, ctx) => {
+    if (value === DEFAULT_ACCOUNT) {
+      ctx.addIssue({
+        code: 'custom',
+        message: `"${DEFAULT_ACCOUNT}" is the account of the server's own credentials; choose another name`,
+      });
+    }
+  }),
+  label: z.string().max(80, { error: 'must be at most 80 characters' }).optional(),
+  env: stringMap('env').optional(),
+  headers: stringMap('header').optional(),
+  /**
+   * How this account signs in (http servers only): `"none"` (its headers) or `"oauth"` (its own
+   * sign-in). Without it the account signs in the way its server does (change 022).
+   */
+  auth: z.enum(['none', 'oauth'], { error: 'must be "none" or "oauth"' }).optional(),
+  /** OAuth client settings of its own; any field it leaves out comes from an OAuth server's. */
+  oauth: OAuthClientSchema.optional(),
+});
+
+const serverCommon = {
+  registry: registryProvenance.optional(),
+  /** More accounts of this server (the entry itself is the "default" account). */
+  accounts: z.array(ServerAccountSchema).optional(),
+  /** The account calls use when none is named (default: "default"). */
+  defaultAccount: slug.optional(),
+  name: slug,
+  description: z.string().optional(),
+  /**
+   * The server's logo, overriding what MCPier finds: an `https` URL, an absolute path to a
+   * .png, .jpg, .webp, .ico or .svg file, or `"none"` for the letter tile.
+   */
+  icon: iconField.optional(),
+  enabled: z.boolean({ error: 'must be true or false' }).default(true),
+  timeoutMs: z
+    .int({ error: 'must be a whole number of milliseconds' })
+    .min(1, { error: 'must be at least 1' })
+    .default(DEFAULT_TIMEOUT_MS),
+  disabledTools: z.array(z.string().min(1, { error: 'must not be empty' })).default([]),
+  /**
+   * Protocol negotiation: `auto` (default) tries what works, `legacy` always uses the 2025
+   * `initialize` handshake, `modern` always uses 2026-07-28.
+   */
+  protocol: z.enum(PROTOCOL_MODES, { error: 'must be "auto", "legacy" or "modern"' }).default('auto'),
+  /** How long connecting may take before the start counts as failed (first npx/uvx runs download). */
+  startupTimeoutMs: z
+    .int({ error: 'must be a whole number of milliseconds' })
+    .min(1000, { error: 'must be at least 1000' })
+    .default(DEFAULT_STARTUP_TIMEOUT_MS),
+};
+
+export const StdioServerSchema = z.looseObject({
+  ...serverCommon,
+  transport: z.literal('stdio'),
+  command: z.string({ error: 'is required' }).min(1, { error: 'must not be empty' }),
+  args: z.array(z.string()).default([]),
+  env: stringMap('env').default({}),
+});
+
 export const HttpServerSchema = z.looseObject({
   ...serverCommon,
   transport: z.literal('http'),
@@ -308,6 +316,26 @@ export function unknownEntryKeys(entry: Record<string, unknown>): string[] {
     const known = ['clientId', 'clientSecret', 'scopes'];
     for (const key of Object.keys(oauth)) if (!known.includes(key)) unknown.push(`oauth.${key}`);
   }
+  // An account's own OAuth block: unknown keys, and the whole block while the account signs in
+  // with headers (accounts only; a server's unused block is not listed).
+  const accounts = Array.isArray(entry.accounts) ? (entry.accounts as unknown[]) : [];
+  if (entry.transport === 'http') {
+    accounts.forEach((account, index) => {
+      if (typeof account !== 'object' || account === null) return;
+      const own = account as Record<string, unknown>;
+      const block = own.oauth;
+      if (typeof block !== 'object' || block === null || Array.isArray(block)) return;
+      const auth = own.auth ?? entry.auth ?? 'none';
+      if (auth !== 'oauth') {
+        unknown.push(formatConfigPath(['accounts', index, 'oauth']));
+        return;
+      }
+      const known = ['clientId', 'clientSecret', 'scopes'];
+      for (const key of Object.keys(block)) {
+        if (!known.includes(key)) unknown.push(formatConfigPath(['accounts', index, 'oauth', key]));
+      }
+    });
+  }
   return unknown;
 }
 
@@ -315,7 +343,7 @@ export function unknownEntryKeys(entry: Record<string, unknown>): string[] {
 function checkAccounts(
   entry: {
     transport: string;
-    accounts?: { name: string; env?: unknown; headers?: unknown }[];
+    accounts?: { name: string; env?: unknown; headers?: unknown; auth?: unknown; oauth?: unknown }[];
     defaultAccount?: string;
   },
   ctx: z.RefinementCtx,
@@ -335,6 +363,13 @@ function checkAccounts(
         code: 'custom',
         path: ['accounts', index, 'headers'],
         message: 'is for http servers; a stdio account sets "env"',
+      });
+    }
+    if (entry.transport === 'stdio' && (account.auth !== undefined || account.oauth !== undefined)) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['accounts', index, account.auth !== undefined ? 'auth' : 'oauth'],
+        message: '"auth" and "oauth" are for remote servers',
       });
     }
     if (entry.transport === 'http' && account.env !== undefined) {

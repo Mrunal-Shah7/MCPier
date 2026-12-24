@@ -6,6 +6,7 @@ _2026-12-10. Made from the code, SPEC.md (2.0.0) and README.md. Marks: see [READ
 
 | Change | Kind | What will change | Triage | State |
 |---|---|---|---|---|
+| [022](../changes/022-account-auth-types/spec.md) | full | Accounts with their own sign-in type: `auth`/`oauth` on HTTP accounts, the PATCH account route, Change sign-in and the no-credentials note on the Accounts panel, `account auth` and the SIGN-IN column in the CLI | [TR-056](../triage.md) | built |
 | [012](../changes/012-redesign/build.md) | light | `/servers` in the redesign's layout: the attention panel, a "Gateway overview" of four tiles (calls, error rate, median latency, est. tokens over 24 hours, each against the 24 hours before), the filter, the full-width table, Recent calls; an Import JSON button (Paste JSON) | TR-045 | merged (PR 31) |
 | [013](../changes/013-redesign-features/build.md) | full | Servers as a table or a grid of cards (`settings.serversView`, stored by the gateway), a search box (name, description, transport) | TR-046 | merged (PR 31) |
 | [007](../changes/007-cards-switch-upstream/spec.md) | full | A change of the cards setting restarts ready servers on older connections | TR-040 | merged (PR 25) |
@@ -46,7 +47,10 @@ with several accounts per server and a logo for each.
   sessions (`protocol: auto|modern|legacy`) (`upstream/stdio-connector.ts`, `http-connector.ts`) [code].
   A server is `ready` only after its tools are listed [code].
 - **Accounts:** the entry's own credentials are the `default` account; `accounts` adds more, each overriding some
-  env values (stdio) or headers (HTTP) and signing in on its own for OAuth. An account runs as connection
+  env values (stdio) or headers (HTTP). An HTTP account may set its own `auth` (and `oauth` client), so it signs
+  in with headers or OAuth whatever its server uses (change 022); `accountEntry` builds what it runs with, and an
+  OAuth account of a header server drops the server's `Authorization` and secret headers. Add account is refused
+  (409 `no_credentials`) while `canAddAccount` is false. An account runs as connection
   `server@account`, started the first time a call uses it. The account for a call: the one named, else the
   profile's default for that server, else the server's `defaultAccount`, else `default`
   (`packages/shared/src/accounts.ts`) [code]

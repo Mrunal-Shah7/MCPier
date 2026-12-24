@@ -5,6 +5,7 @@ import {
   accountEntry,
   accountNames,
   DEFAULT_ACCOUNT,
+  accountAuth,
   findAccount,
   parseConnectionName,
   referencedSecretNames,
@@ -341,8 +342,8 @@ export class ServerManager extends EventEmitter<ManagerEvents> {
     const runtime = this.runtime(server);
     const entry = runtime.entry;
     const preferred = serverDefaultAccount(entry);
-    const oauth = entry.transport === 'http' && entry.auth === 'oauth';
     return accountNames(entry).map((name) => {
+      const auth = accountAuth(entry, name);
       const settings = findAccount(entry, name);
       const overrides = Object.keys((entry.transport === 'stdio' ? settings?.env : settings?.headers) ?? {});
       return {
@@ -350,7 +351,8 @@ export class ServerManager extends EventEmitter<ManagerEvents> {
         ...(settings?.label ? { label: settings.label } : {}),
         default: name === preferred,
         status: name === DEFAULT_ACCOUNT ? runtime.status : this.accountStatus(server, name),
-        oauth,
+        auth,
+        oauth: auth === 'oauth',
         overrides,
       };
     });

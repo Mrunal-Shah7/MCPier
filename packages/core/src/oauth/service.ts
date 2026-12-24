@@ -25,7 +25,6 @@ import {
   type OAuthTokens,
 } from '@modelcontextprotocol/client';
 import {
-  accountConnectionName,
   accountEntry,
   accountNames,
   DEFAULT_ACCOUNT,
@@ -375,12 +374,19 @@ export class OAuthService extends EventEmitter<OAuthServiceEvents> {
     return { scopes: [], source: 'decided_at_sign_in' };
   }
 
-  /** Every OAuth server's status, and each of its accounts' (`server@account`). */
+  /** Every connection that signs in with OAuth (`server` or `server@account`; change 022: per account). */
+  private oauthConnections(config: McpierConfig = this.options.config()): HttpServerEntry[] {
+    return config.servers.flatMap((entry) =>
+      accountNames(entry)
+        .map((account) => accountEntry(entry, account))
+        .filter(isOAuthEntry),
+    );
+  }
+
+  /** The status of every connection that signs in with OAuth. */
   async statuses(): Promise<AuthStatus[]> {
-    const names = this.options
-      .config()
-      .servers.filter(isOAuthEntry)
-      .flatMap((entry) => accountNames(entry).map((account) => accountConnectionName(entry.name, account)))
+    const names = this.oauthConnections()
+      .map((entry) => entry.name)
       .sort();
     return Promise.all(names.map((name) => this.status(name)));
   }
@@ -408,8 +414,10 @@ export class OAuthService extends EventEmitter<OAuthServiceEvents> {
 
   private async announce(name: string, change: OAuthChange): Promise<void> {
     // `name` may be one of the server's accounts (`server@account`).
-    const { server } = parseConnectionName(name);
-    if (!isOAuthEntry(this.options.config().servers.find((entry) => entry.name === server))) return;
+    const { server, account } = parseConnectionName(name);
+    const base = this.options.config().servers.find((entry) => entry.name === server);
+    if (!base || (account !== DEFAULT_ACCOUNT && !findAccount(base, account))) return;
+    if (!isOAuthEntry(accountEntry(base, account))) return;
     try {
       this.emit('changed', name, change, await this.status(name));
     } catch (error) {
@@ -1376,6 +1384,51 @@ export class OAuthService extends EventEmitter<OAuthServiceEvents> {
     return this.status(name);
   }
 
+  /**
+   * Before a config change to one server (change 022): holds the sign-in of each of its
+   * connections that uses OAuth now, and answers a function to call once the change is written.
+   * That function revokes (where the provider allows) and deletes the sign-in of each connection
+   * that no longer uses OAuth, or no longer exists. A refused change never calls it, so it signs
+   * no one out. The records are read first because the config change starts a tidy-up that would
+   * delete them before they could be revoked.
+   */
+  async beforeChange(server: ServerEntry): Promise<(after: ServerEntry | undefined) => Promise<string[]>> {
+    const held: { account: string; entry: HttpServerEntry; record: OAuthRecord | undefined }[] = [];
+    for (const account of accountNames(server)) {
+      const entry = accountEntry(server, account);
+      if (!isOAuthEntry(entry)) continue;
+      held.push({ account, entry, record: await this.options.store.load(entry.name) });
+    }
+    return async (after) => {
+      const released: string[] = [];
+      for (const { account, entry, record } of held) {
+        const stays =
+          after !== undefined &&
+          (account === DEFAULT_ACCOUNT || findAccount(after, account) !== undefined) &&
+          isOAuthEntry(accountEntry(after, account));
+        if (stays) continue;
+        // The change is already written: a failure here is logged, and the tidy-up still deletes the record.
+        try {
+          this.pending.cancel(entry.name);
+          this.transientProblems.delete(entry.name);
+          if (record?.tokens && record.serverUrl === entry.url) await this.revoke(entry, record);
+          await this.options.store.remove(entry.name);
+          this.options.logger.info(
+            { server: entry.name },
+            'OAuth sign-in forgotten: it no longer uses OAuth',
+          );
+          released.push(entry.name);
+        } catch (error) {
+          this.options.logger.warn(
+            { server: entry.name, err: { message: (error as Error).message } },
+            'OAuth sign-in could not be forgotten',
+          );
+        }
+      }
+      return released;
+    };
+  }
+
   /** Signs out, then deletes the stored registration too: the next sign-in registers again. */
   async forget(name: string): Promise<AuthStatus> {
     const entry = this.entry(name);
@@ -1450,12 +1503,8 @@ export class OAuthService extends EventEmitter<OAuthServiceEvents> {
 
   /** Deletes records of servers that are gone, changed URL or changed manual client. */
   async reconcile(config: McpierConfig): Promise<void> {
-    // Each account signs in on its own: its record is kept while the account is configured.
-    const entries = config.servers
-      .filter(isOAuthEntry)
-      .flatMap((entry) =>
-        accountNames(entry).map((account) => accountEntry(entry, account) as HttpServerEntry),
-      );
+    // Each account signs in on its own: its record is kept while the account signs in with OAuth.
+    const entries = this.oauthConnections(config);
     const names = new Set(entries.map((entry) => entry.name));
     for (const name of [...this.transientProblems.keys()])
       if (!names.has(name)) this.transientProblems.delete(name);

@@ -34,7 +34,7 @@ import {
 import { analyzeEntryJson } from '@/lib/json-entry';
 import { queryKeys, useSecrets, useServer, useServers } from '@/lib/queries';
 import { useUnsavedGuard } from '@/lib/unsaved-guard';
-import { ErrorMessage, LoadingRows } from '@/components/common';
+import { ConfirmDialog, ErrorMessage, LoadingRows } from '@/components/common';
 import { ConnectionTest, SecretsNote } from '@/components/connection-test';
 import { InfoTip, PageTitle, Panel, PanelBody, RailGrid, Segmented, Stack } from '@/components/kit';
 import { ScopeInput } from '@/components/scope-input';
@@ -1143,6 +1143,16 @@ function EditServer({ name, stored }: { name: string; stored: ServerEntry }) {
   const [switchProblem, setSwitchProblem] = useState<string | undefined>();
   const [moving, setMoving] = useState<{ location: 'env' | 'header'; key: string } | undefined>();
   const [savedJson, setSavedJson] = useState(initialJson);
+  // Change 022: saving the server out of OAuth signs out the accounts that sign in through it.
+  const [leaving, setLeaving] = useState<EntryForm | undefined>();
+  const signedOut =
+    stored.transport === 'http' && stored.auth === 'oauth'
+      ? 1 + (stored.accounts ?? []).filter((account) => account.auth === undefined).length
+      : 0;
+  const submit = (current: EntryForm) => {
+    if (signedOut > 0 && (current.transport !== 'http' || current.auth !== 'oauth')) setLeaving(current);
+    else save.mutate(current);
+  };
   const formDirty =
     JSON.stringify(buildEntry(form, 'save').entry) !== JSON.stringify(buildEntry(initialForm, 'save').entry);
   const jsonDirty = json !== savedJson;
@@ -1236,12 +1246,7 @@ function EditServer({ name, stored }: { name: string; stored: ServerEntry }) {
           <Stack>
             <TabsContent value="form" className="space-y-4">
               {save.error ? <ErrorMessage error={save.error} title="Could not save the server" /> : null}
-              <ServerForm
-                form={form}
-                setForm={setForm}
-                editing
-                onSubmit={(current) => save.mutate(current)}
-              />
+              <ServerForm form={form} setForm={setForm} editing onSubmit={submit} />
             </TabsContent>
             <TabsContent value="json">
               <Panel>
@@ -1271,6 +1276,17 @@ function EditServer({ name, stored }: { name: string; stored: ServerEntry }) {
         </RailGrid>
       </Tabs>
       <MoveToSecretDialog server={name} target={moving} onClose={() => setMoving(undefined)} />
+      <ConfirmDialog
+        open={leaving !== undefined}
+        onOpenChange={(open) => !open && setLeaving(undefined)}
+        title={`Sign ${name} out of OAuth?`}
+        description={`Switching ${name} to headers signs out ${signedOut} account(s) that sign in with OAuth through it and forgets their sign-ins.`}
+        confirmLabel="Sign out and save"
+        onConfirm={() => {
+          if (leaving) save.mutate(leaving);
+          setLeaving(undefined);
+        }}
+      />
     </>
   );
 }

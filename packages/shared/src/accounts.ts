@@ -1,10 +1,11 @@
 // Several accounts per server. The server entry's own credentials are its "default" account;
 // `accounts` adds more, each with its own values for some env variables (stdio) or headers
-// (http) and, for an OAuth server, its own sign-in. Each account in use runs its own connection;
+// (http) and its own way of signing in (http: headers, or its own OAuth sign-in; change 022). Each account in use runs its own connection;
 // one other than the default starts the first time a call uses it. A call names the account,
 // or gets the default: the profile's for that server, else the server's `defaultAccount`, else
 // "default". A profile can also limit which accounts its clients may use.
-import { DEFAULT_ACCOUNT, type ServerAccount, type ServerEntry } from './config.js';
+import { DEFAULT_ACCOUNT, type OAuthClientConfig, type ServerAccount, type ServerEntry } from './config.js';
+import { isSecretRef } from './secrets.js';
 import type { ServerStatusInfo } from './servers.js';
 import { isSlug } from './slug.js';
 
@@ -26,10 +27,51 @@ export function findAccount(entry: Pick<ServerEntry, 'accounts'>, name: string):
   return (entry.accounts ?? []).find((account) => account.name === name);
 }
 
+/** How one account signs in: stdio never uses OAuth; "default" is the server's; another its own, else the server's. */
+export function accountAuth(server: ServerEntry, account: string): 'none' | 'oauth' {
+  if (server.transport !== 'http') return 'none';
+  const own = account === DEFAULT_ACCOUNT ? undefined : findAccount(server, account)?.auth;
+  return own ?? server.auth;
+}
+
+/** Whether a server has anything a second account could set: an env variable (stdio), a header or OAuth (http). */
+export function canAddAccount(server: ServerEntry): boolean {
+  if (server.transport === 'stdio') return Object.keys(server.env ?? {}).length > 0;
+  return Object.keys(server.headers ?? {}).length > 0 || server.auth === 'oauth';
+}
+
+/**
+ * The server's headers an OAuth account of a header server does not send: `Authorization` (any
+ * case) and every header holding a secret reference. The server's credentials never travel with
+ * another login's token.
+ */
+function withoutCredentials(headers: Record<string, string>): Record<string, string> {
+  return Object.fromEntries(
+    Object.entries(headers).filter(
+      ([key, value]) => key.toLowerCase() !== 'authorization' && !isSecretRef(value, 'header'),
+    ),
+  );
+}
+
+/** An OAuth account's client settings, field by field: its own, else an OAuth server's. */
+function accountOAuth(server: ServerEntry & { transport: 'http' }, own: OAuthClientConfig | undefined) {
+  const base = server.auth === 'oauth' ? server.oauth : undefined;
+  const client = own?.clientId !== undefined ? own : base;
+  const scopes = own?.scopes ?? base?.scopes;
+  const oauth: OAuthClientConfig = {
+    ...(client?.clientId !== undefined ? { clientId: client.clientId } : {}),
+    ...(client?.clientId !== undefined && client.clientSecret !== undefined
+      ? { clientSecret: client.clientSecret }
+      : {}),
+    ...(scopes !== undefined ? { scopes } : {}),
+  };
+  return Object.keys(oauth).length > 0 ? oauth : undefined;
+}
+
 /**
  * The entry one account runs with: the server's, with the account's env or header values over
- * it. Its name is the account's connection name (`server@account`), which also names its log
- * and its OAuth sign-in.
+ * it, and its own way of signing in. Its name is the account's connection name
+ * (`server@account`), which also names its log and its OAuth sign-in.
  */
 export function accountEntry(entry: ServerEntry, account: string): ServerEntry {
   if (account === DEFAULT_ACCOUNT) return entry;
@@ -37,7 +79,22 @@ export function accountEntry(entry: ServerEntry, account: string): ServerEntry {
   if (!settings) return entry;
   const name = accountConnectionName(entry.name, account);
   if (entry.transport === 'stdio') return { ...entry, name, env: { ...entry.env, ...settings.env } };
-  return { ...entry, name, headers: { ...entry.headers, ...settings.headers } };
+  const auth = accountAuth(entry, account);
+  if (settings.auth === undefined) {
+    // It follows its server: exactly as before change 022.
+    return { ...entry, name, headers: { ...entry.headers, ...settings.headers } };
+  }
+  const inherited =
+    auth === 'oauth' && entry.auth !== 'oauth' ? withoutCredentials(entry.headers) : entry.headers;
+  const { oauth: _serverOAuth, ...rest } = entry;
+  const oauth = auth === 'oauth' ? accountOAuth(entry, settings.oauth) : undefined;
+  return {
+    ...rest,
+    name,
+    auth,
+    headers: { ...inherited, ...settings.headers },
+    ...(oauth ? { oauth } : {}),
+  };
 }
 
 /** The name of one account's connection: the server name for "default", else `server@account`. */
@@ -67,7 +124,9 @@ export interface AccountSummary {
   default: boolean;
   /** Its connection's status; `stopped` until a call first uses it. */
   status: ServerStatusInfo;
-  /** It signs in with OAuth (the server does). */
+  /** How it signs in: "none" is its headers (change 022). */
+  auth: 'none' | 'oauth';
+  /** It signs in with OAuth (`auth === "oauth"`). */
   oauth: boolean;
   /** The env variables (stdio) or headers (http) it sets itself. */
   overrides: string[];
@@ -79,12 +138,30 @@ export interface AccountCreateRequest {
   label?: string;
   env?: Record<string, string>;
   headers?: Record<string, string>;
+  auth?: 'none' | 'oauth';
+  oauth?: OAuthClientConfig;
+}
+
+/**
+ * `PATCH /api/servers/:name/accounts/:account`: each field given replaces the stored one; `null`
+ * removes it (`auth: null` makes the account follow its server).
+ */
+export interface AccountUpdateRequest {
+  label?: string | null;
+  env?: Record<string, string> | null;
+  headers?: Record<string, string> | null;
+  auth?: 'none' | 'oauth' | null;
+  oauth?: OAuthClientConfig | null;
 }
 
 export interface AccountListResponse {
   server: string;
   defaultAccount: string;
   accounts: AccountSummary[];
+  /** Whether Add account applies: the server has an env variable, a header or OAuth. */
+  canAdd: boolean;
+  /** The server's transport: only a remote server's accounts choose how they sign in. */
+  transport: 'stdio' | 'http';
 }
 
 export const ACCOUNT_API_PATHS = {

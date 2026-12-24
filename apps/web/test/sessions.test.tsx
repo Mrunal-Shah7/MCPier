@@ -1,6 +1,6 @@
 // Sprint 9, Phase 2: Settings → Signed-in browsers (each browser, "This browser", Sign out per row
 // and for all others, live updates), the header's Sign out, and the signed-out page after a revoke.
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { defaultConfig, type BrowserSessionInfo } from '@mcpier/shared';
@@ -115,5 +115,88 @@ describe('signed out', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Sign out' }));
     await waitFor(() => expect(assign).toHaveBeenCalledWith('/'));
     expect(calls.some((call) => call.method === 'POST' && call.path === '/api/sessions/signout')).toBe(true);
+  });
+});
+
+describe('Settings: Sign in another browser', () => {
+  /** The routes, with POST /api/session/code answering c0de1, c0de2… */
+  function linkRoutes() {
+    let n = 0;
+    return {
+      ...routes(() => [mine]),
+      'POST /api/session/code': () => {
+        n += 1;
+        return { body: { code: `c0de${n}`, path: `/auth/handoff?code=c0de${n}`, expiresInSeconds: 60 } };
+      },
+    };
+  }
+
+  function setUp() {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    vi.stubGlobal('location', { ...window.location, origin: 'http://127.0.0.1:47800' });
+    return userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+  }
+
+  afterEach(() => vi.useRealTimers());
+
+  const codeCalls = (calls: { method: string; path: string }[]) =>
+    calls.filter((call) => call.method === 'POST' && call.path === '/api/session/code');
+
+  it('Sign in another browser shows a one-time link with Copy and a countdown', async () => {
+    const user = setUp();
+    const { calls } = fakeApi(linkRoutes());
+    renderApp('/settings?tab=security');
+    const region = await screen.findByRole('region', { name: 'Signed-in browsers' });
+    // Shown with only this browser signed in.
+    await user.click(await within(region).findByRole('button', { name: 'Sign in another browser' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Sign in another browser' });
+    const field = within(dialog).getByLabelText('Sign-in link');
+    await waitFor(() => expect(field).toHaveValue('http://127.0.0.1:47800/auth/handoff?code=c0de1'));
+    expect(within(dialog).getByText('Expires in 1:00')).toBeInTheDocument();
+    expect(within(dialog).getByRole('button', { name: 'New link' })).toBeEnabled();
+    await user.click(within(dialog).getByRole('button', { name: 'Copy the sign-in link' }));
+    // user-event's own clipboard stub.
+    expect(await navigator.clipboard.readText()).toBe('http://127.0.0.1:47800/auth/handoff?code=c0de1');
+    expect(await within(dialog).findByText('Link copied')).toBeInTheDocument();
+    expect(codeCalls(calls)).toHaveLength(1);
+  });
+
+  it('the link expires after 60 seconds and New link makes another', async () => {
+    const user = setUp();
+    const { calls } = fakeApi(linkRoutes());
+    renderApp('/settings?tab=security');
+    const region = await screen.findByRole('region', { name: 'Signed-in browsers' });
+    await user.click(await within(region).findByRole('button', { name: 'Sign in another browser' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Sign in another browser' });
+    const field = within(dialog).getByLabelText('Sign-in link');
+    await waitFor(() => expect(field).toHaveValue('http://127.0.0.1:47800/auth/handoff?code=c0de1'));
+    act(() => vi.advanceTimersByTime(60_000));
+    expect(await within(dialog).findByText('This link has expired')).toBeInTheDocument();
+    expect(field).toBeDisabled();
+    expect(field).toHaveValue('');
+    expect(within(dialog).queryByRole('button', { name: 'Copy the sign-in link' })).toBeNull();
+    await user.click(within(dialog).getByRole('button', { name: 'New link' }));
+    await waitFor(() => expect(field).toHaveValue('http://127.0.0.1:47800/auth/handoff?code=c0de2'));
+    expect(within(dialog).queryByText('This link has expired')).toBeNull();
+    expect(codeCalls(calls)).toHaveLength(2);
+  });
+
+  it('closing the dialog stops its countdown', async () => {
+    const user = setUp();
+    const { calls } = fakeApi(linkRoutes());
+    renderApp('/settings?tab=security');
+    const region = await screen.findByRole('region', { name: 'Signed-in browsers' });
+    await user.click(await within(region).findByRole('button', { name: 'Sign in another browser' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Sign in another browser' });
+    await waitFor(() =>
+      expect(within(dialog).getByLabelText('Sign-in link')).toHaveValue(
+        'http://127.0.0.1:47800/auth/handoff?code=c0de1',
+      ),
+    );
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Sign in another browser' })).toBeNull());
+    act(() => vi.advanceTimersByTime(60_000));
+    expect(codeCalls(calls)).toHaveLength(1);
+    expect(screen.queryByText(/Expires in/)).toBeNull();
   });
 });

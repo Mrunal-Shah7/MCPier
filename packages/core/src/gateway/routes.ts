@@ -265,7 +265,7 @@ export async function rawToolCall(
 }
 
 export function registerApiRoutes(app: Hono, services: AppServices, logger: Logger): void {
-  const { manager, config, secrets, logsDir, closing, meta } = services;
+  const { manager, config, secrets, logsDir, closing, meta, oauth } = services;
   const serverIndex = (draft: McpierConfig, name: string): number => {
     const index = draft.servers.findIndex((server) => server.name === name);
     if (index < 0) throw new NotFoundError(`No server named "${name}".`);
@@ -341,6 +341,9 @@ export function registerApiRoutes(app: Hono, services: AppServices, logger: Logg
     if ('name' in patch.data && patch.data.name !== name) {
       throw new InvalidRequestError('A server cannot be renamed; remove it and add it again.');
     }
+    requireServer(name);
+    // Change 022: the sign-ins this change takes out of OAuth are revoked and forgotten once written.
+    const release = await oauth.beforeChange(manager.entry(name));
     let index = -1;
     await config
       .update((draft) => {
@@ -350,10 +353,11 @@ export function registerApiRoutes(app: Hono, services: AppServices, logger: Logg
         const newTransport = patch.data.transport;
         if (typeof newTransport === 'string' && newTransport !== stored.transport) {
           for (const field of newTransport === 'http' ? STDIO_ONLY : HTTP_ONLY) delete merged[field];
-          // Accounts keep their names and labels; their env or header values belonged to the old transport.
+          // Accounts keep their names and labels; their env or header values and their way of
+          // signing in belonged to the old transport.
           if (Array.isArray(merged.accounts)) {
             merged.accounts = (merged.accounts as Record<string, unknown>[]).map(
-              ({ env: _env, headers: _headers, ...account }) => account,
+              ({ env: _env, headers: _headers, auth: _auth, oauth: _oauth, ...account }) => account,
             );
           }
         }
@@ -364,6 +368,7 @@ export function registerApiRoutes(app: Hono, services: AppServices, logger: Logg
         draft.servers[index] = merged as unknown as McpierConfig['servers'][number];
       })
       .catch((error: unknown) => entryProblems(error, index));
+    await release(manager.entry(name));
     return c.json({ server: manager.summary(name) } satisfies ServerResponse);
   });
 
@@ -383,6 +388,7 @@ export function registerApiRoutes(app: Hono, services: AppServices, logger: Logg
     }
     // The same checks as adding a server: a plain oauth.clientSecret is refused there too.
     validateEntry(entry);
+    const release = await oauth.beforeChange(manager.entry(name));
     let index = -1;
     await config
       .update((draft) => {
@@ -390,6 +396,7 @@ export function registerApiRoutes(app: Hono, services: AppServices, logger: Logg
         draft.servers[index] = entry as unknown as McpierConfig['servers'][number];
       })
       .catch((error: unknown) => entryProblems(error, index));
+    await release(manager.entry(name));
     return c.json({
       server: manager.summary(name),
       warnings: unknownEntryKeys(entry).map((key) => `${key}: not used by MCPier`),

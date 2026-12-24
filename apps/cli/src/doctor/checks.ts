@@ -761,7 +761,13 @@ export async function runDoctor(deps: DoctorDeps): Promise<DoctorReport> {
     }
   } else if (
     (config?.servers ?? []).some(
-      (server) => server.transport === 'http' && (server as { auth?: string }).auth === 'oauth',
+      // A server or one of its accounts signs in with OAuth (change 022).
+      (server) =>
+        server.transport === 'http' &&
+        [
+          server as { auth?: string },
+          ...((server as { accounts?: { auth?: string }[] }).accounts ?? []),
+        ].some((holder) => holder.auth === 'oauth'),
     )
   ) {
     add({

@@ -6,7 +6,7 @@ _2026-12-10. Made from the code, SPEC.md (2.0.0, 7.1 and 7.2) and README.md. Mar
 
 | Change | Kind | What will change | Triage | State |
 |---|---|---|---|---|
-| [022](../changes/022-account-auth-types/spec.md) | full | Each account chooses headers or OAuth; OAuth sign-ins are per connection (`accountEntry` + `isOAuthEntry`); `beforeChange` revokes and forgets a sign-in a change takes out of OAuth, once written | [TR-056](../triage.md) | built |
+| [022](../changes/022-account-auth-types/spec.md) | full | Each account chooses headers or OAuth; OAuth sign-ins are per connection (`accountEntry` + `isOAuthEntry`); `beforeChange` revokes and forgets a sign-in a change takes out of OAuth, once written | [TR-056](../triage.md) | merged (PR 38) |
 
 ## What it is for
 

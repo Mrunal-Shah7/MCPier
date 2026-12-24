@@ -1,6 +1,6 @@
 # Build note: Accounts with their own way of signing in (TR-056)
 
-Branch `feature/account-auth-types`, from `feature/sign-in-another-browser` at `7e73673`. Built 2026-12-24.
+Branch `feature/account-auth-types`, from `feature/sign-in-another-browser` at `7e73673`. Built 2026-12-24; merged in PR 38, released in 2.4.0.
 
 ## Problem
 

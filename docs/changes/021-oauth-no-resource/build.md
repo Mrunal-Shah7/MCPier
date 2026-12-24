@@ -1,6 +1,6 @@
 # Build note: Microsoft 365 sign-in refused with AADSTS9010010 (TR-055)
 
-Branch `fix/oauth-no-resource`, from `main` at `b294cd0`. Built 2026-12-24; merged in PR 37.
+Branch `fix/oauth-no-resource`, from `main` at `b294cd0`. Built 2026-12-24; merged in PR 37, released in 2.4.0.
 
 ## Problem
 

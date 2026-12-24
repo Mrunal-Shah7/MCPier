@@ -1,6 +1,6 @@
 # Plan: Accounts with their own way of signing in
 
-**Status:** Built (agreed by the owner, 2026-12-24)
+**Status:** Merged (PR 38; agreed by the owner, 2026-12-24)
 **Triage:** [TR-056](../../triage.md) · **Spec:** [spec.md](spec.md) · **Branch:** `feature/account-auth-types` from `feature/sign-in-another-browser` (its docs commit holds this change's intent, spec and plan)
 **EGM review:** plan 2026-12-24: 5 blocker, 14 major, 1 nit; 19 fixed, 0 contested, 3 escalated, 0 declined
 

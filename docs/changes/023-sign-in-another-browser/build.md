@@ -1,6 +1,6 @@
 # Build note: Sign in another browser from the dashboard (TR-057)
 
-Branch `feature/sign-in-another-browser`, from `main` at `adca040`. Built 2026-12-24.
+Branch `feature/sign-in-another-browser`, from `main` at `adca040`. Built 2026-12-24; merged in PR 38, released in 2.4.0.
 
 ## Problem
 

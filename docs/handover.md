@@ -9,11 +9,10 @@ entry before anything else. This file keeps the latest five entries; older ones 
 _One line per open branch: `` `branch` `` (TR-nnn, change NNN): what is left. Added when the branch is cut,
 removed after it merges._
 
-- `feature/sign-in-another-browser` (TR-057, change 023): built, waiting for review; also holds change 022's intent, spec and
-  plan.
-- `feature/account-auth-types` (TR-056, change 022): cut from the branch above; built, waiting for review.
+- `chore/release-2.4.0` (TR-058, change 024): built; left: its pull request, then the owner's `npm publish`.
 
-Change 021 (TR-055) is merged (PR 37), to be released in 2.3.3. 2.3.2 is published (PR 36).
+Changes 022 and 023 (TR-056, TR-057) are merged (PR 38) and change 021 (TR-055) is merged (PR 37), to be
+released in 2.4.0. 2.3.2 is published (PR 36).
 
 Change 019 (TR-053) is merged (PR 35), to be released in 2.3.2. 2.3.1 is published (PR 34).
 

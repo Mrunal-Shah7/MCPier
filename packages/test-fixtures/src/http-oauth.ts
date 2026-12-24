@@ -49,6 +49,13 @@ export interface OAuthFixtureOptions {
   challengeScope?: string | null;
   /** Logos and a website the MCP server announces in its `serverInfo`. */
   serverInfo?: FixtureServerInfo;
+  /**
+   * Publish protected-resource metadata (default true). When false the server behaves like the
+   * hosted Microsoft 365 server: its metadata URL answers 404, the 401 names none, the
+   * authorization server lives on the MCP server's own origin, and any `resource` parameter is
+   * refused (AADSTS9010010: it does not match the scope).
+   */
+  protectedResourceMetadata: boolean;
 }
 
 export interface OAuthFixtureLog {
@@ -133,6 +140,7 @@ const DEFAULTS: OAuthFixtureOptions = {
   issueClientSecret: false,
   tokenEndpointDown: false,
   scopesSupported: ['mcp:tools', 'mcp:admin', 'offline_access'],
+  protectedResourceMetadata: true,
 };
 
 function json(body: unknown, status = 200, headers: Record<string, string> = {}): Response {
@@ -367,13 +375,14 @@ export async function startOAuthFixture(overrides: Partial<OAuthFixtureOptions> 
       if (params.code_challenge_method !== 'S256' || !params.code_challenge) {
         return fail('invalid_request', 'PKCE with S256 is required.');
       }
-      if (params.resource !== resource) return fail('invalid_target', 'Unknown resource.');
+      if (options.protectedResourceMetadata ? params.resource !== resource : params.resource !== undefined)
+        return fail('invalid_target', 'AADSTS9010010: The resource parameter does not match the scope.');
       const code = `code-${random(32)}`;
       issued.push(code);
       codes.set(code, {
         clientId: client.clientId,
         scope: (params.scope ?? '').split(' ').filter(Boolean),
-        resource: params.resource,
+        resource,
         redirectUri,
         challenge: params.code_challenge,
         used: false,
@@ -401,7 +410,7 @@ export async function startOAuthFixture(overrides: Partial<OAuthFixtureOptions> 
       const client = await authenticate(request, form);
       if (client instanceof Response) return client;
       const requestedResource = form.get('resource');
-      if (requestedResource !== resource)
+      if (options.protectedResourceMetadata ? requestedResource !== resource : requestedResource !== null)
         return oauthError('invalid_target', 'The resource parameter is missing or wrong.');
 
       if (form.get('grant_type') === 'authorization_code') {
@@ -465,8 +474,9 @@ export async function startOAuthFixture(overrides: Partial<OAuthFixtureOptions> 
     },
   );
 
-  const rsHandler: Handler = async (request) => {
+  const rsHandler: Handler = async (request, incoming) => {
     const url = new URL(request.url);
+    if (!options.protectedResourceMetadata && url.pathname !== '/mcp') return asHandler(request, incoming);
     if (
       request.method === 'GET' &&
       (url.pathname === '/.well-known/oauth-protected-resource/mcp' ||
@@ -484,7 +494,9 @@ export async function startOAuthFixture(overrides: Partial<OAuthFixtureOptions> 
     const bearer = /^Bearer\s+(\S+)$/i.exec(request.headers.get('authorization') ?? '')?.[1];
     const token = bearer ? accessTokens.get(bearer) : undefined;
     const scope = options.challengeScope === undefined ? 'mcp:tools' : options.challengeScope;
-    const challenge = `Bearer resource_metadata="${resourceMetadataUrl}"${scope === null ? '' : `, scope="${scope}"`}`;
+    const named = options.protectedResourceMetadata ? [`resource_metadata="${resourceMetadataUrl}"`] : [];
+    if (scope !== null) named.push(`scope="${scope}"`);
+    const challenge = `Bearer ${named.join(', ')}`.trimEnd();
     if (!token || !token.valid || token.expiresAt <= Date.now() || token.resource !== resource) {
       log.mcp.unauthorized++;
       log.mcp.unauthorizedMethods.push(request.headers.get('mcp-method') ?? request.method);
@@ -516,7 +528,8 @@ export async function startOAuthFixture(overrides: Partial<OAuthFixtureOptions> 
 
   const as = await listen(asHandler);
   const rs = await listen(rsHandler);
-  issuer = `http://127.0.0.1:${as.port}`;
+  // Without protected-resource metadata the authorization server is found on the MCP origin.
+  issuer = `http://127.0.0.1:${options.protectedResourceMetadata ? as.port : rs.port}`;
   resource = `http://127.0.0.1:${rs.port}/mcp`;
   resourceMetadataUrl = `http://127.0.0.1:${rs.port}/.well-known/oauth-protected-resource/mcp`;
 

@@ -3,6 +3,11 @@ import '@testing-library/jest-dom/vitest';
 import { cleanup } from '@testing-library/react';
 import { afterEach, vi } from 'vitest';
 import { MotionGlobalConfig } from 'motion/react';
+import { configure } from '@testing-library/react';
+
+// The first render of a file compiles and draws a whole page, which can take more than Testing
+// Library's one second on a busy computer (TR-016). A wait still ends as soon as it is met.
+configure({ asyncUtilTimeout: 5_000 });
 
 // Animations finish at once in tests (Animate UI primitives run on Motion).
 MotionGlobalConfig.skipAnimations = true;

@@ -252,6 +252,14 @@ describe('list_servers', () => {
     expect(text).not.toContain('off');
   });
 
+  it('55: names execute, not call_tool, when only scripts can run tools', () => {
+    expect(textOf(listServers(ctx))).toContain('then call_tool to run it');
+    settings = { ...settings, codeMode: { exposure: 'code' } };
+    const text = textOf(listServers(ctx));
+    expect(text).toContain('then run it from a script given to execute');
+    expect(text).not.toContain('call_tool');
+  });
+
   it('says so when nothing is connected', () => {
     manager.servers = [];
     expect(textOf(listServers(ctx))).toContain('No servers');

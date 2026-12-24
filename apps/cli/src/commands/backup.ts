@@ -89,9 +89,9 @@ export async function backupCommand(
   }
   console.log(
     `Backup saved to ${target}: ${backup.servers.length} ${backup.servers.length === 1 ? 'server' : 'servers'}` +
-      `${backup.profiles.length > 0 ? `, ${backup.profiles.length} profiles` : ''}` +
+      `${backup.profiles.length > 0 ? `, ${backup.profiles.length} ${backup.profiles.length === 1 ? 'profile' : 'profiles'}` : ''}` +
       `${backup.settings ? ', settings' : ''}` +
-      `${backup.secrets ? `, ${backup.secrets.names.length} encrypted secrets` : ''}.`,
+      `${backup.secrets ? `, ${backup.secrets.names.length} encrypted ${backup.secrets.names.length === 1 ? 'secret' : 'secrets'}` : ''}.`,
   );
   if (backup.missingSecrets?.length) {
     console.log(`Not stored here, so not in the backup: ${backup.missingSecrets.join(', ')}.`);

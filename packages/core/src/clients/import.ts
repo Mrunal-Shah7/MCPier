@@ -63,6 +63,12 @@ function dependsOnWorkingFolder(value: Record<string, unknown>): boolean {
   return relative(command) || args.some((arg) => /^\.{1,2}[\\/]/.test(arg));
 }
 
+/** Whether an entry (converted, or as the client has it) is a remote server. */
+function isRemote(value: unknown): boolean {
+  if (!isRecord(value) || typeof value.command === 'string') return false;
+  return typeof value.url === 'string' || typeof value.serverUrl === 'string';
+}
+
 interface Move {
   server: string;
   secretName: string;
@@ -167,7 +173,7 @@ export function createClientImporter(deps: ClientImportDeps): ClientImporter {
         servers.push({
           key,
           name,
-          transport: candidate?.entry.transport === 'http' ? 'http' : 'stdio',
+          transport: isRemote(candidate?.entry ?? value) ? 'http' : 'stdio',
           selected,
           action: removeKeys.has(key) ? 'remove' : 'keep',
           secrets: moves.some((move) => move.server === name),

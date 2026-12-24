@@ -38,6 +38,11 @@ export interface ServerSummary {
   profiles?: string[];
   /** Its accounts, "default" first; absent while it has only the default one. */
   accounts?: AccountSummary[];
+  /**
+   * The account its tools come from while its own (whose state `status` is) needs sign-in: its
+   * default account, connected and ready. Absent otherwise.
+   */
+  toolsFrom?: string;
 }
 
 /**

@@ -24,7 +24,8 @@ export function registerApprovalRoutes(app: Hono, services: AppServices, logger:
   app.delete(APPROVAL_API_PATHS.always, (c) => {
     const tool = c.req.query('tool');
     if (!tool) throw new InvalidRequestError('Name the tool to stop always approving (?tool=server__tool).');
-    if (!approvals().revokeAlways(c.req.query('profile') || undefined, tool)) {
+    const profile = c.req.query('profile') || undefined;
+    if (!approvals().revokeAlways(profile, tool, c.req.query('account') || undefined)) {
       throw new NotFoundError(`${tool} is not always approved.`);
     }
     logger.info({ tool }, 'Stopped always approving a tool');

@@ -51,7 +51,7 @@ describe('mcpier backup and restore', () => {
     const file = join(dir, 'backup.json');
     const result = await runCli(['backup', file], old.home.env(old.port), { input: PASSPHRASE });
     expect(result.code, result.stderr).toBe(0);
-    expect(result.stdout).toContain('2 servers, 1 profiles, 1 encrypted secrets');
+    expect(result.stdout).toContain('2 servers, 1 profile, 1 encrypted secret.');
     expect(result.stdout + result.stderr).not.toContain(PASSPHRASE);
     const backup = JSON.parse(readFileSync(file, 'utf8')) as BackupFile;
     expect(backup.secrets?.names).toEqual(['gh-token']);

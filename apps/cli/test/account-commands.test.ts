@@ -48,7 +48,8 @@ const cli = (args: string[]): Promise<CliResult> => runCli(args, t.home.env(t.po
 const who = async (...extra: string[]) =>
   (await cli(['tools', 'call', 'files__env_echo', '--args', '{"name":"WHO"}', ...extra])).stdout.trim();
 
-describe('mcpier server account', () => {
+// About twenty CLI calls each, 1.5 seconds a call on a busy computer (TR-016).
+describe('mcpier server account', { timeout: 120_000 }, () => {
   it('add, list, call with --account, make default, profile rule, remove', async () => {
     const added = await cli([
       'server',

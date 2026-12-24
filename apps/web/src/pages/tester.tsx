@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router';
 import { useMutation } from '@tanstack/react-query';
 import { PlayIcon, SearchIcon } from 'lucide-react';
@@ -39,7 +39,7 @@ import { ProfilePicker } from '@/components/profile-filter';
 import { ServerTile } from '@/components/server-tile';
 import { ToneBadge } from '@/components/status-badge';
 import { EmptyState, ErrorMessage, formatTime, LoadingRows } from '@/components/common';
-import { JsonEditor, SchemaForm } from '@/components/schema-form';
+import { JsonEditor, JsonTextState, SchemaForm } from '@/components/schema-form';
 import { StatusBadge } from '@/components/status-badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -448,6 +448,7 @@ function Elicitation({
 
 function useLiveValidation(tool: string, args: Record<string, unknown>, enabled: boolean) {
   const [answer, setAnswer] = useState<ValidateArgumentsResponse | undefined>();
+  const [answeredFor, setAnsweredFor] = useState<string | undefined>();
   const [failed, setFailed] = useState<unknown>();
   const text = JSON.stringify(args);
   useEffect(() => {
@@ -458,6 +459,7 @@ function useLiveValidation(tool: string, args: Record<string, unknown>, enabled:
         .then((result) => {
           if (!current) return;
           setAnswer(result);
+          setAnsweredFor(text);
           setFailed(undefined);
         })
         .catch((error: unknown) => current && setFailed(error));
@@ -467,7 +469,8 @@ function useLiveValidation(tool: string, args: Record<string, unknown>, enabled:
       clearTimeout(timer);
     };
   }, [tool, text, enabled]);
-  return { answer, failed };
+  // Just after typing, the answer is still about the arguments before (TR-068).
+  return { answer, current: answeredFor === text, failed };
 }
 
 function ValidationSummary({ answer }: { answer: ValidateArgumentsResponse | undefined }) {
@@ -743,6 +746,20 @@ function ToolPanel({
   const asked = inputRequiredOf(response);
   const unavailable = !tool.available;
   const [blocked, setBlocked] = useState(false);
+  // Editors whose text is not JSON now: running would send the arguments from before that text.
+  const [notJson, setNotJson] = useState<ReadonlySet<string>>(new Set());
+  const tellJson = useCallback(
+    (id: string, invalid: boolean) =>
+      setNotJson((current) => {
+        if (current.has(id) === invalid) return current;
+        const next = new Set(current);
+        if (invalid) next.add(id);
+        else next.delete(id);
+        return next;
+      }),
+    [],
+  );
+  const [refusedJson, setRefusedJson] = useState(false);
 
   return (
     <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_260px]">
@@ -811,55 +828,61 @@ function ToolPanel({
           ) : null}
         </section>
 
-        <section aria-label="Arguments" className="space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <ValidationSummary
-              answer={
-                touched || validation.answer?.result === 'not_validated' ? validation.answer : undefined
-              }
-            />
-            <span className="flex-1" />
-            <div className="flex items-center gap-2">
-              <Switch
-                id="tester-raw-json"
-                checked={rawJson}
-                disabled={field.kind !== 'object'}
-                onCheckedChange={setRawJson}
-              />
-              <Label htmlFor="tester-raw-json">Raw JSON</Label>
-            </div>
-          </div>
-          {rawJson ? (
-            <div className="space-y-1.5">
-              <JsonEditor
-                id="tester-json"
-                label="Arguments (JSON)"
-                rows={10}
-                value={value}
-                invalid={problems.length > 0}
-                onChange={(next) =>
-                  setValue(
-                    next && typeof next === 'object' && !Array.isArray(next)
-                      ? (next as Record<string, unknown>)
-                      : {},
-                  )
+        <JsonTextState.Provider value={tellJson}>
+          <section aria-label="Arguments" className="space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <ValidationSummary
+                answer={
+                  notJson.size > 0
+                    ? undefined
+                    : touched || validation.answer?.result === 'not_validated'
+                      ? validation.answer
+                      : undefined
                 }
               />
-              {problems.length > 0 ? (
-                <ul className="text-tone-bad-text space-y-0.5 text-xs" aria-label="Problems">
-                  {problems.map((problem) => (
-                    <li key={`${problem.location}:${problem.message}`}>
-                      {problem.location}: {problem.message}
-                    </li>
-                  ))}
-                </ul>
-              ) : null}
+              <span className="flex-1" />
+              <div className="flex items-center gap-2">
+                <Switch
+                  id="tester-raw-json"
+                  checked={rawJson}
+                  disabled={field.kind !== 'object'}
+                  onCheckedChange={setRawJson}
+                />
+                <Label htmlFor="tester-raw-json">Raw JSON</Label>
+              </div>
             </div>
-          ) : (
-            <SchemaForm field={field} value={value} onChange={setValue} problems={problems} />
-          )}
-          {validation.failed ? <ErrorMessage error={validation.failed} title="Cannot validate" /> : null}
-        </section>
+            {rawJson ? (
+              <div className="space-y-1.5">
+                <JsonEditor
+                  id="tester-json"
+                  label="Arguments (JSON)"
+                  rows={10}
+                  value={value}
+                  invalid={problems.length > 0}
+                  onChange={(next) =>
+                    setValue(
+                      next && typeof next === 'object' && !Array.isArray(next)
+                        ? (next as Record<string, unknown>)
+                        : {},
+                    )
+                  }
+                />
+                {problems.length > 0 ? (
+                  <ul className="text-tone-bad-text space-y-0.5 text-xs" aria-label="Problems">
+                    {problems.map((problem) => (
+                      <li key={`${problem.location}:${problem.message}`}>
+                        {problem.location}: {problem.message}
+                      </li>
+                    ))}
+                  </ul>
+                ) : null}
+              </div>
+            ) : (
+              <SchemaForm field={field} value={value} onChange={setValue} problems={problems} />
+            )}
+            {validation.failed ? <ErrorMessage error={validation.failed} title="Cannot validate" /> : null}
+          </section>
+        </JsonTextState.Provider>
 
         <section aria-label="Run">
           <Button
@@ -868,9 +891,12 @@ function ToolPanel({
             disabled={unavailable || run.isPending}
             onClick={() => {
               setTouched(true);
+              setRefusedJson(notJson.size > 0);
+              if (notJson.size > 0) return;
               // As the model sees it, call_tool refuses arguments that do not match the schema, so
-              // the form's problems are shown instead of a run that can only fail. Raw sends them.
-              if (mode === 'model' && validation.answer?.result === 'invalid') {
+              // the form's problems are shown instead of a run that can only fail. Raw sends them, and
+              // so does a Run pressed before the check of what was just typed is back.
+              if (mode === 'model' && validation.current && validation.answer?.result === 'invalid') {
                 setBlocked(true);
                 return;
               }
@@ -881,6 +907,11 @@ function ToolPanel({
             <PlayIcon aria-hidden="true" />
             {run.isPending ? 'Running…' : 'Run'}
           </Button>
+          {refusedJson && notJson.size > 0 ? (
+            <p className="text-tone-bad-text mt-2 mb-0 text-xs" role="alert">
+              Fix the JSON above first: it is not valid yet, so there is nothing to send.
+            </p>
+          ) : null}
           {blocked && problems.length > 0 ? (
             <p className="text-tone-bad-text mt-2 mb-0 text-xs" role="alert">
               Fix the {problems.length === 1 ? 'problem' : `${problems.length} problems`} above first. To send

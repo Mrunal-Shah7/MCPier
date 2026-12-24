@@ -7,6 +7,7 @@ _2026-12-10. Made from the code, SPEC.md (2.0.0, sections 3, 6.4, 7.3 and 9) and
 
 | Change | Kind | What will change | Triage | State |
 |---|---|---|---|---|
+| [025](../changes/025-debug-run-fixes/build.md) | light | The debug run's bugs | TR-059 to TR-066 | built (`fix/debug-run-59`) |
 | [005](../changes/005-ui-review-fixes/spec.md) | full | 500s name the cause and log; sidebar from 1024 px; palette actions and tools | TR-024, TR-029, TR-033 | merged (PR 22) |
 | [010](../changes/010-official-logo/build.md) | light | The logo (`Logo.png`) as favicon, sidebar brand, sign-in and status pages' mark, README header | TR-042 | merged (PR 28) |
 | [009](../changes/009-images-in-results/spec.md) | full | A new admin route serving a call's stored images | TR-043 | merged (PR 28) |
@@ -91,6 +92,13 @@ npm package.
 - The admin token never appears in a URL, cookie, browser storage or log [code; SPEC.md 7.3].
 - Tests refuse the real data directory (`MCPIER_TEST_FORBIDDEN_HOME`, `test/setup.ts`) [code].
 - All Windows-specific code stays in `packages/core/src/platform/windows` [code].
+
+## Since change 025
+
+- All of a browser's dashboard tabs share one event stream; another tab takes over when the one holding it closes [tested:
+  `debug-run.test.tsx`; observed with eight tabs].
+- An error while drawing a page shows a message there and leaves the sidebar [tested: `debug-run.test.tsx`].
+- The CLI finds the gateway on the port it really uses after the setting changed [tested: `port-change.test.ts`].
 
 ## Problems found
 

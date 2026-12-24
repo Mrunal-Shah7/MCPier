@@ -8,6 +8,8 @@ export default tseslint.config(
       '**/node_modules/**',
       'coverage/**',
       '.dev-home/**',
+      // Other sessions' checkouts of this repository.
+      '.claude/worktrees/**',
       // The development cycle kit's scripts keep the kit's own style.
       'scripts/check-docs.mjs',
       'scripts/egm-root.mjs',

@@ -148,6 +148,23 @@ describe('Servers page: attention', () => {
     expect(within(panel).queryByRole('button', { name: 'Restart broken' })).toBeNull();
   });
 
+  it('a signed-out server whose default account works does not say its tools are missing (TR-067)', async () => {
+    const signedOut = { transport: 'http' as const, status: { state: 'needs_auth' as const, since: 'x' } };
+    fakeApi({
+      'GET /api/status': status(),
+      'GET /api/servers': {
+        servers: [
+          server({ name: 'notion', ...signedOut, toolsFrom: 'key' }),
+          server({ name: 'linear', ...signedOut }),
+        ],
+      },
+    });
+    renderApp('/servers');
+    const panel = await screen.findByRole('region', { name: '2 servers need your attention' });
+    expect(panel).toHaveTextContent('notion needs you to sign in to use its own account');
+    expect(panel).toHaveTextContent('linear needs you to sign in before its tools appear');
+  });
+
   it('lists problems above the table, each with its fix, and counts them in the filter', async () => {
     fakeApi({
       'GET /api/status': status(),

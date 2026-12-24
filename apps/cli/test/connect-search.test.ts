@@ -66,7 +66,7 @@ describe('mcpier connect', () => {
     } else {
       expect(text).toContain(`http://127.0.0.1:${port}/mcp`);
     }
-    expect(text).toContain('never edits client config files');
+    expect(text).toContain('Paste this yourself');
   });
 
   it('--json prints the snippet as data, and every snippet without a client', async () => {

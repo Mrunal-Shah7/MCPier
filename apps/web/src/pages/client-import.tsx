@@ -3,8 +3,8 @@
 // join, and the preview of the client's change. One confirm: MCPier first, then one client write.
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
-import { useQuery } from '@tanstack/react-query';
-import { CLIENT_LABELS, isClientId, type ImportServerAction } from '@mcpier/shared';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { CLIENT_LABELS, isClientId, type ImportPreviewServer, type ImportServerAction } from '@mcpier/shared';
 import { CheckIcon, KeyRoundIcon, ShieldCheckIcon } from 'lucide-react';
 import { FileChangedError, planImport, useClients, useConfirmPlan } from '@/lib/clients';
 import { useHasNamedProfiles } from '@/lib/profiles';
@@ -44,7 +44,15 @@ export function ClientImportPage() {
     enabled: isClientId(id) && selected !== undefined,
     staleTime: 0,
     gcTime: 0,
+    // The list stays while the next preview is prepared, so a tick never redraws it (or loses focus).
+    placeholderData: keepPreviousData,
   });
+  // A choice the gateway refuses leaves the list as it was, so it can be changed back.
+  const [lastServers, setLastServers] = useState<ImportPreviewServer[]>([]);
+  useEffect(() => {
+    if (preview.data?.servers) setLastServers(preview.data.servers);
+  }, [preview.data]);
+  const listed = preview.data?.servers ?? lastServers;
   const confirm = useConfirmPlan();
   const label = isClientId(id) ? CLIENT_LABELS[id] : id;
   const setAll = (action: ImportServerAction) =>
@@ -123,7 +131,7 @@ export function ClientImportPage() {
                 }
               />
               <ul className="m-0 list-none divide-y p-0">
-                {(preview.data?.servers ?? []).map((server) => (
+                {listed.map((server) => (
                   <li
                     key={server.key}
                     className="flex flex-wrap items-center gap-3 px-3.5 py-2.5 text-[13px]"

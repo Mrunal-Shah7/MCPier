@@ -12,6 +12,7 @@ import {
   type SecretListResponse,
   type ServerDetailResponse,
   type ServerListResponse,
+  type ServerStatusInfo,
   type SettingsResponse,
   type StatusResponse,
   type ToolListResponse,
@@ -93,6 +94,12 @@ export const useAuthStatus = (name: string, enabled = true) =>
     enabled,
   });
 
+/** How long a server that just told its status has been ready (it became so at `since`). */
+const uptimeOf = (status: ServerStatusInfo): number | undefined =>
+  status.state === 'ready'
+    ? Math.max(0, Math.round((Date.now() - Date.parse(status.since)) / 1000))
+    : undefined;
+
 /**
  * Applies one live event to the cached data. Status and tool counts are written in place (no
  * request); structural changes invalidate the queries that depend on them, which refetch
@@ -116,7 +123,7 @@ export function applyEvent(client: Client, event: GatewayEvent): void {
                       ...server,
                       status,
                       ...(protocolVersion ? { protocolVersion } : {}),
-                      ...(status.state === 'ready' ? {} : { uptimeSeconds: undefined }),
+                      uptimeSeconds: uptimeOf(status),
                     }
                   : server,
               ),
@@ -125,7 +132,15 @@ export function applyEvent(client: Client, event: GatewayEvent): void {
       );
       client.setQueryData<ServerDetailResponse>(queryKeys.server(name), (old) =>
         old
-          ? { ...old, server: { ...old.server, status, ...(protocolVersion ? { protocolVersion } : {}) } }
+          ? {
+              ...old,
+              server: {
+                ...old.server,
+                status,
+                ...(protocolVersion ? { protocolVersion } : {}),
+                uptimeSeconds: uptimeOf(status),
+              },
+            }
           : old,
       );
       // Availability of that server's tools follows its status.

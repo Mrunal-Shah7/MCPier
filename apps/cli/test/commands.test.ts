@@ -2,7 +2,7 @@
 // fixture servers). Every output is collected and checked for secret values at the end.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { fixtureScripts, startStatelessServer, type RunningFixture } from '@mcpier/test-fixtures';
 import { runCli, spawnCli, type CliResult } from '../../../test/helpers/cli.js';
 import {
@@ -447,6 +447,56 @@ describe('mcpier server import', () => {
     await waitForStatus(t.gateway, 'remote-two', 'ready');
     expect(stateless.receivedHeaders().at(-1)!.authorization).toBe(`Bearer ${SECRETS.bearer}`);
     expect(readFileSync(t.home.paths.config, 'utf8')).not.toContain(SECRETS.imported);
+  });
+
+  it('leaves out a server that holds a placeholder, stores no secret for it, and adds the rest (TR-067)', async () => {
+    const file = writeBlock('placeholder.json', {
+      mcpServers: {
+        held: { command: 'node', args: [fixture], env: { API_TOKEN: '${input:token}' } },
+        beside: { command: 'node', args: [fixture], env: { MODE: 'x' }, disabled: true },
+      },
+    });
+    const result = await cli(['server', 'import', file, '--move-secrets']);
+    expect(result.stdout + result.stderr).toContain(
+      'API_TOKEN holds the placeholder ${input:token}: put the real value in its place.',
+    );
+    expect(result.stdout).toContain('Created beside (stdio)');
+    expect(result.stdout).not.toContain('Created held');
+    expect(stored('held')).toBeUndefined();
+    expect(await t.secrets.get('held-api-token')).toBeUndefined();
+  });
+
+  it('28: a tool that asks for input says so, and exits non-zero', async () => {
+    const args = ['tools', 'call', 'remote-two__confirm_action', '--args', '{"action":"deploy"}'];
+    // A current server refuses a caller that cannot answer.
+    const refused = await cli(args);
+    expect(refused.code).toBe(1);
+    expect(refused.stderr).toContain(
+      'remote-two__confirm_action asks for input, which a raw call cannot give.',
+    );
+
+    // Another one asks anyway: its question is shown.
+    const upstream = vi.spyOn(t.gateway.manager, 'callTool').mockResolvedValue({
+      kind: 'input_required',
+      inputRequired: {
+        resultType: 'input_required',
+        inputRequests: {
+          confirm: { method: 'elicitation/create', params: { message: 'Confirm "deploy"?' } },
+        },
+      } as never,
+      durationMs: 1,
+    });
+    const asked = await cli(args);
+    expect(asked).toMatchObject({ code: 1, stdout: '' });
+    expect(asked.stderr).toBe(
+      'remote-two__confirm_action did not finish: it asks for input, which this command cannot give.\n' +
+        '  Confirm "deploy"?\n' +
+        'Run it from the dashboard (Tools, Try a tool), where you can answer.\n',
+    );
+    const json = await cli([...args, '--json']);
+    expect(json.code).toBe(1);
+    expect(JSON.parse(json.stdout).result.resultType).toBe('input_required');
+    upstream.mockRestore();
   });
 
   it('keeps plain values with --keep-secrets, and warns (names only) when it cannot ask', async () => {

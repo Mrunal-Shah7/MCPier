@@ -6,6 +6,7 @@ _2026-12-10. Made from the code, SPEC.md (2.0.0, 3.3 and 8) and README.md. Marks
 
 | Change | Kind | What will change | Triage | State |
 |---|---|---|---|---|
+| [025](../changes/025-debug-run-fixes/build.md) | light | The debug run's bugs | TR-059 to TR-066 | built (`fix/debug-run-59`) |
 | [009](../changes/009-images-in-results/spec.md) | full | Images in results kept apart (2 MB per call) and drawn in a call's detail; `GET /api/calls/:id/images/:index`; migration 7 | TR-043 | merged (PR 28) |
 | [005](../changes/005-ui-review-fixes/spec.md) | full | Calls stats leave the script row out, as Usage does | TR-008, TR-026 | merged (PR 22) |
 
@@ -64,6 +65,13 @@ A record of every tool call and search, and the views over it: the Call log, Usa
 
 - The Calls page's figures count tool calls, direct or inside a script; a script row is not a call, as on the
   Usage page; tokens are what reached the model [tested: `call-log.test.ts`, TR-026].
+
+## Since change 025
+
+- A live call that arrives while its list is being fetched stays on the list [tested: `call-log.test.tsx`, `activity.test.tsx`].
+- Account and outcome filters include calls inside scripts [tested: `debug-run.test.ts`]. A database that is only locked is left as it is, and calls
+  are not recorded until a restart [tested: `debug-run.test.ts`].
+- The earlier period of a trend counts only when the log still holds all of it [tested: `usage.test.ts`].
 
 ## Problems found
 

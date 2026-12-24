@@ -240,16 +240,20 @@ export function KpiCard({
       <span className="text-muted-foreground flex items-center gap-[7px] text-[13px] font-medium [&>svg]:size-4">
         {label}
       </span>
-      <span
-        className={cn(
-          'text-foreground mt-2 mb-0.5 text-[27px] leading-tight font-[620] tracking-[-1.2px] tabular-nums max-md:text-[22px]',
-          valueClassName,
-        )}
-      >
-        {value}
-      </span>
-      {delta ? <span className="text-[11.5px] font-medium">{delta}</span> : null}
-      {chart ? <div className="absolute right-3 bottom-4 opacity-90 max-sm:hidden">{chart}</div> : null}
+      <div className="flex min-w-0 flex-1 items-end justify-between gap-3">
+        <div className="min-w-0">
+          <span
+            className={cn(
+              'text-foreground mt-2 mb-0.5 block text-[27px] leading-tight font-[620] tracking-[-1.2px] tabular-nums max-md:text-[22px]',
+              valueClassName,
+            )}
+          >
+            {value}
+          </span>
+          {delta ? <span className="block text-[11.5px] font-medium">{delta}</span> : null}
+        </div>
+        {chart ? <div className="-mr-1 shrink-0 opacity-90 max-sm:hidden">{chart}</div> : null}
+      </div>
     </Panel>
   );
 }

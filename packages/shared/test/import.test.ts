@@ -118,6 +118,53 @@ describe('parseImportBlock: entries', () => {
   });
 });
 
+describe('parseImportBlock: placeholders (TR-067)', () => {
+  const SECRET_PART = 'part-of-a-real-secret';
+  const problem = (entry: Record<string, unknown>) => {
+    const { candidates, errors } = parseImportBlock({ mcpServers: { held: entry, fine: { command: 'x' } } });
+    expect(candidates.map((candidate) => candidate.key)).toEqual(['fine']);
+    return errors.find((error) => error.key === 'held')?.message;
+  };
+  const url = 'https://a.example/mcp';
+
+  it.each([
+    ['API_TOKEN', '${input:token}', { command: 'npx', env: { API_TOKEN: '${input:token}' } }],
+    ['Authorization', '${env:TOKEN}', { url, headers: { Authorization: 'Bearer ${env:TOKEN}' } }],
+    ['url', '${HOST}', { url: 'https://${HOST}/mcp' }],
+    ['url', '${HOST}', { serverUrl: 'https://${HOST}/mcp' }],
+    ['OAuth client ID', '${input:id}', { url, oauth: { clientId: '${input:id}' } }],
+    ['OAuth client secret', '${input:s}', { url, oauth: { clientId: 'app', client_secret: '${input:s}' } }],
+  ])('%s with %s is not imported', (field, placeholder, entry) => {
+    expect(problem(entry)).toBe(
+      `${field} holds the placeholder ${placeholder}: put the real value in its place.`,
+    );
+  });
+
+  it('names every field, and quotes the placeholder only, cut when long', () => {
+    const long = '${' + 'x'.repeat(100) + '}';
+    const message = problem({ command: 'npx', env: { A: `${SECRET_PART}${long}`, MODE: 'x', B: '${b}' } })!;
+    expect(message).toBe(
+      `A holds the placeholder ${long.slice(0, 59)}…: put the real value in its place. ` +
+        'B holds the placeholder ${b}: put the real value in its place.',
+    );
+    expect(message).not.toContain(SECRET_PART);
+  });
+
+  it('leaves "$" without braces, and command arguments, as written', () => {
+    const { candidates, errors } = parseImportBlock({
+      mcpServers: {
+        remote: {
+          command: 'npx',
+          args: ['mcp-remote', url, '--header', 'Authorization:${AUTH_HEADER}'],
+          env: { AUTH_HEADER: 'Bearer pa$$word$1', OPEN: '${unclosed' },
+        },
+      },
+    });
+    expect(errors).toEqual([]);
+    expect(candidates[0]!.entry).toMatchObject({ env: { AUTH_HEADER: 'Bearer pa$$word$1' } });
+  });
+});
+
 describe('parseImportBlock: names', () => {
   it('converts keys to slugs', () => {
     const result = parseImportBlock({

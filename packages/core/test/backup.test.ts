@@ -389,3 +389,40 @@ describe('a restore never weakens approvals or the firewall (TR-015)', () => {
     expect(keepStricter({ port: 1 } as never, { approvals: { mode: 'off' } } as never)).toEqual({});
   });
 });
+
+describe("a profile's account limits (change 025, bug 9)", () => {
+  it('travel in the backup, follow a renamed server, and join a profile that gains one', async () => {
+    const rule = { files: { default: 'work', only: ['work'] } };
+    const config: McpierConfigInput = {
+      servers: [
+        {
+          name: 'files',
+          transport: 'stdio',
+          command: 'node',
+          args: [],
+          env: { A: '1' },
+          accounts: [{ name: 'work', env: { A: '2' } }],
+        },
+      ],
+      profiles: [{ name: 'work', servers: ['files'], accounts: rule }],
+    };
+    const file = await (await computer(OLD_HOME, config)).backup.export();
+    expect(file.profiles).toEqual([{ name: 'work', servers: ['files'], accounts: rule }]);
+
+    const fresh = await computer(NEW_HOME, { servers: [] });
+    await fresh.backup.restore({ backup: file });
+    expect(fresh.config.profile('work')?.accounts).toEqual(rule);
+
+    const other: McpierConfigInput = {
+      servers: [{ name: 'files', transport: 'stdio', command: 'node', args: [], env: {} }],
+      profiles: [{ name: 'work', servers: ['files'] }],
+    };
+    const both = await computer(NEW_HOME, other);
+    await both.backup.restore({ backup: file, servers: { files: 'rename' } });
+    expect(both.config.profile('work')).toEqual({
+      name: 'work',
+      servers: ['files', 'files-2'],
+      accounts: { 'files-2': rule.files },
+    });
+  });
+});

@@ -200,7 +200,43 @@ function sensitiveOf(map: Record<string, string>, location: 'env' | 'header'): S
   return found;
 }
 
+const PLACEHOLDER = /\$\{[^{}]*\}/;
+const PLACEHOLDER_SHOWN_CHARS = 60;
+
+/**
+ * What to say when a value is still a placeholder such as `${input:token}` or `${env:TOKEN}`: the
+ * client a README was written for fills it in, MCPier would store the text itself (TR-067). Only the
+ * placeholder is quoted, never the rest of the value, which may be part of a secret. Arguments are
+ * not looked at: some programs fill those in themselves.
+ */
+function placeholderProblem(entry: Record<string, unknown>): string | undefined {
+  const oauth = isRecord(entry.oauth) ? entry.oauth : {};
+  const values: [string, unknown][] = [
+    ...Object.entries((entry.env ?? {}) as Record<string, string>),
+    ...Object.entries((entry.headers ?? {}) as Record<string, string>),
+    ['url', entry.url],
+    ['OAuth client ID', oauth.clientId],
+    ['OAuth client secret', oauth.clientSecret],
+  ];
+  const problems: string[] = [];
+  for (const [field, value] of values) {
+    const found = typeof value === 'string' ? PLACEHOLDER.exec(value)?.[0] : undefined;
+    if (!found) continue;
+    const shown =
+      found.length > PLACEHOLDER_SHOWN_CHARS ? `${found.slice(0, PLACEHOLDER_SHOWN_CHARS - 1)}…` : found;
+    problems.push(`${field} holds the placeholder ${shown}: put the real value in its place.`);
+  }
+  return problems.length > 0 ? problems.join(' ') : undefined;
+}
+
 function convert(key: string, name: string, raw: Record<string, unknown>): ImportCandidate {
+  const candidate = convertEntry(key, name, raw);
+  const problem = placeholderProblem(candidate.entry);
+  if (problem) throw new Error(problem);
+  return candidate;
+}
+
+function convertEntry(key: string, name: string, raw: Record<string, unknown>): ImportCandidate {
   const type = typeof raw.type === 'string' ? raw.type.toLowerCase() : undefined;
   if (type === 'sse') {
     throw new Error(

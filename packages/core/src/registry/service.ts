@@ -38,7 +38,6 @@ import {
 } from './icons.js';
 import {
   buildEntry,
-  describeOption,
   noticeFor,
   officialMeta,
   optionsOf,
@@ -52,6 +51,8 @@ import {
 } from './mapping.js';
 
 export const REGISTRY_CHECK_INTERVAL_MS = 24 * 60 * 60_000;
+/** After a check that reached nothing (offline), the next one comes this soon. */
+export const REGISTRY_RETRY_INTERVAL_MS = 60 * 60_000;
 
 /**
  * The windows tried for "recently updated" (an empty search in the dashboard). The registry lists
@@ -98,7 +99,14 @@ interface StoredState {
   checkedAt?: string;
   servers: Record<
     string,
-    { latest?: string; status?: 'active' | 'deprecated' | 'deleted'; statusMessage?: string; gone?: boolean }
+    {
+      /** The registry entry this is about: a server added again under the same name may be another. */
+      name?: string;
+      latest?: string;
+      status?: 'active' | 'deprecated' | 'deleted';
+      statusMessage?: string;
+      gone?: boolean;
+    }
   >;
 }
 
@@ -123,6 +131,7 @@ const ORDER: RegistryOptionKind[] = ['remote', 'npm', 'pypi'];
 export class RegistryService extends EventEmitter<{ changed: [string[]] }> {
   private state: StoredState;
   private timer: NodeJS.Timeout | undefined;
+  private closed = false;
   /** Icons and website of entries seen in searches, by `<name>@<version>`. */
   private readonly seen = new Map<string, RegistryIconSource>();
   private readonly now: () => number;
@@ -175,6 +184,8 @@ export class RegistryService extends EventEmitter<{ changed: [string[]] }> {
   /** The first pages of a search, best match first, 30 a page (the cursor is `ranked:<offset>`). */
   private async ranked(text: string, cursor?: string): Promise<RegistrySearchResponse> {
     const offset = cursor ? Number(RANKED_CURSOR.exec(cursor)![1]) : 0;
+    const words = text.toLowerCase().split(/\s+/).filter(Boolean);
+    if (words.length > 1) return this.rankedWords(words, offset);
     const entries: RegistryEntry[] = [];
     let next: string | undefined;
     for (let page = 0; page < RANKED_MAX_PAGES; page++) {
@@ -194,6 +205,39 @@ export class RegistryService extends EventEmitter<{ changed: [string[]] }> {
       results: results.slice(offset, end),
       hidden: offset === 0 ? hidden : [],
       ...(nextCursor ? { nextCursor } : {}),
+    };
+  }
+
+  /**
+   * Several words ("brave search"). The registry looks for the text inside names, which have no
+   * spaces, so it is asked for the words joined as names join them and for the longest word alone;
+   * kept are the entries that have every word in their name, title or description.
+   */
+  private async rankedWords(words: string[], offset: number): Promise<RegistrySearchResponse> {
+    const joined = words.join('-');
+    const longest = [...words].sort((a, b) => b.length - a.length)[0]!;
+    const found = new Map<string, RegistryEntry>();
+    for (const text of longest.length >= 3 ? [joined, longest] : [joined]) {
+      let next: string | undefined;
+      for (let page = 0; page < RANKED_MAX_PAGES; page++) {
+        const answer = await this.options.client.search(text, next, 100);
+        for (const entry of answer.entries) found.set(entry.server.name, entry);
+        next = answer.nextCursor;
+        if (!next) break;
+      }
+    }
+    const matching = [...found.values()].filter(({ server }) => {
+      const text = `${server.name} ${server.title ?? ''} ${server.description ?? ''}`.toLowerCase();
+      return words.every((word) => text.includes(word));
+    });
+    const score = (entry: RegistryEntry) =>
+      Math.max(matchScore(entry, joined), matchScore(entry, words.join(' ')));
+    const { results, hidden } = this.sorted(matching.sort((a, b) => score(b) - score(a)));
+    const end = offset + REGISTRY_PAGE_SIZE;
+    return {
+      results: results.slice(offset, end),
+      hidden: offset === 0 ? hidden : [],
+      ...(end < results.length ? { nextCursor: `ranked:${end}` } : {}),
     };
   }
 
@@ -453,9 +497,15 @@ export class RegistryService extends EventEmitter<{ changed: [string[]] }> {
     };
   }
 
+  /** What the last check found for this server, unless it was about another registry entry. */
+  private knownOf(server: ServerEntry): StoredState['servers'][string] | undefined {
+    const known = this.state.servers[server.name];
+    return known?.name !== undefined && known.name !== server.registry?.name ? undefined : known;
+  }
+
   private stateOf(server: ServerEntry): RegistryUpdateState {
     const registry = server.registry!;
-    const known = this.state.servers[server.name];
+    const known = this.knownOf(server);
     const note = known?.gone
       ? 'This server is no longer in the MCP registry.'
       : known?.status === 'deprecated'
@@ -481,23 +531,32 @@ export class RegistryService extends EventEmitter<{ changed: [string[]] }> {
   async check(): Promise<RegistryUpdatesResponse> {
     if (!this.options.enabled()) return this.status();
     const changed: string[] = [];
-    for (const server of this.registryServers()) {
+    const servers = this.registryServers();
+    let answered = 0;
+    const current = new Set(servers.map((server) => server.name));
+    for (const name of Object.keys(this.state.servers))
+      if (!current.has(name)) delete this.state.servers[name];
+    for (const server of servers) {
       const before = JSON.stringify(this.state.servers[server.name] ?? {});
       try {
         const entry = await this.options.client.version(server.registry!.name, 'latest', true);
         const meta = officialMeta(entry);
         this.state.servers[server.name] = {
+          name: server.registry!.name,
           latest: entry.server.version,
           status: meta.status ?? 'active',
           ...(meta.statusMessage ? { statusMessage: meta.statusMessage } : {}),
         };
       } catch (error) {
-        if (error instanceof RegistryNotFoundError) this.state.servers[server.name] = { gone: true };
+        if (error instanceof RegistryNotFoundError)
+          this.state.servers[server.name] = { name: server.registry!.name, gone: true };
         else continue; // Unreachable: logged by the client; the last answer stays.
       }
+      answered++;
       if (JSON.stringify(this.state.servers[server.name]) !== before) changed.push(server.name);
     }
-    this.state.checkedAt = new Date(this.now()).toISOString();
+    // Nothing answered (offline): that was no check, and the next one comes soon.
+    if (answered > 0 || servers.length === 0) this.state.checkedAt = new Date(this.now()).toISOString();
     try {
       this.write();
     } catch (error) {
@@ -514,16 +573,24 @@ export class RegistryService extends EventEmitter<{ changed: [string[]] }> {
   start(): void {
     const last = this.state.checkedAt ? Date.parse(this.state.checkedAt) : 0;
     const due = Math.max(0, last + REGISTRY_CHECK_INTERVAL_MS - this.now());
-    const run = () => {
-      if (this.registryServers().length > 0) void this.check().catch(() => {});
-      this.timer = setTimeout(run, REGISTRY_CHECK_INTERVAL_MS);
+    const run = async () => {
+      const before = this.state.checkedAt;
+      const wanted = this.options.enabled() && this.registryServers().length > 0;
+      if (wanted) await this.check().catch(() => {});
+      if (this.closed) return;
+      const missed = wanted && this.state.checkedAt === before;
+      this.timer = setTimeout(
+        () => void run(),
+        missed ? REGISTRY_RETRY_INTERVAL_MS : REGISTRY_CHECK_INTERVAL_MS,
+      );
       this.timer.unref();
     };
-    this.timer = setTimeout(run, due);
+    this.timer = setTimeout(() => void run(), due);
     this.timer.unref();
   }
 
   close(): void {
+    this.closed = true;
     if (this.timer) clearTimeout(this.timer);
   }
 
@@ -539,7 +606,7 @@ export class RegistryService extends EventEmitter<{ changed: [string[]] }> {
 
   private async updateParts(serverName: string, to?: string) {
     const server = this.stored(serverName);
-    const target = to ?? this.state.servers[serverName]?.latest;
+    const target = to ?? this.knownOf(server)?.latest;
     if (!target)
       throw new InvalidRequestError(
         `No newer version of "${serverName}" is known. Check for updates first, or give the version.`,
@@ -569,6 +636,29 @@ export class RegistryService extends EventEmitter<{ changed: [string[]] }> {
     };
   }
 
+  /**
+   * The new version's entry with what the user changed by hand kept: arguments that are not the
+   * registry's (added after its own), and another command than the registry's (a full path).
+   */
+  private withOwnParts(
+    parts: { server: ServerEntry; before: BuiltOption | undefined; current: Record<string, string> },
+    rebuilt: Record<string, unknown>,
+  ): Record<string, unknown> {
+    if (parts.server.transport !== 'stdio' || rebuilt.transport !== 'stdio') return rebuilt;
+    const old = parts.before ? buildEntry(parts.before, parts.current) : undefined;
+    const given = [...((old?.args as string[] | undefined) ?? (rebuilt.args as string[]))];
+    const pinned = parts.server.registry?.version;
+    const own = parts.server.args.filter((arg) => {
+      const at = given.indexOf(arg);
+      if (at !== -1) given.splice(at, 1);
+      // Without the old version's entry, its pinned package is still not an argument of the user's.
+      return at === -1 && (old !== undefined || !pinned || !arg.endsWith(`@${pinned}`));
+    });
+    const command =
+      old && parts.server.command !== old.command ? parts.server.command : (rebuilt.command as string);
+    return { ...rebuilt, command, args: [...(rebuilt.args as string[]), ...own] };
+  }
+
   private describeStored(server: ServerEntry): string {
     return server.transport === 'http'
       ? server.url
@@ -583,7 +673,10 @@ export class RegistryService extends EventEmitter<{ changed: [string[]] }> {
       from: parts.server.registry.version,
       to: parts.target,
       before: this.describeStored(parts.server),
-      after: describeOption(parts.after, parts.current),
+      after: this.describeStored({
+        ...parts.server,
+        ...this.withOwnParts(parts, buildEntry(parts.after, parts.current, true)),
+      } as ServerEntry),
       added: parts.added,
       removed: parts.removed,
       required,
@@ -605,7 +698,7 @@ export class RegistryService extends EventEmitter<{ changed: [string[]] }> {
       );
       throw new InvalidRequestError(`Version ${parts.target} needs a value for: ${keys.join(', ')}.`);
     }
-    const rebuilt = buildEntry(parts.after, values);
+    const rebuilt = this.withOwnParts(parts, buildEntry(parts.after, values));
     let saved: ServerEntry | undefined;
     await this.options.config.update((draft) => {
       const index = draft.servers.findIndex((entry) => entry.name === serverName);

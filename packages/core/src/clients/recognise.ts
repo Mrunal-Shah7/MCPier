@@ -25,8 +25,12 @@ export interface McpierTarget {
   port?: number;
 }
 
-/** Where an entry points, when it points at MCPier. */
-export function pointsAtMcpier(value: unknown): McpierTarget | undefined {
+/**
+ * Where an entry points, when it points at MCPier. Any local MCP server may live at `/mcp`, so that
+ * path alone counts only on MCPier's own port (`port`; left out, any port counts). The profile path
+ * and the bridge are MCPier's alone.
+ */
+export function pointsAtMcpier(value: unknown, port?: number): McpierTarget | undefined {
   if (!isEntry(value)) return undefined;
   const url =
     typeof value.url === 'string'
@@ -42,11 +46,13 @@ export function pointsAtMcpier(value: unknown): McpierTarget | undefined {
       return undefined;
     }
     if (!/^https?:$/.test(parsed.protocol) || !LOCAL_HOSTS.has(parsed.hostname)) return undefined;
-    const port = Number(parsed.port || (parsed.protocol === 'https:' ? 443 : 80));
+    const at = Number(parsed.port || (parsed.protocol === 'https:' ? 443 : 80));
     if (parsed.pathname === '/mcp' || parsed.pathname === '/mcp/')
-      return { via: 'http', profile: DEFAULT_PROFILE, port };
+      return port === undefined || at === port
+        ? { via: 'http', profile: DEFAULT_PROFILE, port: at }
+        : undefined;
     const profile = PROFILE_PATH.exec(parsed.pathname)?.[1];
-    return profile ? { via: 'http', profile, port } : undefined;
+    return profile ? { via: 'http', profile, port: at } : undefined;
   }
   const command = typeof value.command === 'string' ? value.command : undefined;
   if (command === undefined) return undefined;
@@ -81,11 +87,11 @@ export interface Recognised {
   otherName: boolean;
 }
 
-/** MCPier's entries among a file's entries. */
-export function recognise(entries: Map<string, { value: unknown }>): Recognised[] {
+/** MCPier's entries among a file's entries (`port`: the one MCPier listens on, see `pointsAtMcpier`). */
+export function recognise(entries: Map<string, { value: unknown }>, port?: number): Recognised[] {
   const out: Recognised[] = [];
   for (const [name, { value }] of entries) {
-    const target = pointsAtMcpier(value);
+    const target = pointsAtMcpier(value, port);
     const byName = profileFromName(name);
     if (!target && byName === undefined) continue;
     const profile = target?.profile ?? byName!;

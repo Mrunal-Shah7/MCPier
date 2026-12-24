@@ -19,6 +19,7 @@ import {
   matchesFilters,
   OUTCOME_LABELS,
   RANGES,
+  catchUpAfterFetch,
   useAllTimeStats,
   useCallDetail,
   useCalls,
@@ -345,13 +346,16 @@ function Filters({
     </div>
   );
 }
-/** The sparkline range that fits the filter's range (none for a custom one). */
-const sparkRange = (range: RangeKey) => (range === '7d' ? '7d' : range === 'custom' ? undefined : '24h');
+/** The chart range that is the filter's range; none when the two would not show the same calls. */
+const sparkRange = (range: RangeKey) => (range === '7d' || range === '24h' ? range : undefined);
 
 function StatsStrip({ filters }: { filters: CallFilters }) {
   const stats = useCallStats(filters);
   const range = sparkRange(filters.range);
-  const usage = useUsage({ range: range ?? '24h' }, range !== undefined);
+  const usage = useUsage(
+    { range: range ?? '24h', ...(filters.profile ? { profile: filters.profile } : {}) },
+    range !== undefined,
+  );
   if (stats.error) return <ErrorMessage error={stats.error} title="Cannot load the stats" />;
   if (!stats.data) return <LoadingRows rows={1} label="Loading stats" />;
   const { calls } = stats.data;
@@ -546,7 +550,7 @@ function CallsTab({
   const key = callLogKeys.calls(filters);
   const keyText = JSON.stringify(key);
 
-  const prepend = (incoming: CallSummary[]) =>
+  const prepend = (incoming: CallSummary[]) => {
     client.setQueryData<InfiniteData<CallListResponse, string | undefined>>(key, (old) => {
       if (!old || old.pages.length === 0) return old;
       const known = new Set(old.pages.flatMap((page) => page.calls.map((call) => call.id)));
@@ -554,6 +558,8 @@ function CallsTab({
       const [first, ...rest] = old.pages;
       return { ...old, pages: [{ ...first!, calls: [...fresh, ...first!.calls] }, ...rest] };
     });
+    catchUpAfterFetch(client, key);
+  };
 
   const prependRef = useRef(prepend);
   prependRef.current = prepend;

@@ -20,6 +20,8 @@ export interface RegistryVariable {
   required: boolean;
   secret: boolean;
   default?: string;
+  /** The fixed text before the value in an env variable or header (`Bearer ` of `Bearer {token}`). */
+  prefix?: string;
   choices?: string[];
 }
 

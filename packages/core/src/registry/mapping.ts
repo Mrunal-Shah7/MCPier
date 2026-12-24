@@ -113,6 +113,8 @@ function variablesOf(slot: Slot): RegistryVariable[] {
     ];
   }
   const out: RegistryVariable[] = [];
+  const first = slot.template.search(/\{[A-Za-z0-9_.-]+\}/);
+  const prefix = first > 0 && slot.location !== 'url' ? slot.template.slice(0, first) : undefined;
   for (const match of slot.template.matchAll(PLACEHOLDER)) {
     const name = match[1]!;
     const part = slot.input.variables?.[name] ?? {};
@@ -126,6 +128,7 @@ function variablesOf(slot: Slot): RegistryVariable[] {
         (part.default === undefined && (slot.input.isRequired === true || slot.location === 'url')),
       secret: part.isSecret === true || slot.input.isSecret === true,
       ...(part.default !== undefined ? { default: part.default } : {}),
+      ...(prefix && out.length === 0 ? { prefix } : {}),
       ...(part.choices?.length ? { choices: part.choices } : {}),
     });
   }
@@ -138,6 +141,12 @@ function slotValue(slot: Slot, values: Record<string, string>, placeholders: boo
     const given = values[slot.id] ?? slot.input.default;
     if (given !== undefined && given !== '') return given;
     return placeholders && slot.input.isRequired === true ? `<${slot.key}>` : undefined;
+  }
+  // `Bearer {token}` without a token is not a value: sending "Bearer " would only be refused.
+  if (!placeholders) {
+    const names = [...slot.template.matchAll(PLACEHOLDER)].map((match) => match[1]!);
+    const given = names.some((name) => values[`${slot.id}.${name}`] || slot.input.variables?.[name]?.default);
+    if (names.length > 0 && !given) return undefined;
   }
   return slot.template.replace(PLACEHOLDER, (_whole, name: string) => {
     const given = values[`${slot.id}.${name}`] ?? slot.input.variables?.[name]?.default;

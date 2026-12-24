@@ -13,6 +13,7 @@ import {
   openDatabase,
   rangeBounds,
   SCHEMA_VERSION,
+  usageReport,
   type CallEvent,
   type Db,
   type GatewayLogger,
@@ -376,5 +377,22 @@ describe('estimateTokens', () => {
     expect(estimateTokens(9)).toBe(3);
     expect(estimateTokens(undefined)).toBeUndefined();
     expect(estimateTokens(null)).toBeUndefined();
+  });
+});
+
+describe('the earlier period (change 025, bug 15)', () => {
+  it('counts only when the log still holds all of it', () => {
+    const calls = newLog();
+    // A call every day for 45 days; 30 are kept, plus a few hours not purged yet.
+    for (let day = 0; day < 45; day++) calls.toolCalled(call(clock - day * DAY));
+    calls.flush();
+    const report = (days: number) =>
+      usageReport(
+        open[0]!,
+        { from: clock - days * DAY, to: clock, bucket: 'day' },
+        { now: clock, retentionDays: 30 },
+      );
+    expect(report(29).previous.calls).toBe(0);
+    expect(report(7).previous.calls).toBeGreaterThan(5);
   });
 });

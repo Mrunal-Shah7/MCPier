@@ -4,6 +4,8 @@
 // in config.json. OAuth sign-ins never travel: they are tied to the computer, so each OAuth server
 // signs in again after a restore.
 
+import type { ProfileAccountRule } from './accounts.js';
+
 export const BACKUP_FORMAT = 'mcpier-backup';
 export const BACKUP_VERSION = 1;
 /** Shortest passphrase accepted for a backup that holds secret values. */
@@ -33,6 +35,8 @@ export interface BackupProfile {
   name: string;
   description?: string;
   servers: string[];
+  /** By server name: its default account in this profile, and the only ones it may use. */
+  accounts?: Record<string, ProfileAccountRule>;
 }
 
 /** The backup file. */
@@ -174,5 +178,7 @@ export function backupFileProblem(value: unknown): string | undefined {
   if (!Array.isArray(file.servers) || !Array.isArray(file.profiles ?? [])) {
     return 'The backup is damaged: it has no list of servers.';
   }
+  // A file edited by hand may leave the profiles out.
+  file.profiles ??= [];
   return undefined;
 }

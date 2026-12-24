@@ -67,6 +67,8 @@ interface Running {
  */
 export class StdioConnector extends EventEmitter<ConnectorEvents> implements Connector {
   private running: Running | undefined;
+  /** The process of a start still under way, so `close()` can end it before it is ready. */
+  private pending: { child: ChildProcessWithoutNullStreams; client: Client } | undefined;
   private stopping = false;
   private stderrTail: string[] = [];
 
@@ -108,6 +110,7 @@ export class StdioConnector extends EventEmitter<ConnectorEvents> implements Con
   }
 
   private async attempt(mode: VersionNegotiationMode): Promise<void> {
+    if (this.stopping) throw stoppedWhileStarting(this.entry.name);
     const { log, platform } = this.options;
     const modeLabel =
       typeof mode === 'string'
@@ -162,6 +165,7 @@ export class StdioConnector extends EventEmitter<ConnectorEvents> implements Con
       cards: this.options.cards,
     });
 
+    this.pending = { child, client };
     let timer: NodeJS.Timeout | undefined;
     const timedOut = new Promise<'timeout'>((resolve) => {
       timer = setTimeout(() => resolve('timeout'), this.entry.startupTimeoutMs);
@@ -180,6 +184,13 @@ export class StdioConnector extends EventEmitter<ConnectorEvents> implements Con
       ]);
     } finally {
       clearTimeout(timer);
+      this.pending = undefined;
+    }
+
+    // Stopped meanwhile: `close()` is ending the process, or it just became ready and must end now.
+    if (this.stopping) {
+      await this.stopProcess(child, client, 0);
+      throw stoppedWhileStarting(this.entry.name);
     }
 
     if (outcome === 'connected') {
@@ -291,6 +302,11 @@ export class StdioConnector extends EventEmitter<ConnectorEvents> implements Con
     this.stopping = true;
     const running = this.running;
     this.running = undefined;
+    const { pending } = this;
+    if (pending) {
+      await this.stopProcess(pending.child, pending.client, 0);
+      this.options.log.write('mcpier', 'Stopped while starting');
+    }
     if (running) {
       await this.stopProcess(running.child, running.client, STOP_GRACE_MS);
       this.options.log.write('mcpier', 'Stopped');
@@ -311,6 +327,10 @@ export class StdioConnector extends EventEmitter<ConnectorEvents> implements Con
       await this.options.platform.processes.stopTree(child.pid).catch(() => {});
     }
   }
+}
+
+function stoppedWhileStarting(name: string): ConnectError {
+  return new ConnectError(`Server "${name}" was stopped while it was starting.`);
 }
 
 /** Internal: the handshake was rejected as an unsupported version (drives the `auto` retry). */

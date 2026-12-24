@@ -117,7 +117,8 @@ describe('mcpier clients and apply', () => {
     expect((await cli(['clients', 'history', 'vscode', '--json'])).stdout).toContain(id);
     const undone = await cli(['clients', 'undo', id, '--yes']);
     expect(undone.code).toBe(0);
-    expect(JSON.parse(root.read('vscode'))).toEqual({ servers: {} });
+    // Apply made the file, so undoing it takes the file away again (change 025, bug 52).
+    expect(() => root.read('vscode')).toThrow();
 
     const historyJson = JSON.parse((await cli(['clients', 'history', 'vscode', '--json'])).stdout) as {
       backups: { name: string }[];

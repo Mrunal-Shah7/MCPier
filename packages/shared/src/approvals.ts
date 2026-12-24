@@ -87,7 +87,7 @@ export const APPROVAL_API_PATHS = {
   list: '/api/approvals',
   /** `POST { decision }`: answer a pending request. */
   decide: (id: string) => `/api/approvals/${id.startsWith(':') ? id : encodeURIComponent(id)}`,
-  /** `DELETE ?tool=&profile=`: stop always approving a tool. */
+  /** `DELETE ?tool=&profile=&account=`: stop always approving a tool (with one account of its server). */
   always: '/api/approvals/always',
 } as const;
 
@@ -104,6 +104,8 @@ export interface PendingApproval {
   /** Full tool name. */
   tool: string;
   server: string;
+  /** The account the call uses, for a server with more than one; the answer counts for it only. */
+  account?: string;
   /** The named profile the call came through; absent for the default profile. */
   profile?: string;
   client: { name?: string; version?: string };
@@ -122,6 +124,8 @@ export interface PendingApproval {
 export interface AlwaysApproved {
   tool: string;
   profile?: string;
+  /** The one account it covers, for a server with more than one; absent: the server's own. */
+  account?: string;
   /** ISO 8601. */
   since: string;
 }

@@ -36,6 +36,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
+import { SecretInput } from '@/components/ui/secret-input';
 import { Label } from '@/components/ui/label';
 import { Select } from '@/components/ui/select';
 
@@ -256,7 +257,12 @@ function RestoreDialog({ onClose }: { onClose: () => void }) {
     }
     const problem = backupFileProblem(parsed);
     if (problem) setFileProblem(problem);
-    else setFile({ name: picked.name, backup: parsed as BackupFile });
+    // A file edited by hand may leave the profiles out.
+    else
+      setFile({
+        name: picked.name,
+        backup: { ...(parsed as BackupFile), profiles: (parsed as BackupFile).profiles ?? [] },
+      });
   };
   const open = async () => {
     if (!file) return;
@@ -343,7 +349,14 @@ function RestoreDialog({ onClose }: { onClose: () => void }) {
           </DialogDescription>
         </DialogHeader>
         {!preview ? (
-          <div className="space-y-3">
+          <form
+            id="restore-open"
+            className="space-y-3"
+            onSubmit={(event) => {
+              event.preventDefault();
+              if (file && !busy && (file.backup.secrets === undefined || passphrase)) void open();
+            }}
+          >
             <div>
               <Label
                 htmlFor="restore-file"
@@ -366,9 +379,14 @@ function RestoreDialog({ onClose }: { onClose: () => void }) {
             {file ? (
               <p className="text-muted-foreground m-0 text-xs">
                 {file.backup.servers.length} {file.backup.servers.length === 1 ? 'server' : 'servers'}
-                {file.backup.profiles.length > 0 ? `, ${file.backup.profiles.length} profiles` : ''}
+                {file.backup.profiles.length > 0
+                  ? `, ${file.backup.profiles.length} ${file.backup.profiles.length === 1 ? 'profile' : 'profiles'}`
+                  : ''}
                 {file.backup.settings ? ', settings' : ''}
-                {file.backup.secrets ? `, ${file.backup.secrets.names.length} encrypted secrets` : ''}.
+                {file.backup.secrets
+                  ? `, ${file.backup.secrets.names.length} encrypted ${file.backup.secrets.names.length === 1 ? 'secret' : 'secrets'}`
+                  : ''}
+                .
               </p>
             ) : null}
             {file?.backup.secrets ? (
@@ -379,16 +397,14 @@ function RestoreDialog({ onClose }: { onClose: () => void }) {
                 >
                   Passphrase
                 </Label>
-                <Input
+                <SecretInput
                   id="restore-passphrase"
-                  type="password"
-                  autoComplete="off"
                   value={passphrase}
                   onChange={(event) => setPassphrase(event.target.value)}
                 />
               </div>
             ) : null}
-          </div>
+          </form>
         ) : (
           <div className="space-y-4 text-[13px]">
             {preview.home ? (
@@ -543,9 +559,9 @@ function RestoreDialog({ onClose }: { onClose: () => void }) {
             </Button>
           ) : (
             <Button
-              type="button"
+              type="submit"
+              form="restore-open"
               disabled={busy || !file || (file.backup.secrets !== undefined && !passphrase)}
-              onClick={() => void open()}
             >
               <FileUpIcon aria-hidden="true" />
               {busy ? 'Opening…' : 'Preview'}

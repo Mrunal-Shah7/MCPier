@@ -3,6 +3,9 @@ import { pino, type Logger as PinoLogger } from 'pino';
 
 export type Logger = PinoLogger;
 
+/** Rotated files kept beside a log (`gateway.log.1` … `.3`), unless told otherwise. */
+export const ROTATED_FILES_KEPT = 3;
+
 export interface RotatingFileOptions {
   /** Rotate once the current file would exceed this size. Default 5 MB. */
   maxBytes?: number;
@@ -26,7 +29,7 @@ export class RotatingFileSink {
     options: RotatingFileOptions = {},
   ) {
     this.maxBytes = options.maxBytes ?? 5 * 1024 * 1024;
-    this.maxFiles = options.maxFiles ?? 3;
+    this.maxFiles = options.maxFiles ?? ROTATED_FILES_KEPT;
     this.fd = openSync(file, 'a');
     this.size = fstatSync(this.fd).size;
   }

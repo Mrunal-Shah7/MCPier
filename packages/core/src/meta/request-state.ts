@@ -19,9 +19,10 @@ export interface WrappedState {
   /**
    * MCPier's own approval step (absent in states issued before it): the hash of the arguments
    * the user is asked about, and whether they already approved them (then the state is the
-   * upstream's own `input_required` round, and the call runs without asking again).
+   * upstream's own `input_required` round, and the call runs without asking again). `account` is
+   * the one asked about, for a server with more than one (absent in states issued before it).
    */
-  approval?: { args: string; approved: boolean; round?: string };
+  approval?: { args: string; approved: boolean; round?: string; account?: string };
   /**
    * MCPier asked the user to sign in to the server (a URL elicitation); the retry carries no
    * upstream state or answers (absent in states issued before in-chat sign-in).
@@ -65,6 +66,7 @@ export class RequestStateSigner {
             a: state.approval.args,
             ap: state.approval.approved ? 1 : 0,
             ...(state.approval.round ? { ar: state.approval.round } : {}),
+            ...(state.approval.account ? { ac: state.approval.account } : {}),
           }
         : {}),
       ...(state.signIn ? { si: 1 } : {}),
@@ -96,6 +98,7 @@ export class RequestStateSigner {
       a?: unknown;
       ap?: unknown;
       ar?: unknown;
+      ac?: unknown;
       si?: unknown;
       e?: unknown;
     };
@@ -124,6 +127,7 @@ export class RequestStateSigner {
                 args: payload.a,
                 approved: payload.ap === 1,
                 ...(typeof payload.ar === 'string' ? { round: payload.ar } : {}),
+                ...(typeof payload.ac === 'string' ? { account: payload.ac } : {}),
               },
             }
           : {}),

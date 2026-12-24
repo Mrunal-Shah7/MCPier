@@ -710,3 +710,8 @@
     word-break: break-word;
   }
 }
+
+/* A secret's characters in a text field (SecretInput); its placeholder stays readable. */
+.secret-text:not(:placeholder-shown) {
+  -webkit-text-security: disc;
+}

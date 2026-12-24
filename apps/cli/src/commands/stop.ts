@@ -8,13 +8,13 @@ import {
   removePidFile,
 } from '@mcpier/core';
 import { CliError } from '../errors.js';
-import { cliContext, resolvePort, sleep } from '../context.js';
+import { cliContext, runningPort, sleep } from '../context.js';
 
 const STOP_TIMEOUT_MS = 10_000;
 
 export async function stopCommand(): Promise<number> {
   const { platform, paths } = cliContext();
-  const port = await resolvePort(paths);
+  const port = await runningPort(paths);
   const recorded = readPidFile(paths.pidFile);
 
   const probe = await probeHealth(port);

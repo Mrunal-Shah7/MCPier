@@ -48,6 +48,52 @@ describe('Approval prompts', () => {
   });
 });
 
+describe('Approvals of a server with several accounts (TR-067)', () => {
+  it('the card names the account, uncut', async () => {
+    fakeApi({ ...base, 'GET /api/approvals': { pending: [{ ...pending, account: 'work' }], always: [] } });
+    renderApp('/servers');
+    const card = await screen.findByRole('region', { name: 'Approve github / delete_repo (account work)' });
+    const line = within(card).getByText('github / delete_repo (account work)');
+    expect(line).not.toHaveClass('truncate');
+  });
+
+  it('Settings lists the account, and revokes for it only', async () => {
+    const since = new Date().toISOString();
+    const always = [
+      { tool: 'github__create_issue', account: 'work', profile: 'office', since },
+      { tool: 'github__create_issue', account: 'default', since },
+    ];
+    const { calls } = fakeApi({
+      ...base,
+      'GET /api/settings': { settings: defaultConfig().settings },
+      'GET /api/autostart': {
+        status: { enabled: false, taskName: 'MCPier' },
+        commands: { enable: 'e', disable: 'd' },
+      },
+      'GET /api/sessions': { sessions: [] },
+      'GET /api/approvals': { pending: [], always },
+      'DELETE /api/approvals/always': { pending: [], always: [always[1]] },
+    });
+    renderApp('/settings?tab=security');
+    const panel = await screen.findByRole('region', { name: 'Approvals' });
+    const rows = await within(panel).findAllByText(/create_issue/);
+    expect(rows.map((row) => row.textContent)).toEqual([
+      'github / create_issue (account work) · office',
+      'github / create_issue (account default)',
+    ]);
+    await userEvent.click(
+      within(panel).getByRole('button', {
+        name: 'Stop always approving github__create_issue (account work)',
+      }),
+    );
+    await waitFor(() =>
+      expect(calls.find((call) => call.method === 'DELETE')?.path).toBe(
+        '/api/approvals/always?tool=github__create_issue&profile=office&account=work',
+      ),
+    );
+  });
+});
+
 describe('Settings: Approvals', () => {
   it('saves the mode, keeps the tool lists, and revokes an always-approved tool', async () => {
     const settings = { ...defaultConfig().settings, approvals: { neverAsk: ['files__read_file'] } };

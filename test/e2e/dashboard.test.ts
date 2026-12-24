@@ -563,7 +563,7 @@ describe.runIf(edgeInstalled && built)('dashboard in Edge', () => {
   });
 
   it('5l. registry: search, open a result, add it (pinned, a secret), see its provenance, then an update badge, and update it', async () => {
-    await page.goto(`${t.gateway.url}/servers/new?tab=registry`);
+    await page.goto(`${t.gateway.url}/servers/+new?tab=registry`);
     await page.getByLabel('Search the MCP registry').fill('echo');
     // More details opens inside the result's row.
     await page
@@ -699,7 +699,7 @@ describe.runIf(edgeInstalled && built)('dashboard in Edge', () => {
     const expected = (problem: string) =>
       problem.includes('status of 401 (Unauthorized)') ||
       problem.includes('status of 503 (Service Unavailable)') ||
-      (problem.includes('status of 404 (Not Found)') && problem.includes('/servers/new?tab=registry'));
+      (problem.includes('status of 404 (Not Found)') && problem.includes('/servers/+new?tab=registry'));
     expect(
       problems.filter((problem) => !expected(problem)),
       problems.join(' | '),

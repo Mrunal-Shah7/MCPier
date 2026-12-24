@@ -51,7 +51,9 @@ async function findRunningGateway(
       const status = await new AdminClient(candidate, readAdminToken(paths.adminToken)).status();
       return {
         port: candidate,
-        message: `MCPier is already running (pid ${status.pid}) at ${gatewayUrl(candidate)}/`,
+        message:
+          `MCPier is already running (pid ${status.pid}) at ${gatewayUrl(candidate)}/` +
+          (candidate !== port ? `\nTo move it to port ${port}: mcpier stop, then mcpier start.` : ''),
       };
     } catch (error) {
       if (error instanceof AdminAuthError && candidate === port) {

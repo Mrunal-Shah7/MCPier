@@ -5,6 +5,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { EventEmitter } from 'node:events';
 import {
+  DEFAULT_ACCOUNT,
   DEFAULT_PROFILE,
   type AlwaysApproved,
   type ApprovalDecision,
@@ -52,6 +53,8 @@ export interface ApprovalRequest {
   tool: string;
   server: string;
   profile?: string;
+  /** The account the call uses, given for a server with more than one (absent: the server's own). */
+  account?: string;
   client: { name?: string; version?: string };
   /** Already redacted. */
   arguments: Record<string, unknown>;
@@ -60,7 +63,12 @@ export interface ApprovalRequest {
   destructive: boolean;
 }
 
-const key = (profile: string | undefined, tool: string) => `${profile ?? DEFAULT_PROFILE}\u0000${tool}`;
+/** What "always" is kept under: an approval covers one profile, one tool and one account. */
+const key = (profile: string | undefined, tool: string, account: string | undefined) =>
+  [profile ?? DEFAULT_PROFILE, tool, account ?? DEFAULT_ACCOUNT].join('\u0000');
+
+const sameAccount = (a: string | undefined, b: string | undefined) =>
+  (a ?? DEFAULT_ACCOUNT) === (b ?? DEFAULT_ACCOUNT);
 
 export class ApprovalService extends EventEmitter<{ changed: [pending: number] }> {
   private readonly entries = new Map<string, Entry>();
@@ -68,29 +76,32 @@ export class ApprovalService extends EventEmitter<{ changed: [pending: number] }
   /** Approved calls that went on to an upstream question: one retry each, until they expire. */
   private readonly rounds = new Map<string, number>();
 
+  private expiry: NodeJS.Timeout | undefined;
+
   constructor(private readonly now: () => number = Date.now) {
     super();
   }
 
-  /** Whether the user chose to always approve this tool on this profile. */
-  isAlwaysApproved(profile: string | undefined, tool: string): boolean {
-    return this.always.has(key(profile, tool));
+  /** Whether the user chose to always approve this tool on this profile, with this account. */
+  isAlwaysApproved(profile: string | undefined, tool: string, account?: string): boolean {
+    return this.always.has(key(profile, tool, account));
   }
 
   /** "Always approve", from the chat or the dashboard. */
-  allowAlways(profile: string | undefined, tool: string): void {
+  allowAlways(profile: string | undefined, tool: string, account?: string): void {
     const named = profile && profile !== DEFAULT_PROFILE ? profile : undefined;
-    this.always.set(key(profile, tool), {
+    this.always.set(key(profile, tool, account), {
       tool,
       ...(named ? { profile: named } : {}),
+      ...(account ? { account } : {}),
       since: new Date(this.now()).toISOString(),
     });
     this.changed();
   }
 
-  /** Stops always approving a tool. True when it was. */
-  revokeAlways(profile: string | undefined, tool: string): boolean {
-    const removed = this.always.delete(key(profile, tool));
+  /** Stops always approving a tool with this account. True when it was. */
+  revokeAlways(profile: string | undefined, tool: string, account?: string): boolean {
+    const removed = this.always.delete(key(profile, tool, account));
     if (removed) this.changed();
     return removed;
   }
@@ -116,17 +127,18 @@ export class ApprovalService extends EventEmitter<{ changed: [pending: number] }
   }
 
   /**
-   * An approval given in the dashboard for exactly this call (same profile, tool and arguments)
-   * that was not used yet. Using it ends it: one approval runs one call.
+   * An approval given in the dashboard for exactly this call (same profile, tool, arguments and
+   * account) that was not used yet. Using it ends it: one approval runs one call.
    */
-  takeApproved(profile: string | undefined, tool: string, argsHash: string): boolean {
+  takeApproved(profile: string | undefined, tool: string, argsHash: string, account?: string): boolean {
     this.prune();
     for (const [id, entry] of this.entries) {
       if (
         entry.state === 'approved' &&
         entry.profile === (profile ?? DEFAULT_PROFILE) &&
         entry.info.tool === tool &&
-        entry.argsHash === argsHash
+        entry.argsHash === argsHash &&
+        sameAccount(entry.info.account, account)
       ) {
         this.entries.delete(id);
         return true;
@@ -148,7 +160,8 @@ export class ApprovalService extends EventEmitter<{ changed: [pending: number] }
         candidate.state === 'pending' &&
         candidate.profile === profile &&
         candidate.info.tool === request.tool &&
-        candidate.argsHash === request.argsHash,
+        candidate.argsHash === request.argsHash &&
+        sameAccount(candidate.info.account, request.account),
     );
     if (!entry) {
       while (this.pendingCount() >= APPROVAL_MAX_PENDING) {
@@ -165,6 +178,7 @@ export class ApprovalService extends EventEmitter<{ changed: [pending: number] }
           id: randomUUID(),
           tool: request.tool,
           server: request.server,
+          ...(request.account ? { account: request.account } : {}),
           ...(named ? { profile: named } : {}),
           client: request.client,
           arguments:
@@ -203,16 +217,17 @@ export class ApprovalService extends EventEmitter<{ changed: [pending: number] }
 
   /**
    * The user's answer from the dashboard. `always` approves this call and every later call of
-   * the tool on the same profile. False when the request is gone or was answered already.
+   * the tool on the same profile with the same account. False when the request is gone or was answered already.
    */
   decide(id: string, decision: ApprovalDecision): boolean {
     this.prune();
     const entry = this.entries.get(id);
     if (!entry || entry.state !== 'pending') return false;
     if (decision === 'always') {
-      this.always.set(key(entry.profile, entry.info.tool), {
+      this.always.set(key(entry.profile, entry.info.tool, entry.info.account), {
         tool: entry.info.tool,
         ...(entry.info.profile ? { profile: entry.info.profile } : {}),
+        ...(entry.info.account ? { account: entry.info.account } : {}),
         since: new Date(this.now()).toISOString(),
       });
     }
@@ -278,6 +293,23 @@ export class ApprovalService extends EventEmitter<{ changed: [pending: number] }
   }
 
   private changed(): void {
+    this.scheduleExpiry();
     this.emit('changed', this.pendingCount());
+  }
+
+  /** Drops the next unanswered request when its time is up, so the dashboard hears of it then. */
+  private scheduleExpiry(): void {
+    clearTimeout(this.expiry);
+    const pending = [...this.entries.values()].filter((entry) => entry.state === 'pending');
+    if (pending.length === 0) return;
+    const next = Math.min(...pending.map((entry) => entry.expiresAt)) - this.now();
+    this.expiry = setTimeout(
+      () => {
+        this.prune();
+        this.scheduleExpiry();
+      },
+      Math.max(next, 0) + 50,
+    );
+    this.expiry.unref();
   }
 }

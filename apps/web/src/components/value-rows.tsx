@@ -3,6 +3,7 @@ import { slugProblem } from '@mcpier/shared';
 import { newRow, refreshRow, type ValueMode, type ValueRow } from '@/lib/entry-form';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { SecretInput } from '@/components/ui/secret-input';
 import { Select } from '@/components/ui/select';
 
 /**
@@ -48,6 +49,8 @@ export function ValueRows({
       {rows.map((row, index) => {
         const secretNameProblem =
           row.mode === 'new-secret' && row.secretName ? slugProblem(row.secretName) : undefined;
+        const ValueInput = row.mode === 'new-secret' ? SecretInput : Input;
+        const replaces = row.mode === 'new-secret' && secretNames.includes(row.secretName);
         return (
           <div
             key={row.id}
@@ -90,9 +93,8 @@ export function ValueRows({
                 </Select>
               </div>
             ) : (
-              <Input
+              <ValueInput
                 aria-label={`${label} ${index + 1} value`}
-                type={row.mode === 'new-secret' ? 'password' : 'text'}
                 autoComplete="off"
                 placeholder={row.mode === 'new-secret' ? 'Value to store as a secret' : 'value'}
                 value={row.value}
@@ -135,6 +137,14 @@ export function ValueRows({
                     }
                   />
                 </label>
+              ) : null}
+              {replaces ? (
+                <p role="alert" className="text-tone-warn-text text-xs">
+                  This secret exists: saving replaces its value.
+                </p>
+              ) : null}
+              {row.optional ? (
+                <span className="text-faint text-xs">Optional: leave it empty to skip it.</span>
               ) : null}
               {secretNameProblem ? (
                 <p className="text-tone-bad-text text-xs">Secret name {secretNameProblem}.</p>

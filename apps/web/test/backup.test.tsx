@@ -2,7 +2,7 @@
 // stored secret, sends the chosen servers and saves the file; Restore reads a file, asks for its
 // passphrase, previews it with a choice per clashing server and per existing secret, and sends
 // those choices.
-import { screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { defaultConfig, type BackupFile, type BackupPreview } from '@mcpier/shared';
@@ -157,13 +157,18 @@ describe('Settings: Backup & restore', () => {
       new File([JSON.stringify(BACKUP)], 'backup.json', { type: 'application/json' }),
     );
     expect(
-      await within(dialog).findByText(/2 servers, 1 profiles, settings, 1 encrypted secrets/),
+      await within(dialog).findByText(/2 servers, 1 profile, settings, 1 encrypted secret/),
     ).toBeInTheDocument();
     const preview = within(dialog).getByRole('button', { name: 'Preview' });
     expect(preview).toBeDisabled();
+    // 54: Enter does nothing without the passphrase, and opens the backup with it. (jsdom does not
+    // turn Enter into a submit when the button is outside the form; browsers do.)
+    const enter = () => fireEvent.submit(within(dialog).getByLabelText('Passphrase').closest('form')!);
+    enter();
     await user.type(within(dialog).getByLabelText('Passphrase'), 'a long passphrase');
-    await user.click(preview);
-    expect(posts[0]?.body).toEqual({ backup: BACKUP, passphrase: 'a long passphrase' });
+    expect(posts).toHaveLength(0);
+    enter();
+    await waitFor(() => expect(posts[0]?.body).toEqual({ backup: BACKUP, passphrase: 'a long passphrase' }));
 
     const servers = await within(dialog).findByRole('region', { name: 'Servers in the backup' });
     expect(within(servers).getByText('Already here')).toBeInTheDocument();

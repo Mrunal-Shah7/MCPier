@@ -6,6 +6,7 @@ _2026-12-10. Made from the code, SPEC.md (2.0.0, 4.5) and README.md. Marks: see 
 
 | Change | Kind | What will change | Triage | State |
 |---|---|---|---|---|
+| [025](../changes/025-debug-run-fixes/build.md) | light | The debug run's bugs | TR-059 to TR-066 | built (`fix/debug-run-59`) |
 | — | | None yet | | |
 
 ## What it is for
@@ -42,6 +43,11 @@ Giving each client only the servers it needs: a profile is a named list of serve
   each becomes a non-blocking config warning (`resolveProfiles`, `packages/shared/src/profiles.ts`) [code].
 - There is no rename [code; SPEC.md 9].
 - An unknown or malformed profile on the bridge exits with code 2 and nothing on stdout [code; SPEC.md 2].
+
+## Since change 025
+
+- Removing an account takes it out of the rules; it is refused (409) when a profile may use no other [tested: `debug-run.test.ts`]. Deleting a server
+  removes its rule [tested: `debug-run.test.ts`]. The editor asks before leaving with changes [tested: `debug-run.test.tsx`].
 
 ## Problems found
 

@@ -96,7 +96,7 @@ export interface CallFilter {
   account?: string;
   /**
    * `all` (default): top-level rows (tool calls and scripts; the calls inside a script are listed
-   * too when a server or tool filter is given); `direct`: tool calls not made by a script;
+   * too when a server, tool, account or outcome filter is given); `direct`: tool calls not made by a script;
    * `script`: scripts only.
    */
   kind?: CallKind;
@@ -554,13 +554,15 @@ export class CallLog extends EventEmitter<{ recorded: [CallSummary] }> implement
     if (filter.tool) add("tool LIKE @tool ESCAPE '\\'", 'tool', likeContains(filter.tool));
     if (filter.profile) add('profile = @profile', 'profile', filter.profile);
     // "default" is stored as no account.
-    if (filter.account === DEFAULT_ACCOUNT) where.push('account IS NULL');
+    if (filter.account === DEFAULT_ACCOUNT) where.push('account IS NULL AND script = 0');
     else if (filter.account) add('account = @account', 'account', filter.account);
     const kind = filter.kind ?? 'all';
     if (kind === 'script') where.push('script = 1');
     else if (kind === 'direct') where.push('script = 0 AND parent_id IS NULL');
-    // A script's own calls are nested under it, except when looking for a server's or a tool's calls.
-    else if (!filter.server && !filter.tool) where.push('parent_id IS NULL');
+    // A script's own calls are nested under it, except when looking for calls by something the
+    // script's own row does not have: a server, a tool, an account or an outcome.
+    else if (!filter.server && !filter.tool && !filter.account && !filter.outcome)
+      where.push('parent_id IS NULL');
     const rows = this.db
       .prepare(
         `SELECT id, at, client_name, client_version, era, tool, server, duration_ms, outcome, trace_id,

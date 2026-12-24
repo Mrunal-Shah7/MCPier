@@ -243,9 +243,12 @@ export function usageReport(
 
   const kept = keptOutOf(db, rows);
   const current = rows.filter((row) => row.at >= from);
-  const before = rows.filter((row) => row.at < from);
+  // The earlier period counts only when the log still holds all of it: comparing with the few hours
+  // left of it would show steady use as a huge rise.
+  const comparable = previousFrom >= retentionStart;
+  const before = comparable ? rows.filter((row) => row.at < from) : [];
   const currentSearches = searchRows.filter((row) => row.at >= from);
-  const searchesBefore = searchRows.filter((row) => row.at < from);
+  const searchesBefore = comparable ? searchRows.filter((row) => row.at < from) : [];
 
   const starts = bucketStarts(from, to, query.bucket);
   const empty = () => starts.map(() => 0);

@@ -49,8 +49,8 @@ Clients add MCPier once, at `http://127.0.0.1:47800/mcp` or through the stdio br
 
 - **One server, several logins:** a server's own credentials are its `default` account. Add more on the server's page (**Accounts**) or with `mcpier server account add`. Each account sets its own values for some env variables (stdio) or headers (http).
 - **Each account its own sign-in:** every account of a remote server, the default one included, signs in with **Headers** (such as an API key) or **OAuth** (its own browser sign-in, optionally with its own client ID), whatever the server uses; **Change sign-in** on its row (or `mcpier server account auth`) switches it. An OAuth account of a header server sends none of the server's secret headers. Leaving OAuth signs the account out and forgets its sign-in. A server with no credentials (no headers and no OAuth, or a stdio server with no env variables) offers no **Add account**: a second account would have nothing of its own.
-- **The model chooses:** `list_servers` names each server's accounts and its default; `call_tool` takes `"account"`, and a script passes `{ account }` after the arguments. A call that names none uses the default. An account other than `default` connects the first time a call uses it. A setup without accounts sees exactly the same tools as before.
-- **Per profile:** a profile can choose a server's default account and limit which accounts its clients may use. The call log records the account of each call and filters by it; firewall and approval rules apply to every account alike.
+- **The model chooses:** `list_servers` names each server's accounts and its default; `call_tool` takes `"account"`, and a script passes `{ account }` after the arguments. A call that names none uses the default. An account other than `default` connects the first time a call uses it. If the server's own sign-in is missing but the default account is another one that works, MCPier connects that one and its tools stay available. A setup without accounts sees exactly the same tools as before.
+- **Per profile:** a profile can choose a server's default account and limit which accounts its clients may use. The call log records the account of each call and filters by it; firewall and approval rules apply to every account alike, but each approval you give covers one account.
 
 ### Backup and restore
 
@@ -106,11 +106,11 @@ Choose which tool calls wait for your OK (Settings → Approvals, or `mcpier set
 - `off` (the default), `destructive` (tools marked `destructiveHint`), `writes` (every tool not marked `readOnlyHint`) or `all`.
 - `approvals.alwaysAsk` and `approvals.neverAsk` list full tool names (`server__tool`) that override the mode.
 
-How you're asked depends on the client. One that supports MCP elicitation asks in the chat: **Approve once**, **Always approve** or **Deny**. Any other client, and code mode scripts, wait for you in the dashboard, where a card appears on every page with the tool, the client and its (redacted) arguments. The call waits `approvals.waitSeconds` (50 by default). If you answer later, the model can call again with the same arguments within 10 minutes. An approval covers exactly the arguments shown. "Always approve" lasts until MCPier restarts, and you can revoke it in Settings → Approvals.
+How you're asked depends on the client. One that supports MCP elicitation asks in the chat: **Approve once**, **Always approve** or **Deny**. Any other client, and code mode scripts, wait for you in the dashboard, where a card appears on every page with the tool, the client and its (redacted) arguments. The call waits `approvals.waitSeconds` (50 by default). If you answer later, the model can call again with the same arguments within 10 minutes. An approval covers exactly the arguments shown and, for a server with several accounts, only the account named in the question. "Always approve" lasts until MCPier restarts, also for that one account, and you can revoke it in Settings → Approvals.
 
 ### Prompt-injection firewall
 
-MCPier reads every tool result before the model does. It looks for text written to steer the model: invisible characters (Unicode tag characters, bidi overrides, runs of zero-width characters), attempts to override the model's instructions, fake system or chat-role markers, requests to hide something from you, instructions to run tools, and requests to send data elsewhere.
+MCPier reads every tool result before the model does. It looks for text written to steer the model: invisible characters (Unicode tag characters, bidi overrides, runs of zero-width characters), attempts to override the model's instructions, fake system or chat-role markers followed by an order to the model, requests to hide the text or the call itself from you, orders to run a named tool, and requests to send data elsewhere.
 
 - **Warn** (the default): hidden characters are removed and a note in front of the result tells the model that it is data, not instructions.
 - **Block:** the result is held back and the model gets an error. The call log keeps the original, marked **Blocked by firewall**.
@@ -153,7 +153,7 @@ Claude Code, Claude Desktop, Codex, Cursor and VS Code can be set up with one co
 
 ### 📥 Import your existing config
 
-Already have servers in a client? `mcpier import-client <client>` reads them from the client's own config, and `mcpier server import` reads any `mcpServers` (or VS Code `servers`) block. Credential-looking values and OAuth client secrets move into Credential Manager on the way in.
+Already have servers in a client? `mcpier import-client <client>` reads them from the client's own config, and `mcpier server import` reads any `mcpServers` (or VS Code `servers`) block. Credential-looking values and OAuth client secrets move into Credential Manager on the way in. A server whose env variable, header, URL or OAuth client still holds a placeholder such as `${input:token}` is left out, and the message names the value to replace.
 
 ## Requirements
 
@@ -280,15 +280,15 @@ Every command has `--help`, and most accept `--json`.
 
 **Accounts**
 
-| Command                                            | What it does                                                                                           |
-| -------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
-| `mcpier server account list <server>`              | A server's accounts, which is the default, and whether each is connected                               |
+| Command                                            | What it does                                                                                                                                  |
+| -------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `mcpier server account list <server>`              | A server's accounts, which is the default, and whether each is connected                                                                      |
 | `mcpier server account add <server> <account>`     | Add an account (`--label`, `--env KEY=value`, `--header KEY=value`, `--oauth` with `--client-id`, `--client-secret secret:<name>`, `--scope`) |
-| `mcpier server account auth <server> <account>`    | How an account signs in: `--oauth` or `--headers` (`default` changes the server's own)                 |
-| `mcpier server account default <server> <account>` | The account calls use when they name none (`remove` takes one away)                                    |
-| `mcpier profile accounts <profile> <server>`       | A profile's default account for a server, and the only ones allowed (`--default`, `--only`, `--clear`) |
-| `mcpier auth login <server> --account <name>`      | Sign in one account of an OAuth server (also `status`, `refresh`, `logout`)                            |
-| `mcpier tools call <full-name> --account <name>`   | Call a tool with one of its server's accounts                                                          |
+| `mcpier server account auth <server> <account>`    | How an account signs in: `--oauth` or `--headers` (`default` changes the server's own)                                                        |
+| `mcpier server account default <server> <account>` | The account calls use when they name none (`remove` takes one away)                                                                           |
+| `mcpier profile accounts <profile> <server>`       | A profile's default account for a server, and the only ones allowed (`--default`, `--only`, `--clear`)                                        |
+| `mcpier auth login <server> --account <name>`      | Sign in one account of an OAuth server (also `status`, `refresh`, `logout`)                                                                   |
+| `mcpier tools call <full-name> --account <name>`   | Call a tool with one of its server's accounts                                                                                                 |
 
 **Backup and restore**
 

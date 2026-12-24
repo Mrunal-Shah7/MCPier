@@ -565,10 +565,15 @@ function ProblemBanner({ server }: { server: ServerSummary }) {
         className="border-tone-warn/30 bg-tone-warn-soft/40 mb-4 flex flex-wrap items-center gap-3 rounded-xl border p-4"
       >
         <div className="min-w-0 flex-1 basis-72">
-          <h2 className="m-0 text-sm font-semibold">Sign in to {server.name} to see its tools.</h2>
+          <h2 className="m-0 text-sm font-semibold">
+            {server.toolsFrom
+              ? `Sign in to ${server.name} to use its own account.`
+              : `Sign in to ${server.name} to see its tools.`}
+          </h2>
           <p className="text-muted-foreground m-0 mt-1 text-sm">
-            It opens in a new tab. This page updates by itself when the sign-in finishes, and MCPier refreshes
-            the token from then on.
+            {server.toolsFrom
+              ? `Its tools work through the account ${server.toolsFrom} meanwhile.`
+              : 'It opens in a new tab. This page updates by itself when the sign-in finishes, and MCPier refreshes the token from then on.'}
           </p>
         </div>
         <Button size="sm" onClick={signIn.begin}>

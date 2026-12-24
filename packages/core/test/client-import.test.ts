@@ -208,6 +208,26 @@ describe('Import from a client', () => {
     expect(all.notes).not.toContain(DUPLICATE_NOTE);
   });
 
+  it('a server that holds a placeholder is left out with the reason, and stays in the client (TR-067)', async () => {
+    const t = await setup();
+    const held = { url: 'https://held.example/mcp', headers: { Authorization: 'Bearer ${input:token}' } };
+    const block = { mcpServers: { held, linear: servers.linear } };
+    t.clients.write('cursor', JSON.stringify(block, null, 2));
+    const plan = await t.service.planImport('cursor', { remove: ['held', 'linear'] });
+    const byKey = Object.fromEntries(plan.servers!.map((server) => [server.key, server]));
+    expect(byKey.held).toMatchObject({
+      transport: 'http',
+      selected: false,
+      secrets: false,
+      error: 'Authorization holds the placeholder ${input:token}: put the real value in its place.',
+    });
+    expect((await t.service.confirm(plan.planId)).servers).toEqual(['linear']);
+    const after = JSON.parse(t.clients.read('cursor')) as { mcpServers: Record<string, unknown> };
+    expect(after.mcpServers.held).toEqual(held);
+    expect(after.mcpServers).not.toHaveProperty('linear');
+    expect((await t.secrets.listNames()).sort()).toEqual(['linear-api-key', 'linear-authorization']);
+  });
+
   it('an Import failing at the MCPier step writes nothing to the client', async () => {
     const t = await setup({ failConfig: true });
     const original = fileFor('cursor');

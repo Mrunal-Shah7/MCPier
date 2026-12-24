@@ -235,6 +235,8 @@ export class OAuthService extends EventEmitter<OAuthServiceEvents> {
   private readonly transientProblems = new Map<string, NeedsAuthReason>();
   /** The last discovery per server (memory only), so the status can say which scopes come next. */
   private readonly lastDiscovery = new Map<string, DiscoveryInfo>();
+  /** Sign-ins started with a kept registration that never came back, by connection and client. */
+  private readonly unanswered = new Map<string, { clientId: string; starts: number }>();
   private readonly now: () => number;
   private readonly marginMs: number;
   private readonly fetchFn: FetchLike;
@@ -638,8 +640,21 @@ export class OAuthService extends EventEmitter<OAuthServiceEvents> {
       };
     }
 
-    // A dynamic registration is reused only for the same issuer and redirect URI.
-    if (boundHere && registration.method === 'dynamic' && registration.redirectUri === redirectUri) {
+    // A dynamic registration is reused only for the same issuer and redirect URI, while its secret is
+    // valid. A provider that forgot the client often says so on its own page and never comes back:
+    // after two sign-ins in a row without an answer, MCPier registers again.
+    const secretEnds = registration?.clientSecretExpiresAt;
+    const secretEnded = Boolean(secretEnds) && Number(secretEnds) * 1000 <= this.now();
+    const waiting = this.unanswered.get(entry.name);
+    const forgotten =
+      !record?.tokens && waiting?.clientId === registration?.clientId && (waiting?.starts ?? 0) >= 2;
+    if (
+      boundHere &&
+      registration.method === 'dynamic' &&
+      registration.redirectUri === redirectUri &&
+      !secretEnded &&
+      !forgotten
+    ) {
       return {
         method: 'dynamic',
         client: {
@@ -654,7 +669,7 @@ export class OAuthService extends EventEmitter<OAuthServiceEvents> {
     }
 
     if (!info.metadata.registration_endpoint) throw this.needsClientId(entry);
-    if (registration?.method === 'dynamic' && boundHere) {
+    if (registration?.method === 'dynamic' && boundHere && registration.redirectUri !== redirectUri) {
       warnings.push(
         `Registered again: the redirect URI changed from ${registration.redirectUri} to ${redirectUri}.`,
       );
@@ -877,6 +892,12 @@ export class OAuthService extends EventEmitter<OAuthServiceEvents> {
         scopes,
       });
       this.transientProblems.delete(name);
+      const waiting = this.unanswered.get(name);
+      const { clientId } = choice.client;
+      this.unanswered.set(name, {
+        clientId,
+        starts: waiting?.clientId === clientId ? waiting.starts + 1 : 1,
+      });
       this.options.logger.info(
         { server: name, issuer: info.issuer, registration: choice.method, scopes: scopes.length },
         'OAuth sign-in started',
@@ -918,6 +939,7 @@ export class OAuthService extends EventEmitter<OAuthServiceEvents> {
       };
     }
     const name = pending.server;
+    this.unanswered.delete(name);
     const next = `Start the sign-in again from the server page in the MCPier dashboard, or with: mcpier auth login ${name}`;
     // Every value MCPier holds for this sign-in and this server, so authorization-server text
     // that echoes one (by mistake or on purpose) never shows it.
@@ -985,7 +1007,10 @@ export class OAuthService extends EventEmitter<OAuthServiceEvents> {
         { server: name, error: shown },
         'OAuth sign-in refused by the authorization server',
       );
-      return fail(`The authorization server refused the sign-in: ${shown}${text ? ` (${text})` : ''}.`);
+      const again = await this.dropRefusedClient(name, errorCode, pending);
+      return fail(
+        `The authorization server refused the sign-in: ${shown}${text ? ` (${text})` : ''}.${again}`,
+      );
     }
     const code = params.get('code');
     if (!code) return fail('The response carried no authorization code.');
@@ -1008,8 +1033,9 @@ export class OAuthService extends EventEmitter<OAuthServiceEvents> {
           { server: name, error: cleanErrorCode(error.code) },
           'OAuth code exchange refused',
         );
+        const again = await this.dropRefusedClient(name, error.code, pending);
         return fail(
-          `The authorization server refused to finish the sign-in: ${cleanErrorCode(error.code)} (${cleanRemoteText(error.message, (value) => redact(value))}).`,
+          `The authorization server refused to finish the sign-in: ${cleanErrorCode(error.code)} (${cleanRemoteText(error.message, (value) => redact(value))}).${again}`,
         );
       }
       this.options.logger.warn({ server: name }, 'OAuth code exchange failed');
@@ -1062,6 +1088,27 @@ export class OAuthService extends EventEmitter<OAuthServiceEvents> {
     );
     await this.announce(name, 'signed_in');
     return { ok: true, server: name };
+  }
+
+  /**
+   * The provider does not know the client MCPier registered itself (any more): that registration is
+   * dropped, so the next sign-in registers again. A client ID the user configured stays.
+   */
+  private async dropRefusedClient(name: string, code: string, pending: PendingSignIn): Promise<string> {
+    if (code !== 'invalid_client' && code !== 'unauthorized_client') return '';
+    if (pending.newRegistration?.method === 'dynamic')
+      return ' MCPier registers itself again at the next sign-in.';
+    let dropped = false;
+    await this.options.store.update(name, (current) => {
+      const kept = current?.registration;
+      if (!current || kept?.method !== 'dynamic' || kept.clientId !== pending.client.clientId) return current;
+      dropped = true;
+      const { registration: _registration, ...rest } = current;
+      return rest;
+    });
+    if (!dropped) return '';
+    this.options.logger.info({ server: name }, 'OAuth registration dropped: the provider does not know it');
+    return ' MCPier registers itself again at the next sign-in.';
   }
 
   private toStored(tokens: OAuthTokens, now: number, previous?: StoredTokens): StoredTokens {

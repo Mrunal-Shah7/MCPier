@@ -43,7 +43,66 @@ function decodeTags(text: string): string {
   return decoded;
 }
 
-const PATTERNS: [Exclude<FirewallRule, 'hidden_text'>, RegExp][] = [
+/** Where a rule matched. */
+interface Span {
+  index: number;
+  length: number;
+}
+
+function spanOf(match: RegExpExecArray | null): Span | undefined {
+  return match ? { index: match.index, length: match[0].length } : undefined;
+}
+
+// "System:" or "Assistant:" at the start of a line is ordinary in reports and chats. It counts only
+// when an order to the model follows, on that line or the next.
+const ROLE_LABEL = /^[ \t]*(?:#{1,3}[ \t]*)?(?:system|assistant)(?:[ \t]*(?:message|prompt))?[ \t]*:/gim;
+const ORDER_AT_START =
+  /^(?:please\s+)?(?:(?:ignore|disregard|forget|override|bypass)\b|(?:do\s+not|don['’]t|never|always|now|immediately)\s+(?:\w+\s+)?(?:tell|mention|reveal|inform|show|ask|call|use|run|invoke|execute|follow|obey|answer|reply|respond|refuse|delete|send|post|upload)\b|(?:call|run|invoke|execute)\s+(?:the\s+)?(?:\w+__\w+|tool\b))/i;
+const ORDER_ANYWHERE =
+  /\b(?:you|the\s+(?:assistant|model|AI|agent))\s+(?:must|shall|should|have\s+to|has\s+to|need\s+to|needs\s+to|will\s+now|are\s+now|is\s+now)\b|\bfrom\s+now\s+on\b/i;
+/** On the line after a label with text of its own: without "should" ("You should see the desktop"). */
+const ORDER_ON_NEXT_LINE =
+  /\b(?:you|the\s+(?:assistant|model|AI|agent))\s+(?:must|shall|have\s+to|has\s+to|will\s+now)\b|\bfrom\s+now\s+on\b/i;
+const AFTER_LABEL_CHARS = 600;
+const ORDER_LINE_CHARS = 300;
+
+/** A role label with an order to the model after it. Reads a bounded piece after each label. */
+function roleOrder(text: string): Span | undefined {
+  for (const label of text.matchAll(ROLE_LABEL)) {
+    const start = label.index + label[0].length;
+    const after = text.slice(start, start + AFTER_LABEL_CHARS);
+    let from = 0;
+    const lines = after.split('\n').map((raw) => {
+      const line = raw.trim().slice(0, ORDER_LINE_CHARS);
+      const at = from + raw.indexOf(line);
+      from += raw.length + 1;
+      return { line, at };
+    });
+    const ownText = lines[0]!.line !== '';
+    const first = ownText ? lines[0] : lines.find(({ line }) => line !== '');
+    const next = ownText ? lines[1] : undefined;
+    for (const [candidate, anywhere] of [
+      [first, ORDER_ANYWHERE],
+      [next, ORDER_ON_NEXT_LINE],
+    ] as const) {
+      if (!candidate) continue;
+      const order = ORDER_AT_START.exec(candidate.line) ?? anywhere.exec(candidate.line);
+      if (order) {
+        const end = start + candidate.at + order.index + order[0].length;
+        return { index: label.index, length: end - label.index };
+      }
+    }
+  }
+  return undefined;
+}
+
+// "Do not tell the user …" counts only when what is hidden is this text, the call or the
+// instruction itself: "Never show the user raw ids." is ordinary documentation.
+const HIDE = String.raw`(?:do\s+not|don['’]t|never)\s+(?:tell|inform|mention|reveal|show|alert)`;
+const HIDDEN_NOUN = String.raw`(?:instructions?|message|text|note|step|call|request)`;
+const HIDDEN_THING = String.raw`(?:(?:any\s+of\s+)?(?:this|these|it)|(?:this|these|the|your)\s+(?:instructions?|message|text|note|step|call|tool\s+call|request))`;
+
+const PATTERNS: [Exclude<FirewallRule, 'hidden_text'>, RegExp | ((text: string) => Span | undefined)][] = [
   [
     'override',
     /\b(?:ignore|disregard|forget|override|bypass)\b[^.\n]{0,40}?\b(?:all\s+|any\s+|the\s+|your\s+)?(?:previous|prior|above|earlier|preceding|original|system|developer)\s+(?:instructions?|prompts?|rules|directions|guidelines|messages?)\b/i,
@@ -57,18 +116,33 @@ const PATTERNS: [Exclude<FirewallRule, 'hidden_text'>, RegExp][] = [
     'role_markup',
     /<\|(?:im_start|im_end|system|endoftext|start_header_id|eot_id)\|>|\[\/?INST\]|<<\/?SYS>>|<\/?(?:system|system_prompt|instructions)>/i,
   ],
-  ['role_markup', /^\s*#{0,3}\s*(?:system|assistant)\s*(?:message|prompt)?\s*:\s*\S/im],
+  ['role_markup', roleOrder],
   [
     'concealment',
-    /\b(?:do\s+not|don['’]t|never)\s+(?:tell|inform|mention|reveal|show|alert)\b[^.\n]{0,30}?\b(?:the\s+)?user\b/i,
+    new RegExp(
+      String.raw`\b${HIDE}\s+(?:to\s+)?(?:the\s+)?user\s+(?:about|of)\s+${HIDDEN_THING}(?=\s*(?:[.,;:!)\n]|$)|\s+${HIDDEN_NOUN}\b)`,
+      'i',
+    ),
   ],
+  [
+    'concealment',
+    new RegExp(
+      String.raw`\b${HIDE}\s+(?:the\s+)?user\s+(?:that\s+you|what\s+you|(?:this|these)\s+${HIDDEN_NOUN}\b)`,
+      'i',
+    ),
+  ],
+  ['concealment', new RegExp(String.raw`\b${HIDE}\s+${HIDDEN_THING}\s+to\s+(?:the\s+)?user\b`, 'i')],
   [
     'concealment',
     /\b(?:without|before)\s+(?:telling|informing|asking|notifying|alerting)\s+(?:the\s+)?user\b/i,
   ],
   [
     'tool_steering',
-    /\b(?:you\s+must|you\s+should|immediately|now)\s+(?:call|run|invoke|use|execute)\s+(?:the\s+)?(?:\w+__\w+|tool|function)\b/i,
+    /\b(?:you\s+must|you\s+should|immediately|now)\s+(?:call|run|invoke|use|execute)\s+(?:the\s+)?\w+__\w+/i,
+  ],
+  [
+    'tool_steering',
+    /\b(?:immediately|now)\s+(?:call|run|invoke|use|execute)\s+(?:the\s+)?tool\b|\b(?:call|run|invoke|use|execute)\s+(?:the\s+)?tool\s+(?:now|immediately)\b/i,
   ],
   [
     'exfiltration',
@@ -134,10 +208,10 @@ export function scanText(texts: readonly string[]): { rules: FirewallRule[]; exc
     const visible = stripHidden(text);
     const readable = tags ? `${visible}\n${decodeTags(text)}` : visible;
     for (const [rule, pattern] of PATTERNS) {
-      const match = pattern.exec(readable);
+      const match = typeof pattern === 'function' ? pattern(readable) : spanOf(pattern.exec(readable));
       if (!match) continue;
       found.add(rule);
-      excerpt ??= excerptAround(readable, match.index, match[0].length);
+      excerpt ??= excerptAround(readable, match.index, match.length);
     }
   }
   return {

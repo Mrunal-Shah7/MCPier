@@ -84,6 +84,10 @@ export interface RuntimeEvents {
 export class ServerRuntime extends EventEmitter<RuntimeEvents> {
   private statusInfo: ServerStatusInfo = { state: 'stopped', since: new Date().toISOString() };
   private connector: Connector | undefined;
+  /** The connector of a start still under way: stopping ends its process too. */
+  private opening: Connector | undefined;
+  /** Calls being answered now: a busy server may be too busy to answer a health check. */
+  private callsInFlight = 0;
   private lastTools: Tool[] = [];
   private lastProtocolVersion: string | undefined;
   private lastServerInfo: UpstreamServerInfo | undefined;
@@ -238,8 +242,11 @@ export class ServerRuntime extends EventEmitter<RuntimeEvents> {
             ...(oauth ? { oauth: oauth.connectorAuth(entry.name) } : {}),
           });
 
+    this.opening = connector;
     try {
-      await connector.connect();
+      await connector.connect().finally(() => {
+        if (this.opening === connector) this.opening = undefined;
+      });
     } catch (error) {
       await connector.close().catch(() => {});
       if (generation !== this.generation) return;
@@ -321,27 +328,44 @@ export class ServerRuntime extends EventEmitter<RuntimeEvents> {
     this.retryTimer.unref();
   }
 
-  private scheduleHealthCheck(generation: number): void {
+  /**
+   * Checks a ready server now and then. A server that is answering a call is left alone (one that
+   * works on one thing at a time cannot answer the check, and a call has its own time limit), and
+   * one slow answer is not an outage: a check that fails is made once more before disconnecting.
+   */
+  private scheduleHealthCheck(generation: number, failedBefore = false): void {
     const { healthIntervalMs, healthTimeoutMs } = this.context.timing;
-    this.healthTimer = setTimeout(async () => {
-      const connector = this.connector;
-      if (generation !== this.generation || !connector) return;
-      try {
-        await connector.check(healthTimeoutMs);
-        if (generation === this.generation) this.scheduleHealthCheck(generation);
-      } catch (error) {
-        if (generation !== this.generation || this.connector !== connector) return;
-        if (error instanceof NeedsAuthError) {
-          this.enterNeedsAuth(error.message);
+    this.healthTimer = setTimeout(
+      async () => {
+        const connector = this.connector;
+        if (generation !== this.generation || !connector) return;
+        if (this.callsInFlight > 0) {
+          this.scheduleHealthCheck(generation, failedBefore);
           return;
         }
-        this.connector = undefined;
-        await connector.close().catch(() => {});
-        const message = this.redact((error as Error).message ?? String(error));
-        this.log.write('mcpier', `Health check failed: ${message}`);
-        this.fail(generation, `Health check failed: ${message}`);
-      }
-    }, healthIntervalMs);
+        try {
+          await connector.check(healthTimeoutMs);
+          if (generation === this.generation) this.scheduleHealthCheck(generation);
+        } catch (error) {
+          if (generation !== this.generation || this.connector !== connector) return;
+          if (error instanceof NeedsAuthError) {
+            this.enterNeedsAuth(error.message);
+            return;
+          }
+          const message = this.redact((error as Error).message ?? String(error));
+          if (!failedBefore || this.callsInFlight > 0) {
+            this.log.write('mcpier', `Health check missed: ${message}; checking again`);
+            this.scheduleHealthCheck(generation, true);
+            return;
+          }
+          this.connector = undefined;
+          await connector.close().catch(() => {});
+          this.log.write('mcpier', `Health check failed: ${message}`);
+          this.fail(generation, `Health check failed: ${message}`);
+        }
+      },
+      failedBefore ? Math.min(healthTimeoutMs, healthIntervalMs) : healthIntervalMs,
+    );
     this.healthTimer.unref();
   }
 
@@ -395,6 +419,7 @@ export class ServerRuntime extends EventEmitter<RuntimeEvents> {
       );
     }
     let result: UpstreamCallResult;
+    this.callsInFlight++;
     try {
       result = await connector.callTool(tool, args, { ...options, timeoutMs: this.entry.timeoutMs });
     } catch (error) {
@@ -405,6 +430,8 @@ export class ServerRuntime extends EventEmitter<RuntimeEvents> {
       if (error instanceof NeedsAuthError && this.connector === connector) this.enterNeedsAuth(error.message);
       const detail = this.statusInfo.detail ?? (error as Error).message;
       throw new ConflictError(`Server "${this.name}" is needs_auth, not ready (${detail}).`, 'not_ready');
+    } finally {
+      this.callsInFlight--;
     }
     // Secret values the server echoes back (an env value, a header) never leave MCPier: this
     // covers results and, for input_required, the messages and schemas of each request.
@@ -470,17 +497,21 @@ export class ServerRuntime extends EventEmitter<RuntimeEvents> {
   async stop(): Promise<void> {
     this.generation++;
     this.clearTimers();
-    const connector = this.connector;
+    const { connector, opening } = this;
     this.connector = undefined;
+    this.opening = undefined;
     this.starting = undefined;
     // Leave `ready` at once, so nobody calls a server that is going away.
     this.setStatus('stopped');
-    await connector?.close().catch(() => {});
+    await Promise.all([connector, opening].map((each) => each?.close().catch(() => {})));
   }
 
+  /** Stops, then starts, unless something else (a disable, another restart) came in between. */
   async restart(): Promise<void> {
-    await this.stop();
-    if (!this.disposed) await this.start();
+    const stopping = this.stop();
+    const mine = this.generation;
+    await stopping;
+    if (!this.disposed && mine === this.generation) await this.start();
   }
 
   private clearTimers(): void {

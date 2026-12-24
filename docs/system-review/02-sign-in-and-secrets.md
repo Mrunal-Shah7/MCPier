@@ -38,6 +38,9 @@ servers (including sign-in started from the chat).
 - **One `prompt`:** when the authorization endpoint already carries `prompt` and the sign-in asks for
   `offline_access`, the SDK's `prompt=consent` replaces it; other parameters of the endpoint stay
   (`startSignIn`) [code; `packages/core/test/oauth-scopes.test.ts`].
+- **Resource indicator:** the RFC 8707 `resource` is the one the server's protected-resource metadata names
+  (checked against the server URL). A server without that metadata gets none, in sign-in, code exchange and
+  refresh, as the SDK's `selectResourceURL` does (`discover`) [code; `packages/core/test/oauth-no-resource.test.ts`].
 - **Token storage:** one record per OAuth connection in `oauth\<server>.json`, AES-256-GCM, bound to the server
   name; the 32-byte key is in Credential Manager under the internal account `OAuthStoreKey`
   (`packages/core/src/oauth/store.ts`) [code].
@@ -64,6 +67,7 @@ servers (including sign-in started from the chat).
 |---|---|---|
 | 1 | The Secrets page's delete confirmation has a see-through background; table rows show through its text [observed] (TR-007) | fixed, change 005 |
 | 2 | An authorization endpoint that already carries `prompt` got a second one with `offline_access`; Microsoft refuses it, AADSTS9000411 (TR-053) | fixed, change 019 |
+| 3 | A server without protected-resource metadata got its own URL as `resource`; Microsoft refuses it, AADSTS9010010 (TR-055) | fixed, change 021 |
 
 ## Questions
 

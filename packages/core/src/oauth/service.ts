@@ -152,7 +152,12 @@ interface DiscoveryInfo {
   authorizationServerUrl: string;
   metadata: AuthorizationServerMetadata;
   issuer: string;
-  resource: string;
+  /**
+   * The RFC 8707 resource indicator, from the server's protected-resource metadata. Without that
+   * metadata none is sent, as the SDK's `selectResourceURL` does: an authorization server that
+   * does not know the server's URL as a resource refuses it (Microsoft: AADSTS9010010, TR-055).
+   */
+  resource?: string;
   /** The `scope` of the server's 401 challenge, if it gave one. */
   challengeScope?: string;
 }
@@ -484,7 +489,7 @@ export class OAuthService extends EventEmitter<OAuthServiceEvents> {
       );
     }
     const defaultResource = resourceUrlFromServerUrl(entry.url);
-    let resource = defaultResource.href;
+    let resource: string | undefined;
     if (info.resourceMetadata) {
       if (
         !checkResourceAllowed({
@@ -507,7 +512,7 @@ export class OAuthService extends EventEmitter<OAuthServiceEvents> {
       authorizationServerUrl: String(info.authorizationServerUrl),
       metadata: info.authorizationServerMetadata,
       issuer: info.authorizationServerMetadata.issuer,
-      resource,
+      ...(resource ? { resource } : {}),
       ...(hint.scope ? { challengeScope: hint.scope } : {}),
     };
     this.lastDiscovery.set(entry.name, discovered);
@@ -823,7 +828,7 @@ export class OAuthService extends EventEmitter<OAuthServiceEvents> {
           issuer: info.issuer,
           authorizationServerUrl: info.authorizationServerUrl,
           authorizationServerMetadata: info.metadata,
-          resource: info.resource,
+          ...(info.resource ? { resource: info.resource } : {}),
           ...(info.resourceMetadataUrl ? { resourceMetadataUrl: info.resourceMetadataUrl } : {}),
           registration: newRegistration!,
         }));
@@ -837,7 +842,7 @@ export class OAuthService extends EventEmitter<OAuthServiceEvents> {
         redirectUrl: this.redirectUri,
         ...(scope ? { scope } : {}),
         state,
-        resource: info.resource,
+        ...(info.resource ? { resource: info.resource } : {}),
       }).catch((error: unknown) => {
         throw new OAuthFlowError(
           'bad_metadata',
@@ -859,7 +864,7 @@ export class OAuthService extends EventEmitter<OAuthServiceEvents> {
         client: choice.client,
         ...(newRegistration ? { newRegistration } : {}),
         redirectUri: this.redirectUri,
-        resource: info.resource,
+        ...(info.resource ? { resource: info.resource } : {}),
         ...(info.resourceMetadataUrl ? { resourceMetadataUrl: info.resourceMetadataUrl } : {}),
         scopes,
       });

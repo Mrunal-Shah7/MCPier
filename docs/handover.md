@@ -9,9 +9,11 @@ entry before anything else. This file keeps the latest five entries; older ones 
 _One line per open branch: `` `branch` `` (TR-nnn, change NNN): what is left. Added when the branch is cut,
 removed after it merges._
 
-- `fix/debug-run-59` (TR-059 to TR-069, changes 025 and 026): built; left: its pull request and merge.
+- `chore/release-2.5.0` (TR-070, change 027): built and packed; left: its pull request, then the owner's `npm publish`.
 
-Change 024 (TR-058) is merged (PR 39); 2.4.0 waits for the owner's `npm publish`.
+Changes 025 and 026 (TR-059 to TR-069) are merged (PR 40), to be released in 2.5.0.
+
+Change 024 (TR-058) is merged and 2.4.0 is published (PR 39).
 
 Changes 022 and 023 (TR-056, TR-057) are merged (PR 38) and change 021 (TR-055) is merged (PR 37), to be
 released in 2.4.0. 2.3.2 is published (PR 36).
@@ -29,13 +31,25 @@ Change 007 (TR-040) is merged (PR 25); AC-7 against real GitHub is left for the 
 
 2.1.1 is published (PR 24).
 
+## 2026-12-25 - The debug run finished, 2.5.0 prepared (TR-067 to TR-070, changes 025 to 027)
+
+- **Done:** the spec and plan of change 026 reviewed with EGM and accepted by the owner; built, tested and walked. Tests added
+  for the seven fixes of change 025 that had none. Two more bugs found and fixed (TR-068, TR-069). Merged (PR 40). 2.5.0 packed.
+- **Left for the owner:** `npm publish ./dist/mcpier-gateway-2.5.0.tgz`, then updating their own gateway.
+- **Next:** nothing open. Three script tests give their fixture server only 300 ms and fail on a busy machine (TR-016).
+- **Still running:** nothing. The test gateway is stopped and its folder removed.
+- **Settings changed and not put back:** none.
+- **Slowed down by:**
+  - The full test run takes 7 to 9 minutes, and a few tests time out in it when the machine is busy.
+  - Another session's checkout under `.claude/worktrees` broke lint until ESLint was told to skip it.
+
 ## 2026-12-24 - The debug run and its fixes (TR-059 to TR-067, changes 025 and 026)
 
 - **Done:** 59 bugs found; 55 fixed on `fix/debug-run-59` with tests (change 025). The other four change behaviour: intent
   and spec written (change 026).
 - **Left for the owner:** the go-ahead to commit and open the pull request; the plan of change 026, and
   whether to run EGM on it; `npm publish` of 2.4.0, or of a release with these fixes instead.
-- **Next:** change 026 once its plan is agreed.
+- **Next:** change 026 once its plan is agreed (done on 2026-12-25).
 - **Still running:** nothing. The test gateway is stopped and its folder removed.
 - **Settings changed and not put back:** the owner's `config.json` has an empty `profiles` list from the walk.
 - **Slowed down by:**
@@ -98,30 +112,6 @@ Change 007 (TR-040) is merged (PR 25); AC-7 against real GitHub is left for the 
   - The test guard also refuses Credential Manager for Paste JSON's preview, so its rename could not be walked.
   - `pnpm test` was not run after the version bump in PR 21, so two version tests sat broken on `main`.
   - The Chrome tab was lost mid-walk (a new sign-in was needed).
-
-## 2026-12-10 - Setting up the development cycle (TR-001)
-
-- **Done:** filled in `CLAUDE.md`, `docs/system-map.md`, ten system reviews (`docs/system-review/01` to `10`),
-  `docs/testing.md`, the smoke checklist and its first run (16 of 16 pass, `docs/runs/2026-12-10-smoke.md`), the
-  docs index, `REVIEW.md`'s generated paths, triage TR-001 to TR-010, and a drift check (1 divergence, fixed).
-  Merged the project's old `.gitignore` into the kit's: every old entry kept; `*.md` stays ignored except
-  `README.md`, `CLAUDE.md`, `SDLC-GUIDE.md`, `REVIEW.md`, `docs/`, `evals/` and `.claude/`, so `SPEC.md`,
-  `SPRINT-*.md` and `old-docs/` stay local (owner, 2026-12-10). `docs/design/mcpier-design-preview.html` shows as
-  deleted: the owner had moved it to `old-docs/design/` before the setup.
-- **Left for the owner:** the YOU rows Y-01 and Y-02 of the smoke checklist; bringing SPEC.md up to date (T-004).
-  Answered the same day: SPEC.md is the intent, `main` needs no protection, `format:check` is not a gate, TR-008
-  and TR-009 are bugs.
-- **Next:** TR-002 (stale end-to-end test steps) and TR-004 (lint fails on the kit's `scripts/check-docs.mjs`), so
-  that `pnpm test` and `pnpm lint` are green before the first full-path change.
-- **Still running:** nothing. The dev gateway on port 47801 was stopped; its temporary folders were deleted. The
-  built-in browser still has a tab on `127.0.0.1:47801` (signed out).
-- **Settings changed and not put back:** none.
-- **Slowed down by:**
-  - The test guard (`MCPIER_TEST_FORBIDDEN_HOME`) also refuses Credential Manager, so Secrets and backup failed on a
-    guarded dev gateway; the two-phase walk is now in `docs/testing.md`, "Before each run".
-  - Credential Manager is shared with the owner's real install, so an unguarded dev gateway lists the real
-    secrets; now a Safety rule in `CLAUDE.md`.
-  - `pnpm test` takes about 5.5 minutes; run it in the background (not likely to need a rule).
 
 <!--
 Entry format. Copy it above the newest entry at the end of every session.

@@ -1,6 +1,7 @@
 # Build note: The bugs of the debug run (TR-059 to TR-066, TR-068, TR-069)
 
 Branch `fix/debug-run-59`, from `main` at `1f5e9e5`. Built 2026-12-24 and 2026-12-25.
+Merged as PR 40 (merge `a824982`).
 
 ## Problem
 

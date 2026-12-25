@@ -9,9 +9,11 @@ entry before anything else. This file keeps the latest five entries; older ones 
 _One line per open branch: `` `branch` `` (TR-nnn, change NNN): what is left. Added when the branch is cut,
 removed after it merges._
 
-- `chore/release-2.5.0` (TR-070, change 027): built and packed; left: its pull request, then the owner's `npm publish`.
+None.
 
-Changes 025 and 026 (TR-059 to TR-069) are merged (PR 40), to be released in 2.5.0.
+Change 027 (TR-070) is merged and 2.5.0 is published (PR 41).
+
+Changes 025 and 026 (TR-059 to TR-069) are merged (PR 40) and released in 2.5.0.
 
 Change 024 (TR-058) is merged and 2.4.0 is published (PR 39).
 
@@ -31,11 +33,12 @@ Change 007 (TR-040) is merged (PR 25); AC-7 against real GitHub is left for the 
 
 2.1.1 is published (PR 24).
 
-## 2026-12-25 - The debug run finished, 2.5.0 prepared (TR-067 to TR-070, changes 025 to 027)
+## 2026-12-25 - The debug run finished, 2.5.0 published (TR-067 to TR-070, changes 025 to 027)
 
 - **Done:** the spec and plan of change 026 reviewed with EGM and accepted by the owner; built, tested and walked. Tests added
-  for the seven fixes of change 025 that had none. Two more bugs found and fixed (TR-068, TR-069). Merged (PR 40). 2.5.0 packed.
-- **Left for the owner:** `npm publish ./dist/mcpier-gateway-2.5.0.tgz`, then updating their own gateway.
+  for the seven fixes of change 025 that had none. Two more bugs found and fixed (TR-068, TR-069). Merged (PR 40).
+  2.5.0 merged (PR 41) and published by the owner; the owner's gateway answers as 2.5.0.
+- **Left for the owner:** nothing.
 - **Next:** nothing open. Three script tests give their fixture server only 300 ms and fail on a busy machine (TR-016).
 - **Still running:** nothing. The test gateway is stopped and its folder removed.
 - **Settings changed and not put back:** none.

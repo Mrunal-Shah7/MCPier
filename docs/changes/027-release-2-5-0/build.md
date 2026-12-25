@@ -1,6 +1,7 @@
 # Build note: Release 2.5.0 (TR-070)
 
-Branch `chore/release-2.5.0`, from `main` at `a824982`. Built 2026-12-25.
+Branch `chore/release-2.5.0`, from `main` at `a824982`. Built 2026-12-25, merged (PR 41) and published
+to npm by the owner the same day.
 
 ## Problem
 
@@ -33,6 +34,8 @@ The other 57 fixes are in [change 025](../025-debug-run-fixes/build.md). No data
 - Type check, lint and the docs check: clean.
 - `pnpm package:pack`: `dist/mcpier-gateway-2.5.0.tgz`, 839,646 bytes;
   `node scripts/smoke-install.mjs dist/mcpier-gateway-2.5.0.tgz`: 11 of 11 steps passed.
+- After publishing: npm has 2.5.0 as `latest`, with the same integrity hash as the packed file, and the owner's
+  gateway answers `/healthz` with version 2.5.0.
 
 ## Found while building
 
@@ -40,8 +43,7 @@ The other 57 fixes are in [change 025](../025-debug-run-fixes/build.md). No data
 
 ## Not checked
 
-- Publishing: the owner runs `npm publish ./dist/mcpier-gateway-2.5.0.tgz` (CLAUDE.md, Safety).
-- An update of the owner's own gateway from 2.3.2 or 2.4.0.
+- The owner's update to 2.5.0 was not watched; only its result was seen.
 
 ## Way back
 

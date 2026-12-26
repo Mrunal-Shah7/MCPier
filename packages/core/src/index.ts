@@ -45,6 +45,7 @@ export * from './meta/meta-tools.js';
 export * from './approvals/service.js';
 export * from './meta/profiles.js';
 export * from './meta/service.js';
+export * from './meta/meta-texts.js';
 export * from './meta/mcp-server.js';
 export * from './gateway/mcp-endpoint.js';
 export * from './gateway/events.js';

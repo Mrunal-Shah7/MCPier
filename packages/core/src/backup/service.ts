@@ -19,6 +19,8 @@ import {
   slugProblem,
   formatConfigPath,
   isSecretRef,
+  META_TEXT_NAMES,
+  MetaDescriptionsSchema,
   type BackupExportRequest,
   type BackupFile,
   type BackupPathChange,
@@ -365,6 +367,22 @@ export class BackupService {
       settings: backup.settings !== undefined,
       ...(backup.home && !same(backup.home, home) ? { home: { from: backup.home, to: home } } : {}),
       settingsPaths,
+      ...this.metaTexts(backup, config.settings),
+    };
+  }
+
+  /** The texts for the model that differ here from the backup's, which replace the whole set. */
+  private metaTexts(backup: BackupFile, here: McpierConfig['settings']): Pick<BackupPreview, 'metaTexts'> {
+    if (backup.settings?.metaDescriptions === undefined) return {};
+    // Nothing has checked the settings of a backup yet; the restore refuses a value like this one.
+    const parsed = MetaDescriptionsSchema.safeParse(backup.settings.metaDescriptions);
+    if (!parsed.success) return {};
+    return {
+      metaTexts: META_TEXT_NAMES.flatMap((name) => {
+        const text = parsed.data[name];
+        if (text === here.metaDescriptions?.[name]) return [];
+        return [{ name, ...(text !== undefined ? { text } : {}) }];
+      }),
     };
   }
 

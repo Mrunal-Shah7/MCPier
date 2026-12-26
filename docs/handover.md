@@ -12,6 +12,9 @@ removed after it merges._
 - `development`, from `main`: changes 014 and 028 to 031 are merged onto it and tested there together. Only then does it go
   to `main` (owner, 2026-12-26). 033 (TR-078) and 034 (TR-079) joined them the same day. Branches for these changes are cut from it. On it so far: 029 (TR-073,
   `feature/tool-changes`), 032 (TR-077, `chore/mcp-sdk-2.6.0`) and the documents of the others.
+- `feature/meta-tool-texts` (TR-078, TR-080, change 033), from `development`: building, not pushed. Plan steps 1 to 4 are
+  coded (texts moved, endpoint, route, merge, backup preview). Left: core tests for AC-2 to AC-8 and AC-10, steps 5 (CLI) to
+  7 (docs), the full checks, the walk, the verifier.
 
 Change 027 (TR-070) is merged and 2.5.0 is published (PR 41).
 

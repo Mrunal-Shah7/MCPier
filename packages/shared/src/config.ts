@@ -3,6 +3,7 @@ import { CODE_MODE_EXPOSURES } from './code-mode.js';
 import { ApprovalSettingsSchema } from './approvals.js';
 import { FirewallSettingsSchema } from './firewall.js';
 import { AppsSettingsSchema } from './apps.js';
+import { MetaDescriptionsSchema } from './meta-texts.js';
 import { parseSecretRef, type SecretRefContext } from './secrets.js';
 import { slugProblem } from './slug.js';
 
@@ -106,6 +107,11 @@ export const SettingsSchema = z.looseObject({
         .optional(),
     })
     .optional(),
+  /**
+   * The owner's own texts for MCPier's tools and instructions, by name. Optional, and only the edited
+   * ones; every other text is MCPier's own.
+   */
+  metaDescriptions: MetaDescriptionsSchema.optional(),
   /** The dashboard's colour theme. Optional; absent means it follows the system. */
   theme: z.enum(THEME_CHOICES, { error: 'must be "system", "light" or "dark"' }).optional(),
   /** The Servers page as a table or a grid of cards. Optional; absent means the table. */

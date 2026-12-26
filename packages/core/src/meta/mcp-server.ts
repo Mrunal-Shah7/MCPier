@@ -22,9 +22,14 @@ import {
   codeModeSettings,
   DEFAULT_PROFILE,
   exposedMetaTools,
+  isMetaTextName,
+  META_TEXT_NAMES,
   type CodeModeExposure,
+  type MetaTextName,
+  type MetaTextsResponse,
 } from '@mcpier/shared';
 import { runExecute } from './execute.js';
+import { ownText, textInUse } from './meta-texts.js';
 import { CardReadError, cardResources, passThroughTools, readCard, type PassThrough } from './apps.js';
 import type { Logger } from '../logger.js';
 import {
@@ -39,52 +44,10 @@ import {
   type MetaToolContext,
 } from './meta-tools.js';
 
-/** Told to the model in `server/discover` and the legacy `initialize` result. Under 600 characters. */
-export const MCP_INSTRUCTIONS =
-  'MCPier connects you to the MCP servers this user has set up, through three tools. ' +
-  'First call list_servers to see what is connected and whether each server is working. ' +
-  'Then call search_tools with a few words about the task to find a tool; each match has its full name ' +
-  '(server__tool) and input schema. Then call call_tool with that name and arguments that match the schema. ' +
-  'If a server needs sign-in or is not working, tell the user to fix it in MCPier.';
-
-/** Code mode (`code`): search, then one script. Under 800 characters. */
-export const CODE_INSTRUCTIONS =
-  'MCPier connects you to the MCP servers this user has set up. First call list_servers to see what is ' +
-  'connected and whether each server is working. Then call search_tools with a few words about the task; each ' +
-  'match has its full name (server__tool) and a TypeScript signature. Then call execute with a short script ' +
-  'that calls those tools (await tools.server__tool({ … })) and returns only what you need. ' +
-  'If a server needs sign-in or is not working, tell the user to fix it in MCPier.';
-
-/** Both (`both`): when to use which. Under 800 characters. */
-export const BOTH_INSTRUCTIONS =
-  'MCPier connects you to the MCP servers this user has set up. First call list_servers to see what is ' +
-  'connected and whether each server is working. Then call search_tools with a few words about the task; each ' +
-  'match has its full name (server__tool), input schema and a TypeScript signature. For a single call, or a ' +
-  'tool that needs input from the user, use call_tool. For several calls, or calls whose results need ' +
-  'filtering, use execute with a short script that calls the tools and returns only what you need. ' +
-  'If a server needs sign-in or is not working, tell the user to fix it in MCPier.';
-
-/** The instructions for an exposure (`classic`: 1.2.0's). */
-export const INSTRUCTIONS: Record<CodeModeExposure, string> = {
-  classic: MCP_INSTRUCTIONS,
-  code: CODE_INSTRUCTIONS,
-  both: BOTH_INSTRUCTIONS,
-};
-
-/** How `execute` is described to the model. */
-export const EXECUTE_DESCRIPTION =
-  'Runs a short JavaScript or TypeScript script that calls tools found with search_tools, and returns ' +
-  'only what the script returns. Write the body of an async function (await works; return gives the result), ' +
-  'or one async () => { … } function. Inside: tools.server__tool(args) for each tool (tools["name"] when the ' +
-  'name has a hyphen), each returning its structured result, or its text parsed as JSON when it is JSON, else ' +
-  'the text; mcp.call(name, args); mcp.search(query, { limit, server }); mcp.listServers(); console.log. For a ' +
-  'server with several accounts, add { account } after the arguments: tools.server__tool(args, { account: "work" }). A ' +
-  'failing call throws a ToolError with name, code and message, which you can catch. No network, files or ' +
-  `modules. Limits: ${CODE_MODE_LIMITS.timeoutMs / 1000} seconds, ${CODE_MODE_LIMITS.memoryBytes / 1024 / 1024} MB, ` +
-  'and a limited number of tool calls per script. A tool that needs input from the user cannot run in a ' +
-  'script: use call_tool for it.';
-
-/** `tools/list` changes only with the exposure setting, so clients may cache it for a day. */
+/**
+ * `tools/list` changes only with settings (Code mode, an edited description), so clients may cache it
+ * for a day.
+ */
 export const TOOLS_LIST_CACHE_HINT = { ttlMs: 86_400_000, cacheScope: 'public' } as const;
 
 /**
@@ -238,12 +201,68 @@ const internalError = (tool: string) => ({
 const synced = new WeakMap<McpServer, () => void>();
 
 /**
- * Brings a long-lived server (a legacy session's) in line with the exposure setting, so a change
- * applies to its next request: hidden tools are removed (a call to one then answers like a tool
- * that does not exist), shown ones registered. The SDK tells a listening client the list changed.
+ * Brings a long-lived server (a legacy session's) in line with the settings, so a change applies to
+ * its next request: hidden tools are removed (a call to one then answers like a tool that does not
+ * exist), shown ones registered, and a changed description replaced. The SDK tells a listening client
+ * the list changed. The instructions were sent when the session began and stay.
  */
 export function syncExposure(server: McpServer): void {
   synced.get(server)?.();
+}
+
+/** Each server's own `tools/list` answer, without a client asking (the dashboard's panel). */
+const listers = new WeakMap<McpServer, () => Promise<Record<string, unknown>>>();
+
+/**
+ * What MCPier tells the model now, for the dashboard (change 033): the instructions, and each meta-tool
+ * as `tools/list` answers it. Asked of a server made as for a client, so the two cannot drift apart.
+ */
+export async function metaTexts(
+  meta: MetaToolContext,
+  version: string,
+  logger: Logger,
+): Promise<MetaTextsResponse> {
+  const settings = meta.settings();
+  const { exposure } = codeModeSettings(settings);
+  const accounts = meta.manager.hasAccounts();
+  const edited = (name: MetaTextName) => settings.metaDescriptions?.[name] !== undefined;
+  const server = createMetaServer({ meta, era: 'modern', version, logger });
+  try {
+    const listed = (await listers.get(server)!()).tools as {
+      name: string;
+      title?: string;
+      description?: string;
+      inputSchema: Record<string, unknown>;
+    }[];
+    const tools = listed.flatMap(({ name, title, description, inputSchema }) =>
+      isMetaTextName(name)
+        ? [
+            {
+              name,
+              ...(title ? { title } : {}),
+              text: description ?? '',
+              own: ownText(name, exposure, accounts),
+              edited: edited(name),
+              inputSchema,
+            },
+          ]
+        : [],
+    );
+    return {
+      texts: [
+        {
+          name: 'instructions',
+          text: textInUse(settings, 'instructions', exposure, accounts),
+          own: ownText('instructions', exposure, accounts),
+          edited: edited('instructions'),
+        },
+        ...tools,
+      ],
+      anyEdited: META_TEXT_NAMES.some(edited),
+    };
+  } finally {
+    await server.close().catch(() => {});
+  }
 }
 
 /** A fresh MCP server offering the meta-tools of the exposure in force now. */
@@ -257,7 +276,7 @@ export function createMetaServer({ meta, era, version, logger, profile }: MetaSe
     // Only the title names the profile; the name, version and capabilities stay.
     { name: 'mcpier', title: named ? `MCPier · ${named}` : 'MCPier', version },
     {
-      instructions: INSTRUCTIONS[exposure()],
+      instructions: textInUse(meta.settings(), 'instructions', exposure(), false),
       capabilities: {
         tools: { listChanged: false },
         ...(cards
@@ -275,6 +294,8 @@ export function createMetaServer({ meta, era, version, logger, profile }: MetaSe
 
   /** A server has more accounts than its own: call_tool offers `account`. */
   const withAccounts = () => meta.manager.hasAccounts();
+  /** A meta-tool's description now: the owner's, else MCPier's own. */
+  const textOf = (name: MetaTextName) => textInUse(meta.settings(), name, exposure(), withAccounts());
 
   /** A tool handler never throws: anything unexpected becomes an error result. */
   const guarded =
@@ -294,8 +315,7 @@ export function createMetaServer({ meta, era, version, logger, profile }: MetaSe
         'list_servers',
         {
           title: 'List connected servers',
-          description:
-            'Lists the MCP servers connected through MCPier, with what each is for, whether it is working, and how many tools it has. Call this first.',
+          description: textOf('list_servers'),
           inputSchema: z.object({}),
           outputSchema: listServersOutput,
           annotations: { readOnlyHint: true, openWorldHint: false },
@@ -307,12 +327,7 @@ export function createMetaServer({ meta, era, version, logger, profile }: MetaSe
         'search_tools',
         {
           title: 'Search tools',
-          description:
-            mode === 'classic'
-              ? 'Finds tools across every connected server. Give a few words about what you want to do. ' +
-                'Each match has the full tool name to pass to call_tool and its input schema.'
-              : 'Finds tools across every connected server. Give a few words about what you want to do. ' +
-                `Each match has the full tool name${mode === 'both' ? ', its input schema for call_tool,' : ''} and its TypeScript signature for execute.`,
+          description: textOf('search_tools'),
           inputSchema: z.object({
             query: z.string().default('').describe('What you want to do, in a few words'),
             limit: z
@@ -339,9 +354,7 @@ export function createMetaServer({ meta, era, version, logger, profile }: MetaSe
         withAccounts()
           ? {
               title: 'Call a tool',
-              description:
-                'Runs a tool found with search_tools. Pass its full name (server__tool) and arguments matching its input schema. ' +
-                'For a server with several accounts (list_servers shows them), pass "account" to choose one; without it the default account is used.',
+              description: textOf('call_tool'),
               inputSchema: z.object({
                 name: z.string().describe('Full tool name from search_tools, like server__tool'),
                 arguments: z.record(z.string(), z.unknown()).optional().describe('Arguments for the tool'),
@@ -356,8 +369,7 @@ export function createMetaServer({ meta, era, version, logger, profile }: MetaSe
             }
           : {
               title: 'Call a tool',
-              description:
-                'Runs a tool found with search_tools. Pass its full name (server__tool) and arguments matching its input schema.',
+              description: textOf('call_tool'),
               inputSchema: z.object({
                 name: z.string().describe('Full tool name from search_tools, like server__tool'),
                 arguments: z.record(z.string(), z.unknown()).optional().describe('Arguments for the tool'),
@@ -375,7 +387,7 @@ export function createMetaServer({ meta, era, version, logger, profile }: MetaSe
         'execute',
         {
           title: 'Run a script',
-          description: EXECUTE_DESCRIPTION,
+          description: textOf('execute'),
           inputSchema: z.object({
             code: z
               .string()
@@ -392,12 +404,15 @@ export function createMetaServer({ meta, era, version, logger, profile }: MetaSe
       ),
   };
 
-  // What is registered now, for which exposure (search_tools' shape depends on it), and whether
-  // call_tool offered `account` (it does while a server has several accounts).
-  const registered = new Map<string, { tool: RegisteredTool; mode: CodeModeExposure; accounts: boolean }>();
+  // What is registered now, for which exposure (search_tools' shape depends on it), whether call_tool
+  // offered `account` (it does while a server has several accounts), and with which description.
+  const registered = new Map<
+    MetaTextName,
+    { tool: RegisteredTool; mode: CodeModeExposure; accounts: boolean; text: string }
+  >();
   const apply = () => {
     const mode = exposure();
-    const wanted = exposedMetaTools(mode);
+    const wanted = exposedMetaTools(mode) as MetaTextName[];
     const accounts = withAccounts();
     for (const [name, entry] of registered) {
       const stale =
@@ -407,10 +422,19 @@ export function createMetaServer({ meta, era, version, logger, profile }: MetaSe
       if (stale) {
         entry.tool.remove();
         registered.delete(name);
+        continue;
       }
+      // Only the words changed: in place, so the tool keeps its position in the list.
+      const text = textOf(name);
+      if (text !== entry.text) {
+        entry.tool.update({ description: text });
+        entry.text = text;
+      }
+      entry.mode = mode;
     }
     for (const name of wanted) {
-      if (!registered.has(name)) registered.set(name, { tool: register[name]!(mode), mode, accounts });
+      if (!registered.has(name))
+        registered.set(name, { tool: register[name]!(mode), mode, accounts, text: textOf(name) });
     }
   };
   // Passed-through tools (cards): registered so tools/call finds them, listed only to clients
@@ -478,6 +502,7 @@ export function createMetaServer({ meta, era, version, logger, profile }: MetaSe
   type Handler = (request: unknown, ctx: ServerContext) => Promise<Record<string, unknown>>;
   const protocol = server.server as unknown as { _getRequestHandler(method: string): Handler | undefined };
   const listMetaTools = protocol._getRequestHandler('tools/list')!;
+  listers.set(server, () => listMetaTools({ method: 'tools/list' }, {} as ServerContext));
   server.server.setRequestHandler('tools/list', async (request, ctx) => {
     const result = await listMetaTools(request, ctx);
     const listed = (result.tools as { name: string }[]).filter((tool) => META_TOOL_NAMES.has(tool.name));

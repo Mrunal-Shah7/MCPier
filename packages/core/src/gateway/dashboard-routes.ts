@@ -50,6 +50,24 @@ async function readJson(c: Context): Promise<unknown> {
   }
 }
 
+/**
+ * The owner's texts for the model are the one setting merged text by text: one that is sent is set,
+ * `null` removes it, and one that is not sent stays, so two pages editing different texts keep both.
+ */
+function mergeTexts(settings: Record<string, unknown>, sent: unknown): void {
+  if (typeof sent !== 'object' || sent === null || Array.isArray(sent)) {
+    settings.metaDescriptions = sent; // refused by the schema
+    return;
+  }
+  const texts: Record<string, unknown> = { ...(settings.metaDescriptions as object | undefined) };
+  for (const [name, text] of Object.entries(sent)) {
+    if (text === null) delete texts[name];
+    else texts[name] = text;
+  }
+  if (Object.keys(texts).length > 0) settings.metaDescriptions = texts;
+  else delete settings.metaDescriptions;
+}
+
 export function registerDashboardRoutes(app: Hono, services: AppServices, logger: Logger): void {
   const { manager, config, events, handoff, closing, secrets } = services;
 
@@ -197,6 +215,7 @@ export function registerDashboardRoutes(app: Hono, services: AppServices, logger
       const merged: Record<string, unknown> = { ...(draft.settings as unknown as Record<string, unknown>) };
       for (const [key, value] of Object.entries(patch as Record<string, unknown>)) {
         if (value === null) delete merged[key];
+        else if (key === 'metaDescriptions') mergeTexts(merged, value);
         else merged[key] = value;
       }
       draft.settings = merged as unknown as typeof draft.settings;

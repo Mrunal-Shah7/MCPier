@@ -1,6 +1,7 @@
 import { existsSync, renameSync } from 'node:fs';
 import Database from 'better-sqlite3';
 import type { Logger } from '../logger.js';
+import { versionsOf } from './tool-versions.js';
 
 export type Db = Database.Database;
 
@@ -128,7 +129,64 @@ const MIGRATIONS: ((db: Db) => void)[] = [
       BEGIN DELETE FROM call_images WHERE call_id = OLD.id; END;
     `);
   },
+  // 8: the version of each tool the owner has seen, and the latest one (change 029). What the tool
+  // cache holds counts as seen, so an upgrade lists nothing. `kind` leaves room for more than tools.
+  (db) => {
+    db.exec(`
+      CREATE TABLE IF NOT EXISTS seen_lists (
+        server TEXT NOT NULL,
+        kind TEXT NOT NULL,
+        revision INTEGER NOT NULL DEFAULT 0,
+        PRIMARY KEY (server, kind)
+      );
+      CREATE TABLE IF NOT EXISTS seen_versions (
+        server TEXT NOT NULL,
+        kind TEXT NOT NULL,
+        name TEXT NOT NULL,
+        seen TEXT,
+        latest TEXT,
+        between_version TEXT,
+        warned_version TEXT,
+        warning TEXT,
+        state TEXT,
+        times INTEGER NOT NULL DEFAULT 0,
+        revision INTEGER NOT NULL DEFAULT 0,
+        found_at INTEGER,
+        changed_at INTEGER,
+        PRIMARY KEY (server, kind, name)
+      );
+    `);
+    startFromToolCache(db);
+  },
 ];
+
+/**
+ * Every tool in the cache counts as seen. A cached list that cannot be read is skipped, never thrown:
+ * an error here would set the whole database aside. That server's next listing is its starting point.
+ */
+function startFromToolCache(db: Db): void {
+  // Read whole before writing: better-sqlite3 refuses to write while a query is being iterated.
+  const rows = db.prepare('SELECT server, tools FROM tool_cache').all() as {
+    server: string;
+    tools: string;
+  }[];
+  const list = db.prepare(`INSERT OR IGNORE INTO seen_lists (server, kind) VALUES (?, 'tool')`);
+  const version = db.prepare(
+    `INSERT OR IGNORE INTO seen_versions (server, kind, name, seen, latest) VALUES (?, 'tool', ?, ?, ?)`,
+  );
+  for (const row of rows) {
+    let versions: Map<string, string>;
+    try {
+      const tools = JSON.parse(row.tools) as unknown;
+      if (!Array.isArray(tools)) continue;
+      versions = versionsOf(tools);
+    } catch {
+      continue;
+    }
+    list.run(row.server);
+    for (const [name, json] of versions) version.run(row.server, name, json, json);
+  }
+}
 
 /**
  * Older calls get a size only from a result body that was stored whole: the same measure the

@@ -55,7 +55,7 @@ describe('migration 6', () => {
       `INSERT INTO calls (at, era, tool, server, duration_ms, outcome) VALUES (1, 'modern', 't', 's', 1, 'ok')`,
     ).run();
     expect(migrate(db, 6)).toBe(6);
-    expect(SCHEMA_VERSION).toBe(7);
+    expect(SCHEMA_VERSION).toBe(8);
     expect(db.prepare('SELECT account FROM calls').all()).toEqual([{ account: null }]);
     expect(migrate(db, 6)).toBe(6);
   });

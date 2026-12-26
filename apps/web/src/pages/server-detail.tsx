@@ -27,6 +27,7 @@ import { CopyButton, ErrorMessage, formatDuration, LoadingRows } from '@/compone
 import { ActivityTab } from '@/components/activity';
 import { AuthorizationSection } from '@/components/authorization';
 import { AccountsPanel } from '@/components/accounts';
+import { ChangesTab } from '@/components/server-changes';
 import { Sparkline } from '@/components/charts';
 import { ErrorBlock } from '@/components/error-block';
 import {
@@ -618,7 +619,7 @@ function ProblemBanner({ server }: { server: ServerSummary }) {
 
 // ---- Page
 
-const TABS = ['overview', 'tools', 'activity'] as const;
+const TABS = ['overview', 'tools', 'activity', 'changes'] as const;
 
 export function ServerDetailPage() {
   const { name = '' } = useParams();
@@ -648,6 +649,7 @@ export function ServerDetailPage() {
   if (detail.error) return <ErrorMessage error={detail.error} title={`Cannot load ${name}`} />;
   const { server } = detail.data;
   const state = server.status.state;
+  const changed = server.changes ? server.changes.changed + server.changes.added + server.changes.removed : 0;
   const tryTool = detail.data.tools.find((tool) => tool.enabled && tool.available !== false);
 
   return (
@@ -730,6 +732,9 @@ export function ServerDetailPage() {
             Tools <span className="text-faint text-[11px]">{detail.data.tools.length}</span>
           </TabsTrigger>
           <TabsTrigger value="activity">Activity</TabsTrigger>
+          <TabsTrigger value="changes">
+            Changes {changed > 0 ? <span className="text-faint text-[11px]">{changed}</span> : null}
+          </TabsTrigger>
         </TabsList>
         <TabsContent value="overview">
           <Overview detail={detail.data} />
@@ -751,6 +756,9 @@ export function ServerDetailPage() {
               })
             }
           />
+        </TabsContent>
+        <TabsContent value="changes">
+          <ChangesTab detail={detail.data} />
         </TabsContent>
       </Tabs>
     </>

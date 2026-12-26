@@ -11,7 +11,12 @@ import {
   referencedSecretNames,
   serverDefaultAccount,
   splitFullToolName,
+  CHANGES_UNAVAILABLE,
+  firewallSettings,
   type AccountSummary,
+  type ChangeCounts,
+  type MarkSeenResponse,
+  type ServerChangesResponse,
   type McpierConfig,
   type ServerEntry,
   type ServerIconInfo,
@@ -25,6 +30,7 @@ import {
 import type { Logger } from '../logger.js';
 import type { OAuthService } from '../oauth/service.js';
 import type { ToolCache } from '../store/tool-cache.js';
+import type { ToolChanges } from '../store/tool-changes.js';
 import type { ChildGuard, Platform, SecretStore } from '../platform/index.js';
 import { MODERN_PROTOCOL_VERSION } from '../upstream/client.js';
 import { ServerLog, serverLogPath, type ServerLogLine } from '../upstream/server-log.js';
@@ -46,6 +52,8 @@ export interface ManagerEvents {
   /** One of a server's other accounts changed status ("default" is the server's own `status`). */
   accountStatus: [server: string, account: string, info: ServerStatusInfo];
   tools: [server: string];
+  /** What is listed as changed since the owner last looked is new, or was marked as seen. */
+  changes: [server: string];
   log: [line: ServerLogLine];
   retry: [server: string, delayMs: number, attempt: number];
 }
@@ -62,6 +70,8 @@ export interface ServerManagerOptions {
   oauth?: OAuthService;
   /** Each server's last listed tools, kept between runs (`mcpier.db`). */
   toolCache?: ToolCache;
+  /** The tool versions the owner has seen (`mcpier.db`); absent without a database. */
+  toolChanges?: ToolChanges;
 }
 
 /** Fields whose change means the server has to reconnect. */
@@ -205,7 +215,10 @@ export class ServerManager extends EventEmitter<ManagerEvents> {
     runtime.on('tools', () => {
       // Only a successful listing emits `tools`: keep it for the next run.
       this.options.toolCache?.save(entry.name, runtime.tools);
+      // Only the server's own account is compared: another account may be shown other tools.
+      const changed = this.options.toolChanges?.record(entry.name, runtime.tools) ?? false;
       this.emit('tools', entry.name);
+      if (changed) this.emit('changes', entry.name);
     });
     runtime.on('retry', (delayMs, attempt) => this.emit('retry', entry.name, delayMs, attempt));
     return runtime;
@@ -234,6 +247,7 @@ export class ServerManager extends EventEmitter<ManagerEvents> {
       if (!wanted.has(name)) {
         this.runtimes.delete(name);
         this.options.toolCache?.remove(name);
+        this.options.toolChanges?.forget(name);
         void runtime.dispose().then(() => {
           // Unless a server of that name was added again meanwhile.
           if (!this.runtimes.has(name)) runtime.log.deleteFiles();
@@ -523,7 +537,53 @@ export class ServerManager extends EventEmitter<ManagerEvents> {
     if (uptime !== undefined) summary.uptimeSeconds = uptime;
     if (runtime.entry.accounts?.length) summary.accounts = this.accounts(runtime.name);
     if (this.standIn(runtime)?.status.state === 'ready') summary.toolsFrom = this.standInAccount(runtime)!;
+    const changes = this.changeCounts(runtime);
+    if (changes) summary.changes = changes;
     return summary;
+  }
+
+  /** Whether warnings about a server's tools show: the firewall is on and does not trust the server. */
+  private warnsAbout(server: string): boolean {
+    const { mode, trustedServers } = firewallSettings(this.settings!);
+    return mode !== 'off' && !trustedServers.includes(server);
+  }
+
+  /** What is listed as changed, by the settings of this moment; undefined when nothing is. */
+  private changeCounts(runtime: ServerRuntime): ChangeCounts | undefined {
+    const counts = this.options.toolChanges?.counts(runtime.name);
+    if (!counts || counts.changed + counts.added + counts.removed === 0) return undefined;
+    return {
+      ...counts,
+      ...(this.warnsAbout(runtime.name) ? {} : { warned: 0 }),
+      ...(runtime.entry.notifyChanges === false ? { silenced: true as const } : {}),
+    };
+  }
+
+  /** The server's Changes list: each tool whose latest version the owner has not seen. */
+  changes(name: string): ServerChangesResponse {
+    const { entry } = this.runtime(name);
+    const list = this.options.toolChanges?.list(name);
+    const warns = this.warnsAbout(name);
+    return {
+      server: name,
+      revision: list?.revision ?? 0,
+      notify: entry.notifyChanges !== false,
+      available: list !== undefined,
+      entries: (list?.entries ?? []).map((item) => {
+        if (warns) return item;
+        const { warning: _warning, earlierWarning: _earlier, ...rest } = item;
+        return rest;
+      }),
+    };
+  }
+
+  /** Marks the list as it was at `revision`; a tool that changed again since stays on it. */
+  markChangesSeen(name: string, revision: number): MarkSeenResponse {
+    this.runtime(name);
+    if (!this.options.toolChanges) throw new ConflictError(CHANGES_UNAVAILABLE, 'conflict');
+    const answer = this.options.toolChanges.markSeen(name, revision);
+    if (answer.marked.length > 0) this.emit('changes', name);
+    return answer;
   }
 
   summaries(): ServerSummary[] {

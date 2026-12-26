@@ -1,12 +1,12 @@
 // The header's bell and its drawer (change 013): everything waiting for the user in one place —
-// tool approvals, sign-ins, servers that are not running, config problems, an available update —
-// and the gateway's state. It replaces the header's pills; the page banners and the floating
+// tool approvals, sign-ins, servers that are not running, changed tools, config problems, an available
+// update — and the gateway's state. It replaces the header's pills; the page banners and the floating
 // approval cards stay. Everything here reads the same live queries as the rest of the dashboard.
 import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { Dialog as DialogPrimitive } from '@animate-ui/react/primitives/radix-ui';
 import { BellIcon, XIcon } from 'lucide-react';
-import type { ServerSummary, StatusResponse } from '@mcpier/shared';
+import { changesNotice, type ServerSummary, type StatusResponse } from '@mcpier/shared';
 import { useApprovals, useServers } from '@/lib/queries';
 import { useDismissUpdate, useUpdateStatus } from '@/lib/update';
 import { useStreamState } from '@/lib/live';
@@ -47,6 +47,27 @@ function ServerLine({ server, note, close }: { server: ServerSummary; note: stri
   );
 }
 
+/** What a server changed in its tools: the whole sentence, which wraps. */
+function ChangesLine({ server, close }: { server: ServerSummary; close: () => void }) {
+  return (
+    <div className="flex items-center gap-3">
+      <ServerTile name={server.name} icon={server.icon} size="sm" />
+      <p className="wrap-anywhere m-0 min-w-0 flex-1 text-[13px]">
+        {changesNotice(server.name, server.changes!)}
+      </p>
+      <Button asChild variant="outline" size="sm">
+        <Link
+          to={`/servers/${encodeURIComponent(server.name)}?tab=changes`}
+          aria-label={`See changes of ${server.name}`}
+          onClick={close}
+        >
+          See changes
+        </Link>
+      </Button>
+    </div>
+  );
+}
+
 /** What the drawer lists, and how many items wait (sections 1 to 5 of the spec). */
 function useNotifications(status: StatusResponse) {
   const approvals = useApprovals().data?.pending ?? [];
@@ -54,15 +75,17 @@ function useNotifications(status: StatusResponse) {
   const update = useUpdateStatus().data;
   const signIn = servers.filter((server) => server.status.state === 'needs_auth');
   const failing = servers.filter((server) => ['crashed', 'error'].includes(server.status.state));
+  const changed = servers.filter((server) => server.changes && !server.changes.silenced);
   const config = [status.configProblem, status.configWarnings].filter((item) => item !== undefined);
   const showUpdate = Boolean(update?.notice && update.latest);
-  const waiting = approvals.length + signIn.length + failing.length + config.length + (showUpdate ? 1 : 0);
-  return { approvals, signIn, failing, update: showUpdate ? update : undefined, waiting };
+  const waiting =
+    approvals.length + signIn.length + failing.length + changed.length + config.length + (showUpdate ? 1 : 0);
+  return { approvals, signIn, failing, changed, update: showUpdate ? update : undefined, waiting };
 }
 
 export function Notifications({ status }: { status: StatusResponse }) {
   const [open, setOpen] = useState(false);
-  const { approvals, signIn, failing, update, waiting } = useNotifications(status);
+  const { approvals, signIn, failing, changed, update, waiting } = useNotifications(status);
   const dismiss = useDismissUpdate();
   const stream = useStreamState();
   const close = () => setOpen(false);
@@ -135,6 +158,13 @@ export function Notifications({ status }: { status: StatusResponse }) {
                     note={server.status.detailMessage ?? server.status.detail ?? 'Not running'}
                     close={close}
                   />
+                ))}
+              </Section>
+            ) : null}
+            {changed.length > 0 ? (
+              <Section title="Tool changes">
+                {changed.map((server) => (
+                  <ChangesLine key={server.name} server={server} close={close} />
                 ))}
               </Section>
             ) : null}

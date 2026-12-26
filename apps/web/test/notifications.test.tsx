@@ -40,6 +40,48 @@ function routes(extra: Record<string, unknown> = {}) {
   } as Record<string, object>;
 }
 
+describe('tool changes in the drawer (change 029)', () => {
+  const counts = { changed: 3, added: 1, removed: 0, warned: 1 };
+  it('one line for each server, with a link to its Changes tab; a silenced server has none (AC-8, AC-12)', async () => {
+    let servers = [
+      server({ name: 'github', changes: counts }),
+      server({ name: 'quiet', changes: { ...counts, silenced: true } }),
+      server({ name: 'same' }),
+    ];
+    fakeApi(
+      routes({
+        'GET /api/status': status(),
+        'GET /api/servers': () => ({ body: { servers } }),
+      }),
+    );
+    const user = userEvent.setup();
+    const { events } = renderApp('/servers');
+    await user.click(await screen.findByRole('button', { name: 'Notifications, 1 waiting' }));
+    const section = within(screen.getByRole('dialog', { name: 'Notifications' })).getByRole('region', {
+      name: 'Tool changes',
+    });
+    expect(section).toHaveTextContent('github changed 3 tools and added 1, 1 with a warning');
+    expect(section).not.toHaveTextContent('quiet');
+    expect(within(section).getAllByRole('link')).toHaveLength(1);
+    expect(within(section).getByRole('link', { name: 'See changes of github' })).toHaveAttribute(
+      'href',
+      '/servers/github?tab=changes',
+    );
+
+    // The firewall was turned off elsewhere: the warning goes without a reload.
+    servers = [server({ name: 'github', changes: { ...counts, warned: 0 } })];
+    events.emit({ type: 'settings_changed', data: {} });
+    await waitFor(() => expect(section).toHaveTextContent('github changed 3 tools and added 1'));
+    await waitFor(() => expect(section).not.toHaveTextContent('with a warning'));
+
+    // Marked as seen: the notice is gone.
+    servers = [server({ name: 'github' })];
+    events.emit({ type: 'server_edited', data: { name: 'github' } });
+    expect(await screen.findByText('Nothing needs your attention.')).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Tool changes' })).toBeNull();
+  });
+});
+
 describe('the notifications drawer', () => {
   it('counts what waits and lists each in its section; an approval answered there goes everywhere', async () => {
     let list: ApprovalListResponse = { pending: [pending], always: [] };

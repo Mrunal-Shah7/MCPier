@@ -10,8 +10,8 @@ _One line per open branch: `` `branch` `` (TR-nnn, change NNN): what is left. Ad
 removed after it merges._
 
 - `development`, from `main`: changes 014 and 028 to 031 are merged onto it and tested there together. Only then does it go
-  to `main` (owner, 2026-12-26). Branches for these changes are cut from it. On it so far: 029 (TR-073,
-  `feature/tool-changes`) and the documents of the other four.
+  to `main` (owner, 2026-12-26). 033 (TR-078) and 034 (TR-079) joined them the same day. Branches for these changes are cut from it. On it so far: 029 (TR-073,
+  `feature/tool-changes`), 032 (TR-077, `chore/mcp-sdk-2.6.0`) and the documents of the others.
 
 Change 027 (TR-070) is merged and 2.5.0 is published (PR 41).
 
@@ -40,9 +40,10 @@ Change 007 (TR-040) is merged (PR 25); AC-7 against real GitHub is left for the 
 - **Done:** the owner's questions about other gateways, server skills and hosting answered in a
   [research note](research/2026-12-26-gateways-skills-hosting.md). Five intents and five specs accepted by the
   owner, after an EGM review of each spec. The plan of 029 reviewed with EGM and agreed; 029 built, tested and walked,
-  the upgrade from 2.5.0 included. It is merged onto `development`.
+  the upgrade from 2.5.0 included. It is merged onto `development`, and so is the MCP SDK 2.6.0 (032).
 - **Left for the owner:** nothing.
-- **Next:** the plan of 028 (first its SDK upgrade, a pull request of its own) or of 031, which 014 needs; 030 at any time.
+- **Next:** 033's spec (EGM review, approval, plan). Then 028, whose SDK upgrade is done, and 034, whose intent has open
+  questions; 031 before 014; 030 at any time.
   TR-076, an end-to-end test that fails now and then.
 - **Still running:** nothing.
 - **Settings changed and not put back:** none.

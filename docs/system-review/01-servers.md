@@ -6,7 +6,7 @@ _2026-12-10. Made from the code, SPEC.md (2.0.0) and README.md. Marks: see [READ
 
 | Change | Kind | What will change | Triage | State |
 |---|---|---|---|---|
-| [029](../changes/029-tool-change-review/spec.md) | full | A Changes tab on the server's page; `notifyChanges` on a server entry; `mcpier changes` | TR-073 | built (`feature/tool-changes`) |
+| [029](../changes/029-tool-change-review/spec.md) | full | A Changes tab on the server's page; `notifyChanges` on a server entry; `mcpier changes` | TR-073 | built (on `development`) |
 | [025](../changes/025-debug-run-fixes/build.md) | light | The debug run's bugs | TR-059 to TR-066 | built (`fix/debug-run-59`) |
 | [022](../changes/022-account-auth-types/spec.md) | full | Accounts with their own sign-in type: `auth`/`oauth` on HTTP accounts, the PATCH account route, Change sign-in and the no-credentials note on the Accounts panel, `account auth` and the SIGN-IN column in the CLI | [TR-056](../triage.md) | merged (PR 38) |
 | [012](../changes/012-redesign/build.md) | light | `/servers` in the redesign's layout: the attention panel, a "Gateway overview" of four tiles (calls, error rate, median latency, est. tokens over 24 hours, each against the 24 hours before), the filter, the full-width table, Recent calls; an Import JSON button (Paste JSON) | TR-045 | merged (PR 31) |

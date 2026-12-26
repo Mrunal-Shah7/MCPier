@@ -9,11 +9,9 @@ entry before anything else. This file keeps the latest five entries; older ones 
 _One line per open branch: `` `branch` `` (TR-nnn, change NNN): what is left. Added when the branch is cut,
 removed after it merges._
 
-- `feature/tool-changes` (TR-073, change 029): built, reviewed, verified and pushed; not merged. It also carries the
-  documents of changes 014, 028, 030 and 031.
-
-Changes 014 and 028 to 031 are first merged onto one development branch and tested there together. Only then does that
-branch go to `main` (owner, 2026-12-26).
+- `development`, from `main`: changes 014 and 028 to 031 are merged onto it and tested there together. Only then does it go
+  to `main` (owner, 2026-12-26). Branches for these changes are cut from it. On it so far: 029 (TR-073,
+  `feature/tool-changes`) and the documents of the other four.
 
 Change 027 (TR-070) is merged and 2.5.0 is published (PR 41).
 
@@ -42,9 +40,9 @@ Change 007 (TR-040) is merged (PR 25); AC-7 against real GitHub is left for the 
 - **Done:** the owner's questions about other gateways, server skills and hosting answered in a
   [research note](research/2026-12-26-gateways-skills-hosting.md). Five intents and five specs accepted by the
   owner, after an EGM review of each spec. The plan of 029 reviewed with EGM and agreed; 029 built, tested and walked,
-  the upgrade from 2.5.0 included. It is on `feature/tool-changes`.
+  the upgrade from 2.5.0 included. It is merged onto `development`.
 - **Left for the owner:** nothing.
-- **Next:** the development branch, with 029 merged onto it; then the plan of 028 (first its SDK upgrade, a pull request of its own) or of 031, which 014 needs; 030 at any time.
+- **Next:** the plan of 028 (first its SDK upgrade, a pull request of its own) or of 031, which 014 needs; 030 at any time.
   TR-076, an end-to-end test that fails now and then.
 - **Still running:** nothing.
 - **Settings changed and not put back:** none.

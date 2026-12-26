@@ -7,6 +7,7 @@ _2026-12-10. Made from the code and README.md; SPEC.md does not describe either.
 
 | Change | Kind | What will change | Triage | State |
 |---|---|---|---|---|
+| [029](../changes/029-tool-change-review/spec.md) | full | The firewall's rules also read changed and new tool definitions, for the owner | TR-073 | built (`feature/tool-changes`) |
 | [025](../changes/025-debug-run-fixes/build.md) | light | The debug run's bugs | TR-059 to TR-066 | built (`fix/debug-run-59`) |
 | [013](../changes/013-redesign-features/build.md) | full | Pending approvals also listed, and answerable, in the header's notifications drawer; Approvals and Firewall move to Settings → Security | TR-046 | merged (PR 31) |
 
@@ -73,6 +74,15 @@ prompt injection before the model sees it (firewall).
 - `role_markup` flags "System:" or "Assistant:" only when an order to the model follows on that line or the next
   (`roleOrder`); `tool_steering` needs a `server__tool` name, or "the tool" with "now" or "immediately"; `concealment` needs
   the hidden thing to be this text, the call or the instruction [tested: `firewall.test.ts`].
+
+## Since change 029
+
+- The rules also read the definition of each new or changed tool, its name, property names and schemas included
+  (`scanDefinition`), and again without invisible characters, so one of them cannot split a phrase the rules know.
+  A finding is shown to the owner with its passage; it holds nothing back. With the firewall `off`, or for a trusted
+  server, it is not shown [tested: `tool-changes.test.ts`, `tool-changes-gateway.test.ts`; walked].
+- `revealHidden` writes invisible and control characters out as `[U+200B]` wherever changed text is shown. It covers more than
+  `hidden_text` does: single zero-width characters and direction marks too [tested: `changes.test.ts`].
 
 ## Problems found
 

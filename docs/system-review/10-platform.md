@@ -7,6 +7,7 @@ _2026-12-10. Made from the code, SPEC.md (2.0.0, sections 3, 6.4, 7.3 and 9) and
 
 | Change | Kind | What will change | Triage | State |
 |---|---|---|---|---|
+| [029](../changes/029-tool-change-review/spec.md) | full | Migration 8 (`seen_lists`, `seen_versions`); a Tool changes section in the notifications drawer | TR-073 | built (`feature/tool-changes`) |
 | [025](../changes/025-debug-run-fixes/build.md) | light | The debug run's bugs | TR-059 to TR-066 | built (`fix/debug-run-59`) |
 | [005](../changes/005-ui-review-fixes/spec.md) | full | 500s name the cause and log; sidebar from 1024 px; palette actions and tools | TR-024, TR-029, TR-033 | merged (PR 22) |
 | [010](../changes/010-official-logo/build.md) | light | The logo (`Logo.png`) as favicon, sidebar brand, sign-in and status pages' mark, README header | TR-042 | merged (PR 28) |
@@ -99,6 +100,13 @@ npm package.
   `debug-run.test.tsx`; observed with eight tabs].
 - An error while drawing a page shows a message there and leaves the sidebar [tested: `debug-run.test.tsx`].
 - The CLI finds the gateway on the port it really uses after the setting changed [tested: `port-change.test.ts`].
+
+## Since change 029
+
+- `mcpier.db` is at version 8. The migration reads the tool cache; a row it cannot read is skipped, so it does not set the
+  database aside [tested: `migration-8.test.ts`; walked from 2.5.0].
+- The notifications drawer has a Tool changes section, one line for each server that is not silenced [tested:
+  `notifications.test.tsx`; walked].
 
 ## Problems found
 

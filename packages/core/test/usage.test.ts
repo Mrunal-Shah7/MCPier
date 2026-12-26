@@ -111,7 +111,7 @@ describe('migration 2', () => {
 
     // Sprint 8: migration 3 (the profile column) runs after it on a full migrate.
     expect(migrate(db)).toBe(SCHEMA_VERSION);
-    expect(SCHEMA_VERSION).toBe(7);
+    expect(SCHEMA_VERSION).toBe(8);
     const sizes = (
       db.prepare('SELECT result_bytes FROM calls ORDER BY id').all() as { result_bytes: number | null }[]
     ).map((row) => row.result_bytes);

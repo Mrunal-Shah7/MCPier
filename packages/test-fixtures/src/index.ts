@@ -26,6 +26,9 @@ export const fixtureScripts = {
   oauthHttp: built('http-oauth-main.js'),
   /** Fixture MCP registry (Sprint 10); prints `READY <base>`. */
   registryHost: built('registry-host-main.js'),
+  /** Server whose tools come from a file read at every listing; `--file <json> --port <n>`. */
+  changing: built('changing-server-main.js'),
 };
 export * from './registry-host.js';
 export * from './card-server.js';
+export * from './changing-server.js';

@@ -20,6 +20,7 @@ How the cycle works and every format: [../SDLC-GUIDE.md](../SDLC-GUIDE.md)._
 | [lessons.md](lessons.md) | What real use taught, and the rule from each | After a production incident is fixed |
 | [handover.md](handover.md) | Open branches and the latest five sessions | A branch is cut or merges; every session's end |
 | [handover-archive.md](handover-archive.md) | Older handover entries | handover.md passes five entries |
+| [research/](research/2026-12-26-gateways-skills-hosting.md) | Dated notes on other products and standards; not decisions | The owner asks for research |
 | `reference/` | Longer background: architecture, data model, API summary | They drift from the code |
 | `../scripts/check-docs.mjs` | Checks the docs against each other and git | A check is wrong or missing |
 
@@ -40,6 +41,10 @@ review says what is true. They are the owner's: changed only on the owner's word
 _One line per change folder, newest first: number, title, triage IDs, path, status. Added when the folder is
 created._
 
+- 031, MCPier on Linux, TR-075, full, [changes/031-linux](changes/031-linux/spec.md): spec accepted.
+- 030, Apply and Import for more clients, TR-074, full, [changes/030-more-clients](changes/030-more-clients/spec.md): spec accepted.
+- 029, Tell the owner when a server's tools change, TR-073, full, [changes/029-tool-change-review](changes/029-tool-change-review/build.md): built (`feature/tool-changes`).
+- 028, Skills and instructions that come with MCP servers, TR-071, full, [changes/028-server-skills](changes/028-server-skills/spec.md): spec accepted.
 - 027, Release 2.5.0, TR-070, light, [changes/027-release-2-5-0](changes/027-release-2-5-0/build.md): merged (PR 41).
 - 026, Four debug-run bugs that change behaviour, TR-067, full, [changes/026-debug-run-behaviour](changes/026-debug-run-behaviour/build.md): merged (PR 40).
 - 025, The bugs of the debug run, TR-059 to TR-066, TR-068, TR-069, light, [changes/025-debug-run-fixes](changes/025-debug-run-fixes/build.md): merged (PR 40).
@@ -53,6 +58,7 @@ created._
 - 017, Dashboard polish after the redesign, TR-050, light, [changes/017-dashboard-polish](changes/017-dashboard-polish/build.md): merged (PR 33).
 - 016, Server icons blank on the redesigned dashboard, TR-049, light, [changes/016-icon-tiles](changes/016-icon-tiles/build.md): merged (PR 33).
 - 015, Release 2.3.0, TR-048, light, [changes/015-release-2-3-0](changes/015-release-2-3-0/build.md): merged (PR 33).
+- 014, A self-hosted MCPier for all the owner's devices, TR-047, full, [changes/014-hosted-gateway](changes/014-hosted-gateway/spec.md): spec accepted.
 - 013, The redesign's new features, TR-046, full, [changes/013-redesign-features](changes/013-redesign-features/build.md): merged (PR 31).
 - 012, The redesign and its logo, TR-045, light, [changes/012-redesign](changes/012-redesign/build.md): merged (PR 31).
 - 011, Release 2.2.0, TR-044, light, [changes/011-release-2-2-0](changes/011-release-2-2-0/build.md): merged (PR 30).

@@ -274,6 +274,8 @@ const serverCommon = {
     .min(1, { error: 'must be at least 1' })
     .default(DEFAULT_TIMEOUT_MS),
   disabledTools: z.array(z.string().min(1, { error: 'must not be empty' })).default([]),
+  /** False: no notice when this server's tools change (the Changes list still fills). Absent means on. */
+  notifyChanges: z.boolean({ error: 'must be true or false' }).optional(),
   /**
    * Protocol negotiation: `auto` (default) tries what works, `legacy` always uses the 2025
    * `initialize` handshake, `modern` always uses 2026-07-28.

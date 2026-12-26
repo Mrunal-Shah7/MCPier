@@ -44,6 +44,7 @@ import {
 import { registerOAuthRoutes } from './oauth-routes.js';
 import { registerProfileRoutes } from './profile-routes.js';
 import { registerApprovalRoutes } from './approval-routes.js';
+import { registerChangeRoutes } from './change-routes.js';
 import { serveWeb } from './web.js';
 import type { IconService } from '../icons/service.js';
 import type { UpdateChecker } from '../update.js';
@@ -295,6 +296,7 @@ export function createApp(options: AppOptions): Hono {
   registerRegistryRoutes(app, options.services);
   registerBackupRoutes(app, options.services);
   registerAccountRoutes(app, options.services);
+  registerChangeRoutes(app, options.services);
 
   // ---- OAuth callback (public, outside /api; the Host/Origin checks still apply). A browser
   // arriving here from the authorization server is a top-level navigation: no Origin header.

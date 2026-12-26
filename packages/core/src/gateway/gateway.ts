@@ -316,6 +316,7 @@ export async function startGateway(options: GatewayOptions): Promise<RunningGate
       guard,
       oauth,
       ...(store.toolCache ? { toolCache: store.toolCache } : {}),
+      ...(store.toolChanges ? { toolChanges: store.toolChanges } : {}),
     });
 
     // In-chat sign-in: links the model hands to the user, for connections that use OAuth only.
@@ -611,6 +612,8 @@ export async function startGateway(options: GatewayOptions): Promise<RunningGate
       // Descriptions, disabled tools and search weights change without a tools event.
       meta.search.invalidate();
     });
+    // Servers taken out of config.json while MCPier was off: one added again later starts afresh.
+    store.toolChanges?.keepOnly(configService.config.servers.map((entry) => entry.name));
     manager.applyConfig(configService.config);
     configService.watch();
     store.callLog?.startSweeps();

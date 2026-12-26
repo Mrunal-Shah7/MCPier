@@ -43,6 +43,7 @@ import {
 import { profileAdd, profileList, profileRemove, profileServer, profileShow } from './commands/profile.js';
 import { openCommand } from './commands/open.js';
 import { sessionsList, sessionsRevoke } from './commands/sessions.js';
+import { changesList, changesSeen, changesShow } from './commands/changes.js';
 import { execCommand } from './commands/exec.js';
 import { settingsSet, settingsShow } from './commands/settings.js';
 import { statusCommand } from './commands/status.js';
@@ -697,6 +698,36 @@ settings
   .action((key: string, value: string, options: { json?: boolean }) =>
     run(() => settingsSet(key, value, options)),
   );
+
+// ---- changes
+
+const changesCommand = program
+  .command('changes')
+  .description("what changed in your servers' tools since you last looked")
+  .addHelpText(
+    'after',
+    `
+A changed tool keeps working: this list only tells you. To turn one off: mcpier tools disable <server__tool>
+${examples('mcpier changes list', 'mcpier changes show github', 'mcpier changes seen github')}`,
+  );
+
+changesCommand
+  .command('list')
+  .description('the servers whose tools changed, with how many')
+  .option('--json', 'print machine-readable JSON')
+  .action((options: { json?: boolean }) => run(() => changesList(options)));
+
+changesCommand
+  .command('show <server>')
+  .description('each changed tool of a server, old and new')
+  .option('--json', 'print machine-readable JSON')
+  .action((server: string, options: { json?: boolean }) => run(() => changesShow(server, options)));
+
+changesCommand
+  .command('seen <server>')
+  .description("mark a server's changes as seen, which empties its list")
+  .option('--json', 'print what was marked as JSON')
+  .action((server: string, options: { json?: boolean }) => run(() => changesSeen(server, options)));
 
 // ---- sessions
 

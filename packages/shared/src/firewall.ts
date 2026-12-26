@@ -55,3 +55,36 @@ export function firewallSettings(settings: { firewall?: { mode?: string; trusted
     trustedServers: settings.firewall?.trustedServers ?? [],
   };
 }
+
+/**
+ * Characters a person cannot see: Unicode tags (they spell hidden ASCII), direction overrides, isolates
+ * and marks, zero-width characters and the soft hyphen. The zero-width joiner and the variation selectors
+ * stay out, because emoji are made with them. Wider than what the firewall counts as a finding in itself.
+ */
+const INVISIBLE =
+  /[\u{E0000}-\u{E007F}\u202A-\u202E\u2066-\u2069\u200B\u200C\u200E\u200F\u2060-\u2064\uFEFF\u00AD]/gu;
+/** Control characters move a cursor, colour a terminal or overwrite a line. Tabs and line feeds stay. */
+const CONTROL = /[^\P{Cc}\t\n]/gu;
+
+/** The code point of a character as text: `[U+200B]`. */
+export function codePointLabel(char: string): string {
+  return `[U+${char.codePointAt(0)!.toString(16).toUpperCase().padStart(4, '0')}]`;
+}
+
+/**
+ * Text from a server, safe to show: each invisible and each control character is written out as
+ * `[U+200B]`, with its own code. Only tabs and line feeds stay as they are.
+ */
+export function revealHidden(text: string): string {
+  return text.replace(INVISIBLE, codePointLabel).replace(CONTROL, codePointLabel);
+}
+
+/** The same for a name or anything else that is one line. */
+export function revealName(name: string): string {
+  return revealHidden(name).replace(/[\t\n]/g, codePointLabel);
+}
+
+/** Text without its invisible characters: what a model may read as if they were not there. */
+export function stripInvisible(text: string): string {
+  return text.replace(INVISIBLE, '');
+}

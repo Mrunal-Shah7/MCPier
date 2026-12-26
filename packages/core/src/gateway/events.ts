@@ -90,6 +90,11 @@ export class GatewayEventHub extends EventEmitter<{ event: [GatewayEvent] }> {
     manager.on('status', onStatus);
     manager.on('accountStatus', onAccountStatus);
     manager.on('tools', onTools);
+    // What changed since the owner looked is part of the server's summary.
+    const onChanges = (name: string) => {
+      if (manager.has(name)) this.publish({ type: 'server_edited', data: { name } });
+    };
+    manager.on('changes', onChanges);
     config.on('applied', onApplied);
     config.on('problem', onProblem);
     config.on('warnings', onWarnings);
@@ -97,6 +102,7 @@ export class GatewayEventHub extends EventEmitter<{ event: [GatewayEvent] }> {
       () => manager.off('status', onStatus),
       () => manager.off('accountStatus', onAccountStatus),
       () => manager.off('tools', onTools),
+      () => manager.off('changes', onChanges),
       () => config.off('applied', onApplied),
       () => config.off('problem', onProblem),
       () => config.off('warnings', onWarnings),

@@ -118,6 +118,16 @@ MCPier reads every tool result before the model does. It looks for text written 
 
 Change it in Settings → Firewall, or with `mcpier settings set firewall.mode block`. Servers you trust can skip the scan (`firewall.trustedServers`). The rules are pattern-based and deliberately narrow: they catch common injections, not every possible one.
 
+### Know when a server changes its tools
+
+A tool's description and schema are text the model trusts, and a server can change them at any time. MCPier remembers the version of each tool you last saw and tells you when a server lists another one:
+
+- **A notice** in the notifications drawer: "github changed 3 tools and added 1, 1 with a warning".
+- **The Changes tab** on the server's page: old and new side by side, with new, gone and changed-back tools named. The firewall's rules are run over the new text, and a match is shown as a warning with the passage.
+- **You decide:** nothing is held back and a changed tool keeps working. Turn it off there, or press **Mark all as seen**. A server that changes often can be silenced with **Don't notify me about this server** (`notifyChanges: false` in `config.json`).
+
+What a server lists the first time counts as seen, and so does everything MCPier already knew before this feature. Only a server's own account is compared.
+
 ### Sign in from the chat
 
 When a server that uses OAuth needs sign-in, the model doesn't just say "fix it in MCPier". `list_servers` and `call_tool` give it a one-time sign-in link (`http://127.0.0.1:47800/auth/connect?code=…`) to hand to you. Opening it starts that server's sign-in in your browser, just like the dashboard's **Sign in** button. Each link works once and expires after 10 minutes.
@@ -134,7 +144,7 @@ If a card doesn't appear, check three things. The server's page should show a **
 
 ### Dashboard and CLI
 
-Everything works both ways. The **web dashboard** has servers with their real logos and live status, a tool catalog with per-tool toggles, a tool tester, a JSON editor for server entries, a secrets page, Apply to client and copy-paste setup, and the MCP registry. Servers show as a table or a grid with a search box, a notifications drawer gathers everything that needs you (approvals, sign-ins, servers that stopped, an update), and Settings and Clients are split into tabs. The **`mcpier` CLI** does the same from a terminal, and is scriptable with `--json`.
+Everything works both ways. The **web dashboard** has servers with their real logos and live status, a tool catalog with per-tool toggles, a tool tester, a JSON editor for server entries, a secrets page, Apply to client and copy-paste setup, and the MCP registry. Servers show as a table or a grid with a search box, a notifications drawer gathers everything that needs you (approvals, sign-ins, servers that stopped, changed tools, an update), and Settings and Clients are split into tabs. The **`mcpier` CLI** does the same from a terminal, and is scriptable with `--json`.
 
 <p align="center"><img alt="Editing a server entry as JSON, with a connection test beside it" src="https://raw.githubusercontent.com/Mrunal-Shah7/mcpier/main/assets/screenshots/server-edit.png" width="85%"></p>
 
@@ -306,6 +316,9 @@ Every command has `--help`, and most accept `--json`.
 | `mcpier tools call <full-name> --args '<json>'` | Call a tool and print the result                                        |
 | `mcpier exec <file>`                            | Run a script as `execute` does (`--profile`, `--json`; `-` reads stdin) |
 | `mcpier tools disable <full-name>`              | Hide one tool from every client                                         |
+| `mcpier changes list`                           | Servers whose tools changed since you last looked                       |
+| `mcpier changes show <server>`                  | Each changed tool, old and new                                          |
+| `mcpier changes seen <server>`                  | Mark a server's changes as seen                                         |
 | `mcpier secret set <name>`                      | Store a secret from a hidden prompt                                     |
 | `mcpier secret list`                            | Secret names (values are never shown)                                   |
 | `mcpier auth login <server>`                    | Sign in to an OAuth server                                              |
@@ -328,6 +341,7 @@ Every command has `--help`, and most accept `--json`.
 - **Sandboxed scripts.** Code mode scripts run in QuickJS with no network, file or environment access, and reach only their profile's tools.
 - **Approvals.** Risky tools can wait for your OK, in the chat or in the dashboard (Settings → Approvals).
 - **Firewall on tool results.** Results are scanned for prompt injection before the model sees them (Settings → Firewall).
+- **Notices of changed tools.** You are told when a server changes, adds or removes a tool. This is a record, not a block: the model gets the new text at once.
 - Scripts can call any tool their profile can see; use a profile to limit what a client can reach.
 - MCPier changes a client's config only when you confirm it, after a backup.
 - Registry servers are published by their authors and not reviewed by MCPier.

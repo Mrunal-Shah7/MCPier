@@ -4,6 +4,7 @@ import { LogRecorder, type Recorder } from '../meta/recorder.js';
 import { CallLog } from './call-log.js';
 import { openDatabase, type Db, type DatabaseOpener } from './database.js';
 import { SqliteToolCache, type ToolCache } from './tool-cache.js';
+import { ToolChanges } from './tool-changes.js';
 
 export interface GatewayStore {
   /** Where calls and searches go: the SQLite call log, or the log fallback. */
@@ -11,6 +12,8 @@ export interface GatewayStore {
   /** The call log, when the database is in use. */
   callLog?: CallLog;
   toolCache?: ToolCache;
+  /** The tool versions the owner has seen, and what changed since (change 029). */
+  toolChanges?: ToolChanges;
   state: CallLogState;
   /** Flushes the call log and closes the database (gateway shutdown). */
   close(): Promise<void>;
@@ -55,6 +58,7 @@ export function openGatewayStore(options: OpenStoreOptions): GatewayStore {
     recorder: callLog,
     callLog,
     toolCache: new SqliteToolCache(db, options.logger, options.now),
+    toolChanges: new ToolChanges(db, options.logger, options.now),
     state: { store: 'sqlite' },
     async close() {
       await callLog.close();
@@ -70,4 +74,6 @@ export function openGatewayStore(options: OpenStoreOptions): GatewayStore {
 export * from './call-log.js';
 export * from './database.js';
 export * from './tool-cache.js';
+export * from './tool-changes.js';
+export * from './tool-versions.js';
 export * from './usage.js';

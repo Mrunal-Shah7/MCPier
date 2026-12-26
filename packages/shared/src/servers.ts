@@ -1,6 +1,7 @@
 import type { ServerEntry } from './config.js';
 import type { ToolUi } from './apps.js';
 import type { AccountSummary } from './accounts.js';
+import type { ChangeCounts } from './changes.js';
 
 /** Server statuses, as in SPEC section 6.3. */
 export const SERVER_STATUSES = ['starting', 'ready', 'needs_auth', 'error', 'crashed', 'stopped'] as const;
@@ -43,6 +44,8 @@ export interface ServerSummary {
    * default account, connected and ready. Absent otherwise.
    */
   toolsFrom?: string;
+  /** Tool changes the owner has not marked as seen (change 029); absent when there are none. */
+  changes?: ChangeCounts;
 }
 
 /**

@@ -34,6 +34,8 @@ export const queryKeys = {
     account ? (['auth', name, account] as const) : (['auth', name] as const),
   sessions: ['sessions'] as const,
   approvals: ['approvals'] as const,
+  /** What changed in a server's tools (change 029). */
+  changes: (name: string) => ['changes', name] as const,
 };
 
 export function createQueryClient(): QueryClient {
@@ -164,6 +166,7 @@ export function applyEvent(client: Client, event: GatewayEvent): void {
     case 'server_removed': {
       void client.invalidateQueries({ queryKey: queryKeys.servers });
       void client.invalidateQueries({ queryKey: queryKeys.server(event.data.name) });
+      void client.invalidateQueries({ queryKey: queryKeys.changes(event.data.name) });
       void client.invalidateQueries({ queryKey: queryKeys.tools });
       void client.invalidateQueries({ queryKey: queryKeys.secrets });
       void client.invalidateQueries({ queryKey: queryKeys.status });
@@ -174,6 +177,10 @@ export function applyEvent(client: Client, event: GatewayEvent): void {
     case 'settings_changed': {
       void client.invalidateQueries({ queryKey: queryKeys.settings });
       void client.invalidateQueries({ queryKey: queryKeys.connect });
+      // The firewall setting decides which warnings about changed tools show.
+      void client.invalidateQueries({ queryKey: queryKeys.servers });
+      void client.invalidateQueries({ queryKey: ['server'] });
+      void client.invalidateQueries({ queryKey: ['changes'] });
       return;
     }
     case 'config_problem': {

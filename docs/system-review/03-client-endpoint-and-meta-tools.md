@@ -7,6 +7,7 @@ _2026-12-10. Made from the code, SPEC.md (2.0.0, sections 2, 4 and 5) and README
 
 | Change | Kind | What will change | Triage | State |
 |---|---|---|---|---|
+| [029](../changes/029-tool-change-review/spec.md) | full | Nothing for clients: changed tools are listed for the owner only | TR-073 | built (`feature/tool-changes`) |
 | [025](../changes/025-debug-run-fixes/build.md) | light | The debug run's bugs | TR-059 to TR-066 | built (`fix/debug-run-59`) |
 | [009](../changes/009-images-in-results/spec.md) | full | The Tester draws image results, proved with a real PNG | TR-043 | merged (PR 28) |
 | [007](../changes/007-cards-switch-upstream/spec.md) | full | The cards setting also decides what MCPier tells servers | TR-040 | merged (PR 25) |
@@ -87,6 +88,11 @@ model finds and calls tools across all servers with a small context. Also the da
 - Run in Try a tool works right after typing (TR-068) [tested: `debug-run.test.tsx`].
 - MCPier's signed state names the account an approval was asked for (key `ac`), on servers with several; a retry with
   another account, or a state without one, is refused [tested: `debug-run-behaviour.test.ts`].
+
+## Since change 029
+
+- `list_servers` and `search_tools` say nothing of changed tools; a new definition reaches the model at the next listing,
+  as before [tested: `tool-changes-gateway.test.ts`].
 
 ## Problems found
 

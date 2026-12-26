@@ -2,6 +2,22 @@
 
 _Entries moved from [handover.md](handover.md) once it holds more than five, newest first, unchanged._
 
+## 2026-12-11 - Fixing the dashboard review's findings (TR-019 to TR-035, change 005)
+
+- **Done:** reviewed every dashboard screen (TR-018, [run](runs/2026-12-11-ui-review.md)); fixed TR-019 to TR-034
+  with the open TR-007 to TR-010 and TR-015 on `fix/ui-review` (change 005: intent, spec, plan, build note); walked
+  them ([run](runs/2026-12-11-ui-review-fixes.md)); full suite green (1644 passed). Also fixed two tests broken
+  since the 2.1.0 release (they expected 2.0.0).
+- **Left for the owner:** the assumptions A-1 to A-6 in `changes/005-ui-review-fixes/spec.md` (written without
+  the owner); an EGM review of that spec and plan if wanted; publishing 2.1.0 (merged as PR 22 on 2026-12-11).
+- **Next:** TR-035 (an unexplained browser-side stall), TR-016 and TR-003 (flaky tests).
+- **Still running:** nothing. The test gateway, fixtures and walk folder are gone; Chrome's tab is closed.
+- **Settings changed and not put back:** none.
+- **Slowed down by:**
+  - The test guard also refuses Credential Manager for Paste JSON's preview, so its rename could not be walked.
+  - `pnpm test` was not run after the version bump in PR 21, so two version tests sat broken on `main`.
+  - The Chrome tab was lost mid-walk (a new sign-in was needed).
+
 ## 2026-12-10 - Setting up the development cycle (TR-001)
 
 - **Done:** filled in `CLAUDE.md`, `docs/system-map.md`, ten system reviews (`docs/system-review/01` to `10`),

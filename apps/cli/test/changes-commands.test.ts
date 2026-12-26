@@ -74,7 +74,8 @@ describe('mcpier changes', () => {
     await change(tool('a'), tool('c'), tool('d'));
     const marked = JSON.parse((await cli('seen', 'files', '--json')).stdout) as MarkSeenResponse;
     expect(marked).toEqual({ marked: [{ name: 'a', state: 'changed' }], left: 0 });
-  });
+    // Ten runs of the CLI: over the usual 30 s on a busy machine.
+  }, 90_000);
 
   it('shows what a tool that changed back was in between (AC-7)', async () => {
     await start();

@@ -132,4 +132,4 @@ connects.
 
 ## Revisions
 
-None.
+- 2026-12-26: the SDK upgrade is done, to 2.6.0 ([change 032](../032-mcp-sdk-2-6/build.md)).

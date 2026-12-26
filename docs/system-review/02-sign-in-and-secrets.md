@@ -6,6 +6,7 @@ _2026-12-10. Made from the code, SPEC.md (2.0.0, 7.1 and 7.2) and README.md. Mar
 
 | Change | Kind | What will change | Triage | State |
 |---|---|---|---|---|
+| [032](../changes/032-mcp-sdk-2-6/build.md) | light | MCP SDK 2.6.0 replaces a repeated `prompt` itself; MCPier's own fix is gone | TR-077 | built (on `development`) |
 | [025](../changes/025-debug-run-fixes/build.md) | light | The debug run's bugs | TR-059 to TR-066 | built (`fix/debug-run-59`) |
 | [022](../changes/022-account-auth-types/spec.md) | full | Each account chooses headers or OAuth; OAuth sign-ins are per connection (`accountEntry` + `isOAuthEntry`); `beforeChange` revokes and forgets a sign-in a change takes out of OAuth, once written | [TR-056](../triage.md) | merged (PR 38) |
 

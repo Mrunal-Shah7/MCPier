@@ -1,5 +1,6 @@
 // Fake server whose tools a test changes while it runs (change 029): a server that is updated, taken
-// over or broken into. Stateless, protocol 2026-07-28. Every call answers "ok".
+// over or broken into. Stateless, protocol 2026-07-28. Every call answers "ok",
+// unless the test says otherwise.
 import { createMcpHandler, McpServer } from '@modelcontextprotocol/server';
 import { listenFixture, notFound, type RunningFixture } from './http-common.js';
 
@@ -25,7 +26,12 @@ export interface ChangingServerOptions {
   /** How long a listing stays fresh (MCPier lists again after it). */
   ttlMs?: number;
   port?: number;
+  /** What a call answers (default: "ok"); `answered` once the client sent the input it was asked for. */
+  call?: (answered: boolean) => Record<string, unknown>;
 }
+
+/** A tool with an output schema has to send `structuredContent` too. */
+const OK = { content: [{ type: 'text', text: 'ok' }], structuredContent: {} };
 
 /** Starts the fixture. */
 export async function startChangingServer(options: ChangingServerOptions): Promise<ChangingFixture> {
@@ -44,11 +50,10 @@ export async function startChangingServer(options: ChangingServerOptions): Promi
         inputSchema: tool.inputSchema ?? { type: 'object' },
       })) as never,
     }));
-    server.server.setRequestHandler('tools/call', () => ({
-      content: [{ type: 'text', text: 'ok' }],
-      // A tool with an output schema has to send this too.
-      structuredContent: {},
-    }));
+    server.server.setRequestHandler(
+      'tools/call',
+      (_request, ctx) => (options.call?.(ctx.mcpReq.inputResponses !== undefined) ?? OK) as never,
+    );
     return server;
   };
   const handler = createMcpHandler(create, { legacy: 'reject' });

@@ -51,7 +51,8 @@ service that starts with the machine.
 
 ## What will not change
 
-- **Windows:** install, data, secrets, the logon task and every message stay as they are.
+- **Windows:** install, data, secrets, the logon task and every message stay as they are, except two sentences on the page
+  for a browser that is not signed in, which cannot tell the system and now reads the same on both (owner, 2026-12-27).
 - **The network:** MCPier listens on 127.0.0.1 only. Reaching it from other devices without SSH is
   [change 014](../014-hosted-gateway/spec.md).
 - **The config format, the dashboard and the commands** are the same on both systems, apart from the lines above.

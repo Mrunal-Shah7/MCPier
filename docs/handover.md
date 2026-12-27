@@ -12,7 +12,7 @@ removed after it merges._
 - `development`, from `main`: changes 014 and 028 to 031 are merged onto it and tested there together. Only then does it go
   to `main` (owner, 2026-12-26). 033 (TR-078) and 034 (TR-079) joined them the same day. Branches for these changes are cut from it. On it so far: 029 (TR-073,
   `feature/tool-changes`), 032 (TR-077, `chore/mcp-sdk-2.6.0`), 033 and 035
-  (TR-078, TR-080, TR-081, `feature/meta-tool-texts`), 028 (TR-071, `feature/server-skills`) and the documents of the others. Not pushed since 032.
+  (TR-078, TR-080, TR-081, `feature/meta-tool-texts`), 028 (TR-071, `feature/server-skills`) and the documents of the others. Pushed 2026-12-27.
 
 Change 027 (TR-070) is merged and 2.5.0 is published (PR 41).
 

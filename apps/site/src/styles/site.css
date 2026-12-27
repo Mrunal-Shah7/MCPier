@@ -3,8 +3,8 @@
   --text: #51536c;
   --violet: #5c49e8;
   --line: #e5e5ef;
-  --body: Geist, sans-serif;
-  --mono: 'Geist Mono', monospace;
+  --body: Geist, 'Geist Fallback', sans-serif;
+  --mono: 'Geist Mono', 'Geist Mono Fallback', monospace;
 }
 * {
   box-sizing: border-box;
@@ -847,6 +847,39 @@ footer span {
   font-weight: 100 900;
   src: url('../assets/fonts/geist-mono.woff2') format('woff2');
   font-display: swap;
+}
+/* Not in the original page, whose fonts were inside it: system fonts with the measurements of the two
+   above, so that the text does not move when those arrive. For letters and
+   punctuation only: what Geist lacks, such as arrows, stays with the system's font. */
+@font-face {
+  font-family: 'Geist Fallback';
+  font-weight: 100 550;
+  src: local('Arial'), local('Roboto');
+  size-adjust: 102.95%;
+  ascent-override: 97.6%;
+  descent-override: 28.7%;
+  line-gap-override: 0%;
+  unicode-range: U+20-17F, U+2000-206F;
+}
+@font-face {
+  font-family: 'Geist Fallback';
+  font-weight: 551 900;
+  src: local('Arial Bold'), local('Roboto Bold');
+  size-adjust: 99.95%;
+  ascent-override: 100.5%;
+  descent-override: 29.5%;
+  line-gap-override: 0%;
+  unicode-range: U+20-17F, U+2000-206F;
+}
+@font-face {
+  font-family: 'Geist Mono Fallback';
+  font-weight: 100 900;
+  src: local('Courier New'), local('Cousine');
+  size-adjust: 99.98%;
+  ascent-override: 100.5%;
+  descent-override: 29.5%;
+  line-gap-override: 0%;
+  unicode-range: U+20-17F, U+2000-206F;
 }
 [hidden] {
   display: none !important;

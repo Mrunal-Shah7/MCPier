@@ -1,6 +1,6 @@
 ---
 import Docs from '../../layouts/Docs.astro';
-import { docsPages } from '../../lib/site.js';
+import { breadcrumb, docsPages } from '../../lib/site.js';
 
 export async function getStaticPaths() {
   const pages = await docsPages();
@@ -10,6 +10,8 @@ export async function getStaticPaths() {
   }));
 }
 const { page, pages } = Astro.props;
+const path = [{ name: 'Docs', url: '/docs/' }];
+if (page.topic !== 'introduction') path.push(page);
 ---
 
-<Docs {page} {pages} title={`${page.name} · MCPier Docs`} />
+<Docs {page} {pages} title={`${page.name} · MCPier Docs`} data={[breadcrumb(...path)]} />

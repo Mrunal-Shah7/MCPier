@@ -10,14 +10,20 @@ interface Props {
   pages: ListedPage[];
   /** The page's title in the browser. */
   title: string;
+  /** What the list at the side holds, for its button on small screens and for screen readers. */
+  list?: string;
+  /** Structured data. */
+  data?: object[];
+  /** False for a page that search engines should not list. */
+  indexed?: boolean;
 }
-const { page, pages, title } = Astro.props;
+const { page, pages, title, list = 'documentation', data, indexed = true } = Astro.props;
 const index = pages.findIndex((other) => other.url === page.url);
-const previous = pages[index - 1];
-const next = pages[index + 1];
+const previous = index < 0 ? undefined : pages[index - 1];
+const next = index < 0 ? undefined : pages[index + 1];
 ---
 
-<Base title={title} description={page.description}>
+<Base title={title} description={page.description} url={indexed ? page.url : undefined} data={data}>
 <main id="docs">
  <header class="docs-top">
   <div class="docs-wrap row">
@@ -35,11 +41,11 @@ const next = pages[index + 1];
  </header>
  <div class="docs-wrap docs-grid">
   <aside id="topics">
-   <button id="browse" aria-expanded="false" aria-controls="chapter-list"><svg class="icon" viewBox="0 0 24 24"><path d="M3 5h18M3 12h18M3 19h18"/></svg><span>Browse documentation</span><svg class="icon" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></button>
-   <div id="chapter-list" aria-label="Documentation topics" role="navigation">{pages.map((other, i) => (<>{other.group !== pages[i - 1]?.group && <div class="group-title">{other.group}</div>}<a href={other.url} aria-current={other === page ? 'page' : undefined}>{other.name}</a></>))}</div>
+   <button id="browse" aria-expanded="false" aria-controls="chapter-list"><svg class="icon" viewBox="0 0 24 24"><path d="M3 5h18M3 12h18M3 19h18"/></svg><span>Browse {list}</span><svg class="icon" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></button>
+   <div id="chapter-list" aria-label={list === 'documentation' ? 'Documentation topics' : `List of ${list}`} role="navigation">{pages.map((other, i) => (<>{other.group !== pages[i - 1]?.group && <div class="group-title">{other.group}</div>}<a href={other.url} aria-current={other.url === page.url ? 'page' : undefined}>{other.name}</a></>))}</div>
   </aside>
   <div id="pages">
-   <div class="crumb">{`${page.group}  /  ${page.name}`}</div>
+   <div class="crumb">{page.group === page.name ? page.name : `${page.group}  /  ${page.name}`}</div>
    <article set:html={page.html} />
    <div id="pager" aria-label="Previous and next pages" role="navigation">{previous && <a href={previous.url}><span>← Previous</span>{previous.name}</a>}{next && <a href={next.url} class="forward"><span>Next →</span>{next.name}</a>}</div>
   </div>

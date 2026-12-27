@@ -1,20 +1,29 @@
 ---
-import servers from '../assets/screens/servers.png';
-import clients from '../assets/screens/clients.png';
-import usage from '../assets/screens/usage.png';
-import calls from '../assets/screens/calls.png';
+import servers from '../assets/screens/servers.webp';
+import clients from '../assets/screens/clients.webp';
+import usage from '../assets/screens/usage.webp';
+import calls from '../assets/screens/calls.webp';
 import Footer from '../components/Footer.astro';
 import ThemeButton from '../components/ThemeButton.astro';
 import Base from '../layouts/Base.astro';
-import { docsPages } from '../lib/site.js';
+import { currentVersion, DESCRIPTION, docsPages, productData } from '../lib/site.js';
 import oldLinks from '../scripts/old-links.js?raw';
 
+const version = await currentVersion();
+/** What the buttons show with scripts, for readers without. */
+const others = [
+  { src: clients.src, alt: 'Client setup and configuration options in MCPier' },
+  { src: usage.src, alt: 'Tool usage and estimated tokens by server' },
+  { src: calls.src, alt: 'Call history and details of a single tool call' },
+];
 const topics = JSON.stringify((await docsPages()).map((page) => page.topic));
 ---
 
 <Base
   title="MCPier — One local gateway for all your MCP servers"
-  description="One local MCP gateway for all your clients and servers."
+  description={DESCRIPTION}
+  url="/"
+  data={await productData()}
 >
 <script slot="head" is:inline set:html={`(() => {\nconst topics = ${topics};\n${oldLinks}})();`} />
 <header class="top" id="landing-nav">
@@ -38,7 +47,7 @@ const topics = JSON.stringify((await docsPages()).map((page) => page.topic));
   <div class="intro">
    <div class="scene" aria-hidden="true"><canvas id="harbor"></canvas></div>
    <div class="pitch">
-    <a target="_blank" rel="noopener noreferrer" href="https://www.npmjs.com/package/mcpier-gateway" class="tag"><b>v2.3.1</b><span>Available on npm</span><svg class="icon"><use href="#out"/></svg></a>
+    <a target="_blank" rel="noopener noreferrer" href="https://www.npmjs.com/package/mcpier-gateway" class="tag"><b>v{version}</b><span>Available on npm</span><svg class="icon"><use href="#out"/></svg></a>
     <h1 id="headline">All your MCP servers.<span>One local gateway.</span></h1>
     <p>MCPier is an open-source gateway for Windows. Set up your servers once and use them in Claude, Codex, Cursor, and VS Code.</p>
     <div class="row actions">
@@ -50,7 +59,7 @@ const topics = JSON.stringify((await docsPages()).map((page) => page.topic));
   <figure class="gallery" aria-label="Dashboard screenshots">
    <div class="frame">
     <button class="preview" aria-label="Enlarge dashboard screenshot" aria-haspopup="dialog">
-     <img id="shot" alt="Servers dashboard showing connected servers, status, tool counts and call volume" src={servers.src}>
+     <img id="shot" alt="Servers dashboard showing connected servers, status, tool counts and call volume" src={servers.src} fetchpriority="high">
      <span class="expand"><svg class="icon" viewBox="0 0 24 24"><path d="M14 4h6v6M4 14v6h6m3-9 7-7M4 20l7-7"/></svg></span>
     </button>
    </div>
@@ -60,6 +69,7 @@ const topics = JSON.stringify((await docsPages()).map((page) => page.topic));
     <button aria-pressed="false" data-src={usage.src} data-alt="Tool usage and estimated tokens by server"><svg class="icon"><use href="#usage"/></svg>Usage</button>
     <button aria-pressed="false" data-src={calls.src} data-alt="Call history and details of a single tool call"><svg class="icon"><use href="#calls"/></svg>Call log</button>
    </figcaption>
+   <noscript>{others.map((picture) => <div class="frame"><img src={picture.src} alt={picture.alt} loading="lazy"></div>)}</noscript>
   </figure>
  </section>
  <section class="section wrap" id="features">
@@ -122,6 +132,7 @@ const topics = JSON.stringify((await docsPages()).map((page) => page.topic));
  <span id="client-options" role="listbox" aria-label="MCP client" hidden></span>
 </span></h3>
      <button class="copy" aria-label="Copy client command"><code id="apply">mcpier apply claude-code</code><svg class="icon"><use href="#duplicate"/></svg></button>
+     <noscript><p>Claude Code: <code>mcpier apply claude-code</code><br>Claude Desktop: <code>mcpier apply claude-desktop</code><br>Codex: <code>mcpier apply codex</code><br>Cursor: <code>mcpier apply cursor</code><br>VS Code: <code>mcpier apply vscode</code></p></noscript>
      <p>Review the changes before confirming. MCPier backs up your client’s config so you can undo the change later.</p>
     </li>
    </ol>

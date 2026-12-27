@@ -7,6 +7,8 @@ coverage/
 *.log
 logs/
 .vite/
+.astro/
+apps/site/shots/
 
 # Markdown stays local (SPEC.md, SPRINT-*.md, old-docs/), except README.md and the development cycle's documents.
 *.md
@@ -17,6 +19,7 @@ logs/
 !/docs/**/*.md
 !/evals/**/*.md
 !/.claude/**/*.md
+!/apps/site/**/*.md
 /old-docs/
 
 # Claude Code: personal settings stay local.

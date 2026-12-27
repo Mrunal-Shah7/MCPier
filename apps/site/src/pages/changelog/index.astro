@@ -1,0 +1,23 @@
+---
+import Docs from '../../layouts/Docs.astro';
+import { prepareArticle } from '../../lib/article.js';
+import { breadcrumb, CHANGELOG, day, versionPages } from '../../lib/site.js';
+
+const pages = await versionPages();
+const versions = pages.map(
+  (page) => `<h2>${page.version}</h2>
+<p>${day(page.date)}. ${page.description} <a href="${page.url}">What is in ${page.version}</a></p>`,
+);
+const article = prepareArticle(
+  `<h1>Changelog</h1>
+<p>Every version of MCPier on npm, newest first. To update, install the package again and restart the gateway.</p>
+<pre>npm install -g mcpier-gateway@latest
+mcpier stop
+mcpier start</pre>
+${versions.join('\n')}`,
+  [],
+);
+const page = { ...article, ...CHANGELOG, group: 'Changelog' };
+---
+
+<Docs {page} {pages} list="versions" title="Changelog · MCPier" data={[breadcrumb(CHANGELOG)]} />

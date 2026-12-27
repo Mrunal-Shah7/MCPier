@@ -13,7 +13,7 @@ before everything else._
 | People | One kind of user: the person on whose Windows account it runs. Callers are MCP clients (Claude Code, Claude Desktop, Codex, Cursor, VS Code, any other), the dashboard (browser sessions) and the CLI (admin token). |
 | Money | None. |
 | Data | All on the user's machine under `%LOCALAPPDATA%\MCPier\` (or `MCPIER_HOME`): server config, call log with tool arguments and results (redacted, optional, 30-day retention by default), OAuth tokens (encrypted), secrets in Windows Credential Manager, backups of client config files. Nothing is sent to MCPier's author. Export: `mcpier backup`. Deletion: Clear log, retention, removing servers and secrets. |
-| Production | No server. Released as the npm package `mcpier-gateway` and run on each user's own machine. |
+| Production | The product has no server: it is released as the npm package `mcpier-gateway` and runs on each user's own machine. The website <https://mcpier.mrunal.tech> is on the owner's server, which other sites share. |
 | Team | Solo: the owner is also the only engineer and the reviewer, and publishes to npm by hand (owner, 2026-12-10). |
 
 ### This machine
@@ -37,6 +37,7 @@ pnpm workspace (`pnpm-workspace.yaml`: `packages/*`, `apps/*`), TypeScript 6 str
 | Shared | `packages/shared` | zod schemas and types for config, API and errors, shared by core, CLI and web. |
 | CLI | `apps/cli` | `mcpier` command (commander): starts the gateway (the CLI build is also the gateway entry), the stdio bridge, and thin admin-API commands; `doctor`. |
 | Dashboard | `apps/web` | React 19 + Vite 8 + React Router + TanStack Query + Tailwind 4 + shadcn/Radix + Motion. Built into `apps/web/dist` and served by the gateway under a strict CSP. |
+| Website | `apps/site` | The landing page, documentation and changelog: Astro 7, built into plain HTML files, no server code. Separate from the gateway and the npm package. |
 | Test fixtures | `packages/test-fixtures` | Fake MCP servers (stdio, stateless HTTP, legacy HTTP, OAuth, cards, skills), a fake MCP registry and icon host. |
 | Root tests | `test/` | Shared helpers (temp home, ports, gateway, CLI), package and safety tests, the Edge end-to-end test. |
 | Packaging | `scripts/` | `build-package.mjs` (rolldown bundle into `dist/package`), `pack-package.mjs` (`npm pack` into `dist/`), `smoke-install.mjs`, `clean.mjs`. |
@@ -128,6 +129,12 @@ walks, `.dev-home/` holds a working config; clean up by stopping the gateway and
   `mcpier --version`.
 - **Rollback:** not written down and never practised (see "What is missing").
 
+**The website** goes another way: a merge to `main` that touches it runs `.github/workflows/site.yml`, which builds, checks and
+tests it and puts the files into the branch `site-live`. A program on the server looks there every five minutes and switches
+to a new state in one step. Way back: revert the merge, or `sudo mcpier-site back` on the server. Details:
+[apps/site/server/README.md](../apps/site/server/README.md). After each npm release the website gets a pull request of its
+own (CLAUDE.md, Safety).
+
 ## Risk areas
 
 - Client config writes (`packages/core/src/clients/`): edits files of other applications; a mistake breaks the
@@ -143,7 +150,7 @@ walks, `.dev-home/` holds a working config; clean up by stopping the gateway and
 
 - **A steady test run:** a few tests time out under the full suite's load (TR-016), and two CLI tests sometimes
   cannot bind a port (TR-003).
-- **CI:** no `.github/workflows`; nothing runs the checks on a pull request.
+- **CI for the gateway:** the only workflow is the website's; nothing runs the gateway's checks on a pull request (T-001).
 - **Release rollback:** no written procedure (`npm deprecate`, or publishing a fixed patch) and never practised.
 - **A seed for hands-on walks:** `.dev-home/` is hand-made and not reproducible.
 - **SPEC.md is behind the code:** SPEC.md is the statement of intent (owner, 2026-12-10), but features merged

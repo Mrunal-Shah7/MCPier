@@ -1,0 +1,19 @@
+<!-- {"title": "Secrets and accounts", "group": "Using MCPier", "order": 6, "description": "Keep tokens in Windows Credential Manager, use several logins for one MCP server and limit a profile to one of them."} -->
+    <h1>Secrets and accounts</h1>
+    <p>Keep credentials in Windows Credential Manager. Refer to them by name in server headers and environment variables.</p>
+    <h2>Store a token</h2>
+    <p>Run the first command and enter the token at the hidden prompt. The second command lists saved names.</p>
+    <pre>mcpier secret set github-token
+mcpier secret list</pre>
+    <p>Use the reference in an HTTP header. For a local process, pass an environment mapping such as <code>--env API_KEY=secret:github-token</code> before the double dash.</p>
+    <pre>mcpier server add github --url https://api.githubcopilot.com/mcp/ --header "Authorization: Bearer secret:github-token"</pre>
+    <h2>Add another login</h2>
+    <p>A server’s original credentials belong to its default account. With the <a href="#docs/servers/remote-http">Notion server</a> connected, add a separate login named <code>business</code> and complete the browser sign-in.</p>
+    <pre>mcpier server account add notion business
+mcpier auth login notion --account business
+mcpier server account list notion</pre>
+    <p>Accounts of a remote server can sign in differently. Use <code>mcpier server account auth</code> with <code>--oauth</code> or <code>--headers</code>, or choose <strong>Change sign-in</strong> on the account’s row in the dashboard.</p>
+    <h2>Limit a profile to one login</h2>
+    <p>If your <code>work</code> profile includes Notion, choose <code>business</code> as its default and only allowed login.</p>
+    <pre>mcpier profile accounts work notion --default business --only business</pre>
+    <p>To return to the server’s normal account selection, use <code>mcpier profile accounts work notion --clear</code>. The call log identifies which account handled each request.</p>

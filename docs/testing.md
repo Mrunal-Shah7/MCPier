@@ -20,6 +20,13 @@ Cursor…) or sign in to a real OAuth provider; those rows are YOU.
 | Logs | `<data dir>\logs\gateway.log` (JSON lines; errors are `"level":50`), `logs\<server>.log`, browser console and network (`read_console_messages`, `read_network_requests`) | Read them in the same step as the screenshot; most bugs show there first |
 | Database | `<data dir>\mcpier.db` (SQLite; open read-only) | Only for D rows; the gateway is the only writer |
 
+## The website
+
+`apps/site` needs no gateway. `pnpm site:build`, then `pnpm site:check` and `pnpm site:test`; `pnpm site:dev` shows it on
+`http://127.0.0.1:47820/`. Its checklist is [11-website](system-review/checklists/11-website.md). `pnpm site:compare`
+compares it with the original page pixel by pixel; since the text was corrected, it finds the corrected places.
+How it reaches the server, and the way back: [apps/site/server/README.md](../apps/site/server/README.md).
+
 ## Set up once
 
 - `pnpm install` and `pnpm build` (the dashboard is served from `apps/web/dist`).

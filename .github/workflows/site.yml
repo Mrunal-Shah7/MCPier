@@ -1,0 +1,97 @@
+# The website: builds and checks apps/site, and on `main` offers the finished files in the branch
+# `site-live`, from where the server takes them (apps/site/server/README.md). The gateway's own checks run by hand.
+name: Website
+
+on:
+  pull_request:
+    paths:
+      - apps/site/**
+      - pnpm-lock.yaml
+      - pnpm-workspace.yaml
+      - package.json
+      - .github/workflows/site.yml
+  push:
+    branches: [main]
+    paths:
+      - apps/site/**
+      - pnpm-lock.yaml
+      - pnpm-workspace.yaml
+      - package.json
+      - .github/workflows/site.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: site-${{ github.ref }}
+  # On `main` a run that has begun ends; of those that wait, GitHub keeps the newest.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # 7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # 7.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - run: corepack enable
+      - run: pnpm install --frozen-lockfile --filter @mcpier/site
+      - run: pnpm --filter @mcpier/site build
+      - run: pnpm --filter @mcpier/site check
+      - run: pnpm --filter @mcpier/site test
+      - run: bash apps/site/server/test.sh
+      - if: github.event_name == 'push'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # 7.0.2
+        with:
+          name: site
+          path: apps/site/dist
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: check
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      # Runs no code of the project: it only takes the checked files and offers them.
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # 8.0.2
+        with:
+          name: site
+          path: site
+      - name: Offer the files in the branch site-live
+        working-directory: site
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          SOURCE: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          auth="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
+          git init --quiet --initial-branch=site-live
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add --all
+          git commit --quiet --message "Website from $SOURCE"
+          remote=(git -c "http.https://github.com/.extraheader=$auth")
+          if "${remote[@]}" fetch --quiet --depth 1 "https://github.com/$REPOSITORY.git" site-live; then
+            # Runs on main go one after the other, so this one is the newest, unless somebody runs an old one again.
+            live=$(git log -1 --format=%s FETCH_HEAD | sed -n 's/^Website from \([0-9a-f]\{40\}\)$/\1/p')
+            if [ -n "$live" ] && [ "$(gh api "repos/$REPOSITORY/compare/$SOURCE...$live" --jq .status)" = ahead ]; then
+              echo "The site of $live is newer than this one."
+              exit 0
+            fi
+            # The same pages again would only push a useful copy out on the server.
+            if git diff --quiet FETCH_HEAD HEAD -- . ':(exclude)release.json'; then
+              echo "The pages are the same as those of ${live:-before}."
+              exit 0
+            fi
+          fi
+          "${remote[@]}" push --quiet --force "https://github.com/$REPOSITORY.git" site-live

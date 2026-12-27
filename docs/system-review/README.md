@@ -31,6 +31,7 @@ from `docs/README.md`.
 | 08 | [Clients and registry](08-clients-and-registry.md) | `packages/core/src/clients/`, `registry/`, `gateway/{client,registry}-routes.ts`; `apps/cli/src/commands/{clients,connect,registry}.ts`; `apps/web/src/pages/{clients,client-import}.tsx`, `components/registry.tsx` |
 | 09 | [Backup and restore](09-backup-and-restore.md) | `packages/core/src/backup/`, `gateway/backup-routes.ts`; `apps/cli/src/commands/backup.ts`; `apps/web/src/components/backup.tsx` |
 | 10 | [Platform](10-platform.md) | `packages/core/src/gateway/` (the rest), `sessions.ts`, `admin-token.ts`, `data-dir.ts`, `update.ts`, `autostart.ts`, `install.ts`, `platform/`; `apps/cli/src/` (the rest, `bridge.ts`, `doctor/`); `apps/web/src/` shell and `pages/settings.tsx`; `scripts/` |
+| 11 | [Website](11-website.md) | `apps/site/`, `.github/workflows/site.yml` |
 
 Cutting across modules: `packages/shared/src/` holds each module's schema (named in its review); the `settings`
 object in `config.json` is described in the module that owns each key.

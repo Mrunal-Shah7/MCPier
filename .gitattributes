@@ -1,1 +1,4 @@
 *.sh text eol=lf
+# The website: the original page must keep its checksum, and the server's files run on Linux.
+apps/site/reference/** -text
+apps/site/server/** text eol=lf

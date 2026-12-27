@@ -2,6 +2,19 @@
 
 _Entries moved from [handover.md](handover.md) once it holds more than five, newest first, unchanged._
 
+## 2026-12-24 - The debug run and its fixes (TR-059 to TR-067, changes 025 and 026)
+
+- **Done:** 59 bugs found; 55 fixed on `fix/debug-run-59` with tests (change 025). The other four change behaviour: intent
+  and spec written (change 026).
+- **Left for the owner:** the go-ahead to commit and open the pull request; the plan of change 026, and
+  whether to run EGM on it; `npm publish` of 2.4.0, or of a release with these fixes instead.
+- **Next:** change 026 once its plan is agreed (done on 2026-12-25).
+- **Still running:** nothing. The test gateway is stopped and its folder removed.
+- **Settings changed and not put back:** the owner's `config.json` has an empty `profiles` list from the walk.
+- **Slowed down by:**
+  - The dashboard tests' one-second waits (TR-016); raised to five, which ended most random failures.
+  - The push guard also stops `git stash push` while the docs have errors.
+
 ## 2026-12-20 - The redesign and its logo (TR-045, TR-046, changes 012 and 013)
 
 - **Done:** the owner's prototype `MCPier-redesign.html` applied to every dashboard page and its SVG mark used as
@@ -42,21 +55,6 @@ _Entries moved from [handover.md](handover.md) once it holds more than five, new
   - `pnpm test` was first run only after the logo change was called built, so the package test's refusal of the
     new files was found a change later.
   - The full suite's timing failures (TR-016) needed a rerun of each file alone to tell them apart.
-
-<!--
-Entry format. Copy it above the newest entry at the end of every session.
-
-## YYYY-MM-DD - what the session was about (TR-nnn, PR n)
-
-- **Done:** what changed and where it is written (change folder, pull request).
-- **Left for the owner:** decisions, approvals, things only the owner can run.
-- **Next:** the first thing the next session should do.
-- **Still running:** servers, watchers, background jobs, or "nothing".
-- **Settings changed and not put back:** or "none".
-- **Slowed down by:**
-  - what cost time (a missing tool, a wrong assumption, a step that had to be rediscovered), and where the rule
-    that prevents it now lives (CLAUDE.md section, docs/testing.md), or "not likely to repeat".
--->
 
 ## 2026-12-11 - Fixing the dashboard review's findings (TR-019 to TR-035, change 005)
 

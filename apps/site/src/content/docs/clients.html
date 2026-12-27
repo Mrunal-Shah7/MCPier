@@ -1,0 +1,23 @@
+<!-- {"title": "Connect clients", "group": "Getting started", "order": 3, "description": "Connect Claude Code, Claude Desktop, Codex, Cursor and VS Code to MCPier, import their servers and undo any edit."} -->
+    <h1>Connect clients</h1>
+    <p>Use the dashboard’s Clients page or connect from a terminal. MCPier previews the edit and backs up the client’s configuration before writing its entry.</p>
+    <h2>Choose a client</h2>
+    <p>Run <code>mcpier clients</code> to find installed apps, configuration paths, and existing MCPier entries. Choose one command below. Add <code>--dry-run</code> to preview without saving.</p>
+    <table><thead><tr><th>Client</th><th>Command</th><th>Transport</th></tr></thead><tbody>
+     <tr><td>Claude Code</td><td><code>mcpier apply claude-code</code></td><td>HTTP</td></tr>
+     <tr><td>Claude Desktop</td><td><code>mcpier apply claude-desktop</code></td><td>stdio</td></tr>
+     <tr><td>Codex</td><td><code>mcpier apply codex</code></td><td>stdio</td></tr>
+     <tr><td>Cursor</td><td><code>mcpier apply cursor</code></td><td>HTTP</td></tr>
+     <tr><td>VS Code</td><td><code>mcpier apply vscode</code></td><td>HTTP</td></tr>
+    </tbody></table>
+    <p>Close every Claude Code session before applying to it, because it rewrites its file while it runs. For the other clients, follow the instructions printed after applying the change. Reconnect clients that cache their tool list.</p>
+    <h2>Manual configuration</h2>
+    <p>Run <code>mcpier connect codex</code> to print a snippet using your actual installation path. Replace <code>codex</code> with another supported client for its format. The command only prints the snippet.</p>
+    <p>For other clients, choose Streamable HTTP and enter <code>http://127.0.0.1:47800/mcp</code>, or set the command to <code>mcpier</code> with the argument <code>stdio</code>. For restricted access, use a <a href="#docs/profiles">profile endpoint</a>.</p>
+    <h2>Import existing servers</h2>
+    <p>Import reads server entries from the client into MCPier and points the client at the gateway. Apply only does the second part. To bring over Claude Desktop’s existing servers, review the plan first.</p>
+    <pre>mcpier import-client claude-desktop --dry-run
+mcpier import-client claude-desktop</pre>
+    <p>The original entries remain by default. Check that the imported servers work before removing any duplicate direct connections.</p>
+    <h2>Undo an edit</h2>
+    <p>Run <code>mcpier clients history cursor</code>. Find the change ID and replace <code>&lt;change-id&gt;</code> in <code>mcpier clients undo &lt;change-id&gt;</code>. Review the proposed changes before confirming.</p>

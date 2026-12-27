@@ -9,6 +9,7 @@ it, and the user manages them from a localhost dashboard or the `mcpier` CLI. Pu
 - `apps/cli`: the `mcpier` CLI and stdio bridge (commander).
 - `apps/web`: the dashboard (React 19, Vite, TanStack Query, Tailwind, shadcn/Radix).
 - `packages/test-fixtures`: fake MCP servers, registry and icon host for tests.
+- `apps/site`: the website <https://mcpier.mrunal.tech> (Astro, plain HTML files). Nothing of it is in the gateway or the npm package.
 
 Start with [docs/system-map.md](docs/system-map.md), then [docs/handover.md](docs/handover.md) for where the work
 stopped. How work moves and every document's format: [SDLC-GUIDE.md](SDLC-GUIDE.md). `README.md` describes the
@@ -31,6 +32,7 @@ Run from the repository root, in Git Bash or PowerShell. Each exits non-zero on 
 | Run locally | `MCPIER_HOME=<temp> MCPIER_PORT=47801 node apps/cli/dist/mcpier.js start --no-open` | `MCPier started (pid …)` |
 | Package | `pnpm package:pack` | `dist/mcpier-gateway-<version>.tgz` |
 | Docs check | `node scripts/check-docs.mjs` | `docs: no findings` |
+| Website: build, check, test | `pnpm site:build`, `pnpm site:check` (asks npm for the versions), `pnpm site:test` | `… page(s) built`, `0 problems`, `fail 0` |
 
 ## Conventions
 
@@ -51,8 +53,10 @@ Run from the repository root, in Git Bash or PowerShell. Each exits non-zero on 
   and the fixtures in `packages/test-fixtures`. New SQLite columns are a new migration at the end of
   `packages/core/src/store/database.ts`, never an edit to an old one.
 - TypeScript strict; no `any` without a comment saying why.
-- Branches `feature/…`, `fix/…`, `hotfix/…`, `chore/…` from `main`; Conventional Commits with the triage ID.
-  Nothing reaches `main` without a pull request.
+- Branches `feature/…`, `fix/…`, `hotfix/…`, `chore/…` from `development`; Conventional Commits with the triage ID.
+- **`development` first, then `main`** (owner, 2026-12-28). Every change is merged into `development` and tested there,
+  together with what is already on it. Only when it looks good there does it go to `main`, by a pull request: from
+  `development`, or from that one branch. Nothing reaches `main` without both.
 - Do not commit or push unless the owner asks.
 
 ## The cycle
@@ -102,6 +106,10 @@ Run from the repository root, in Git Bash or PowerShell. Each exits non-zero on 
 - Never sign in as, message or change a real person's account through a real MCP server.
 - Releases to npm need the owner's go-ahead each time, and the owner runs `npm publish`. Prepare the release
   (`pnpm package:pack`) and stop there.
+- **After each `npm publish`,** one pull request for the website: the version's page in
+  `apps/site/src/content/changelog/`, the documentation in `apps/site/src/content/docs/` that changed, and a new look
+  at each comparison checked more than three months ago. Not before: the build fails on a version npm does not have.
+- A merge to `main` that changes the website's pages goes live by itself within minutes. The owner's merge is the go-ahead.
 - Secrets and personal data stay out of the repository, the docs, test snapshots and screenshots.
 
 ## Rules learned from production

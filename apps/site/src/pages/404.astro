@@ -1,0 +1,25 @@
+---
+import Docs from '../layouts/Docs.astro';
+import { prepareArticle } from '../lib/article.js';
+import { docsPages } from '../lib/site.js';
+
+const article = prepareArticle(
+  `<h1>Page not found</h1>
+<p>There is no page at this address. It may have moved, or the link has a mistake.</p>
+<ul>
+<li><a href="/">MCPier’s front page</a></li>
+<li><a href="/docs/">The documentation</a></li>
+<li><a href="/changelog/">What is new in each version</a></li>
+</ul>`,
+  [],
+);
+const page = {
+  ...article,
+  url: '/404.html',
+  name: 'Page not found',
+  group: 'Page not found',
+  description: 'There is no page at this address. The documentation and the changelog of MCPier are a click away.',
+};
+---
+
+<Docs {page} pages={await docsPages()} title="Page not found · MCPier" indexed={false} />

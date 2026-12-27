@@ -12,7 +12,7 @@ import {
   type DataPaths,
   type Platform,
 } from '@mcpier/core';
-import { defaultConfig } from '@mcpier/shared';
+import { defaultConfig, SYSTEM_WORDS } from '@mcpier/shared';
 
 export interface CliContext {
   platform: Platform;
@@ -62,6 +62,9 @@ export async function runningPort(paths: DataPaths): Promise<number> {
     return port;
   }
 }
+
+/** The words that differ between Windows and Linux, for this system. */
+export const systemWords = () => SYSTEM_WORDS[getPlatform().system];
 
 export function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));

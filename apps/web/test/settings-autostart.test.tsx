@@ -90,3 +90,28 @@ describe('Settings: Start with Windows', () => {
     expect(await within(await section()).findByText(/cannot be checked here/)).toBeInTheDocument();
   });
 });
+
+describe('Settings: Start with this machine (Linux)', () => {
+  const service = { state: 'active' as const, lingering: true };
+  const linux = (change: Partial<AutostartStatus>) => ({
+    ...routes({ enabled: true, taskName: 'mcpier', paths: [], service, ...change }),
+    'GET /api/status': status({ system: 'linux' }),
+  });
+  const region = () => screen.findByRole('region', { name: 'Start with this machine' });
+
+  it('names the service, and says when it needs somebody signed in', async () => {
+    fakeApi(linux({}));
+    const { unmount } = renderApp('/settings?tab=system');
+    expect(await within(await region()).findByText(/^On: MCPier starts with this machine/)).toHaveTextContent(
+      '(service mcpier)',
+    );
+    expect(screen.queryByText(/enable-linger/)).not.toBeInTheDocument();
+    unmount();
+
+    fakeApi(linux({ service: { ...service, lingering: false } }));
+    renderApp('/settings?tab=system');
+    expect(await within(await region()).findByText(/^On: MCPier runs while you are signed in/)).toBeVisible();
+    expect(screen.getByText('sudo loginctl enable-linger $USER')).toBeVisible();
+    expect(document.body.textContent).not.toContain('Windows');
+  });
+});

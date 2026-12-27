@@ -1,7 +1,7 @@
 // Sprint 6, Phase 4: `mcpier doctor`. The checks run as a library against temporary homes,
 // fake secret stores, a fake task layer, a fake gateway and temporary client config files;
 // then the CLI itself for exit codes, --json and leaks. Never a real client config file.
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -20,6 +20,8 @@ import {
   readAdminToken,
   type DataPaths,
   type HealthProbe,
+  type ServiceControl,
+  type ServiceStatus,
 } from '@mcpier/core';
 import {
   AUTOSTART_TEST_TASK_PREFIX,
@@ -36,6 +38,10 @@ import { startTestGateway, waitForStatus } from '../../../test/helpers/gateway.j
 import { getFreePort } from '../../../test/helpers/ports.js';
 import { createTempHome, type TempHome } from '../../../test/helpers/temp-home.js';
 
+const onWindows = process.platform === 'win32';
+/** The checks whose name differs. */
+const AUTOSTART = onWindows ? 'autostart' : 'service';
+const SECRETS = onWindows ? 'credential-manager' : 'secret-store';
 const TASK = `${AUTOSTART_TEST_TASK_PREFIX}doctor`;
 const SECRET_VALUE = 'doctor-secret-value-8181';
 const CLIENT_TOKEN = 'ghp_ClientConfigToken9191';
@@ -85,12 +91,15 @@ async function healthyWorld(): Promise<World> {
   await ensureDataDir(home.dir, platform);
   const paths = home.paths;
   const bin = tempDir('mcpier-doctor-bin-');
-  for (const exe of ['node.exe', 'npx.cmd', 'uvx.exe', 'docker.exe']) touch(join(bin, exe));
+  const commands = onWindows
+    ? ['node.exe', 'npx.cmd', 'uvx.exe', 'docker.exe']
+    : ['node', 'npx', 'uvx', 'docker'];
+  for (const command of commands) chmodSync(touch(join(bin, command)), 0o755);
   const extra = tempDir('mcpier-doctor-extra-');
   const userRoot = tempDir('mcpier-doctor-user-');
   const users = {
-    appData: join(userRoot, 'AppData', 'Roaming'),
-    localAppData: join(userRoot, 'AppData', 'Local'),
+    appData: onWindows ? join(userRoot, 'AppData', 'Roaming') : join(userRoot, '.config'),
+    localAppData: onWindows ? join(userRoot, 'AppData', 'Local') : join(userRoot, '.local', 'share'),
     profile: userRoot,
   };
   const secrets = new FakeSecretStore();
@@ -169,6 +178,7 @@ async function healthyWorld(): Promise<World> {
       APPDATA: users.appData,
       LOCALAPPDATA: users.localAppData,
       USERPROFILE: users.profile,
+      HOME: users.profile,
       USERDOMAIN: 'PC',
       USERNAME: 'me',
     },
@@ -222,27 +232,30 @@ describe('doctor: a healthy machine', () => {
       'config',
       'gateway',
       'gateway-version',
-      'autostart',
+      AUTOSTART,
       'database',
       'corrupt-databases',
-      'credential-manager',
+      SECRETS,
       'secret-references',
       'oauth-store-key',
       'oauth-unreadable',
       'oauth-sign-in',
       'command-local',
       'server-local',
-      'client-claude-desktop',
-      'client-claude-desktop-store',
+      ...(onWindows ? ['client-claude-desktop', 'client-claude-desktop-store'] : ['client-claude-code']),
       'client-cursor',
       'client-vscode',
       'client-codex',
     ]) {
       expect(check(report, id).status, id).toBe('pass');
     }
-    expect(check(report, 'client-claude-desktop').message).toContain('MCPier entry "mcpier"');
+    if (onWindows) {
+      expect(check(report, 'client-claude-desktop').message).toContain('MCPier entry "mcpier"');
+      expect(check(report, 'client-claude-desktop-store').message).toContain('no config file');
+    } else {
+      expect(report.checks.some((entry) => entry.id.startsWith('client-claude-desktop'))).toBe(false);
+    }
     expect(check(report, 'client-codex').message).toContain('MCPier entry "mcpier"');
-    expect(check(report, 'client-claude-desktop-store').message).toContain('no config file');
   });
 });
 
@@ -290,7 +303,9 @@ describe('doctor: environment and data failures', () => {
     expectStatus(
       'permissions',
       'fail',
-      /icacls ".*" \/inheritance:r \/grant:r "PC\\me:\(OI\)\(CI\)F".*icacls ".*admin-token" \/reset/,
+      onWindows
+        ? /icacls ".*" \/inheritance:r \/grant:r "PC\\me:\(OI\)\(CI\)F".*icacls ".*admin-token" \/reset/
+        : /^Run: chmod 700 ".*" && chmod 600 ".*admin-token"$/,
     );
     expect(check(report, 'permissions').message).toContain('BU');
     expectStatus('database', 'fail', /moves a damaged mcpier\.db aside/);
@@ -440,9 +455,9 @@ describe('doctor: secrets and autostart', () => {
     world.secrets.listNames = async () => {
       throw new Error('The system cannot find the file specified.');
     };
-    expect(check(await doctor(world), 'credential-manager')).toMatchObject({
+    expect(check(await doctor(world), SECRETS)).toMatchObject({
       status: 'fail',
-      fix: expect.stringContaining('Credential Manager'),
+      fix: expect.stringContaining(onWindows ? 'Credential Manager' : 'run mcpier doctor again'),
     });
 
     const skipped = await healthyWorld();
@@ -450,18 +465,18 @@ describe('doctor: secrets and autostart', () => {
     delete skipped.deps.autostart;
     skipped.deps.skipped = 'skipped under the test guard';
     const report = await doctor(skipped);
-    expect(check(report, 'credential-manager')).toMatchObject({
+    expect(check(report, SECRETS)).toMatchObject({
       status: 'warn',
       message: expect.stringContaining('skipped under the test guard'),
     });
-    expect(check(report, 'autostart')).toMatchObject({ status: 'warn' });
+    expect(check(report, AUTOSTART)).toMatchObject({ status: 'warn' });
     expect(report.checks.some((entry) => entry.id === 'secret-references')).toBe(false);
   });
 
   it('autostart off, unreadable, and pointing at a moved folder', async () => {
     const world = await healthyWorld();
     world.autostart.tasks.clear();
-    expect(check(await doctor(world), 'autostart')).toMatchObject({
+    expect(check(await doctor(world), AUTOSTART)).toMatchObject({
       status: 'pass',
       message: expect.stringContaining('off'),
     });
@@ -469,12 +484,95 @@ describe('doctor: secrets and autostart', () => {
       TASK,
       autostartAction({ nodePath: process.execPath, cliEntry: 'C:\\moved\\mcpier.js' }),
     );
-    expect(check(await doctor(world), 'autostart')).toMatchObject({
+    expect(check(await doctor(world), AUTOSTART)).toMatchObject({
       status: 'fail',
       fix: 'Run: mcpier autostart enable',
     });
     world.autostart.failWith = new Error('Task Scheduler is not available');
-    expect(check(await doctor(world), 'autostart')).toMatchObject({ status: 'warn' });
+    expect(check(await doctor(world), AUTOSTART)).toMatchObject({ status: 'warn' });
+  });
+});
+
+describe('doctor on Linux', () => {
+  it('the service: running, failed, only while signed in, and a PATH without npx', async () => {
+    const world = await healthyWorld();
+    world.deps.system = 'linux';
+    const action = {
+      command: process.execPath,
+      args: [CLI_ENTRY, 'run-gateway'],
+      arguments: `${CLI_ENTRY} run-gateway`,
+      env: { PATH: world.bin, ...(onWindows ? { PATHEXT: '.CMD' } : {}) },
+      workingDirectory: world.paths.dir,
+    };
+    await world.autostart.enable(TASK, action);
+    let status: ServiceStatus = { home: world.paths.dir, state: 'active', lingering: true };
+    const service: ServiceControl = {
+      prepare() {},
+      status: async () => status,
+      start: async () => {},
+      stop: async () => {},
+      linger: async () => ({ on: true }),
+    };
+    world.deps.service = service;
+    const good = await doctor(world);
+    for (const id of ['service-state', 'linger', 'service-path'])
+      expect(check(good, id).status, id).toBe('pass');
+
+    status = { ...status, state: 'failed', lastFailure: 'exit code 1', lingering: false };
+    await world.autostart.enable(TASK, { ...action, env: { PATH: '' } });
+    world.deps.env.USER = 'ann';
+    const bad = await doctor(world);
+    expect(check(bad, 'service-state')).toMatchObject({
+      status: 'fail',
+      message: 'The service is not running: it failed (exit code 1).',
+    });
+    expect(check(bad, 'linger')).toMatchObject({ status: 'warn', fix: 'sudo loginctl enable-linger ann' });
+    expect(check(bad, 'service-path')).toMatchObject({
+      status: 'fail',
+      fix: 'In a terminal where npx works, run: mcpier autostart enable',
+    });
+  });
+
+  it('the secrets and their key: nothing stored, both to back up, open to others, not fitting', async () => {
+    const world = await healthyWorld();
+    world.deps.system = 'linux';
+    const files = {
+      secrets: join(world.paths.dir, 'secrets.json'),
+      key: join(world.paths.dir, 'secret-key'),
+    };
+    world.deps.secrets = Object.assign(world.secrets, { files });
+    expect(check(await doctor(world), 'secret-key')).toMatchObject({
+      status: 'pass',
+      message: 'No secrets are stored yet.',
+    });
+    touch(files.secrets, '{}');
+    touch(files.key, 'x');
+    expect(check(await doctor(world), 'secret-key').message).toContain('Back up both');
+    world.files.access.set(files.key, {
+      restricted: false,
+      others: ['every user'],
+      protectedFromInheritance: true,
+    });
+    expect(check(await doctor(world), 'secret-key')).toMatchObject({
+      status: 'fail',
+      fix: `Run: chmod 600 "${files.key}"`,
+    });
+    // The store's own sentence names both files; it is shown whole.
+    const sentence = `The secrets cannot be opened: ${'long '.repeat(60)}${files.key} … ${files.secrets}`;
+    world.secrets.listNames = async () => {
+      throw new Error(sentence);
+    };
+    expect(check(await doctor(world), 'secret-store')).toMatchObject({ status: 'fail', message: sentence });
+  });
+
+  it('root is a warning', async () => {
+    const world = await healthyWorld();
+    world.deps.rootWarning =
+      'MCPier and every server it starts run as root here. Use an ordinary user instead.';
+    expect(check(await doctor(world), 'root')).toMatchObject({
+      status: 'warn',
+      message: world.deps.rootWarning,
+    });
   });
 });
 
@@ -513,18 +611,20 @@ describe('doctor: clients (read-only)', () => {
     );
     const before = new Map([claude, cursor, store].map((file) => [file, readFileOrEmpty(file)]));
     const report = await doctor(world);
-    expect(check(report, 'client-claude-desktop')).toMatchObject({
-      status: 'warn',
-      fix: expect.stringContaining('mcpier connect claude-desktop'),
-    });
+    if (onWindows) {
+      expect(check(report, 'client-claude-desktop')).toMatchObject({
+        status: 'warn',
+        fix: expect.stringContaining('mcpier connect claude-desktop'),
+      });
+      // Sprint 10, decision 11: an outdated entry is a warning (it failed before).
+      expect(check(report, 'client-claude-desktop-store')).toMatchObject({
+        status: 'warn',
+        message: expect.stringContaining('C:\\old\\repo\\apps\\cli\\dist\\mcpier.js'),
+      });
+    }
     expect(check(report, 'client-cursor')).toMatchObject({
       status: 'warn',
       message: expect.stringContaining('not valid JSON'),
-    });
-    // Sprint 10, decision 11: an outdated entry is a warning (it failed before).
-    expect(check(report, 'client-claude-desktop-store')).toMatchObject({
-      status: 'warn',
-      message: expect.stringContaining('C:\\old\\repo\\apps\\cli\\dist\\mcpier.js'),
     });
     expect(check(report, 'client-vscode')).toMatchObject({
       status: 'warn',
@@ -626,6 +726,7 @@ describe('mcpier doctor (the CLI)', () => {
       APPDATA: tempDir('cli-appdata-'),
       LOCALAPPDATA: tempDir('cli-local-'),
       USERPROFILE: tempDir('cli-profile-'),
+      HOME: tempDir('cli-home-'),
     };
   });
 
@@ -643,7 +744,7 @@ describe('mcpier doctor (the CLI)', () => {
     const report = JSON.parse(json.stdout) as DoctorReport;
     expect(report.ok).toBe(true);
     expect(report.summary.fail).toBe(0);
-    expect(report.checks.find((entry) => entry.id === 'client-claude-desktop')?.status).toBe('pass');
+    expect(report.checks.find((entry) => entry.id === 'client-cursor')?.status).toBe('pass');
   });
 
   it('exits 1 on a failure, and never prints the admin token or a value from config.json', async () => {

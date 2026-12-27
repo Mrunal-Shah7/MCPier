@@ -223,4 +223,33 @@ describe('Settings: Backup & restore', () => {
         .map((item) => item.textContent),
     ).toEqual(["call_toolback to MCPier's own", 'executeNew [U+202E]text.']);
   });
+
+  it('Restore names what is still a Windows path (change 031)', async () => {
+    const value = 'D:\\data\\x.db';
+    fakeApi({
+      ...routes([]),
+      'POST /api/backup/preview': {
+        ...PREVIEW,
+        servers: PREVIEW.servers.map((entry) =>
+          entry.name === 'files' ? { ...entry, foreignPaths: [{ field: 'args[1]', value }] } : entry,
+        ),
+        foreignSettingsPaths: [{ field: 'settings.extraPath[0]', value: 'C:\\Git\\bin' }],
+      },
+    });
+    const user = userEvent.setup();
+    renderApp('/settings?tab=backups');
+    const panel = await screen.findByRole('region', { name: 'Backup and restore' });
+    await user.click(within(panel).getByRole('button', { name: 'Restore…' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Restore a backup' });
+    const { secrets: _secrets, ...plain } = BACKUP;
+    const file = new File([JSON.stringify(plain)], 'b.json', { type: 'application/json' });
+    fireEvent.change(within(dialog).getByLabelText('Backup file'), { target: { files: [file] } });
+    await waitFor(() => expect(within(dialog).getByRole('button', { name: 'Preview' })).toBeEnabled());
+    await user.click(within(dialog).getByRole('button', { name: 'Preview' }));
+    expect(await within(dialog).findByText(value)).toBeInTheDocument();
+    expect(dialog).toHaveTextContent(`Still a Windows path: ${value}`);
+    expect(dialog).toHaveTextContent('Extra PATH folder: Still a Windows path: C:\\Git\\bin');
+    // It does not stop the restore.
+    expect(within(dialog).getByRole('button', { name: /^Restore \d/ })).toBeEnabled();
+  });
 });

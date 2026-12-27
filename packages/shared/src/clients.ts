@@ -65,6 +65,8 @@ export interface ClientStatus {
   entries: ClientEntryStatus[];
   /** The names of the client's other servers (what Import can bring into MCPier). */
   servers: string[];
+  /** The client does not exist on this system (why); every other field is then empty. */
+  unavailable?: string;
   /** What the user must do for the client to pick a change up. */
   restart: string;
   /** Why MCPier cannot apply to this client right now (stdio clients on a gateway without paths). */

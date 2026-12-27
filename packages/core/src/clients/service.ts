@@ -9,7 +9,9 @@ import { randomBytes } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { basename, dirname, extname, join } from 'node:path';
 import {
+  CLIENT_IDS,
   CLIENT_LABELS,
+  clientUnavailable,
   DEFAULT_PROFILE,
   DUPLICATE_NOTE,
   isClientId,
@@ -43,6 +45,7 @@ import {
   isForbiddenClientPath,
   type ClientTarget,
 } from './targets.js';
+import { getPlatform } from '../platform/index.js';
 
 export const PLAN_TTL_MS = 10 * 60_000;
 export const BACKUPS_KEPT = 20;
@@ -166,6 +169,8 @@ export class ClientService {
   target(client: string): ClientTarget {
     if (!isClientId(client))
       throw new ClientError('not_found', `MCPier does not know a client named "${client}".`);
+    const unavailable = clientUnavailable(client, getPlatform().system);
+    if (unavailable) throw new ClientError('not_found', unavailable);
     const target = this.targets().find((candidate) => candidate.client === client);
     if (!target)
       throw new ClientError(
@@ -185,7 +190,14 @@ export class ClientService {
 
   list(): ClientStatus[] {
     const history = this.readChanges();
-    return this.targets().map((target) => this.statusOf(target, history));
+    const targets = this.targets();
+    if (targets.length === 0) return [];
+    return CLIENT_IDS.flatMap((client): ClientStatus[] => {
+      const target = targets.find((candidate) => candidate.client === client);
+      if (target) return [this.statusOf(target, history)];
+      const unavailable = clientUnavailable(client, getPlatform().system);
+      return unavailable ? [notHere(client, unavailable)] : [];
+    });
   }
 
   status(client: string): ClientStatus {
@@ -848,6 +860,22 @@ export class ClientService {
     );
   }
 }
+
+/** The status of a client that does not exist on this system. */
+const notHere = (client: ClientId, unavailable: string): ClientStatus => ({
+  client,
+  label: CLIENT_LABELS[client],
+  found: false,
+  file: '',
+  otherFiles: [],
+  fileExists: false,
+  format: 'json',
+  state: 'not_found',
+  entries: [],
+  servers: [],
+  unavailable,
+  restart: '',
+});
 
 /** Whether a client file holds nothing but what MCPier's own Apply writes around its entry. */
 function isEmptyClientFile(target: ClientTarget, bytes: Buffer): boolean {

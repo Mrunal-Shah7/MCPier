@@ -1,6 +1,7 @@
 import {
   AdminAuthError,
   FORBIDDEN_HOME_ENV,
+  rootWarning,
   gatewayUrl,
   installInfo,
   probeHealth,
@@ -27,6 +28,7 @@ export function doctorDeps(cliEntry?: string): DoctorDeps {
   const { platform, paths } = cliContext();
   // Under the test guard Credential Manager and the real logon task are off limits (they
   // would refuse anyway); say so instead of failing.
+  const root = rootWarning();
   const guarded = Boolean(process.env[FORBIDDEN_HOME_ENV]);
   return {
     env: process.env,
@@ -36,7 +38,12 @@ export function doctorDeps(cliEntry?: string): DoctorDeps {
     files: platform.files,
     ...(guarded
       ? { skipped: 'skipped under the test guard' }
-      : { secrets: platform.secretsFor(paths.dir), autostart: platform.autostart }),
+      : {
+          secrets: platform.secretsFor(paths.dir),
+          autostart: platform.autostart,
+          ...(platform.service ? { service: platform.service } : {}),
+        }),
+    ...(root ? { rootWarning: root } : {}),
     autostartTaskName: platform.autostart.defaultName,
     probe: (port) => probeHealth(port),
     adminGet,

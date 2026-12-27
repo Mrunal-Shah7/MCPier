@@ -9,6 +9,13 @@ export interface RunGatewayOptions {
   cliEntry?: string;
 }
 
+/** Said wherever MCPier starts as root (Linux). Nothing is refused. */
+export function rootWarning(): string | undefined {
+  return process.getuid?.() === 0
+    ? 'MCPier and every server it starts run as root here. Use an ordinary user instead.'
+    : undefined;
+}
+
 /**
  * Runs the gateway as the current process until it is stopped (admin API, Ctrl+C or a
  * termination signal). Resolves with the exit code the process should use.
@@ -42,6 +49,9 @@ export async function runGatewayProcess(options: RunGatewayOptions): Promise<num
   if (options.foreground) {
     console.log(`MCPier gateway running at ${gateway.url} (pid ${gateway.pid}). Press Ctrl+C to stop.`);
   }
+
+  const root = rootWarning();
+  if (root) gateway.logger.warn(root);
 
   const running = gateway;
   for (const signal of ['SIGINT', 'SIGTERM', 'SIGBREAK', 'SIGHUP'] as const) {

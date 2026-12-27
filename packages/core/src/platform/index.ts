@@ -1,8 +1,14 @@
+import { linuxPlatform } from './linux/index.js';
 import type { Platform } from './types.js';
 import { windowsPlatform } from './windows/index.js';
 
 export type * from './types.js';
-export { CommandNotFoundError, commandNotFoundMessage } from './errors.js';
+export {
+  CommandNotFoundError,
+  commandNotFoundMessage,
+  SecretStoreError,
+  ServiceUnavailableError,
+} from './errors.js';
 export { buildChildEnv } from './env.js';
 export {
   buildTaskXml,
@@ -22,10 +28,14 @@ export {
   SecretInputError,
 } from './secret-checks.js';
 
-/**
- * The platform implementation for this machine. MCPier v1 is Windows-only; this is the one
- * place outside `platform/windows` that names the Windows implementation.
- */
+const PLATFORMS: Partial<Record<NodeJS.Platform, Platform>> = {
+  win32: windowsPlatform,
+  linux: linuxPlatform,
+};
+
+/** The platform implementation for this machine: the one place that names them. */
 export function getPlatform(): Platform {
-  return windowsPlatform;
+  const platform = PLATFORMS[process.platform];
+  if (!platform) throw new Error(`MCPier runs on Windows and Linux only, not on ${process.platform}.`);
+  return platform;
 }

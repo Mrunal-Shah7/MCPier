@@ -17,8 +17,8 @@ export function NotSignedIn() {
             Sign this browser in to MCPier
           </h1>
           <p className="text-muted-foreground m-0 text-sm leading-relaxed">
-            The dashboard only opens from your own computer. Run this in a terminal and MCPier opens a
-            signed-in tab:
+            The dashboard only opens from your own computer. Run this in a terminal and MCPier prints or opens
+            a sign-in link:
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -28,8 +28,8 @@ export function NotSignedIn() {
           <CopyButton text="mcpier open" label="Copy the command" />
         </div>
         <p className="text-muted-foreground m-0 text-[13px]">
-          MCPier isn’t running? Start it with <code className="font-mono">mcpier start</code>, or turn on
-          Start with Windows in Settings.
+          MCPier isn’t running? Start it with <code className="font-mono">mcpier start</code>, or let it start
+          by itself: <code className="font-mono">mcpier autostart enable</code>.
         </p>
       </div>
     </main>

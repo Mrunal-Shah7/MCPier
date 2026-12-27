@@ -9,7 +9,10 @@ import {
   mkdtempSync,
   readdirSync,
   readFileSync,
+  readlinkSync,
   rmSync,
+  statSync,
+  symlinkSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -26,7 +29,7 @@ import {
   FakeFileSecurity,
   realUserFolders,
 } from '../src/index.js';
-import { createClientRoot } from '../../../test/helpers/clients.js';
+import { CLIENTS_HERE, JSON_CLIENT, createClientRoot } from '../../../test/helpers/clients.js';
 
 const PORT = 47911;
 const NODE = 'C:\\Program Files\\nodejs\\node.exe';
@@ -96,7 +99,8 @@ function fixtures(): Record<ClientId, string> {
   };
 }
 
-const CLIENTS: ClientId[] = ['claude-desktop', 'cursor', 'vscode', 'codex', 'claude-code'];
+const onLinux = process.platform === 'linux';
+const CLIENTS = CLIENTS_HERE;
 
 describe('states', () => {
   it.each(CLIENTS)(
@@ -129,87 +133,93 @@ describe('states', () => {
     expect(JSON.stringify(status)).not.toContain(SECRET.slice(0, 8));
   });
 
-  it('outdated: another install path, a port, a launcher, an old major, a deleted profile; another name', () => {
-    const t = setup({ profiles: ['work'] });
-    t.clients.write(
-      'claude-desktop',
-      JSON.stringify({
-        mcpServers: {
-          mcpier: { command: NODE, args: ['C:\\old\\repo\\apps\\cli\\dist\\mcpier.js', 'stdio'] },
-          'mcpier-gone': bridge('gone'),
-          mine: bridge('work'),
-        },
-      }),
-    );
-    const entries = t.service.status('claude-desktop').entries;
-    expect(entries.find((entry) => entry.name === 'mcpier')).toMatchObject({
-      state: 'outdated',
-      reasons: [expect.stringContaining('C:\\old\\repo')],
-    });
-    expect(entries.find((entry) => entry.name === 'mcpier-gone')).toMatchObject({
-      state: 'outdated',
-      reasons: ['the profile "gone" no longer exists'],
-    });
-    expect(entries.find((entry) => entry.name === 'mine')).toMatchObject({
-      profile: 'work',
-      state: 'set_up',
-      otherName: true,
-    });
-
-    t.clients.write(
-      'cursor',
-      JSON.stringify({ mcpServers: { mcpier: { url: 'http://localhost:1234/mcp' } } }),
-    );
-    expect(t.service.status('cursor').entries[0]).toMatchObject({
-      state: 'outdated',
-      reasons: ['uses port 1234; MCPier uses 47911'],
-    });
-
-    const npx = setup({ npx: true });
-    npx.clients.write(
-      'codex',
-      `[mcp_servers.mcpier]\ncommand = "npx"\nargs = ["-y", "mcpier-gateway@1", "stdio"]\n`,
-    );
-    expect(npx.service.status('codex').entries[0]).toMatchObject({
-      state: 'outdated',
-      reasons: ['pins mcpier-gateway@1; this MCPier is mcpier-gateway@2'],
-    });
-    npx.clients.write('codex', `[mcp_servers.mcpier]\ncommand = '${NODE}'\nargs = ['${ENTRY}', 'stdio']\n`);
-    expect(npx.service.status('codex').entries[0]!.reasons[0]).toContain('this MCPier runs through npx');
-    npx.clients.write('codex', `[mcp_servers.old]\ncommand = "npx"\nargs = ["-y", "mcpier@1", "bridge"]\n`);
-    expect(npx.service.status('codex').entries).toContainEqual(
-      expect.objectContaining({
-        name: 'old',
-        otherName: true,
+  it.runIf(!onLinux)(
+    'outdated: another install path, a port, a launcher, an old major, a deleted profile; another name',
+    () => {
+      const t = setup({ profiles: ['work'] });
+      t.clients.write(
+        'claude-desktop',
+        JSON.stringify({
+          mcpServers: {
+            mcpier: { command: NODE, args: ['C:\\old\\repo\\apps\\cli\\dist\\mcpier.js', 'stdio'] },
+            'mcpier-gone': bridge('gone'),
+            mine: bridge('work'),
+          },
+        }),
+      );
+      const entries = t.service.status('claude-desktop').entries;
+      expect(entries.find((entry) => entry.name === 'mcpier')).toMatchObject({
         state: 'outdated',
-        reasons: [expect.stringContaining('old package mcpier@1')],
-      }),
-    );
-  });
+        reasons: [expect.stringContaining('C:\\old\\repo')],
+      });
+      expect(entries.find((entry) => entry.name === 'mcpier-gone')).toMatchObject({
+        state: 'outdated',
+        reasons: ['the profile "gone" no longer exists'],
+      });
+      expect(entries.find((entry) => entry.name === 'mine')).toMatchObject({
+        profile: 'work',
+        state: 'set_up',
+        otherName: true,
+      });
+
+      t.clients.write(
+        'cursor',
+        JSON.stringify({ mcpServers: { mcpier: { url: 'http://localhost:1234/mcp' } } }),
+      );
+      expect(t.service.status('cursor').entries[0]).toMatchObject({
+        state: 'outdated',
+        reasons: ['uses port 1234; MCPier uses 47911'],
+      });
+
+      const npx = setup({ npx: true });
+      npx.clients.write(
+        'codex',
+        `[mcp_servers.mcpier]\ncommand = "npx"\nargs = ["-y", "mcpier-gateway@1", "stdio"]\n`,
+      );
+      expect(npx.service.status('codex').entries[0]).toMatchObject({
+        state: 'outdated',
+        reasons: ['pins mcpier-gateway@1; this MCPier is mcpier-gateway@2'],
+      });
+      npx.clients.write('codex', `[mcp_servers.mcpier]\ncommand = '${NODE}'\nargs = ['${ENTRY}', 'stdio']\n`);
+      expect(npx.service.status('codex').entries[0]!.reasons[0]).toContain('this MCPier runs through npx');
+      npx.clients.write('codex', `[mcp_servers.old]\ncommand = "npx"\nargs = ["-y", "mcpier@1", "bridge"]\n`);
+      expect(npx.service.status('codex').entries).toContainEqual(
+        expect.objectContaining({
+          name: 'old',
+          otherName: true,
+          state: 'outdated',
+          reasons: [expect.stringContaining('old package mcpier@1')],
+        }),
+      );
+    },
+  );
 });
 
 describe('plans and previews', () => {
-  it('Apply for the default profile and for two profiles; MCPier entries in full, other values never', async () => {
-    const t = setup({ profiles: ['work', 'home'] });
-    t.clients.write('claude-desktop', JSON.stringify({ mcpServers: { github: other } }));
-    const one = await t.service.planApply('claude-desktop');
-    expect(one).toMatchObject({
-      kind: 'apply',
-      added: ['mcpier'],
-      changed: [],
-      removed: [],
-      ours: { mcpier: bridge() },
-      needsAcknowledge: false,
-      nothingToDo: false,
-    });
-    const two = await t.service.planApply('claude-desktop', { profiles: ['work', 'home'] });
-    expect(two.added).toEqual(['mcpier-work', 'mcpier-home']);
-    expect(two.ours).toEqual({ 'mcpier-work': bridge('work'), 'mcpier-home': bridge('home') });
-    for (const preview of [one, two]) expect(JSON.stringify(preview)).not.toContain(SECRET);
-    await expect(t.service.planApply('claude-desktop', { profiles: ['nope'] })).rejects.toThrow(
-      'no profile named "nope"',
-    );
-  });
+  it.runIf(!onLinux)(
+    'Apply for the default profile and for two profiles; MCPier entries in full, other values never',
+    async () => {
+      const t = setup({ profiles: ['work', 'home'] });
+      t.clients.write('claude-desktop', JSON.stringify({ mcpServers: { github: other } }));
+      const one = await t.service.planApply('claude-desktop');
+      expect(one).toMatchObject({
+        kind: 'apply',
+        added: ['mcpier'],
+        changed: [],
+        removed: [],
+        ours: { mcpier: bridge() },
+        needsAcknowledge: false,
+        nothingToDo: false,
+      });
+      const two = await t.service.planApply('claude-desktop', { profiles: ['work', 'home'] });
+      expect(two.added).toEqual(['mcpier-work', 'mcpier-home']);
+      expect(two.ours).toEqual({ 'mcpier-work': bridge('work'), 'mcpier-home': bridge('home') });
+      for (const preview of [one, two]) expect(JSON.stringify(preview)).not.toContain(SECRET);
+      await expect(t.service.planApply('claude-desktop', { profiles: ['nope'] })).rejects.toThrow(
+        'no profile named "nope"',
+      );
+    },
+  );
 
   it('a set-up client has nothing to do; a recognised entry under another name is updated only when chosen', async () => {
     const t = setup();
@@ -286,11 +296,11 @@ describe('writes', () => {
   it('a read-back failure puts the backup back', async () => {
     const t = setup();
     const text = JSON.stringify({ mcpServers: { github: other } });
-    t.clients.write('claude-desktop', text);
+    t.clients.write(JSON_CLIENT, text);
     t.faults.afterWrite = (file) => writeFileSync(file, '{ broken');
-    const preview = await t.service.planApply('claude-desktop');
+    const preview = await t.service.planApply(JSON_CLIENT);
     await expect(t.service.confirm(preview.planId)).rejects.toMatchObject({ code: 'write_failed' });
-    expect(t.clients.read('claude-desktop')).toBe(text);
+    expect(t.clients.read(JSON_CLIENT)).toBe(text);
     expect(t.service.history()).toEqual([]);
   });
 
@@ -375,7 +385,7 @@ describe('Undo and Restore', () => {
 });
 
 describe('the test guard', () => {
-  it("choosing Claude Desktop's location never looks at a real folder", () => {
+  it.runIf(!onLinux)("choosing Claude Desktop's location never looks at a real folder", () => {
     const real = realUserFolders(process.env)!;
     const looked: string[] = [];
     const targets = clientTargets(real, { exists: (path) => (looked.push(path), false) });
@@ -398,7 +408,13 @@ describe('the test guard', () => {
     delete env.MCPIER_TEST_CLIENT_ROOT;
     const guarded = new ClientService({
       dataDir: t.dataDir,
-      env: { ...env, APPDATA: real.appData, LOCALAPPDATA: real.localAppData, USERPROFILE: real.profile },
+      env: {
+        ...env,
+        APPDATA: real.appData,
+        LOCALAPPDATA: real.localAppData,
+        USERPROFILE: real.profile,
+        HOME: real.profile,
+      },
       files: t.files,
       logger: createGatewayLogger({ file: join(t.dataDir, 'g2.log') }).logger,
       profiles: () => [],
@@ -429,5 +445,61 @@ describe('undoing the Apply that made the file (change 025, bug 52)', () => {
     writeFileSync(file, JSON.stringify(now));
     await t.service.confirm((await t.service.planUndo(second)).planId);
     expect(JSON.parse(readFileSync(file, 'utf8'))).toEqual({ mcpServers: { mine: other } });
+  });
+});
+
+describe.runIf(onLinux)('on Linux (change 031)', () => {
+  it('Claude Desktop is listed as not available, and every request for it says so', async () => {
+    const t = setup();
+    const message = 'Claude Desktop is not available on Linux.';
+    expect(t.service.list().map((client) => client.client)).toHaveLength(CLIENTS.length + 1);
+    expect(t.service.list().find((client) => client.client === 'claude-desktop')).toMatchObject({
+      found: false,
+      state: 'not_found',
+      file: '',
+      unavailable: message,
+    });
+    expect(() => t.service.status('claude-desktop')).toThrow(message);
+    await expect(t.service.planApply('claude-desktop')).rejects.toMatchObject({ code: 'not_found', message });
+  });
+
+  it('Apply and Undo keep the mode of the file, and a link stays a link', async () => {
+    const t = setup();
+    t.clients.install('claude-code');
+    const link = t.clients.file('claude-code');
+    const dotfiles = join(t.clients.root, 'dotfiles');
+    mkdirSync(dotfiles);
+    const text =
+      '{\n  "numStartups": 4,\n  "mcpServers": {\n    "notes": { "command": "notes-mcp" }\n  }\n}\n';
+    writeFileSync(join(dotfiles, 'claude.json'), text, { mode: 0o600 });
+    symlinkSync('dotfiles/claude.json', link);
+    const mode = () => (statSync(link).mode & 0o777).toString(8);
+    const plan = await t.service.planApply('claude-code');
+    const { change } = await t.service.confirm(plan.planId);
+    expect(readFileSync(join(dotfiles, 'claude.json'), 'utf8')).toContain('"mcpier"');
+    expect([readlinkSync(link), mode()]).toEqual(['dotfiles/claude.json', '600']);
+    const undo = await t.service.planUndo(change.id);
+    await t.service.confirm(undo.planId);
+    expect(readFileSync(link, 'utf8')).toBe(text);
+    expect([readlinkSync(link), mode()]).toEqual(['dotfiles/claude.json', '600']);
+  });
+
+  it('a new file is private and has Linux line ends', async () => {
+    const t = setup();
+    t.clients.install('codex');
+    await t.service.confirm((await t.service.planApply('codex')).planId);
+    expect(t.clients.read('codex')).not.toContain('\r');
+    expect((statSync(t.clients.file('codex')).mode & 0o777).toString(8)).toBe('600');
+  });
+
+  it('a link into the real folders is refused', () => {
+    const t = setup();
+    // A stand-in for the real home: the real one is not touched.
+    const env = {
+      MCPIER_TEST_FORBIDDEN_HOME: join(t.clients.root, 'home', '.local', 'share', 'mcpier'),
+    };
+    mkdirSync(join(t.clients.root, 'home', '.cursor'), { recursive: true });
+    symlinkSync(join(t.clients.root, 'home', '.cursor'), join(t.clients.root, 'cursor-link'));
+    expect(() => assertClientPathAllowed(join(t.clients.root, 'cursor-link'), env)).toThrow('Refusing');
   });
 });

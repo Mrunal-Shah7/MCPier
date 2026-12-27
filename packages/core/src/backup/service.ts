@@ -23,6 +23,8 @@ import {
   MetaDescriptionsSchema,
   type BackupExportRequest,
   type BackupFile,
+  type BackupForeignPath,
+  type System,
   type BackupPathChange,
   type BackupPreview,
   type BackupPreviewRequest,
@@ -60,16 +62,31 @@ export interface BackupServiceOptions {
     extraPath: readonly string[],
     env: Record<string, string>,
   ) => string | undefined;
+  /** The system this runs on (tests pass one). */
+  system?: System;
   /** This computer's user folder (tests pass one). */
   home?: () => string;
   now?: () => Date;
+}
+
+/** How a path of Windows begins: a drive, a network share, a relative path or a variable. */
+const WINDOWS_PATH = /^(?:[A-Za-z]:[\\/]|\\\\|\.\.?\\|%[^%\\/]+%[\\/])/;
+
+/** The fields that still hold a Windows path (also after `--flag=`). */
+export function windowsPaths(fields: [field: string, value: unknown][]): BackupForeignPath[] {
+  return fields.flatMap(([field, value]) => {
+    if (typeof value !== 'string') return [];
+    const path = WINDOWS_PATH.test(value) || WINDOWS_PATH.test(value.slice(value.indexOf('=') + 1));
+    return path ? [{ field, value }] : [];
+  });
 }
 
 const trimSlashes = (path: string) => path.replace(/[\\/]+$/, '');
 
 /**
  * A path under the old user folder, moved under the new one (undefined: not under it). Windows
- * paths compare without case and with either slash; the rest of the path keeps its own form. A
+ * paths compare without case and with either slash; the rest of the path keeps its own form,
+ * unless it moves to Linux. A
  * `--flag=<path>` argument moves its path part.
  */
 export function movePath(value: string, from: string, to: string): string | undefined {
@@ -82,7 +99,8 @@ export function movePath(value: string, from: string, to: string): string | unde
     if (text.length < old.length || !same(text.slice(0, old.length), old)) return undefined;
     const rest = text.slice(old.length);
     if (rest !== '' && !/^[\\/]/.test(rest)) return undefined;
-    return trimSlashes(to) + rest;
+    // From Windows to Linux, where a backslash is part of a name.
+    return trimSlashes(to) + (windows && to.startsWith('/') ? rest.replaceAll('\\', '/') : rest);
   };
   const whole = moveWhole(value);
   if (whole !== undefined) return whole;
@@ -288,6 +306,21 @@ export class BackupService {
     }
   }
 
+  private get onLinux(): boolean {
+    return (this.options.system ?? getPlatform().system) === 'linux';
+  }
+
+  private foreignPaths(entry: Record<string, unknown>): Pick<BackupPreviewServer, 'foreignPaths'> {
+    if (!this.onLinux || entry.transport !== 'stdio') return {};
+    const args = Array.isArray(entry.args) ? (entry.args as unknown[]) : [];
+    const foreignPaths = windowsPaths([
+      ['command', entry.command],
+      ...args.map((arg, index): [string, unknown] => [`args[${index}]`, arg]),
+      ['cwd', entry.cwd],
+    ]);
+    return foreignPaths.length > 0 ? { foreignPaths } : {};
+  }
+
   private plan(backup: BackupFile, config: McpierConfig): Planned[] {
     const here = new Set(config.servers.map((server) => server.name));
     const taken = new Set([...here, ...backup.servers.map((server) => String(server.name ?? ''))]);
@@ -322,6 +355,7 @@ export class BackupService {
           renameTo,
           paths,
           ...(commandMissing ? { commandMissing } : {}),
+          ...this.foreignPaths(entry),
           secrets: valid ? referencedSecretNames(valid) : [],
           // Any connection that signs in with OAuth (change 022: an account may, on a header server).
           oauth: valid
@@ -344,7 +378,11 @@ export class BackupService {
     }
     const existingProfiles = new Set(this.options.config.profiles.map((profile) => profile.name));
     const home = this.home();
-    const settingsPaths = this.settingsPaths(backup, home).paths;
+    const { settings, paths: settingsPaths } = this.settingsPaths(backup, home);
+    const extraPath = Array.isArray(settings?.extraPath) ? (settings.extraPath as unknown[]) : [];
+    const foreignSettingsPaths = this.onLinux
+      ? windowsPaths(extraPath.map((path, index) => [`settings.extraPath[${index}]`, path]))
+      : [];
     return {
       createdAt: backup.createdAt,
       mcpierVersion: backup.mcpierVersion,
@@ -365,6 +403,7 @@ export class BackupService {
       settings: backup.settings !== undefined,
       ...(backup.home && !same(backup.home, home) ? { home: { from: backup.home, to: home } } : {}),
       settingsPaths,
+      ...(foreignSettingsPaths.length > 0 ? { foreignSettingsPaths } : {}),
       ...this.metaTexts(backup, config.settings),
     };
   }

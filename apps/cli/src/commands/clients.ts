@@ -15,6 +15,7 @@ import { ApiCallError, connectApi, type Api } from '../api.js';
 import { CliError } from '../errors.js';
 import { printJson, table } from '../format.js';
 import { isInteractive, terminalPrompter, type Prompter } from '../prompt.js';
+import { systemWords } from '../context.js';
 
 /** A line after an empty one. */
 const gap = (line: string) => console.log(`\n${line}`);
@@ -81,7 +82,7 @@ export function formatPreview(preview: ClientPlanPreview): string {
             : 'not imported',
         server.transport,
         server.action === 'remove' ? 'removed from the client' : 'kept in the client',
-        ...(server.secrets ? ['secrets will be stored in Credential Manager'] : []),
+        ...(server.secrets ? [`secrets will be stored in ${systemWords().secrets}`] : []),
         ...(server.oauth ? ['OAuth detected'] : []),
         ...(server.ignored.length > 0 ? [`ignored: ${server.ignored.join(', ')}`] : []),
         ...(server.profiles.length > 0 ? [`profiles: ${server.profiles.join(', ')}`] : []),

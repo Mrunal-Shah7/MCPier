@@ -11,10 +11,12 @@ import { fileURLToPath } from 'node:url';
 const root = fileURLToPath(new URL('..', import.meta.url));
 const packageDir = join(root, 'dist', 'package');
 
-/** npm's own CLI script, run with this node.exe (no shell, no .cmd shim). */
+/** npm's own CLI script, run with this Node (no shell, no .cmd shim). */
 export function npmCli() {
-  const cli = join(dirname(process.execPath), 'node_modules', 'npm', 'bin', 'npm-cli.js');
-  if (!existsSync(cli)) throw new Error(`npm was not found next to node.exe (${cli})`);
+  const bin = dirname(process.execPath);
+  const modules = process.platform === 'win32' ? bin : join(bin, '..', 'lib');
+  const cli = join(modules, 'node_modules', 'npm', 'bin', 'npm-cli.js');
+  if (!existsSync(cli)) throw new Error(`npm was not found with this Node (${cli})`);
   return cli;
 }
 

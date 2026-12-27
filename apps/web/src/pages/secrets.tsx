@@ -30,6 +30,7 @@ import { Input } from '@/components/ui/input';
 import { SecretInput } from '@/components/ui/secret-input';
 import { Label } from '@/components/ui/label';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { useSystem, useWords } from '@/lib/system';
 
 type Secret = SecretListResponse['secrets'][number];
 
@@ -46,6 +47,8 @@ function SetSecretDialog({
   /** The secrets there are, to say so before a new one replaces one of them. */
   existing?: readonly Secret[];
 }) {
+  const words = useWords();
+  const system = useSystem();
   const [name, setName] = useState('');
   const [value, setValue] = useState('');
   const client = useQueryClient();
@@ -68,7 +71,7 @@ function SetSecretDialog({
   });
   const nameProblem = fixedName || !name ? undefined : slugProblem(name);
   const clash = fixedName ? undefined : existing.find((secret) => secret.name === name);
-  const valueProblem = value ? secretValueProblem(value) : undefined;
+  const valueProblem = value ? secretValueProblem(value, system) : undefined;
   const close = (next: boolean) => {
     if (!next) {
       setValue('');
@@ -83,8 +86,7 @@ function SetSecretDialog({
         <DialogHeader>
           <DialogTitle>{fixedName ? `Replace ${fixedName}` : 'New secret'}</DialogTitle>
           <DialogDescription>
-            Stored in Windows Credential Manager. MCPier never shows the value again; servers that use it
-            restart.
+            Stored in {words.secretsInFull}. MCPier never shows the value again; servers that use it restart.
           </DialogDescription>
         </DialogHeader>
         <form
@@ -146,6 +148,7 @@ function SetSecretDialog({
 
 /** Delete with confirmation; a referenced secret needs an explicit "delete anyway". */
 function DeleteSecretDialog({ secret, onClose }: { secret: Secret | undefined; onClose: () => void }) {
+  const words = useWords();
   const [force, setForce] = useState(false);
   const client = useQueryClient();
   const { notify } = useToast();
@@ -183,7 +186,7 @@ function DeleteSecretDialog({ secret, onClose }: { secret: Secret | undefined; o
           <DialogTitle>Delete {secret?.name}?</DialogTitle>
           <DialogDescription asChild>
             <div className="space-y-2">
-              <p>The value is removed from Credential Manager. This cannot be undone.</p>
+              <p>The value is removed from {words.secrets}. This cannot be undone.</p>
               {used ? (
                 <p className="text-tone-bad-text">
                   Used by {secret!.usedBy.join(', ')}.{' '}
@@ -223,6 +226,7 @@ function DeleteSecretDialog({ secret, onClose }: { secret: Secret | undefined; o
 }
 
 export function SecretsPage() {
+  const words = useWords();
   const secrets = useSecrets();
   const servers = useServers();
   const [creating, setCreating] = useState(false);
@@ -255,11 +259,11 @@ export function SecretsPage() {
     <>
       <PageTitle
         title="Secrets"
-        info="Tokens and keys live in Windows Credential Manager, never in config.json. Use one in a server's env or header as secret:name; values are redacted from results and logs. From a terminal: mcpier secret set <name>."
+        info={`Tokens and keys live in ${words.secretsInFull}, never in config.json. Use one in a server's env or header as secret:name; values are redacted from results and logs. From a terminal: mcpier secret set <name>.`}
         meta={
           <span className="text-faint flex items-center gap-1.5 text-xs">
             <LockIcon aria-hidden="true" className="size-3.5" />
-            Windows Credential Manager
+            {words.secretsInFull.charAt(0).toUpperCase() + words.secretsInFull.slice(1)}
           </span>
         }
         actions={newButton}

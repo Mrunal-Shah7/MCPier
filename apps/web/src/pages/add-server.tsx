@@ -57,6 +57,7 @@ import { ProfileChecks } from '@/components/server-profiles';
 import { useHasNamedProfiles } from '@/lib/profiles';
 import { formFromPrefill, missingRequired, registryNotice, type RegistryDraft } from '@/lib/registry';
 import { RegistryBrowser } from '@/components/registry';
+import { useWords } from '@/lib/system';
 
 /** Stores the values marked as secrets first, one by one; only then is the entry saved. */
 export async function storeSecretsThen<T>(secrets: SecretToStore[], save: () => Promise<T>): Promise<T> {
@@ -325,6 +326,7 @@ export function ServerForm({
   /** Add server only: the named profiles to add the new server to (shown when any exist). */
   profiles?: { value: string[]; onChange: (next: string[]) => void };
 }) {
+  const words = useWords();
   const hasProfiles = useHasNamedProfiles();
   const [showProblems, setShowProblems] = useState(false);
   const servers = useServers();
@@ -441,7 +443,7 @@ export function ServerForm({
               <Field
                 label="Command"
                 htmlFor="server-command"
-                info="For example npx, uvx, or a full path to an .exe. Arguments go below, one per box."
+                info={`For example npx, uvx, or a full path to ${words.program}. Arguments go below, one per box.`}
                 problem={commandProblem}
               >
                 <Input

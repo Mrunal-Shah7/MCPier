@@ -153,6 +153,10 @@ describe('resolveDataDir', () => {
   it('uses MCPIER_HOME when set', () => {
     expect(resolveDataDir(platform, { MCPIER_HOME: home.dir, LOCALAPPDATA: 'C:\\Elsewhere' })).toBe(home.dir);
   });
+});
+
+describe.runIf(process.platform === 'win32')('resolveDataDir (Windows)', () => {
+  const platform = getPlatform();
 
   it('falls back to LOCALAPPDATA\\MCPier', () => {
     expect(resolveDataDir(platform, { LOCALAPPDATA: 'C:\\SomeUser\\AppData\\Local' })).toBe(
@@ -173,6 +177,21 @@ describe('resolveDataDir', () => {
     expect(() =>
       resolveDataDir(platform, { ...env, MCPIER_HOME: 'c:\\users\\someone\\appdata\\local\\mcpier\\sub' }),
     ).toThrow(/Refusing/);
+  });
+});
+
+describe.runIf(process.platform === 'linux')('resolveDataDir (Linux)', () => {
+  const platform = getPlatform();
+
+  it('falls back to ~/.local/share/mcpier, which the guard refuses by its exact name', () => {
+    const real = '/home/ann/.local/share/mcpier';
+    const env = { HOME: '/home/ann' };
+    expect(resolveDataDir(platform, env)).toBe(real);
+    const guarded = { ...env, [FORBIDDEN_HOME_ENV]: real };
+    expect(() => resolveDataDir(platform, guarded)).toThrow(/Refusing to use the real MCPier data directory/);
+    expect(() => resolveDataDir(platform, { ...guarded, MCPIER_HOME: `${real}/sub` })).toThrow(/Refusing/);
+    const otherCase = '/home/ann/.local/share/MCPier';
+    expect(resolveDataDir(platform, { ...guarded, MCPIER_HOME: otherCase })).toBe(otherCase);
   });
 });
 

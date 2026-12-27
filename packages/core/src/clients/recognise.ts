@@ -3,7 +3,13 @@
 // `mcpier-<profile>`) or when it points at MCPier: a URL on 127.0.0.1 or localhost whose path is
 // `/mcp` or `/mcp/p/<name>`, or a command that runs MCPier's CLI with `stdio` or `bridge`.
 import { existsSync } from 'node:fs';
-import { DEFAULT_PROFILE, PACKAGE_NAME, type ClientEntrySpec, type ClientEntryStatus } from '@mcpier/shared';
+import {
+  DEFAULT_PROFILE,
+  PACKAGE_NAME,
+  SYSTEM_WORDS,
+  type ClientEntrySpec,
+  type ClientEntryStatus,
+} from '@mcpier/shared';
 import { getPlatform } from '../platform/index.js';
 
 const LOCAL_HOSTS = new Set(['127.0.0.1', 'localhost', '[::1]']);
@@ -148,7 +154,7 @@ export function differences(actual: unknown, expected: ClientEntrySpec['value'])
   } else if (Boolean(npxWas) !== Boolean(npxNow)) {
     reasons.push(
       npxNow
-        ? 'runs MCPier with node.exe; this MCPier runs through npx'
+        ? `runs MCPier with ${SYSTEM_WORDS[getPlatform().system].node}; this MCPier runs through npx`
         : 'runs MCPier through npx; this MCPier is installed',
     );
   } else if (!npxNow) {

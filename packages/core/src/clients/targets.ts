@@ -2,7 +2,7 @@
 // user-level config file, its format, the member that holds servers, and what the user must do
 // for it to pick a change up. One module for `doctor`, the gateway's API and the CLI. Project-level
 // files are never read or written.
-import { existsSync } from 'node:fs';
+import { existsSync, realpathSync } from 'node:fs';
 import { join } from 'node:path';
 import { CLIENT_IDS, CLIENT_LABELS, type ClientFileFormat, type ClientId } from '@mcpier/shared';
 import { CLAUDE_STORE_PACKAGE, getPlatform } from '../platform/index.js';
@@ -80,9 +80,10 @@ export function clientTargets(
   const exists = options.exists ?? existsSync;
   const env = options.env ?? process.env;
   const locations = clientLocations(folders);
-  return CLIENT_IDS.map((client) => {
+  return CLIENT_IDS.flatMap((client) => {
     const own = locations.filter((location) => location.client === client);
-    if (own.length === 1) return targetFor(own[0]!);
+    // Claude Desktop does not exist on Linux.
+    if (own.length <= 1) return own.map((location) => targetFor(location));
     const store = own.find((location) => location.id.endsWith('-store'))!;
     const usual = own.find((location) => !location.id.endsWith('-store'))!;
     // Under the test guard a real location is never even looked at.
@@ -115,11 +116,20 @@ export class ClientGuardError extends Error {
   }
 }
 
+const linkedPath = (path: string) => {
+  try {
+    return realpathSync(path);
+  } catch {
+    return path;
+  }
+};
+
 /** Throws for a real client location under the test guard (critical rule: tests never touch them). */
 export function assertClientPathAllowed(path: string, env: NodeJS.ProcessEnv = process.env): void {
-  if (forbiddenClientPaths(env).some((forbidden) => getPlatform().isInside(path, forbidden))) {
-    throw new ClientGuardError(path);
-  }
+  const forbidden = forbiddenClientPaths(env);
+  const refuse = (at: string) => forbidden.some((real) => getPlatform().isInside(at, real));
+  // The path first: a real location is not even looked at. Then where a link leads.
+  if (forbidden.length > 0 && (refuse(path) || refuse(linkedPath(path)))) throw new ClientGuardError(path);
 }
 
 /** Whether a path is a real client location the test guard forbids. */

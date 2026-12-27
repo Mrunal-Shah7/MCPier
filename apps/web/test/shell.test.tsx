@@ -20,6 +20,9 @@ describe('auth gate', () => {
     const { events, container } = renderApp('/servers');
     expect(await screen.findByText(/not signed in/i)).toBeInTheDocument();
     expect(screen.getByText('mcpier open')).toBeInTheDocument();
+    // It cannot ask which system MCPier runs on, so it names neither.
+    expect(screen.getByText('mcpier autostart enable')).toBeInTheDocument();
+    expect(document.body.textContent).not.toContain('Windows');
     // Give anything else a chance to fire, then check nothing did.
     await new Promise((resolve) => setTimeout(resolve, 100));
     expect(calls.map((call) => `${call.method} ${call.path}`)).toEqual(['GET /api/status']);

@@ -16,6 +16,7 @@ import { CLI_ENTRY, runCli } from '../../../test/helpers/cli.js';
 import { getFreePort } from '../../../test/helpers/ports.js';
 import { createTempHome, type TempHome } from '../../../test/helpers/temp-home.js';
 
+const onWindows = process.platform === 'win32';
 const TASK = `${AUTOSTART_TEST_TASK_PREFIX}cli`;
 
 function deps(env: NodeJS.ProcessEnv = {}, control = new FakeAutostart()) {
@@ -26,32 +27,36 @@ function deps(env: NodeJS.ProcessEnv = {}, control = new FakeAutostart()) {
     nodePath: process.execPath,
     env: { SystemRoot: 'C:\\Windows', ...env },
     out: (line) => lines.push(line),
+    system: 'windows',
   };
   return { deps: value, control, lines, text: () => lines.join('\n') };
 }
 
 describe('mcpier autostart (fake task layer)', () => {
-  it('enable creates the task with this node.exe and CLI; enabling again replaces it', async () => {
-    const run = deps();
-    expect(await autostartEnable({ cliEntry: CLI_ENTRY }, run.deps)).toBe(0);
-    const task = run.control.tasks.get(TASK)!;
-    expect(task.command).toBe('C:\\Windows\\System32\\conhost.exe');
-    // Sprint 9: a start at logon never opens the dashboard.
-    expect(splitWindowsArgs(task.arguments)).toEqual([
-      '--headless',
-      process.execPath,
-      CLI_ENTRY,
-      'start',
-      '--no-open',
-    ]);
-    expect(run.text()).toContain(`Autostart is on: the logon task "${TASK}"`);
-    expect(run.text()).not.toContain('replaces');
-    expect(await autostartEnable({ cliEntry: CLI_ENTRY }, run.deps)).toBe(0);
-    expect(run.text()).toContain('It replaces the task that was there.');
-    expect(run.control.tasks.size).toBe(1);
-  });
+  it.runIf(onWindows)(
+    'enable creates the task with this node.exe and CLI; enabling again replaces it',
+    async () => {
+      const run = deps();
+      expect(await autostartEnable({ cliEntry: CLI_ENTRY }, run.deps)).toBe(0);
+      const task = run.control.tasks.get(TASK)!;
+      expect(task.command).toBe('C:\\Windows\\System32\\conhost.exe');
+      // Sprint 9: a start at logon never opens the dashboard.
+      expect(splitWindowsArgs(task.arguments)).toEqual([
+        '--headless',
+        process.execPath,
+        CLI_ENTRY,
+        'start',
+        '--no-open',
+      ]);
+      expect(run.text()).toContain(`Autostart is on: the logon task "${TASK}"`);
+      expect(run.text()).not.toContain('replaces');
+      expect(await autostartEnable({ cliEntry: CLI_ENTRY }, run.deps)).toBe(0);
+      expect(run.text()).toContain('It replaces the task that was there.');
+      expect(run.control.tasks.size).toBe(1);
+    },
+  );
 
-  it('enable keeps MCPIER_HOME and MCPIER_PORT only when set', async () => {
+  it.runIf(onWindows)('enable keeps MCPIER_HOME and MCPIER_PORT only when set', async () => {
     const run = deps({ MCPIER_HOME: 'C:\\data\\mcpier home', MCPIER_PORT: '4799' });
     await autostartEnable({ cliEntry: CLI_ENTRY }, run.deps);
     expect(splitWindowsArgs(run.control.tasks.get(TASK)!.arguments).slice(5)).toEqual([
@@ -125,7 +130,11 @@ describe('the CLI under the test guard', () => {
     ]) {
       const result = await runCli(args, env);
       expect(result.code, args.join(' ')).toBe(1);
-      expect(result.stderr).toContain('Refusing to use the task "MCPier" under tests');
+      expect(result.stderr).toContain(
+        onWindows
+          ? 'Refusing to use the task "MCPier" under tests'
+          : 'Refusing to use the service "mcpier" under tests',
+      );
     }
   });
 });

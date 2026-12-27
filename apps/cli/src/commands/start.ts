@@ -11,17 +11,20 @@ import {
   fileSize,
   readLastLines,
   readPidFile,
+  rootWarning,
   runGatewayProcess,
   type DataPaths,
 } from '@mcpier/core';
 import { CliError } from '../errors.js';
 import { cliContext, resolvePort, sleep } from '../context.js';
-import { handoffUrl, openInBrowser, stdoutIsTerminal } from '../dashboard-link.js';
+import { HANDOFF_LINK, handoffUrl, openInBrowser, stdoutIsTerminal } from '../dashboard-link.js';
+import { ownService, servingPid, startedLines, startService } from '../service.js';
+import { noBrowserLines } from '../tunnel.js';
 
-const START_TIMEOUT_MS = 10_000;
+export const START_TIMEOUT_MS = 10_000;
 
 /** Fails with the config problems if the config file is invalid. */
-async function checkConfig(paths: DataPaths): Promise<void> {
+export async function checkConfig(paths: DataPaths): Promise<void> {
   try {
     await loadConfig(paths.config);
   } catch (error) {
@@ -67,13 +70,19 @@ async function findRunningGateway(
   return undefined;
 }
 
-/** The pid of the gateway answering on `port`, from its own status. */
-async function servingPid(paths: DataPaths, port: number): Promise<number | undefined> {
-  try {
-    return (await new AdminClient(port, readAdminToken(paths.adminToken)).status()).pid;
-  } catch {
-    return undefined;
-  }
+/** From now on: why the gateway did not start, with what it has written to its log since. */
+export function gatewayFailure(paths: DataPaths): () => CliError {
+  const logOffset = fileSize(paths.gatewayLog);
+  return () => {
+    const lines = readLastLines(paths.gatewayLog, 20, logOffset);
+    return new CliError('The gateway did not start.', {
+      problems: lines.length > 0 ? [`Last lines of ${paths.gatewayLog}:`, ...lines] : [],
+      hint:
+        lines.length > 0
+          ? undefined
+          : `Nothing was written to ${paths.gatewayLog}. Try "mcpier start --foreground" to see the error.`,
+    });
+  };
 }
 
 export interface RunningGatewayInfo {
@@ -98,12 +107,38 @@ export async function ensureGatewayRunning(
   // First-run setup happens here too, so setup problems are reported to the caller.
   await ensureDataDir(paths.dir, platform);
   await checkConfig(paths);
-  const port = await resolvePort(paths);
+  const service = await ownService(platform, paths.dir);
+  const wanted = await resolvePort(paths);
+  const port = service?.status.port ?? wanted;
 
   const running = await findRunningGateway(paths, port);
   if (running) return { port: running.port, started: false, lines: [running.message] };
 
-  const logOffset = fileSize(paths.gatewayLog);
+  if (service) {
+    const failure = gatewayFailure(paths);
+    // The port is part of the service: one asked for here would not be used.
+    if (process.env.MCPIER_PORT && wanted !== port) {
+      throw new CliError(`The service "${service.name}" uses port ${port}, not ${wanted}.`, {
+        hint: `To change it: MCPIER_PORT=${wanted} mcpier autostart enable`,
+      });
+    }
+    const pid = await startService(service, paths, port, timeoutMs);
+    if (pid === undefined) throw failure();
+    return { port, started: true, lines: startedLines(pid, port) };
+  }
+  return startInBackground(cliEntry, paths, port, timeoutMs);
+}
+
+/** Starts the gateway as a process of its own and waits until it answers. */
+export async function startInBackground(
+  cliEntry: string,
+  paths: DataPaths,
+  port: number,
+  timeoutMs: number,
+): Promise<RunningGatewayInfo> {
+  const { platform } = cliContext();
+  const failure = gatewayFailure(paths);
+
   const child = await platform.processes.startDetached({
     command: process.execPath,
     args: [cliEntry, 'run-gateway'],
@@ -133,10 +168,7 @@ export async function ensureGatewayRunning(
       return {
         port,
         started: true,
-        lines: [
-          `MCPier started (pid ${serving ?? child.pid}).`,
-          `Dashboard: ${url}/ (sign in with: mcpier open)`,
-        ],
+        lines: startedLines(serving ?? child.pid, port),
       };
     }
     if (!platform.processes.isAlive(child.pid)) {
@@ -149,14 +181,7 @@ export async function ensureGatewayRunning(
 
   // Did not come up: make sure no half-started process is left behind, then explain.
   if (platform.processes.isAlive(child.pid)) await platform.processes.stopTree(child.pid).catch(() => {});
-  const lines = readLastLines(paths.gatewayLog, 20, logOffset);
-  throw new CliError('The gateway did not start.', {
-    problems: lines.length > 0 ? [`Last lines of ${paths.gatewayLog}:`, ...lines] : [],
-    hint:
-      lines.length > 0
-        ? undefined
-        : `Nothing was written to ${paths.gatewayLog}. Try "mcpier start --foreground" to see the error.`,
-  });
+  throw failure();
 }
 
 export interface StartOptions {
@@ -175,12 +200,15 @@ export interface StartOptions {
  * printed either way.
  */
 export async function startCommand(options: StartOptions): Promise<number> {
+  const root = rootWarning();
+  if (root) console.error(`Warning: ${root}`);
   if (options.foreground) return runGatewayProcess({ foreground: true, cliEntry: options.cliEntry });
   const info = await ensureGatewayRunning(options.cliEntry);
   const dashboard = `${gatewayUrl(info.port)}/`;
   const open = options.open !== false && !options.json && stdoutIsTerminal();
+  const browser = cliContext().platform.hasBrowser(process.env);
   let opened = false;
-  if (open) {
+  if (open && browser) {
     try {
       await openInBrowser((await handoffUrl()).url);
       opened = true;
@@ -198,6 +226,9 @@ export async function startCommand(options: StartOptions): Promise<number> {
   for (const line of info.lines) console.log(line);
   if (!info.lines.some((line) => line.includes(dashboard))) console.log(`Dashboard: ${dashboard}`);
   if (opened) console.log(`Opened the dashboard, signed in: ${dashboard}`);
+  if (open && !browser) {
+    for (const line of noBrowserLines({ ...(await handoffUrl()), ...HANDOFF_LINK })) console.log(line);
+  }
   return 0;
 }
 

@@ -48,7 +48,13 @@ import type { CallOutcomeKind } from '../meta/recorder.js';
 import type { Logger } from '../logger.js';
 import { ConflictError, InvalidRequestError, NotFoundError } from '../manager/errors.js';
 import { OAuthFlowError } from '../oauth/service.js';
-import { checkSecretName, checkSecretValue, SecretInputError } from '../platform/index.js';
+import {
+  checkSecretName,
+  checkSecretValue,
+  getPlatform,
+  SecretInputError,
+  SecretStoreError,
+} from '../platform/index.js';
 import { serverLogPath } from '../upstream/server-log.js';
 import { InvalidCursorError } from '../store/call-log.js';
 import { CallTimeoutError } from '../upstream/types.js';
@@ -71,6 +77,8 @@ export function errorToResponse(c: Context, error: unknown, logger: Logger, logP
   if (error instanceof ConflictError) return send(409, error.code as ApiErrorCode, error.message);
   if (error instanceof InvalidRequestError)
     return send(400, 'invalid_request', error.message, error.problems);
+  // Whole: it names both files to look at.
+  if (error instanceof SecretStoreError) return send(500, 'secret_store', error.message);
   if (error instanceof SecretInputError) return send(400, 'invalid_request', error.message);
   if (error instanceof InvalidCursorError) return send(400, 'invalid_request', error.message);
   if (error instanceof CallTimeoutError) return send(504, 'timeout', error.message);
@@ -553,6 +561,7 @@ export function registerApiRoutes(app: Hono, services: AppServices, logger: Logg
     // A plain OAuth client secret always becomes a secret (D-031): named now, stored below.
     const { moves } = planClientSecrets(parsed, await secrets.listNames(), {
       keepSecrets: request.data.keepSecrets === true,
+      system: getPlatform().system,
     });
     const entries: ImportCandidate[] = [];
     const errors = [...parsed.errors];

@@ -14,6 +14,9 @@ const TEST_OPEN_LOG_ENV = 'MCPIER_TEST_OPEN_LOG';
 const TEST_TTY_ENV = 'MCPIER_TEST_TTY';
 const underTestGuard = () => Boolean(process.env[FORBIDDEN_HOME_ENV]);
 
+/** How long the hand-off link works, and what makes a new one. */
+export const HANDOFF_LINK = { lasts: '60 seconds', again: 'mcpier open' };
+
 /** Opens a URL in the default browser (or, under the test guard, records it for the test). */
 export async function openInBrowser(url: string): Promise<void> {
   const log = underTestGuard() ? process.env[TEST_OPEN_LOG_ENV]?.trim() : undefined;

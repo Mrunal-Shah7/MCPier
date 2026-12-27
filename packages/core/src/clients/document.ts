@@ -14,6 +14,7 @@ import {
 } from './json-edit.js';
 import { assertClientPathAllowed, type ClientTarget } from './targets.js';
 import { editToml, parseTomlDocument, tomlEntries, tomlEntryEditable, tomlEntryRaw } from './toml-edit.js';
+import { getPlatform } from '../platform/index.js';
 
 export interface DocumentEntry {
   value: unknown;
@@ -96,7 +97,7 @@ export function documentFromBytes(
     hash: hashBytes(bytes),
     bom,
     text,
-    eol: bytes ? detectEol(text) : '\r\n',
+    eol: bytes ? detectEol(text) : getPlatform().system === 'windows' ? '\r\n' : '\n',
     parsed: parseEntries(target, text),
   };
 }

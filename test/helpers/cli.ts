@@ -1,9 +1,13 @@
 import { execFile, spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { rootWarning } from '@mcpier/core';
 
 /** The built CLI entry script. Tests that use it need `pnpm build` first (the root test script does it). */
 export const CLI_ENTRY = fileURLToPath(new URL('../../apps/cli/dist/mcpier.js', import.meta.url));
+
+/** Ubuntu in WSL signs in as root, which `mcpier start` warns about; the tests are not about that. */
+const ROOT_WARNING = rootWarning() && `Warning: ${rootWarning()}\n`;
 
 export interface CliResult {
   code: number;
@@ -38,7 +42,11 @@ export function runCli(
           reject(error);
           return;
         }
-        resolve({ code: typeof error?.code === 'number' ? error.code : 0, stdout, stderr });
+        resolve({
+          code: typeof error?.code === 'number' ? error.code : 0,
+          stdout,
+          stderr: ROOT_WARNING ? stderr.replace(ROOT_WARNING, '') : stderr,
+        });
       },
     );
     child.stdin?.end(input ?? '');

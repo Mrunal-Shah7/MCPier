@@ -91,6 +91,9 @@ export async function ensureDataDir(dir: string, platform: Platform): Promise<En
       rmSync(dir, { recursive: true, force: true });
       throw error;
     }
+  } else if (platform.files.checkEveryStart && !(await platform.files.describeAccess(dir)).restricted) {
+    // It holds secrets. When it cannot be closed to others MCPier does not start; nothing is deleted.
+    await platform.files.restrictToCurrentUser(dir, 'directory');
   }
   mkdirSync(paths.logsDir, { recursive: true });
 

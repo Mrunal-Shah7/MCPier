@@ -150,6 +150,8 @@ export interface SecretStore {
    * internal store, so tests that pass a fake never reach the real one.
    */
   internal(): InternalSecretStore;
+  /** Linux: the files that hold the secrets and their key. A copy of one without the other opens nothing. */
+  readonly files?: { secrets: string; key: string };
 }
 
 /**
@@ -162,6 +164,27 @@ export interface InternalSecretStore {
   set(account: string, value: string): Promise<void>;
   /** Returns true if a value was deleted, false if none existed. */
   delete(account: string): Promise<boolean>;
+}
+
+export interface ServiceStatus extends NonNullable<AutostartStatus['service']> {
+  /** The data directory it serves, and its port when the user has set one. */
+  home: string;
+  port?: number;
+}
+
+/** MCPier as a service the system watches (systemd on Linux). Names as for `AutostartControl`. */
+export interface ServiceControl {
+  /**
+   * Throws, before anything is changed, when the system cannot run this action as a service
+   * (`ServiceUnavailableError` when there is no systemd or no session of the user's own).
+   */
+  prepare(action: AutostartAction): void;
+  /** Undefined: not installed. Throws `ServiceUnavailableError` as `prepare` does. */
+  status(name: string): Promise<ServiceStatus | undefined>;
+  start(name: string): Promise<void>;
+  stop(name: string): Promise<void>;
+  /** Lets the user's services run without a sign-in; when that is refused, the command that does it. */
+  linger(): Promise<{ on: true } | { on: false; command: string }>;
 }
 
 export interface ClientFolders {
@@ -210,6 +233,8 @@ export interface Platform extends SystemRules {
   /** The secrets of one data directory. On Windows every directory has the same ones. */
   secretsFor(dataDir: string): SecretStore;
   autostart: AutostartControl;
+  /** Absent on Windows, where the logon task only starts MCPier once. */
+  service?: ServiceControl;
   /**
    * The data directory: `MCPIER_HOME` if set, otherwise the per-user default
    * (`%LOCALAPPDATA%\MCPier` on Windows). Throws a clear error if neither resolves.

@@ -398,7 +398,9 @@ describe('connect snippets', () => {
     const body = (await (await api('GET', DASHBOARD_API_PATHS.connect)).json()) as ConnectResponse;
     expect(body).toMatchObject({ placeholder: true, port: t.port, url: `http://127.0.0.1:${t.port}/mcp` });
     expect(body.note).toContain('placeholders');
-    expect(body.clients.map((client) => client.client)).toContain('claude-desktop');
+    const names = body.clients.map((client) => client.client);
+    expect(names).toContain('codex');
+    expect(names.includes('claude-desktop')).toBe(process.platform === 'win32');
   });
 
   it('started by the CLI, the snippets carry the real node.exe and script paths', async () => {
@@ -411,11 +413,8 @@ describe('connect snippets', () => {
       const body = (await response.json()) as ConnectResponse;
       expect(body.placeholder).toBe(false);
       expect(body.note).toBeUndefined();
-      const desktop = body.clients.find((client) => client.client === 'claude-desktop')!;
-      expect(JSON.parse(desktop.snippet).mcpServers.mcpier).toEqual({
-        command: process.execPath,
-        args: [cliEntry, 'stdio'],
-      });
+      const codex = body.clients.find((client) => client.client === 'codex')!;
+      expect(codex.entry!.value).toEqual({ command: process.execPath, args: [cliEntry, 'stdio'] });
     } finally {
       await own.cleanup();
     }

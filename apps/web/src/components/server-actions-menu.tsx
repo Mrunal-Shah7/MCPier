@@ -12,6 +12,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import { useWords } from '@/lib/system';
 
 /** Enable/disable, start, stop, restart (and refresh), and delete with confirmation. */
 export function ServerActionsMenu({
@@ -23,6 +24,7 @@ export function ServerActionsMenu({
   withRefresh?: boolean;
   onDeleted?: (name: string) => void;
 }) {
+  const words = useWords();
   const action = useServerAction();
   const remove = useDeleteServer(onDeleted);
   // Only OAuth servers are ever needs_auth. The status follows by event, so no waiting here.
@@ -79,7 +81,7 @@ export function ServerActionsMenu({
         description={
           <p>
             This removes <strong>{server.name}</strong> from MCPier and stops it. Its secrets stay in
-            Credential Manager.
+            {words.secrets}.
           </p>
         }
         confirmLabel={`Delete ${server.name}`}

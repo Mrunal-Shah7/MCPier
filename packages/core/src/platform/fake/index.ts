@@ -1,6 +1,6 @@
 import type { ChildProcessWithoutNullStreams } from 'node:child_process';
 import { resolve } from 'node:path';
-import { AUTOSTART_TASK_NAME } from '@mcpier/shared';
+import { AUTOSTART_SERVICE_NAME, AUTOSTART_TASK_NAME } from '@mcpier/shared';
 import { checkInternalAccount, checkSecretName, checkSecretValue } from '../secret-checks.js';
 import type {
   AutostartAction,
@@ -15,8 +15,14 @@ import type {
   SecretStore,
   StartDetachedOptions,
 } from '../types.js';
-import { replaceFile } from '../windows/replace-file.js';
+import { replaceFile as replaceOnLinux } from '../linux/files.js';
+import { linuxRules } from '../linux/rules.js';
+import { replaceFile as replaceOnWindows } from '../windows/replace-file.js';
 import { windowsRules } from '../windows/rules.js';
+
+const onWindows = process.platform === 'win32';
+/** The fake follows the system the tests run on. */
+const rules = onWindows ? windowsRules : linuxRules;
 
 /** In-memory process control for tests: nothing is actually started or stopped. */
 export class FakeProcesses implements ProcessControl {
@@ -70,7 +76,7 @@ export class FakeFileSecurity implements FileSecurity {
   failWith: Error | undefined;
   readonly checkEveryStart = false;
   /** Files are really written: tests read them back. */
-  readonly replaceFile = replaceFile;
+  readonly replaceFile = onWindows ? replaceOnWindows : replaceOnLinux;
 
   /** What `describeAccess` answers per path (default: restricted); an Error makes it reject. */
   readonly access = new Map<string, FileAccess | Error>();
@@ -89,7 +95,7 @@ export class FakeFileSecurity implements FileSecurity {
 
 /** In-memory logon tasks for tests: nothing reaches Task Scheduler. */
 export class FakeAutostart implements AutostartControl {
-  readonly defaultName = AUTOSTART_TASK_NAME;
+  readonly defaultName: string = onWindows ? AUTOSTART_TASK_NAME : AUTOSTART_SERVICE_NAME;
   readonly tasks = new Map<string, AutostartAction>();
   /** Set to make every operation fail (tests of a Task Scheduler failure). */
   failWith: Error | undefined;
@@ -177,17 +183,17 @@ export class FakePlatform implements Platform {
   readonly secretsFor = () => this.secrets;
   readonly autostart = new FakeAutostart();
 
-  readonly system = windowsRules.system;
-  readonly autostartAction = windowsRules.autostartAction;
-  readonly describeAutostart = windowsRules.describeAutostart;
-  readonly findCommand = windowsRules.findCommand;
-  readonly findAllCommands = windowsRules.findAllCommands;
-  readonly childEnv = windowsRules.childEnv;
-  readonly samePath = windowsRules.samePath;
-  readonly isInside = windowsRules.isInside;
-  readonly clientFolders = windowsRules.clientFolders;
-  readonly clientLocations = windowsRules.clientLocations;
-  readonly realClientFolders = windowsRules.realClientFolders;
+  readonly system = rules.system;
+  readonly autostartAction = rules.autostartAction;
+  readonly describeAutostart = rules.describeAutostart;
+  readonly findCommand = rules.findCommand;
+  readonly findAllCommands = rules.findAllCommands;
+  readonly childEnv = rules.childEnv;
+  readonly samePath = rules.samePath;
+  readonly isInside = rules.isInside;
+  readonly clientFolders = rules.clientFolders;
+  readonly clientLocations = rules.clientLocations;
+  readonly realClientFolders = rules.realClientFolders;
 
   hasBrowser(): boolean {
     return true;

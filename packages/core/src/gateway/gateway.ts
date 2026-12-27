@@ -515,6 +515,7 @@ export async function startGateway(options: GatewayOptions): Promise<RunningGate
         uptimeSeconds: Math.round((Date.now() - startedAt.getTime()) / 1000),
         port,
         dataDir: paths.dir,
+        system: options.platform.system,
         servers: {
           configured: config.servers.length,
           enabled: config.servers.filter((server) => server.enabled).length,
@@ -558,7 +559,7 @@ export async function startGateway(options: GatewayOptions): Promise<RunningGate
         backup,
         ...(store.callLog ? { callLog: store.callLog } : {}),
         heartbeatMs: options.eventHeartbeatMs ?? EVENT_HEARTBEAT_MS,
-        autostart: () => readAutostartStatus(options.platform.autostart),
+        autostart: () => readAutostartStatus(options.platform.autostart, undefined, options.platform.service),
         port,
         status,
         ...(options.cliEntry ? { launch: { nodePath: process.execPath, cliEntry: install.entry } } : {}),

@@ -14,7 +14,7 @@ export function checkSecretName(name: string): void {
 }
 
 export function checkSecretValue(value: string): void {
-  const problem = secretValueProblem(value);
+  const problem = secretValueProblem(value, process.platform === 'win32' ? 'windows' : 'linux');
   if (problem) throw new SecretInputError(problem);
 }
 

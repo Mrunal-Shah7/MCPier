@@ -14,6 +14,7 @@ import {
 } from '../../../test/helpers/gateway.js';
 import { getFreePort } from '../../../test/helpers/ports.js';
 import { createTempHome } from '../../../test/helpers/temp-home.js';
+import { systemWords } from '../src/context.js';
 
 const SECRETS = {
   piped: 'piped-secret-value-0001-abcd',
@@ -119,7 +120,7 @@ describe('mcpier server', () => {
   it('stores a secret from piped input, which restarts the server that uses it', async () => {
     const set = await cli(['secret', 'set', 'piped-token'], SECRETS.piped);
     expect(set.code).toBe(0);
-    expect(set.stdout).toBe('Secret piped-token saved in Credential Manager.\nRestarted: files\n');
+    expect(set.stdout).toBe(`Secret piped-token saved in ${systemWords().secrets}.\nRestarted: files\n`);
     expect(await t.secrets.get('piped-token')).toBe(SECRETS.piped);
     await waitForStatus(t.gateway, 'files', 'ready');
     const list = await cli(['server', 'list']);
@@ -160,9 +161,12 @@ describe('mcpier server', () => {
     expect(broken.code).toBe(1);
     expect(broken.stderr).toContain('broken failed to start');
     expect(broken.stderr).toContain('The command "npxx-not-installed" was not found.');
-    expect(broken.stderr).toContain(
-      "'npxx-not-installed' is not recognized as an internal or external command",
-    );
+    // Only Windows has a shell in between, which says so.
+    if (process.platform === 'win32') {
+      expect(broken.stderr).toContain(
+        "'npxx-not-installed' is not recognized as an internal or external command",
+      );
+    }
     await cli(['server', 'remove', 'broken']);
   });
 
@@ -542,7 +546,7 @@ describe('mcpier server import', () => {
     expect(dry.stdout).toContain('Would create drive (http)');
     expect(dry.stdout).toContain('  OAuth detected: client ID drive-app, scopes drive.readonly');
     expect(dry.stdout).toContain(
-      '  clientSecret → secret:drive-client-secret (would be stored in Credential Manager)',
+      `  clientSecret → secret:drive-client-secret (would be stored in ${systemWords().secrets})`,
     );
     expect(dry.stdout).toContain('  Ignored fields: oauth.redirectUri');
     expect(await t.secrets.get('drive-client-secret')).toBeUndefined();
@@ -552,7 +556,7 @@ describe('mcpier server import', () => {
     const piped = await cli(['server', 'import', '-'], block);
     expect(piped.code).toBe(0);
     expect(piped.stdout).toContain(
-      '  clientSecret → secret:drive-client-secret-2 (stored in Credential Manager)',
+      `  clientSecret → secret:drive-client-secret-2 (stored in ${systemWords().secrets})`,
     );
     expect(stored('drive')).toMatchObject({
       auth: 'oauth',
@@ -593,7 +597,7 @@ describe('mcpier server import', () => {
     expect(result.code).toBe(1);
     expect(result.stdout).toContain('Created fine (http)');
     expect(result.stderr).toContain(
-      'Not imported: "secretive" has a plain client secret, and a client secret is always stored in Credential Manager',
+      `Not imported: "secretive" has a plain client secret, and a client secret is always stored in ${systemWords().secrets}`,
     );
     expect(`${result.stdout}${result.stderr}`).not.toContain('keep-me-plain-9494');
     expect(stored('fine')).toMatchObject({ auth: 'oauth' });

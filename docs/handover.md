@@ -39,6 +39,7 @@ Change 007 (TR-040) is merged (PR 25); AC-7 against real GitHub is left for the 
 - **Done, by Claude alone while the owner slept** (owner: work on autopilot, take the suggested answers, merge to `main`): TR-082 and TR-083 and, found on the way,
   TR-086 (change 037); Apply and Import for Devin (once Windsurf), Cline and OpenCode (change 030); your own skills (change 034); guides, comparisons and new pictures
   for the website (change 036, second part). Each reviewed by a fresh reader, whose findings are fixed. Merged onto `development`, tested there together, then to `main`.
+  Windows: 2,236 passed, one test and one clean-up step over their time limit, both files pass alone. Ubuntu 24.04: 1,818 passed, none failed.
 - **Left for the owner:** look at what was decided: "Decided for the owner" in [034's spec](changes/034-own-skills/spec.md), "Second part" in [036's build note](changes/036-website/build.md);
   TR-087 (which name to show for Cursor, now Grok Build); the go-ahead for the next version on npm.
 - **Next:** the website's server, each step agreed first; the owner's steps at Cloudflare, Search Console, Bing and GitHub; TR-088 (VS Code and Copilot's new file, before

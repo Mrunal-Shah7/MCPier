@@ -130,9 +130,17 @@ export function ManualSetupSection({
               onValueChange={(value) => onSelect?.(value)}
             >
               <div className="border-b px-3.5 pt-1">
-                <TabsList aria-label="Apps" className="border-b-0">
+                {/* Every app stays in sight: the row wraps instead of scrolling sideways. */}
+                <TabsList
+                  aria-label="Apps"
+                  className="flex-wrap gap-y-0 overflow-visible border-b-0 group-data-[orientation=horizontal]/tabs:h-auto"
+                >
                   {connect.data.clients.map((snippet) => (
-                    <TabsTrigger key={snippet.client} value={snippet.client}>
+                    <TabsTrigger
+                      key={snippet.client}
+                      value={snippet.client}
+                      className="group-data-[variant=default]/tabs-list:h-10"
+                    >
                       {snippet.title}
                     </TabsTrigger>
                   ))}

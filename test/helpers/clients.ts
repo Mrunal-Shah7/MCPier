@@ -1,5 +1,5 @@
 // Temporary client config locations for tests (Sprint 10): a folder standing in for the user's
-// folders (MCPIER_TEST_CLIENT_ROOT, honoured only under the test guard), and the five clients' files
+// folders (MCPIER_TEST_CLIENT_ROOT, honoured only under the test guard), and the clients' files
 // under it. No test ever reads or writes a real client file.
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -10,6 +10,9 @@ import { CLIENT_IDS, clientUnavailable, type ClientId } from '@mcpier/shared';
 const system = process.platform === 'win32' ? 'windows' : 'linux';
 /** The clients that exist on this system. */
 export const CLIENTS_HERE = CLIENT_IDS.filter((client) => !clientUnavailable(client, system));
+/** The member of a JSON client's file that holds servers. */
+export const containerOf = (client: ClientId) =>
+  client === 'vscode' ? 'servers' : client === 'opencode' ? 'mcp' : 'mcpServers';
 /** One whose file is plain JSON with `mcpServers`. */
 export const JSON_CLIENT: ClientId = system === 'windows' ? 'claude-desktop' : 'claude-code';
 
@@ -30,7 +33,7 @@ export function createClientRoot(): ClientRoot {
   const root = mkdtempSync(join(tmpdir(), 'mcpier-clients-'));
   const env: NodeJS.ProcessEnv = { ...process.env, [CLIENT_ROOT_ENV]: root };
   const locations = clientLocations(clientFolders(env)!).filter(
-    (location) => !location.id.endsWith('-store'),
+    (location) => !location.id.endsWith('-store') && !location.id.endsWith('-jsonc'),
   );
   const location = (client: ClientId) => locations.find((entry) => entry.client === client)!;
   return {

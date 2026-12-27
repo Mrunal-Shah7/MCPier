@@ -11,6 +11,9 @@ export const CONNECT_CLIENTS = [
   'cursor',
   'vscode',
   'codex',
+  'devin',
+  'cline',
+  'opencode',
   'generic',
 ] as const;
 export type ConnectClient = (typeof CONNECT_CLIENTS)[number];
@@ -77,7 +80,7 @@ export interface ClientSnippet {
 }
 
 export interface ClientEntrySpec {
-  /** `mcpServers`, `servers` (VS Code) or `mcp_servers` (Codex's TOML tables). */
+  /** `mcpServers`, `servers` (VS Code), `mcp` (OpenCode) or `mcp_servers` (Codex's TOML tables). */
   container: string;
   key: string;
   value: Record<string, unknown>;
@@ -166,6 +169,13 @@ function entryFor(
       return { container: 'servers', key, value: { type: 'http', url } };
     case 'codex':
       return { container: 'mcp_servers', key, value: { ...stdioEntry } };
+    case 'devin':
+      return { container: 'mcpServers', key, value: { url, transport: 'http' } };
+    case 'cline':
+      // Without a type Cline takes a URL for the old SSE transport.
+      return { container: 'mcpServers', key, value: { type: 'streamableHttp', url } };
+    case 'opencode':
+      return { container: 'mcp', key, value: { type: 'remote', url } };
     case 'generic':
       return undefined;
   }
@@ -269,6 +279,57 @@ function buildSnippet(
           'Add the table to config.toml.',
           'This uses the stdio bridge, which starts MCPier if it is not running.',
           `To use the HTTP endpoint instead: [mcp_servers.${key}] with url = '${url}'.`,
+        ],
+      };
+    case 'devin':
+      return {
+        client,
+        title: 'Devin (formerly Windsurf)',
+        transport: 'http',
+        configLocations: [linux ? '~/.config/devin/mcp_config.json' : '%APPDATA%\\devin\\mcp_config.json'],
+        format: 'json',
+        snippet: json({ mcpServers: { [key]: { url, transport: 'http' } } }),
+        steps: [
+          `Add the "${key}" entry under "mcpServers" (keep any entries already there).`,
+          'Start a new Devin session.',
+          'MCPier must be running (mcpier start).',
+        ],
+      };
+    case 'cline':
+      return {
+        client,
+        title: 'Cline',
+        transport: 'http',
+        configLocations: [
+          linux
+            ? '~/.cline/data/settings/cline_mcp_settings.json'
+            : '%USERPROFILE%\\.cline\\data\\settings\\cline_mcp_settings.json',
+        ],
+        format: 'json',
+        snippet: json({ mcpServers: { [key]: { type: 'streamableHttp', url } } }),
+        steps: [
+          'Open the file with MCP Servers > Configure > Configure MCP Servers in Cline, or create it.',
+          `Add the "${key}" entry under "mcpServers" (keep any entries already there).`,
+          'MCPier must be running (mcpier start).',
+        ],
+      };
+    case 'opencode':
+      return {
+        client,
+        title: 'OpenCode',
+        transport: 'http',
+        configLocations: linux
+          ? ['~/.config/opencode/opencode.json', '~/.config/opencode/opencode.jsonc (if you have that one)']
+          : [
+              '%USERPROFILE%\\.config\\opencode\\opencode.json',
+              '%USERPROFILE%\\.config\\opencode\\opencode.jsonc (if you have that one)',
+            ],
+        format: 'json',
+        snippet: json({ mcp: { [key]: { type: 'remote', url } } }),
+        steps: [
+          `Add the "${key}" entry under "mcp" (OpenCode 1; keep any entries already there).`,
+          'Restart OpenCode.',
+          'MCPier must be running (mcpier start).',
         ],
       };
     case 'generic':

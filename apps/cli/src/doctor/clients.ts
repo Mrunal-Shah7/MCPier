@@ -55,6 +55,14 @@ export function checkClient(location: ClientLocation, inputs: ClientCheckInputs)
       fix: `Open ${target.file} and fix ${where}; ${location.label} cannot read it either. MCPier never writes a file it cannot read.`,
     };
   }
+  if (document.parsed.unsupported) {
+    return {
+      ...base,
+      status: 'warn',
+      message: `${location.label}: ${target.file}: ${document.parsed.unsupported}`,
+      fix: `Add MCPier's address yourself; "${connect}" shows it. MCPier does not write this file.`,
+    };
+  }
   const recognised = recognise(document.parsed.entries);
   if (recognised.length === 0) {
     return {

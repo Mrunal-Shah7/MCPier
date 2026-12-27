@@ -25,6 +25,13 @@ const isEntry = (value: unknown): value is Entry =>
 const strings = (value: unknown): string[] =>
   Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string') : [];
 
+/** The Cline CLI keeps an entry's address or command one level down, under `transport`. */
+export const withoutTransportLevel = (entry: Entry): Entry => {
+  if (!isEntry(entry.transport)) return entry;
+  const { transport, ...rest } = entry;
+  return { ...rest, ...transport };
+};
+
 export interface McpierTarget {
   /** How the entry reaches MCPier. */
   via: 'http' | 'bridge';
@@ -37,8 +44,9 @@ export interface McpierTarget {
  * path alone counts only on MCPier's own port (`port`; left out, any port counts). The profile path
  * and the bridge are MCPier's alone.
  */
-export function pointsAtMcpier(value: unknown, port?: number): McpierTarget | undefined {
-  if (!isEntry(value)) return undefined;
+export function pointsAtMcpier(raw: unknown, port?: number): McpierTarget | undefined {
+  if (!isEntry(raw)) return undefined;
+  const value = withoutTransportLevel(raw);
   const url =
     typeof value.url === 'string'
       ? value.url
@@ -61,9 +69,11 @@ export function pointsAtMcpier(value: unknown, port?: number): McpierTarget | un
     const profile = PROFILE_PATH.exec(parsed.pathname)?.[1];
     return profile ? { via: 'http', profile, port: at } : undefined;
   }
-  const command = typeof value.command === 'string' ? value.command : undefined;
+  // OpenCode writes the command and its arguments as one list.
+  const [first, ...rest] = strings(value.command);
+  const command = typeof value.command === 'string' ? value.command : first;
   if (command === undefined) return undefined;
-  const args = strings(value.args);
+  const args = typeof value.command === 'string' ? strings(value.args) : rest;
   const verb = args.findIndex((arg) => arg === 'stdio' || arg === 'bridge');
   if (verb === -1) return undefined;
   const runsMcpier =
@@ -117,8 +127,9 @@ function majorOf(version: string): string {
  * How an entry differs from what the generator gives now, one short line each (empty: set up).
  * Paths are shown; nothing else from the entry is.
  */
-export function differences(actual: unknown, expected: ClientEntrySpec['value']): string[] {
-  if (!isEntry(actual)) return ['is not an object'];
+export function differences(raw: unknown, expected: ClientEntrySpec['value']): string[] {
+  if (!isEntry(raw)) return ['is not an object'];
+  const actual = withoutTransportLevel(raw);
   const reasons: string[] = [];
   if (typeof expected.url === 'string') {
     if (typeof actual.url !== 'string')

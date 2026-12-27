@@ -4,6 +4,7 @@
 // import-client with --remove and --remove-all, history, undo and restore. The confirmation prompt
 // itself is exercised in this process with a scripted prompter.
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { CLIENT_IDS } from '@mcpier/shared';
 import { runCli, type CliResult } from '../../../test/helpers/cli.js';
 import { systemWords } from '../src/context.js';
 import { JSON_CLIENT, createClientRoot, type ClientRoot } from '../../../test/helpers/clients.js';
@@ -50,7 +51,8 @@ describe('mcpier clients and apply', () => {
     expect(text.stdout).toMatch(/vscode\s+not found/);
     if (process.platform === 'linux') expect(text.stdout).toMatch(/claude-desktop\s+not available on Linux/);
     const json = JSON.parse((await cli(['clients', '--json'])).stdout) as { clients: { client: string }[] };
-    expect(json.clients).toHaveLength(5);
+    expect(json.clients.map((client) => client.client)).toEqual([...CLIENT_IDS]);
+    expect(json.clients).toHaveLength(8);
   });
 
   it('apply --dry-run prints the preview and writes nothing; --json too', async () => {

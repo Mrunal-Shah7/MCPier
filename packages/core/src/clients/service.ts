@@ -251,6 +251,8 @@ export class ClientService {
         servers: [],
       };
     }
+    if (document.parsed.unsupported)
+      return { ...common, state: 'ok', blocked: document.parsed.unsupported, entries: [], servers: [] };
     const recognised = recognise(document.parsed.entries, this.options.port);
     const ours = new Set(recognised.map((entry) => entry.name));
     return {
@@ -289,7 +291,22 @@ export class ClientService {
         `${target.file} does not parse (line ${document.parsed.line}, column ${document.parsed.column}), so MCPier will not change it. Fix the file first; ${target.label} cannot read it either.`,
       );
     }
+    this.refuseUnsupported(document);
     return document as ClientDocument & { parsed: { ok: true; entries: Map<string, DocumentEntry> } };
+  }
+
+  private refuseUnsupported({ parsed, target }: ClientDocument): void {
+    if (parsed.ok && parsed.unsupported)
+      throw new ClientError('blocked', `${parsed.unsupported} MCPier did not change ${target.file}.`);
+  }
+
+  /** OpenCode may have moved on to its other file since: that one is not what the change was about. */
+  private refuseOtherFile(target: ClientTarget, change: ClientChange | undefined, what: string): void {
+    if (target.client !== 'opencode' || !change || getPlatform().samePath(change.file, target.file)) return;
+    throw new ClientError(
+      'invalid',
+      `${what} ${change.file}, but ${target.label} now uses ${target.file}, so nothing was changed.`,
+    );
   }
 
   private expectedOrThrow(client: ClientId, profile: string): ClientEntrySpec {
@@ -519,6 +536,7 @@ export class ClientService {
     const change = this.readChanges().find((entry) => entry.id === changeId);
     if (!change) throw new ClientError('not_found', `No client change with id "${changeId}".`);
     const target = this.target(change.client);
+    this.refuseOtherFile(target, change, 'That change was made to');
     const before = this.backupEntries(target, change.backup, 'before');
     const after = this.backupEntries(target, change.backup ? afterName(change.backup) : change.id, 'after');
     const document = this.readFor(target);
@@ -588,11 +606,17 @@ export class ClientService {
     if (!this.listBackups(target).some((entry) => entry.name === backup)) {
       throw new ClientError('not_found', `${target.label} has no backup named "${backup}".`);
     }
+    this.refuseOtherFile(
+      target,
+      this.readChanges().find((change) => change.backup === backup && change.client === target.client),
+      'That backup is of',
+    );
     const bytes = readFileSync(join(this.backupDir(target), backup));
     const restored = documentFromBytes(target, bytes, true);
     const document = readClientDocument(target, this.env);
     if (!document.folderExists)
       throw new ClientError('not_installed', `${target.label} was not found here (no ${target.folder}).`);
+    this.refuseUnsupported(document);
     const was = document.parsed.ok ? document.parsed.entries : new Map<string, DocumentEntry>();
     const will = restored.parsed.ok ? restored.parsed.entries : new Map<string, DocumentEntry>();
     const names = {

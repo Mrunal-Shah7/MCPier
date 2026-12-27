@@ -95,7 +95,7 @@ Run from the repository root, in Git Bash or PowerShell. Each exits non-zero on 
 - On Linux the same holds for `~/.local/share/mcpier`, the key in `~/.config/mcpier` and the service `mcpier`. A test
   service is named `MCPierTest-…` (`MCPIER_TEST_SERVICE` for the CLI) and removed afterwards. The owner's Ubuntu (WSL) is
   used through `scripts/linux-try.sh` only.
-- Never write a real client config file (Claude Desktop, Cursor, VS Code, Codex, Claude Code) or create a logon
+- Never write a real config file of any client MCPier supports (`CLIENT_IDS`, `packages/shared/src/clients.ts`) or create a logon
   task other than `MCPierTest-…`; tests use `MCPIER_TEST_CLIENT_ROOT`.
 - Windows Credential Manager may be used in tests and walks (owner, 2026-12-10). It is shared by every data
   directory, so a dev gateway sees the owner's real secrets: create only names starting with `mcpiertest-`, delete

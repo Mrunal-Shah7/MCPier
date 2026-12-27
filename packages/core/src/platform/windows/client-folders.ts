@@ -30,7 +30,7 @@ function storeFolder(folders: ClientFolders): string {
   return join(folders.localAppData, 'Packages', CLAUDE_STORE_PACKAGE, 'LocalCache', 'Roaming', 'Claude');
 }
 
-/** Every location MCPier knows (two for Claude Desktop; D-043), for `doctor`. */
+/** Every location MCPier knows (two for Claude Desktop, D-043, and two for OpenCode). */
 export function clientLocations(folders: ClientFolders): ClientLocation[] {
   return [
     {
@@ -74,6 +74,34 @@ export function clientLocations(folders: ClientFolders): ClientLocation[] {
       label: 'Claude Code',
       folder: join(folders.profile, '.claude'),
       file: join(folders.profile, '.claude.json'),
+    },
+    {
+      client: 'devin',
+      id: 'client-devin',
+      label: 'Devin (formerly Windsurf)',
+      folder: join(folders.appData, 'devin'),
+      file: join(folders.appData, 'devin', 'mcp_config.json'),
+    },
+    {
+      client: 'cline',
+      id: 'client-cline',
+      label: 'Cline',
+      folder: join(folders.profile, '.cline', 'data', 'settings'),
+      file: join(folders.profile, '.cline', 'data', 'settings', 'cline_mcp_settings.json'),
+    },
+    {
+      client: 'opencode',
+      id: 'client-opencode',
+      label: 'OpenCode',
+      folder: join(folders.profile, '.config', 'opencode'),
+      file: join(folders.profile, '.config', 'opencode', 'opencode.json'),
+    },
+    {
+      client: 'opencode',
+      id: 'client-opencode-jsonc',
+      label: 'OpenCode',
+      folder: join(folders.profile, '.config', 'opencode'),
+      file: join(folders.profile, '.config', 'opencode', 'opencode.jsonc'),
     },
   ];
 }

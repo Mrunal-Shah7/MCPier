@@ -38,6 +38,13 @@ const good: Record<ClientId, string> = {
   'claude-code': JSON.stringify({
     mcpServers: { mcpier: { type: 'http', url: `http://127.0.0.1:${PORT}/mcp` } },
   }),
+  devin: JSON.stringify({
+    mcpServers: { mcpier: { url: `http://127.0.0.1:${PORT}/mcp`, transport: 'http' } },
+  }),
+  cline: JSON.stringify({
+    mcpServers: { mcpier: { type: 'streamableHttp', url: `http://127.0.0.1:${PORT}/mcp` } },
+  }),
+  opencode: `{ // c\n "mcp": { "mcpier": { "type": "remote", "url": "http://127.0.0.1:${PORT}/mcp" }, } }`,
 };
 const outdated: Record<ClientId, string> = {
   'claude-desktop': good['claude-desktop'].replace(/mcpier-gateway/g, 'old-place'),
@@ -45,6 +52,9 @@ const outdated: Record<ClientId, string> = {
   vscode: good.vscode.replace(String(PORT), '1234'),
   codex: `[mcp_servers.mcpier]\ncommand = "npx"\nargs = ["-y", "mcpier-gateway@1", "stdio"]\n`,
   'claude-code': good['claude-code'].replace(String(PORT), '1234'),
+  devin: good.devin.replace(String(PORT), '1234'),
+  cline: good.cline.replace(String(PORT), '1234'),
+  opencode: good.opencode.replace(String(PORT), '1234'),
 };
 const CLIENTS = CLIENTS_HERE;
 
@@ -64,7 +74,7 @@ describe('doctor: each client state', () => {
       client,
       client === 'codex'
         ? `[mcp_servers.x.env]\nT = "${SECRET}"\n`
-        : JSON.stringify({ mcpServers: { x: { env: { T: SECRET } } }, servers: {} }),
+        : JSON.stringify({ mcpServers: { x: { env: { T: SECRET } } }, servers: {}, mcp: {} }),
     );
     expect(run(client)).toMatchObject({
       status: 'warn',

@@ -50,6 +50,10 @@ describe('Linux rules', () => {
       vscode: '/home/ann/.config/Code/User/mcp.json',
       codex: '/home/ann/.codex/config.toml',
       'claude-code': '/home/ann/.claude.json',
+      devin: '/home/ann/.config/devin/mcp_config.json',
+      cline: '/home/ann/.cline/data/settings/cline_mcp_settings.json',
+      // The last of its two.
+      opencode: '/home/ann/.config/opencode/opencode.jsonc',
     });
     expect(files({ HOME: '/home/ann', XDG_CONFIG_HOME: '/cfg' }).vscode).toBe('/cfg/Code/User/mcp.json');
     // The stand-in counts only under the guard, and then XDG_CONFIG_HOME does not.

@@ -18,7 +18,7 @@ import {
   FakeSecretStore,
   saveConfig,
 } from '../src/index.js';
-import { CLIENTS_HERE, JSON_CLIENT, createClientRoot } from '../../../test/helpers/clients.js';
+import { CLIENTS_HERE, containerOf, JSON_CLIENT, createClientRoot } from '../../../test/helpers/clients.js';
 
 const TOKEN = 'ghp_ImportedEnvToken1234567';
 const BEARER = 'sk_live_ImportedBearer98765';
@@ -123,8 +123,32 @@ function fileFor(client: ClientId): string {
       '',
     ].join('\n');
   }
-  const map = client === 'vscode' ? { ...servers, linear: { type: 'http', ...servers.linear } } : servers;
-  return JSON.stringify({ [client === 'vscode' ? 'servers' : 'mcpServers']: map }, null, 2);
+  return JSON.stringify({ [containerOf(client)]: serversOf(client) }, null, 2);
+}
+
+/** The same four servers in each client's own words. */
+function serversOf(client: ClientId): Record<string, Record<string, unknown>> {
+  if (client === 'vscode') return { ...servers, linear: { type: 'http', ...servers.linear } };
+  if (client === 'cline')
+    return {
+      ...servers,
+      linear: { type: 'streamableHttp', ...servers.linear },
+      notion: { type: 'streamableHttp', ...servers.notion },
+    };
+  if (client === 'devin') return { ...servers, linear: { transport: 'http', ...servers.linear } };
+  if (client === 'opencode')
+    return {
+      github: {
+        type: 'local',
+        command: [servers.github.command, ...servers.github.args],
+        environment: servers.github.env,
+        enabled: true,
+      },
+      linear: { type: 'remote', ...servers.linear },
+      notion: { type: 'remote', ...servers.notion },
+      local: { type: 'local', command: [servers.local.command, ...servers.local.args] },
+    };
+  return servers;
 }
 
 const CLIENTS = CLIENTS_HERE;
@@ -187,9 +211,9 @@ describe('Import from a client', () => {
         expect(after).toContain('[mcp_servers.local]\ncommand = "./run.cmd"');
       } else {
         const parsed = JSON.parse(after) as Record<string, Record<string, unknown>>;
-        const map = parsed[client === 'vscode' ? 'servers' : 'mcpServers']!;
+        const map = parsed[containerOf(client)]!;
         expect(Object.keys(map).sort()).toEqual(['github', 'local', 'mcpier-work']);
-        expect(map.github).toEqual(servers.github);
+        expect(map.github).toEqual(serversOf(client).github);
       }
       // Nothing else holds a value: history, log.
       const elsewhere = readFileSync(t.service.changesFile, 'utf8') + readFileSync(t.logFile, 'utf8');
@@ -226,6 +250,114 @@ describe('Import from a client', () => {
     expect(after.mcpServers.held).toEqual(held);
     expect(after.mcpServers).not.toHaveProperty('linear');
     expect((await t.secrets.listNames()).sort()).toEqual(['linear-api-key', 'linear-authorization']);
+  });
+
+  it.each([
+    [
+      'devin',
+      {
+        off: { command: 'npx', args: ['-y', 'x'], disabled: true },
+        old: { url: 'https://old.example/sse', transport: 'sse' },
+        mcpier: { url: 'http://127.0.0.1:47911/mcp', transport: 'http' },
+        used: { url: 'https://u.example/mcp', disabledTools: ['a'] },
+      },
+      { used: ['disabledTools'] },
+    ],
+    [
+      'cline',
+      {
+        off: { command: 'npx', args: ['-y', 'x'], disabled: true },
+        old: { type: 'sse', url: 'https://old.example/sse' },
+        untyped: { url: 'https://untyped.example/mcp' },
+        mcpier: { type: 'streamableHttp', url: 'http://127.0.0.1:47911/mcp' },
+        used: { type: 'streamableHttp', url: 'https://u.example/mcp', autoApprove: ['a'], timeout: 60 },
+      },
+      { used: ['autoApprove', 'timeout'] },
+    ],
+    [
+      'opencode',
+      {
+        off: { type: 'local', command: ['npx', '-y', 'x'], enabled: false },
+        held: { type: 'remote', url: 'https://held.example/mcp', headers: { Key: '{env:HELD_KEY}' } },
+        file: { type: 'local', command: ['npx', '{file:~/x}'] },
+        mcpier: { type: 'remote', url: 'http://127.0.0.1:47911/mcp' },
+        used: { type: 'local', command: ['u'], environment: { A: 'b' }, cwd: 'C:\\x', timeout: 5 },
+      },
+      { used: ['cwd', 'timeout'] },
+    ],
+  ] as [ClientId, Record<string, Record<string, unknown>>, Record<string, string[]>][])(
+    "%s: its own fields; what cannot come is left out with a reason, and MCPier's entry is not offered",
+    async (client, entries, ignored) => {
+      const t = await setup();
+      const text = JSON.stringify({ [containerOf(client)]: entries }, null, 2);
+      t.clients.write(client, text);
+      const plan = await t.service.planImport(client, {
+        remove: Object.keys(entries).filter((k) => k !== 'mcpier'),
+      });
+      const byKey = Object.fromEntries(plan.servers!.map((server) => [server.key, server]));
+      expect(byKey).not.toHaveProperty('mcpier');
+      expect(byKey.used!.ignored).toEqual(ignored.used);
+      const left = Object.keys(byKey).filter((key) => byKey[key]!.error);
+      if (client === 'opencode') {
+        expect(left.sort()).toEqual(['file', 'held']);
+        expect(byKey.held).toMatchObject({
+          transport: 'http',
+          selected: false,
+          error: 'Key holds the placeholder {env:HELD_KEY}: put the real value in its place.',
+        });
+        expect(byKey.file!.error).toBe(
+          'command holds the placeholder {file:~/x}: put the real value in its place.',
+        );
+      } else {
+        expect(left.sort()).toEqual(client === 'cline' ? ['old', 'untyped'] : ['old']);
+        for (const key of left) expect(byKey[key]!.error).toContain('deprecated HTTP+SSE transport');
+      }
+      expect((await t.service.confirm(plan.planId)).servers!.sort()).toEqual(['off', 'used']);
+      const saved = t.config.config.servers;
+      expect(saved.find((server) => server.name === 'off')).toMatchObject({
+        enabled: false,
+        transport: 'stdio',
+        command: 'npx',
+        args: ['-y', 'x'],
+      });
+      if (client === 'opencode')
+        expect(saved.find((server) => server.name === 'used')).toMatchObject({
+          command: 'u',
+          args: [],
+          env: { A: 'b' },
+        });
+      const after = JSON.parse(t.clients.read(client)) as Record<string, Record<string, unknown>>;
+      expect(Object.keys(after[containerOf(client)]!).sort()).toEqual([...left, 'mcpier'].sort());
+    },
+  );
+
+  it('cline: servers as its CLI writes them, one level down under "transport"', async () => {
+    const t = await setup();
+    const entries = {
+      remote: {
+        transport: {
+          type: 'streamableHttp',
+          url: 'https://r.example/mcp',
+          headers: { Authorization: `Bearer ${BEARER}` },
+        },
+      },
+      loc: { transport: { type: 'stdio', command: 'npx', args: ['-y', 'x'] }, disabled: true },
+      old: { transport: { type: 'sse', url: 'https://old.example/sse' } },
+      mine: { transport: { type: 'streamableHttp', url: 'http://127.0.0.1:47911/mcp' } },
+    };
+    t.clients.write('cline', JSON.stringify({ mcpServers: entries }));
+    const plan = await t.service.planImport('cline');
+    expect(plan.servers!.map((server) => [server.key, server.transport, Boolean(server.error)])).toEqual([
+      ['remote', 'http', false],
+      ['loc', 'stdio', false],
+      ['old', 'http', true],
+    ]);
+    await t.service.confirm(plan.planId);
+    expect(await t.secrets.get('remote-authorization')).toBe(BEARER);
+    expect(t.config.config.servers.find((server) => server.name === 'loc')).toMatchObject({
+      enabled: false,
+      command: 'npx',
+    });
   });
 
   it('an Import failing at the MCPier step writes nothing to the client', async () => {

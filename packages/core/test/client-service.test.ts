@@ -29,7 +29,7 @@ import {
   FakeFileSecurity,
   realUserFolders,
 } from '../src/index.js';
-import { CLIENTS_HERE, JSON_CLIENT, createClientRoot } from '../../../test/helpers/clients.js';
+import { CLIENTS_HERE, containerOf, JSON_CLIENT, createClientRoot } from '../../../test/helpers/clients.js';
 
 const PORT = 47911;
 const NODE = 'C:\\Program Files\\nodejs\\node.exe';
@@ -96,6 +96,17 @@ function fixtures(): Record<ClientId, string> {
       null,
       2,
     ),
+    devin: JSON.stringify(
+      { mcpServers: { mcpier: { url: url(), transport: 'http' }, github: other } },
+      null,
+      2,
+    ),
+    cline: JSON.stringify(
+      { mcpServers: { mcpier: { type: 'streamableHttp', url: url() }, github: other } },
+      null,
+      2,
+    ),
+    opencode: `{\n  // mine\n  "theme": "x",\n  "mcp": {\n    "mcpier": { "type": "remote", "url": "${url()}" },\n    "github": { "type": "local", "command": ["npx"], "environment": { "GITHUB_TOKEN": "${SECRET}" } },\n  },\n}\n`,
   };
 }
 
@@ -244,7 +255,7 @@ describe('writes', () => {
       const text =
         client === 'codex'
           ? `# keep\r\n[mcp_servers.github]\r\ncommand = "npx"\r\n\r\n[mcp_servers.github.env]\r\nGITHUB_TOKEN = "${SECRET}"\r\n`
-          : `\uFEFF${JSON.stringify(client === 'vscode' ? { servers: { github: other } } : { mcpServers: { github: other } }, null, '\t').replace(/\n/g, '\r\n')}\r\n`;
+          : `\uFEFF${JSON.stringify({ [containerOf(client)]: { github: other } }, null, '\t').replace(/\n/g, '\r\n')}\r\n`;
       t.clients.write(client, text);
       const preview = await t.service.planApply(client);
       const { change } = await t.service.confirm(preview.planId);
@@ -422,6 +433,113 @@ describe('the test guard', () => {
     });
     expect(guarded.status(client).state).toBe('guarded');
     await expect(guarded.planApply(client)).rejects.toThrow('Refusing to touch the real client location');
+  });
+});
+
+describe('Cline (change 030)', () => {
+  it("MCPier's entry as the Cline CLI writes it is set up, whatever its name", () => {
+    const t = setup();
+    const entry = (at: string) => ({ transport: { type: 'streamableHttp', url: at } });
+    t.clients.write(
+      'cline',
+      JSON.stringify({ mcpServers: { mcpier: entry(url()), mine: entry(url('work')) } }),
+    );
+    expect(t.service.status('cline')).toMatchObject({
+      servers: [],
+      entries: [
+        { name: 'mcpier', state: 'set_up' },
+        { name: 'mine', profile: 'work', state: 'set_up', otherName: true },
+      ],
+    });
+  });
+});
+
+describe('OpenCode (change 030)', () => {
+  const both = (t: ReturnType<typeof setup>) => ({
+    json: t.clients.file('opencode'),
+    jsonc: `${t.clients.file('opencode')}c`,
+  });
+
+  it('comments and trailing commas stay, and Undo puts every byte back', async () => {
+    const t = setup();
+    const text =
+      '{\n  // my theme\n  "theme": "x",\n  "mcp": {\n    // one\n    "a": { "type": "local", "command": ["a"] },\n  },\n}\n';
+    const file = t.clients.write('opencode', text);
+    const { change } = await t.service.confirm((await t.service.planApply('opencode')).planId);
+    const after = readFileSync(file, 'utf8');
+    expect(after).toContain('// my theme');
+    expect(after).toContain('    // one\n    "a": { "type": "local", "command": ["a"] },\n');
+    expect(after).toMatch(
+      /"mcpier": \{\s+"type": "remote",\s+"url": "http:\/\/127\.0\.0\.1:47911\/mcp"\s+\}/,
+    );
+    await t.service.confirm((await t.service.planUndo(change.id)).planId);
+    expect(readFileSync(file, 'utf8')).toBe(text);
+  });
+
+  it('with both files, only opencode.jsonc is used, and the other is named', async () => {
+    const t = setup();
+    const { json, jsonc } = both(t);
+    t.clients.write('opencode', '{}');
+    expect(t.service.status('opencode')).toMatchObject({ file: json, otherFiles: [] });
+    writeFileSync(jsonc, '{\n}\n');
+    expect(t.service.status('opencode')).toMatchObject({ file: jsonc, otherFiles: [json] });
+    await t.service.confirm((await t.service.planApply('opencode')).planId);
+    expect(readFileSync(json, 'utf8')).toBe('{}');
+    expect(readFileSync(jsonc, 'utf8')).toContain('"mcpier"');
+  });
+
+  it('Undo and Restore refuse when OpenCode uses its other file by now', async () => {
+    const t = setup();
+    const { json, jsonc } = both(t);
+    t.clients.write('opencode', '{}');
+    const { change } = await t.service.confirm((await t.service.planApply('opencode')).planId);
+    const applied = readFileSync(json, 'utf8');
+    writeFileSync(jsonc, '{}');
+    const message = new RegExp('now uses .*opencode\\.jsonc, so nothing was changed');
+    await expect(t.service.planUndo(change.id)).rejects.toThrow(message);
+    await expect(t.service.planRestore('opencode', change.backup!)).rejects.toThrow(message);
+    expect(readFileSync(json, 'utf8')).toBe(applied);
+    expect(readFileSync(jsonc, 'utf8')).toBe('{}');
+  });
+
+  it("version 2's layout is shown as not supported and never written", async () => {
+    const t = setup();
+    t.clients.write('opencode', '{}');
+    const { change } = await t.service.confirm((await t.service.planApply('opencode')).planId);
+    const two = JSON.stringify({
+      mcp: { servers: { a: { type: 'local', command: ['a'], environment: { T: SECRET } } } },
+    });
+    const file = t.clients.write('opencode', two);
+    const status = t.service.status('opencode');
+    expect(status).toMatchObject({
+      state: 'ok',
+      blocked: "OpenCode 2's layout is not supported yet.",
+      entries: [],
+      servers: [],
+    });
+    expect(JSON.stringify(status)).not.toContain(SECRET);
+    for (const plan of [
+      () => t.service.planApply('opencode'),
+      () => t.service.planUndo(change.id),
+      () => t.service.planRestore('opencode', change.backup!),
+    ])
+      await expect(plan()).rejects.toMatchObject({ code: 'blocked' });
+    expect(readFileSync(file, 'utf8')).toBe(two);
+  });
+
+  it('a version 1 server that is called "servers" is a server', () => {
+    const t = setup();
+    t.clients.write('opencode', JSON.stringify({ mcp: { servers: { type: 'local', command: ['a'] } } }));
+    expect(t.service.status('opencode')).toMatchObject({ servers: ['servers'] });
+  });
+
+  it('an entry that runs the bridge as one list is recognised', () => {
+    const t = setup();
+    const command = ['node', '/opt/mcpier/lib/mcpier.js', 'stdio', '--profile', 'work'];
+    t.clients.write('opencode', JSON.stringify({ mcp: { mine: { type: 'local', command } } }));
+    expect(t.service.status('opencode').entries).toContainEqual(
+      expect.objectContaining({ name: 'mine', profile: 'work', otherName: true, state: 'outdated' }),
+    );
   });
 });
 

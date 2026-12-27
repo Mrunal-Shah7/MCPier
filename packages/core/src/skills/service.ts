@@ -165,7 +165,7 @@ export class SkillService implements SkillKeeper {
     const kept = this.keptOf(server, account);
     delete kept.instructionsWarning;
     if (text === undefined || text.trim() === '') delete kept.instructions;
-    else kept.instructions = text;
+    else kept.instructions = text.trimEnd();
     this.scanInstructions(server, account, kept);
   }
 

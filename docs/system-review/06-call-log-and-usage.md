@@ -6,6 +6,7 @@ _2026-12-10. Made from the code, SPEC.md (2.0.0, 3.3 and 8) and README.md. Marks
 
 | Change | Kind | What will change | Triage | State |
 |---|---|---|---|---|
+| [028](../changes/028-server-skills/spec.md) | full | Reads of skills are rows of their own kind; migration 9 | TR-071 | built (`feature/server-skills`) |
 | [025](../changes/025-debug-run-fixes/build.md) | light | The debug run's bugs | TR-059 to TR-066 | built (`fix/debug-run-59`) |
 | [009](../changes/009-images-in-results/spec.md) | full | Images in results kept apart (2 MB per call) and drawn in a call's detail; `GET /api/calls/:id/images/:index`; migration 7 | TR-043 | merged (PR 28) |
 | [005](../changes/005-ui-review-fixes/spec.md) | full | Calls stats leave the script row out, as Usage does | TR-008, TR-026 | merged (PR 22) |
@@ -72,6 +73,12 @@ A record of every tool call and search, and the views over it: the Call log, Usa
 - Account and outcome filters include calls inside scripts [tested: `debug-run.test.ts`]. A database that is only locked is left as it is, and calls
   are not recorded until a restart [tested: `debug-run.test.ts`].
 - The earlier period of a trend counts only when the log still holds all of it [tested: `usage.test.ts`].
+
+## Since change 028
+
+- Each read of a skill's file, natively or through `load_skill`, is a row with the skill's id as `tool`, the file in `skill`
+  (migration 9) and the file's size; no text is stored. `kind=skill` lists them [tested: `skills-gateway.test.ts`].
+- They are no tool calls: Usage, the Calls figures and the search hits leave them out [tested: `skills-gateway.test.ts`].
 
 ## Problems found
 

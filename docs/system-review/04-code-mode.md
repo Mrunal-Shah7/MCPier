@@ -6,6 +6,7 @@ _2026-12-10. Made from the code, SPEC.md (2.0.0, 5.3) and README.md. Marks: see 
 
 | Change | Kind | What will change | Triage | State |
 |---|---|---|---|---|
+| [028](../changes/028-server-skills/spec.md) | full | `load_skill` beside the other tools in every mode; scripts find tools only | TR-071 | built (`feature/server-skills`) |
 | [033](../changes/033-meta-tool-texts/spec.md) | full | Settings shows the texts of the current Code mode; an edited one is the same in every mode | TR-078, TR-080 | built (on `development`) |
 
 ## What it is for
@@ -44,6 +45,9 @@ returns only what it needs, so large results stay out of its context.
 - MCPier's own instructions, `search_tools`'s description and which tools are listed follow the Code mode. A text the owner
   edited does not, `execute`'s included; it is kept while the mode hides its tool (change 033) [tested:
   `meta-texts.test.ts`].
+
+- In a script `mcp.search` finds no skills and `mcp.listServers()` carries no instructions (change 028) [tested:
+  `skills-gateway.test.ts`].
 
 ## Rules it enforces
 

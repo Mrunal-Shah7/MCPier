@@ -1,6 +1,7 @@
 import {
   CLIENT_CAPABILITIES_META_KEY,
   Client,
+  ProtocolError,
   SdkError,
   SdkErrorCode,
   SdkHttpError,
@@ -59,6 +60,90 @@ export function createUpstreamClient(mode: VersionNegotiationMode, hooks: Upstre
     hooks.log.write('server', `${level}${logger ? ` ${logger}` : ''}: ${text}`);
   });
   return client;
+}
+
+/** How long connecting waits for the subscription, so that no change falls between it and the first listing. */
+const SUBSCRIBE_WAIT_MS = 1000;
+/** How long a server gets to answer the subscription at all. */
+const SUBSCRIBE_TIMEOUT_MS = 10_000;
+/** The wait before subscribing again; doubles each time, and starts over after a subscription that lasted. */
+const RESUBSCRIBE_BASE_MS = 1000;
+const RESUBSCRIBE_MAX_MS = 60_000;
+
+/** The server answered that it has no subscriptions, or not for MCPier: asking again cannot help. */
+function refusesSubscription(error: unknown): boolean {
+  if (error instanceof ProtocolError) return error.code === -32601 || error.code === -32602;
+  const status = httpStatus(error);
+  return isAuthFailure(error) || (status !== undefined && status >= 400 && status < 500 && status !== 429);
+}
+
+/**
+ * On 2026-07-28 a server tells only clients that subscribed when its tools change (TR-081); older ones
+ * tell every client. Subscribes when the server says it announces changes, and again when the
+ * subscription ends, until the client is closed; whatever changed meanwhile is found by one more
+ * listing. Resolves once subscribed, or after a moment. Never throws: without notices the list is still
+ * read at every connection, on Refresh and when its `ttlMs` passes.
+ */
+export async function subscribeToChanges(
+  client: Client,
+  hooks: Pick<UpstreamClientHooks, 'log' | 'onToolsChanged'>,
+): Promise<void> {
+  if (client.getNegotiatedProtocolVersion() !== MODERN_PROTOCOL_VERSION) return;
+  if (!client.getServerCapabilities()?.tools?.listChanged) return;
+  const pause = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms).unref());
+  const off = (why: string) =>
+    hooks.log.write('mcpier', `The server's change notices are not available: ${why}`);
+  /** The tools may have changed while nothing was subscribed. */
+  let missed = false;
+
+  const watch = async (subscribed: () => void) => {
+    let wait = RESUBSCRIBE_BASE_MS;
+    let failedBefore = false;
+    while (client.transport) {
+      let openedAt: number | undefined;
+      try {
+        const subscription = await client.listen(
+          { toolsListChanged: true },
+          { timeout: SUBSCRIBE_TIMEOUT_MS },
+        );
+        if (!subscription.honoredFilter.toolsListChanged) {
+          await subscription.close();
+          off('it does not offer them for tools');
+          return;
+        }
+        openedAt = Date.now();
+        if (failedBefore) hooks.log.write('mcpier', "The server's change notices work again");
+        failedBefore = false;
+        subscribed();
+        if (missed) hooks.onToolsChanged();
+        if ((await subscription.closed) === 'local') return;
+      } catch (error) {
+        if (!client.transport) return;
+        const refused = refusesSubscription(error);
+        if (refused) return off(rootMessage(error));
+        if (!failedBefore)
+          hooks.log.write('mcpier', `No change notices for now, trying again: ${rootMessage(error)}`);
+        failedBefore = true;
+      }
+      missed = true;
+      if (openedAt !== undefined && Date.now() - openedAt >= RESUBSCRIBE_MAX_MS) wait = RESUBSCRIBE_BASE_MS;
+      await pause(wait);
+      wait = Math.min(wait * 2, RESUBSCRIBE_MAX_MS);
+    }
+  };
+
+  let settled = false;
+  await Promise.race([
+    new Promise<void>((resolve) => {
+      watch(resolve)
+        .catch((error: unknown) => off(rootMessage(error)))
+        .finally(resolve);
+    }).then(() => {
+      settled = true;
+    }),
+    pause(SUBSCRIBE_WAIT_MS),
+  ]);
+  if (!settled) missed = true;
 }
 
 export function isUnsupportedVersion(error: unknown): boolean {

@@ -220,15 +220,21 @@ describe('stdio connector', () => {
     expect(file).toMatch(/\[mcpier\] Connected \(pid \d+, protocol 2025-11-25\)$/m);
   });
 
-  it('emits toolsChanged when the server announces a new tool list', async () => {
-    const { connector } = await makeStdio(stdioEntry('stdio-changed'));
-    await connector.connect();
-    let changed = 0;
-    connector.on('toolsChanged', () => changed++);
-    await connector.callTool('change_tools', {}, { timeoutMs: 5000 });
-    await waitFor(() => changed > 0);
-    expect((await connector.listTools()).tools.map((tool) => tool.name)).toContain('added_tool');
-  });
+  it.each(['legacy', 'modern'])(
+    'emits toolsChanged for each notice when the server announces a new tool list (%s)',
+    async (protocol) => {
+      const { connector } = await makeStdio(stdioEntry(`stdio-changed-${protocol}`, { protocol }));
+      await connector.connect();
+      let changed = 0;
+      connector.on('toolsChanged', () => changed++);
+      await connector.callTool('change_tools', {}, { timeoutMs: 5000 });
+      await waitFor(() => changed > 0);
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      // This fixture sends two: the SDK's own when a tool is added, and one more.
+      expect(changed).toBe(2);
+      expect((await connector.listTools()).tools.map((tool) => tool.name)).toContain('added_tool');
+    },
+  );
 
   it('reports a lost connection when the process exits', async () => {
     const { connector } = await makeStdio(stdioEntry('stdio-crash'));

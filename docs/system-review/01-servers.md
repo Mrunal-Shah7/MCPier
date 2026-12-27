@@ -6,6 +6,7 @@ _2026-12-10. Made from the code, SPEC.md (2.0.0) and README.md. Marks: see [READ
 
 | Change | Kind | What will change | Triage | State |
 |---|---|---|---|---|
+| [035](../changes/035-tool-change-notices/build.md) | light | Changes of a server's tools are heard on 2026-07-28 too | TR-081 | built (`feature/meta-tool-texts`) |
 | [032](../changes/032-mcp-sdk-2-6/build.md) | light | MCP SDK 2.6.0: large stdio messages in linear time; a tool with an output schema may ask for input | TR-077 | built (on `development`) |
 | [029](../changes/029-tool-change-review/spec.md) | full | A Changes tab on the server's page; `notifyChanges` on a server entry; `mcpier changes` | TR-073 | built (on `development`) |
 | [025](../changes/025-debug-run-fixes/build.md) | light | The debug run's bugs | TR-059 to TR-066 | built (`fix/debug-run-59`) |
@@ -123,6 +124,15 @@ with several accounts per server and a logo for each.
 - Limits against a hostile server: a part nested over 1,000 levels is compared but not shown; of the tools that came and
   went unseen the newest 100 are kept; two tools with one name are one entry [tested: `tool-changes.test.ts`].
 
+## Since change 035
+
+- The tools are listed at a connection, on Refresh, when their `ttlMs` passes, and when the server says they changed. On
+  2026-07-28 that needs a subscription, which MCPier opens when the server declares `tools.listChanged`
+  (`subscribeToChanges`, `packages/core/src/upstream/client.ts`) [tested: `change-notices.test.ts`; walked].
+- A subscription that ends is opened again after 1 s, doubling to 60 s, followed by one listing. One that is refused is not
+  asked for again until the next connection. Neither costs the connection; both are in the server's log [tested:
+  `change-notices.test.ts`].
+
 ## Problems found
 
 | # | Problem | Status |
@@ -131,6 +141,7 @@ with several accounts per server and a logo for each.
 | 2 | Paste JSON drops a clashing name with no rename or replace (TR-022) [observed] | fixed, change 005 |
 | 3 | A missing command is shown as Crashed, retried 5 times, offered Restart (TR-023) [observed] | fixed, change 005 |
 | 4 | Server detail repeats actions under different names (TR-031) [observed] | fixed, change 005 |
+| 5 | A server on 2026-07-28 was not heard when its tools changed (TR-081) [tested] | fixed, change 035 |
 
 ## Questions
 
@@ -139,7 +150,7 @@ None open. SPEC.md is the statement of intent (owner, 2026-12-10); it does not d
 ## How to test it
 
 Checklist: [00-smoke.md](checklists/00-smoke.md) rows S-03 to S-06. Tests: `packages/core/test/manager.test.ts`,
-`connectors.test.ts`, `accounts.test.ts`, `server-replace.test.ts`, `icons.test.ts`,
+`connectors.test.ts`, `change-notices.test.ts`, `accounts.test.ts`, `server-replace.test.ts`, `icons.test.ts`,
 `apps/web/test/add-server.test.tsx`, `server-detail.test.tsx`, `accounts.test.tsx`. Test data: the fixture servers
 in `packages/test-fixtures` (stdio, stateless HTTP, legacy HTTP).
 

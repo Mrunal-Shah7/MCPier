@@ -16,8 +16,14 @@ export interface ChangingTool {
 }
 
 export interface ChangingFixture extends RunningFixture {
-  /** What the next `tools/list` answers. */
+  /** What the next `tools/list` answers. With `notices`, clients that subscribed are told. */
   setTools(tools: ChangingTool[]): void;
+  /** How many `tools/list` requests came so far. */
+  listings(): number;
+  /** Subscriptions to change notices: asked for so far, and open now. */
+  subscriptions(): { asked: number; open: number };
+  /** Cuts every open subscription, as a proxy or a restart does. */
+  dropSubscriptions(): void;
 }
 
 export interface ChangingServerOptions {
@@ -26,6 +32,11 @@ export interface ChangingServerOptions {
   /** How long a listing stays fresh (MCPier lists again after it). */
   ttlMs?: number;
   port?: number;
+  /**
+   * Declares that it announces changes of its tools (`tools.listChanged`), and what it does with a
+   * subscription: `serve` it, `refuse` it with an error, or never answer it (`ignore`).
+   */
+  notices?: 'serve' | 'refuse' | 'ignore';
   /** What a call answers (default: "ok"); `answered` once the client sent the input it was asked for. */
   call?: (answered: boolean) => Record<string, unknown>;
 }
@@ -36,20 +47,27 @@ const OK = { content: [{ type: 'text', text: 'ok' }], structuredContent: {} };
 /** Starts the fixture. */
 export async function startChangingServer(options: ChangingServerOptions): Promise<ChangingFixture> {
   let read = typeof options.tools === 'function' ? options.tools : () => options.tools as ChangingTool[];
+  let listings = 0;
+  let asked = 0;
+  const streams = new Set<() => void>();
   const create = () => {
     const server = new McpServer(
       { name: 'fake-changing', version: '1.0.0' },
       {
-        capabilities: { tools: {} },
+        // The SDK would say true by itself.
+        capabilities: { tools: { listChanged: options.notices !== undefined } },
         ...(options.ttlMs !== undefined ? { cacheHints: { 'tools/list': { ttlMs: options.ttlMs } } } : {}),
       },
     );
-    server.server.setRequestHandler('tools/list', () => ({
-      tools: read().map((tool) => ({
-        ...tool,
-        inputSchema: tool.inputSchema ?? { type: 'object' },
-      })) as never,
-    }));
+    server.server.setRequestHandler('tools/list', () => {
+      listings++;
+      return {
+        tools: read().map((tool) => ({
+          ...tool,
+          inputSchema: tool.inputSchema ?? { type: 'object' },
+        })) as never,
+      };
+    });
     server.server.setRequestHandler(
       'tools/call',
       (_request, ctx) => (options.call?.(ctx.mcpReq.inputResponses !== undefined) ?? OK) as never,
@@ -57,14 +75,57 @@ export async function startChangingServer(options: ChangingServerOptions): Promi
     return server;
   };
   const handler = createMcpHandler(create, { legacy: 'reject' });
-  const fixture = await listenFixture(
-    (request) => (new URL(request.url).pathname === '/mcp' ? handler.fetch(request) : notFound()),
-    options.port,
-  );
+  /** A subscription's stream, passed on until the client or `dropSubscriptions` ends it. */
+  const subscribe = async (request: Request): Promise<Response> => {
+    asked++;
+    if (options.notices === 'ignore') return new Promise(() => {});
+    if (options.notices === 'refuse') {
+      const { id } = (await request.json()) as { id: unknown };
+      return Response.json({ jsonrpc: '2.0', id, error: { code: -32601, message: 'No subscriptions here' } });
+    }
+    const answer = await handler.fetch(request);
+    const reader = answer.body!.getReader();
+    let end = () => {};
+    const body = new ReadableStream<Uint8Array>({
+      start(controller) {
+        end = () => {
+          if (!streams.delete(end)) return;
+          void reader.cancel().catch(() => {});
+          try {
+            controller.close();
+          } catch {
+            // the client closed it already
+          }
+        };
+        streams.add(end);
+      },
+      async pull(controller) {
+        const { done, value } = await reader.read().catch(() => ({ done: true, value: undefined }));
+        if (done || !value) end();
+        else if (streams.has(end)) controller.enqueue(value);
+      },
+      cancel: () => end(),
+    });
+    return new Response(body, { status: answer.status, headers: answer.headers });
+  };
+  const fixture = await listenFixture(async (request) => {
+    if (new URL(request.url).pathname !== '/mcp') return notFound();
+    const message = (await request
+      .clone()
+      .json()
+      .catch(() => undefined)) as { method?: unknown } | undefined;
+    return message?.method === 'subscriptions/listen' ? subscribe(request) : handler.fetch(request);
+  }, options.port);
   return {
     ...fixture,
     setTools: (tools) => {
       read = () => tools;
+      if (options.notices === 'serve') handler.notify.toolsChanged();
+    },
+    listings: () => listings,
+    subscriptions: () => ({ asked, open: streams.size }),
+    dropSubscriptions: () => {
+      for (const end of [...streams]) end();
     },
     close: async () => {
       await handler.close();

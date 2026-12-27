@@ -15,6 +15,7 @@ import {
   MODERN_PROTOCOL_VERSION,
   negotiationMode,
   rootMessage,
+  subscribeToChanges,
 } from './client.js';
 import type { ConnectorAuth } from '../oauth/service.js';
 import type { ServerLog } from './server-log.js';
@@ -112,11 +113,12 @@ export class HttpConnector extends EventEmitter<ConnectorEvents> implements Conn
 
   private async open(): Promise<void> {
     const mode = this.era === 'legacy' ? 'legacy' : negotiationMode(this.entry.protocol);
-    const client = createUpstreamClient(mode, {
+    const hooks = {
       log: this.options.log,
-      onToolsChanged: () => this.emit('toolsChanged'),
+      onToolsChanged: () => void this.emit('toolsChanged'),
       cards: this.options.cards,
-    });
+    };
+    const client = createUpstreamClient(mode, hooks);
     const oauth = this.options.oauth;
     const transport = new StreamableHTTPClientTransport(new URL(this.entry.url), {
       requestInit: { headers: this.options.headers },
@@ -134,6 +136,7 @@ export class HttpConnector extends EventEmitter<ConnectorEvents> implements Conn
       ...(this.era === 'legacy' ? { prior: { kind: 'legacy' as const } } : {}),
     });
     this.era = client.getNegotiatedProtocolVersion() === MODERN_PROTOCOL_VERSION ? 'modern' : 'legacy';
+    await subscribeToChanges(client, hooks);
   }
 
   /** A user-facing explanation of a connect failure, with secret values removed. */

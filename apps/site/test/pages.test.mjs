@@ -57,7 +57,7 @@ test('an address that does not exist answers 404 with a page of the site', async
   const answer = await page.goto(`${run.origin}/nothing/here/`);
   assert.equal(answer.status(), 404);
   assert.equal(await page.textContent('h1'), 'Page not found');
-  assert.equal(await page.locator('#pager a').count(), 0);
+  assert.equal(await page.locator('#pager, #outline *').count(), 0);
   assert.equal(await page.getAttribute('meta[name=robots]', 'content'), 'noindex');
   await page.click('article a:has-text("The documentation")');
   await page.waitForURL(`${run.origin}/docs/`);
@@ -75,6 +75,8 @@ test('without scripts every command and picture is there', async () => {
   await page.goto(`${run.origin}/docs/servers/`);
   assert.ok(await page.isVisible('#pages article'));
   assert.equal(await page.locator('#outline a').count(), 4);
+  await page.setViewportSize({ width: 390, height: 800 });
+  assert.ok(await page.isVisible('#chapter-list a:has-text("Approvals")'), 'the topics on a phone');
 });
 
 test('nothing is loaded from another site, and no cookie is set', async () => {

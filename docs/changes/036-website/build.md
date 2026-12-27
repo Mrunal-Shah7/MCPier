@@ -25,6 +25,8 @@ Not a bug: the page was made as one file, with the documentation behind `#docs/`
 - **Commands:** `pnpm typecheck` and `pnpm lint` clean; `pnpm format:check` clean; `pnpm test`: 1840 passed, 5 skipped, none failed; `pnpm site:test`: 46 passed; `node scripts/check-docs.mjs` on a clean
   copy: no findings.
 - **Reviewer:** 2 important findings, 5 nits, all fixed. The two: `back` and `go` failed from a folder closed to the program's account, such as `/root`; and the first command of the server's setup could not pass.
+- **Verifier:** walked the site against the checklist, at 320 to 2560 px, light and dark, with odd input: no error, no overflow. Three small findings, fixed: two lines missing in `corrections.md`, an empty
+  "On this page" on the 404 page, and the topic list that did not open on a phone without scripts.
 
 | Criterion | Result |
 |---|---|

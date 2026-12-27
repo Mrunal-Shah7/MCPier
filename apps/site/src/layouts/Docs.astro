@@ -24,6 +24,7 @@ const next = index < 0 ? undefined : pages[index + 1];
 ---
 
 <Base title={title} description={page.description} url={indexed ? page.url : undefined} data={data}>
+<noscript slot="head"><style is:inline>#browse { display: none !important } #chapter-list { display: block !important; position: static !important; max-height: none !important }</style></noscript>
 <main id="docs">
  <header class="docs-top">
   <div class="docs-wrap row">
@@ -47,9 +48,9 @@ const next = index < 0 ? undefined : pages[index + 1];
   <div id="pages">
    <div class="crumb">{page.group === page.name ? page.name : `${page.group}  /  ${page.name}`}</div>
    <article set:html={page.html} />
-   <div id="pager" aria-label="Previous and next pages" role="navigation">{previous && <a href={previous.url}><span>← Previous</span>{previous.name}</a>}{next && <a href={next.url} class="forward"><span>Next →</span>{next.name}</a>}</div>
+   {(previous || next) && <div id="pager" aria-label="Previous and next pages" role="navigation">{previous && <a href={previous.url}><span>← Previous</span>{previous.name}</a>}{next && <a href={next.url} class="forward"><span>Next →</span>{next.name}</a>}</div>}
   </div>
-  <aside id="outline" aria-label="On this page"><div class="group-title">On this page</div>{page.outline.map((heading) => <a href={`#${heading.id}`}>{heading.text}</a>)}</aside>
+  <aside id="outline" aria-label="On this page">{page.outline.length > 0 && <div class="group-title">On this page</div>}{page.outline.map((heading) => <a href={`#${heading.id}`}>{heading.text}</a>)}</aside>
  </div>
 </main>
 <Footer />

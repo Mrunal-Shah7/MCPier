@@ -6,6 +6,8 @@ _For the owner: what the new site says differently from the original page, which
 | Page | The original said | The site says | Why |
 |---|---|---|---|
 | Landing page | v2.3.1 | v2.5.0, from the changelog | npm has 2.5.0 |
+| Landing page, the text that search results show | Connect Claude, Codex, Cursor and VS Code to one local MCP gateway. Manage servers, … | One local MCP gateway for all your clients and servers. | The one description (owner, 2026-12-27) |
+| Every page's footer | — | A link "Changelog" | Agreed in the spec |
 | Approvals and firewall | Open **Settings → Approvals** | Open **Settings → Security** | Settings has tabs since 2.3.0; Approvals is a panel in the tab Security |
 | Approvals and firewall | An approval covers the arguments shown. | An approval covers the arguments shown and, for a server with several accounts, only the account named in the request. | New in 2.5.0 |
 | Tools and code mode | open the tool tester; the tester's Script mode | open **Tools → Try a tool**; the Script mode of **Try a tool** | The page has that name since 2.1.0 |

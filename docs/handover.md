@@ -9,7 +9,7 @@ entry before anything else. This file keeps the latest five entries; older ones 
 _One line per open branch: `` `branch` `` (TR-nnn, change NNN): what is left. Added when the branch is cut,
 removed after it merges._
 
-- `feature/website` (TR-085, change 036): the website; first of two pull requests. Cut from `main`; `development` waits.
+- `feature/website` (TR-085, change 036): the website; first of two pull requests, built and checked. Left: the owner's approval, the pull request, then the server (plan, steps 8 to 10). Cut from `main`; `development` waits.
 
 Change 027 (TR-070) is merged and 2.5.0 is published (PR 41).
 
@@ -32,6 +32,20 @@ Changes 009 (TR-043) and 010 (TR-042) are merged (PR 28) and released in 2.2.0. 
 Change 007 (TR-040) is merged (PR 25); AC-7 against real GitHub is left for the owner after the release.
 
 2.1.1 is published (PR 24).
+
+## 2026-12-27 - The website built, first part (TR-085, change 036)
+
+- **Done:** the landing page, documentation, changelog, files for search engines, build check, workflow and the server's program, on `feature/website`, not pushed. The design matches the original in
+  126 pictures. Text corrected for 2.5.0 ([corrections](changes/036-website/corrections.md)). Reviewer and verifier done, their findings fixed.
+- **Left for the owner:** approve the pictures, the corrections and the preview picture; the go-ahead to push and open the pull request; whether to take new dashboard screenshots (they show `v2.2.0`).
+- **Next:** the pull request with AC-9's two trials; after the merge the server, each step agreed first; the owner's steps at Cloudflare, Search Console, Bing and GitHub; then `feature/website-guides`.
+  Newer work waits on `development`: its own handover names it.
+- **Still running:** nothing. The test gateway is stopped.
+- **Settings changed and not put back:** none.
+- **Slowed down by:**
+  - The app closed three times in the middle of the work, once during a full test run.
+  - The picture comparison takes five minutes, and drew differently with the graphics card on.
+  - `main`'s handover did not say that newer work is on `development`.
 
 ## 2026-12-25 - The debug run finished, 2.5.0 published (TR-067 to TR-070, changes 025 to 027)
 
@@ -99,34 +113,3 @@ Change 007 (TR-040) is merged (PR 25); AC-7 against real GitHub is left for the 
   - `pnpm test` was first run only after the logo change was called built, so the package test's refusal of the
     new files was found a change later.
   - The full suite's timing failures (TR-016) needed a rerun of each file alone to tell them apart.
-
-## 2026-12-11 - Fixing the dashboard review's findings (TR-019 to TR-035, change 005)
-
-- **Done:** reviewed every dashboard screen (TR-018, [run](runs/2026-12-11-ui-review.md)); fixed TR-019 to TR-034
-  with the open TR-007 to TR-010 and TR-015 on `fix/ui-review` (change 005: intent, spec, plan, build note); walked
-  them ([run](runs/2026-12-11-ui-review-fixes.md)); full suite green (1644 passed). Also fixed two tests broken
-  since the 2.1.0 release (they expected 2.0.0).
-- **Left for the owner:** the assumptions A-1 to A-6 in `changes/005-ui-review-fixes/spec.md` (written without
-  the owner); an EGM review of that spec and plan if wanted; publishing 2.1.0 (merged as PR 22 on 2026-12-11).
-- **Next:** TR-035 (an unexplained browser-side stall), TR-016 and TR-003 (flaky tests).
-- **Still running:** nothing. The test gateway, fixtures and walk folder are gone; Chrome's tab is closed.
-- **Settings changed and not put back:** none.
-- **Slowed down by:**
-  - The test guard also refuses Credential Manager for Paste JSON's preview, so its rename could not be walked.
-  - `pnpm test` was not run after the version bump in PR 21, so two version tests sat broken on `main`.
-  - The Chrome tab was lost mid-walk (a new sign-in was needed).
-
-<!--
-Entry format. Copy it above the newest entry at the end of every session.
-
-## YYYY-MM-DD - what the session was about (TR-nnn, PR n)
-
-- **Done:** what changed and where it is written (change folder, pull request).
-- **Left for the owner:** decisions, approvals, things only the owner can run.
-- **Next:** the first thing the next session should do.
-- **Still running:** servers, watchers, background jobs, or "nothing".
-- **Settings changed and not put back:** or "none".
-- **Slowed down by:**
-  - what cost time (a missing tool, a wrong assumption, a step that had to be rediscovered), and where the rule
-    that prevents it now lives (CLAUDE.md section, docs/testing.md), or "not likely to repeat".
--->

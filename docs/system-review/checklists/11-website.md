@@ -1,6 +1,6 @@
 # Website checklist
 
-_2026-12-27. Everything the original page's scripts did, and what came with the new site. About 20 minutes. Last run: not run yet by hand; rows
+_2026-12-27. Everything the original page's scripts did, and what came with the new site. About 20 minutes. Last run: 2026-12-27, W-01 to W-20 pass (change 036's build note); rows
 marked (test) are held by `pnpm site:test`, on the original and on the site._
 
 **Build and data.** `pnpm site:build`, then `pnpm site:dev` (`http://127.0.0.1:47820/`), or the live site. No accounts, no data.

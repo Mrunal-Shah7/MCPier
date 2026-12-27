@@ -72,7 +72,6 @@ Their form was read in `--help`.
 - The comparison of the last session skipped the edges of letters and took pictures again until they matched. The noise came from the graphics card and from partial repainting; without both, original and site match
   exactly.
 - The original's text had mistakes that were there before 2.5.0, such as what `import-client` does. They are in the list.
-- The four screenshots show `v2.2.0` in small print. Left for the owner.
 
 ## Not checked
 

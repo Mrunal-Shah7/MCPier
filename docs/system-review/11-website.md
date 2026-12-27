@@ -50,7 +50,7 @@ People who look for an MCP gateway find MCPier, install it, and read how it work
 
 | # | Problem | Status |
 |---|---|---|
-| 1 | The four screenshots show `v2.2.0` in small print | open: the owner decides |
+| 1 | The four screenshots showed `v2.2.0` in small print | fixed 2026-12-28 (owner: new ones); taken of 2.5.0 with made-up servers and calls |
 
 ## Questions
 

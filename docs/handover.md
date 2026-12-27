@@ -12,9 +12,7 @@ removed after it merges._
 - `development`, from `main`: changes 028 to 031 are merged onto it and tested there together. Only then does it go
   to `main` (owner, 2026-12-26). 033 (TR-078) and 034 (TR-079) joined them the same day. Branches for these changes are cut from it. On it so far: 029 (TR-073,
   `feature/tool-changes`), 032 (TR-077, `chore/mcp-sdk-2.6.0`), 033 and 035
-  (TR-078, TR-080, TR-081, `feature/meta-tool-texts`), 028 (TR-071, `feature/server-skills`) and the documents of the others. Pushed 2026-12-27.
-- `feature/linux` (TR-075, TR-076, change 031), from `development`: built, reviewed and pushed; waits for the owner's word to merge onto
-  `development`.
+  (TR-078, TR-080, TR-081, `feature/meta-tool-texts`), 028 (TR-071, `feature/server-skills`), 031 (TR-075, TR-076, `feature/linux`) and the documents of the others. Pushed 2026-12-27.
 
 Change 027 (TR-070) is merged and 2.5.0 is published (PR 41).
 
@@ -41,9 +39,9 @@ Change 007 (TR-040) is merged (PR 25); AC-7 against real GitHub is left for the 
 ## 2026-12-27 - MCPier runs on Linux (TR-075, change 031)
 
 - **Done:** `development` pushed. The plan of 031 written, reviewed with EGM (53 points, all fixed) and agreed; built on `feature/linux`, tested on
-  Ubuntu 24.04 in WSL and on Windows, walked, and checked by the reviewer and the verifier. TR-076 fixed on the way.
-- **Left for the owner:** the merge of 031 onto `development`. Later, on the server: one restart with nobody signed in, and the
-  `ssh -L` tunnel.
+  Ubuntu 24.04 in WSL and on Windows, walked, and checked by the reviewer and the verifier. Merged onto `development`. TR-076 fixed on the way.
+- **Left for the owner:** something to discuss before the next work starts (owner, 2026-12-27). Later, on a server: one restart with nobody
+  signed in, and the `ssh -L` tunnel.
 - **Next:** TR-082 and TR-083, two older bugs; the plan of 030 (more clients); the spec of 034 (own skills), whose questions the owner has answered.
   014 (hosted gateway) and the laptop link are parked (owner, 2026-12-27: "drop the hosted MCPier option for now and finish all the
   other features").

@@ -1,6 +1,7 @@
 # Build note: MCPier on Linux (TR-075)
 
-Branch `feature/linux`, from `development` at `a634c7c`. Built 2026-12-27.
+Branch `feature/linux`, from `development` at `a634c7c`. Built 2026-12-27. Merged onto `development` the
+same day.
 
 ## Problem
 

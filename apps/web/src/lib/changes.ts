@@ -1,4 +1,4 @@
-// What changed in a server's tools since the owner last looked (change 029).
+// What changed in a server's tools, skills and instructions since the owner last looked (change 029).
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import {
   API_PATHS,
@@ -33,7 +33,7 @@ export function useMarkSeen(name: string) {
     onSuccess: ({ left }) => {
       refetch(client, name);
       if (left > 0)
-        notify('info', `${left} ${left === 1 ? 'tool' : 'tools'} changed again while you were looking.`);
+        notify('info', `${left} ${left === 1 ? 'entry' : 'entries'} changed again while you were looking.`);
     },
     onError: (error) => notify('error', 'Could not mark the changes as seen', describeError(error).message),
   });

@@ -147,7 +147,7 @@ describe('mcpier changes', () => {
     for (const args of [['list'], ['show', 'files'], ['seen', 'files']]) {
       const result = await cli(...args);
       expect(result.code).toBe(1);
-      expect(result.stderr).toContain('Tool changes are not recorded: mcpier.db could not be used.');
+      expect(result.stderr).toContain('Changes are not recorded: mcpier.db could not be used.');
     }
   });
 });

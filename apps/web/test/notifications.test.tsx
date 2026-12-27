@@ -58,7 +58,7 @@ describe('tool changes in the drawer (change 029)', () => {
     const { events } = renderApp('/servers');
     await user.click(await screen.findByRole('button', { name: 'Notifications, 1 waiting' }));
     const section = within(screen.getByRole('dialog', { name: 'Notifications' })).getByRole('region', {
-      name: 'Tool changes',
+      name: 'Changes',
     });
     expect(section).toHaveTextContent('github changed 3 tools and added 1, 1 with a warning');
     expect(section).not.toHaveTextContent('quiet');
@@ -78,7 +78,7 @@ describe('tool changes in the drawer (change 029)', () => {
     servers = [server({ name: 'github' })];
     events.emit({ type: 'server_edited', data: { name: 'github' } });
     expect(await screen.findByText('Nothing needs your attention.')).toBeInTheDocument();
-    expect(screen.queryByRole('region', { name: 'Tool changes' })).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Changes' })).toBeNull();
   });
 });
 

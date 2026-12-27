@@ -1,8 +1,10 @@
-// The server page's Changes tab (change 029): each tool whose newest version the owner has not seen,
+// The server page's Changes tab (changes 029 and 028): each tool and skill, and the instructions, whose
+// newest version the owner has not seen,
 // old and new side by side. Everything here was written by the server: it is drawn as text, with
 // invisible characters written out.
 import { useMemo } from 'react';
 import {
+  CHANGE_KIND_LABELS,
   CHANGE_STATE_LABELS,
   CHANGES_UNAVAILABLE,
   comparisonOf,
@@ -21,11 +23,12 @@ import {
 import { TriangleAlertIcon } from 'lucide-react';
 import { useMarkSeen, useNotifyChanges, useServerChanges } from '@/lib/changes';
 import { changedLines, type MarkedLine } from '@/lib/line-diff';
+import { useServerSkills, useSkillSwitch } from '@/lib/skills';
 import { useToolToggle } from '@/lib/tool-toggle';
 import { cn } from '@/lib/utils';
 import { ErrorMessage, formatTime, LoadingRows } from '@/components/common';
 import { EmptyLine, Panel, PanelBody, Stack } from '@/components/kit';
-import { ToneBadge } from '@/components/status-badge';
+import { Chip, ToneBadge } from '@/components/status-badge';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
@@ -112,7 +115,7 @@ function Field({
   );
 }
 
-function Warning({ title, warning }: { title: string; warning: ChangeWarning }) {
+export function Warning({ title, warning }: { title: string; warning: ChangeWarning }) {
   return (
     <div
       role="note"
@@ -137,13 +140,18 @@ function Warning({ title, warning }: { title: string; warning: ChangeWarning }) 
 
 function Entry({ server, entry, off }: { server: string; entry: ChangeEntry; off: boolean }) {
   const toggle = useToolToggle();
+  const skillSwitch = useSkillSwitch(server);
   const { headings, sides, fields, note } = useMemo(() => comparisonOf(entry), [entry]);
-  const name = revealName(entry.name);
+  const isTool = entry.kind === 'tool';
+  const name = entry.kind === 'instructions' ? CHANGE_KIND_LABELS.instructions : revealName(entry.name);
   const fullName = fullToolName(server, entry.name);
   return (
-    <Panel aria-label={`${name}, ${CHANGE_STATE_LABELS[entry.state].toLowerCase()}`}>
+    <Panel
+      aria-label={`${entry.kind === 'skill' ? 'Skill ' : ''}${name}, ${CHANGE_STATE_LABELS[entry.state].toLowerCase()}`}
+    >
       <div className="flex flex-wrap items-center gap-2.5 border-b px-3.5 py-2.5">
         <h3 className="wrap-anywhere m-0 font-mono text-[13px] font-semibold">{name}</h3>
+        {entry.kind === 'skill' ? <Chip>{CHANGE_KIND_LABELS.skill}</Chip> : null}
         <ToneBadge tone={STATE_TONES[entry.state]} dot={false}>
           {CHANGE_STATE_LABELS[entry.state]}
         </ToneBadge>
@@ -152,18 +160,22 @@ function Entry({ server, entry, off }: { server: string; entry: ChangeEntry; off
           {entry.times > 1 ? ` · changed ${entry.times} times` : ''}
         </span>
         <span className="flex-1" />
-        {entry.after ? (
+        {entry.after && entry.kind !== 'instructions' ? (
           <>
             {off ? <span className="text-faint text-xs">Turned off</span> : null}
             <Button
               type="button"
               variant="outline"
               size="sm"
-              disabled={toggle.isPending}
+              disabled={toggle.isPending || skillSwitch.isPending}
               aria-label={`${off ? 'Turn on' : 'Turn off'} ${name}`}
-              onClick={() => toggle.mutate({ fullName, enable: off })}
+              onClick={() =>
+                isTool
+                  ? toggle.mutate({ fullName, enable: off })
+                  : skillSwitch.mutate({ skill: entry.name, on: off })
+              }
             >
-              {off ? 'Turn on tool' : 'Turn off tool'}
+              {`Turn ${off ? 'on' : 'off'} ${entry.kind}`}
             </Button>
           </>
         ) : null}
@@ -192,6 +204,12 @@ export function ChangesTab({ detail }: { detail: ServerDetailResponse }) {
   const changes = useServerChanges(name);
   const markSeen = useMarkSeen(name);
   const notices = useNotifyChanges(name);
+  const skills = useServerSkills(name);
+  const isOff = ({ kind, name: item }: ChangeEntry) =>
+    kind === 'tool'
+      ? // Not the tool's `enabled`: that is false for every tool of a disabled server.
+        detail.config.disabledTools.includes(item)
+      : skills.data?.skills.some((skill) => skill.name === item && skill.state !== 'on') === true;
   if (changes.isPending) return <LoadingRows label="Loading the changes" />;
   if (changes.error) return <ErrorMessage error={changes.error} title="Cannot load the changes" />;
   const { entries, revision, available, notify } = changes.data;
@@ -199,7 +217,8 @@ export function ChangesTab({ detail }: { detail: ServerDetailResponse }) {
     <Stack>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <p className="text-muted-foreground m-0 min-w-0 flex-1 basis-72 text-sm">
-          What {name} changed in its tools since you last looked. A changed tool keeps working.
+          What {name} changed since you last looked: its tools, its skills and its instructions. What changed
+          keeps working.
         </p>
         <div className="flex items-center gap-2">
           <Switch
@@ -225,13 +244,7 @@ export function ChangesTab({ detail }: { detail: ServerDetailResponse }) {
         </Panel>
       ) : null}
       {entries.map((entry) => (
-        <Entry
-          key={entry.name}
-          server={name}
-          entry={entry}
-          // Not the tool's `enabled`: that is false for every tool of a disabled server.
-          off={detail.config.disabledTools.includes(entry.name)}
-        />
+        <Entry key={`${entry.kind} ${entry.name}`} server={name} entry={entry} off={isOff(entry)} />
       ))}
     </Stack>
   );

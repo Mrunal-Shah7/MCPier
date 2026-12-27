@@ -115,7 +115,7 @@ export const CHANGES_API_PATHS = {
 } as const;
 
 /** Said wherever changes would be shown, when there is no database to keep them in. */
-export const CHANGES_UNAVAILABLE = 'Tool changes are not recorded: mcpier.db could not be used.';
+export const CHANGES_UNAVAILABLE = 'Changes are not recorded: mcpier.db could not be used.';
 
 const DEFINITION_FIELDS = [
   'title',

@@ -88,7 +88,7 @@ describe('Settings: Texts for the model', () => {
       within(panel)
         .getAllByRole('heading', { level: 3 })
         .map((heading) => heading.textContent),
-    ).toEqual(['Instructions', 'list_servers', 'search_tools', 'call_tool', 'execute']);
+    ).toEqual(['Instructions', 'list_servers', 'search_tools', 'call_tool', 'execute', 'load_skill']);
     expect(block('search_tools').getByText('Search tools')).toBeInTheDocument();
     expect(block('search_tools').getByLabelText('Text of search_tools')).toHaveTextContent('Finds tools.');
     expect(within(panel).queryByText('Edited')).toBeNull();

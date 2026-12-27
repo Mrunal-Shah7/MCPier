@@ -31,6 +31,7 @@ export const fixtureScripts = {
   /** Server that publishes a folder of skills; `--dir <folder> --port <n>`. */
   skills: built('skill-server-main.js'),
 };
+export * from './github-host.js';
 export * from './registry-host.js';
 export * from './card-server.js';
 export * from './changing-server.js';

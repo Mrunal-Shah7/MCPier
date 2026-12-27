@@ -33,6 +33,8 @@ import { ConfigError } from '../config-store.js';
 import { ensureDataDir } from '../data-dir.js';
 import { createGatewayLogger, type GatewayLogger, type Logger } from '../logger.js';
 import { ServerManager } from '../manager/manager.js';
+import { GitHubSkills, type GitHubOptions } from '../skills/github.js';
+import { OwnSkills } from '../skills/own.js';
 import { SkillService } from '../skills/service.js';
 import { createMetaService, type MetaService } from '../meta/service.js';
 import type { ManagerTiming } from '../manager/runtime.js';
@@ -63,12 +65,16 @@ import { McpEndpoint, type SessionLimits } from './mcp-endpoint.js';
 
 /** Test-only: the fixture registry a gateway under the test guard reads (manual runs in .dev-home). */
 export const REGISTRY_URL_ENV = 'MCPIER_TEST_REGISTRY_URL';
+/** Test-only: the stand-in for GitHub (`<url>/api` and `<url>/raw`) of a gateway under the test guard. */
+export const GITHUB_URL_ENV = 'MCPIER_TEST_GITHUB_URL';
 
 /** The only address the gateway ever binds to. */
 export const BIND_ADDRESS = '127.0.0.1';
 
 export interface GatewayOptions {
   dataDir: string;
+  /** Tests point the skills from GitHub at a stand-in. */
+  github?: Partial<GitHubOptions>;
   platform: Platform;
   /** Source of `MCPIER_PORT`. Defaults to `process.env`. */
   env?: NodeJS.ProcessEnv;
@@ -322,8 +328,25 @@ export async function startGateway(options: GatewayOptions): Promise<RunningGate
       ...(store.toolChanges ? { toolChanges: store.toolChanges } : {}),
     });
 
+    // Skills from GitHub: under the test guard only from the stand-in, and without one from nowhere.
+    const standIn = process.env[GITHUB_URL_ENV]?.trim() || 'http://127.0.0.1:9';
+    const ownSkills = await OwnSkills.load({
+      config: configService,
+      dir: paths.skillsDir,
+      stateFile: paths.skillsCheckFile,
+      security: options.platform.files,
+      github: new GitHubSkills({
+        version,
+        logger,
+        ...(process.env[FORBIDDEN_HOME_ENV] ? { apiUrl: `${standIn}/api`, rawUrl: `${standIn}/raw` } : {}),
+        ...options.github,
+      }),
+      logger,
+      ...(options.now ? { now: options.now } : {}),
+    });
     const skills = new SkillService({
       manager,
+      own: ownSkills,
       config: () => configService.config,
       profiles: (name) => configService.profile(name),
       ...(store.skillStore ? { store: store.skillStore } : {}),
@@ -362,6 +385,7 @@ export async function startGateway(options: GatewayOptions): Promise<RunningGate
       profileExists: (name) => configService.profile(name) !== undefined,
     });
     const events = new GatewayEventHub(manager, configService, oauth, store.callLog);
+    ownSkills.onChange = () => events.ownSkillsChanged(ownSkills.info().skills.map(({ name }) => name));
     meta.approvals?.on('changed', (pending) => events.approvalsChanged(pending));
     const handoff = new HandoffCodes(options.now);
     // Browser sessions survive restarts; expired ones are dropped here and once a day.
@@ -488,6 +512,7 @@ export async function startGateway(options: GatewayOptions): Promise<RunningGate
     registry.on('changed', (names) => events.registryUpdates(names));
 
     const backup = new BackupService({
+      ownSkills,
       config: configService,
       secrets,
       logger,
@@ -557,6 +582,7 @@ export async function startGateway(options: GatewayOptions): Promise<RunningGate
         clients,
         registry,
         backup,
+        ownSkills,
         ...(store.callLog ? { callLog: store.callLog } : {}),
         heartbeatMs: options.eventHeartbeatMs ?? EVENT_HEARTBEAT_MS,
         autostart: () => readAutostartStatus(options.platform.autostart, undefined, options.platform.service),
@@ -623,6 +649,7 @@ export async function startGateway(options: GatewayOptions): Promise<RunningGate
         );
       manager.applyConfig(config);
       skills.settingsApplied();
+      void ownSkills.settingsApplied();
       // Descriptions, disabled tools and search weights change without a tools event.
       meta.search.invalidate();
     });
@@ -635,6 +662,7 @@ export async function startGateway(options: GatewayOptions): Promise<RunningGate
     updates.start();
     // Always scheduled: each check does nothing while `updateCheck` is off, so turning it on later counts.
     registry.start();
+    ownSkills.start(options.updates !== undefined && options.updates !== false);
 
     const gateway: RunningGateway = {
       port,
@@ -674,6 +702,7 @@ export async function startGateway(options: GatewayOptions): Promise<RunningGate
           icons.close();
           updates.close();
           registry.close();
+          ownSkills.stop();
           await sessions.close();
           const grace = setTimeout(() => server.closeAllConnections(), options.shutdownGraceMs ?? 5000);
           configService.close();

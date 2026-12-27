@@ -18,6 +18,7 @@ import {
   type ProfileRemovedResponse,
   type ProfileResponse,
 } from '@mcpier/shared';
+import { OwnSkills } from '../skills/own.js';
 import type { z } from 'zod';
 import type { Logger } from '../logger.js';
 import { ConflictError, InvalidRequestError, NotFoundError } from '../manager/errors.js';
@@ -277,6 +278,7 @@ export function registerProfileRoutes(app: Hono, services: AppServices, _logger:
     // Its legacy sessions end and its path answers 404 once the change is applied (gateway.ts).
     await config.update((draft) => {
       draft.profiles = rawProfiles(draft).filter((entry) => !named(entry, name));
+      OwnSkills.withoutProfile(draft, name);
     });
     return c.json({ removed: name } satisfies ProfileRemovedResponse);
   });

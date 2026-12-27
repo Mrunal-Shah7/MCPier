@@ -34,7 +34,7 @@ import {
   type MetaTextsResponse,
 } from '@mcpier/shared';
 import { runExecute } from './execute.js';
-import { ownText, SKILLS_FIXED_TEXT, textInUse } from './meta-texts.js';
+import { OWN_SKILLS_FIXED_TEXT, ownText, SKILLS_FIXED_TEXT, textInUse } from './meta-texts.js';
 import { loadSkill, readNativeSkill, SkillReadError, type LoadSkillInput } from './load-skill.js';
 import { nativeEntry, NATIVE_SKILLS_BASE, parseNativeUri, SKILL_MANIFEST } from '../skills/entries.js';
 import { CardReadError, cardResources, passThroughTools, readCard, type PassThrough } from './apps.js';
@@ -273,7 +273,7 @@ export async function metaTexts(
         },
         ...tools,
       ],
-      ...(skills ? { fixed: SKILLS_FIXED_TEXT } : {}),
+      ...(skills ? { fixed: skillsText(meta) } : {}),
       anyEdited: META_TEXT_NAMES.some(edited),
     };
   } finally {
@@ -284,6 +284,10 @@ export async function metaTexts(
 /** Whether a client on this profile has any skill to read. */
 const skillsOnOffer = (meta: MetaToolContext, profile?: string): boolean =>
   (meta.skills?.offered(profile).length ?? 0) > 0;
+
+/** Who wrote the skills this profile has. */
+const skillsText = (meta: MetaToolContext, profile?: string): string =>
+  meta.skills?.offered(profile).some(({ own }) => own) ? OWN_SKILLS_FIXED_TEXT : SKILLS_FIXED_TEXT;
 
 /** The native way: what the SDK's Skills extension serves, asked of the skill service at every request. */
 function skillsExtension(meta: MetaToolContext, profile: string | undefined, logger: Logger) {
@@ -322,7 +326,7 @@ export function createMetaServer({ meta, era, version, logger, profile }: MetaSe
     // Only the title names the profile; the name, version and capabilities stay.
     { name: 'mcpier', title: named ? `MCPier · ${named}` : 'MCPier', version },
     {
-      instructions: nativeSkills ? `${SKILLS_FIXED_TEXT}\n\n${instructions}` : instructions,
+      instructions: nativeSkills ? `${skillsText(meta, named)}\n\n${instructions}` : instructions,
       ...(nativeSkills ? { extensions: [skillsExtension(meta, named, logger)] } : {}),
       capabilities: {
         tools: { listChanged: false },

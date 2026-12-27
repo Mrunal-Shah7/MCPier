@@ -14,6 +14,7 @@ import {
   type Settings,
   type ToolSearchMatch,
   revealName,
+  OWN_SKILLS,
   SKILL_SEARCH_LIMIT,
 } from '@mcpier/shared';
 import { randomUUID } from 'node:crypto';
@@ -485,7 +486,11 @@ export function searchTools(
         skills
           .map(
             ({ id, description }) =>
-              `${id}\n  ${revealName(shorten(description, 300))}\n  Read it with load_skill before using this server's tools.`,
+              `${id}\n  ${revealName(shorten(description, 300))}\n  ${
+                id.startsWith(`${OWN_SKILLS}:`)
+                  ? 'Added by the user. Read it with load_skill before you do this.'
+                  : "Read it with load_skill before using this server's tools."
+              }`,
           )
           .join('\n\n') +
         '\n\n';

@@ -6,6 +6,7 @@
 
 import type { MetaTextChange } from './meta-texts.js';
 import type { ProfileAccountRule } from './accounts.js';
+import type { SkillFinding } from './skills.js';
 
 export const BACKUP_FORMAT = 'mcpier-backup';
 export const BACKUP_VERSION = 1;
@@ -58,6 +59,31 @@ export interface BackupFile {
   secrets?: BackupSecrets;
   /** Secrets the servers use that were not stored on the computer that made the backup. */
   missingSecrets?: string[];
+  /** The owner's own skills (change 034) with their files. An MCPier before them leaves them out. */
+  skills?: BackupSkill[];
+}
+
+export interface BackupSkill {
+  /** The entry as config.json holds it. */
+  entry: Record<string, unknown>;
+  /** By path; base64. */
+  files: Record<string, string>;
+}
+
+/** What to do with a skill that is already here. */
+export type RestoreSkillChoice = 'keep' | 'replace';
+
+export interface BackupPreviewSkill {
+  name: string;
+  description: string;
+  /** One of this name is here. */
+  exists: boolean;
+  /** And it has the same files. */
+  same: boolean;
+  /** The firewall finds something in it: it is off here until it is switched on. */
+  finding?: SkillFinding;
+  /** Why it cannot be restored. */
+  problem?: string;
 }
 
 export interface BackupExportRequest {
@@ -124,6 +150,8 @@ export interface BackupPreview {
   servers: BackupPreviewServer[];
   secrets: BackupPreviewSecret[];
   profiles: { name: string; exists: boolean; servers: string[] }[];
+  /** The owner's skills in it; absent when there are none. */
+  skills?: BackupPreviewSkill[];
   /** The backup holds settings that can be restored. */
   settings: boolean;
   /** The old and new user folders, when they differ. */
@@ -149,6 +177,8 @@ export interface BackupRestoreRequest extends BackupPreviewRequest {
   servers?: Record<string, RestoreServerChoice>;
   /** By secret name, for secrets already stored here (default: `keep`). */
   secrets?: Record<string, RestoreSecretChoice>;
+  /** By skill name, for skills already here (default: `keep`). */
+  skills?: Record<string, RestoreSkillChoice>;
   /** Restore the backup's settings (all but the port). */
   settings?: boolean;
 }
@@ -165,6 +195,9 @@ export interface BackupRestoreResponse {
   secretsMissing: string[];
   profilesCreated: string[];
   profilesUpdated: string[];
+  /** The owner's skills that were added or replaced, and the ones that stayed; absent when it holds none. */
+  skillsRestored?: string[];
+  skillsKept?: string[];
   settings: boolean;
   /** Restored servers that sign in with OAuth: sign in again. */
   signIn: string[];

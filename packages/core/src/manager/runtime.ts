@@ -93,7 +93,7 @@ export interface SkillFileContent {
 }
 
 /** The text of bytes that are one (UTF-8 without a NUL). */
-function textOf(bytes: Buffer): string | undefined {
+export function textOf(bytes: Buffer): string | undefined {
   if (bytes.includes(0)) return undefined;
   try {
     return new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes);

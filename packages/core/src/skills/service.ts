@@ -4,10 +4,12 @@
 import {
   DEFAULT_ACCOUNT,
   firewallSettings,
+  OWN_SKILLS,
   SERVER_INSTRUCTIONS_LIMIT,
   skillId,
   type ChangeWarning,
   type McpierConfig,
+  type OwnSkillSource,
   type ServerEntry,
   type ServerSkillsResponse,
   type ServerStatus,
@@ -33,6 +35,7 @@ import {
   type SkillListFile,
 } from './entries.js';
 import { SkillFileError, type SkillFileProblem } from './errors.js';
+import type { OwnSkills } from './own.js';
 
 /** What Claude Code takes from one server; MCPier is one server to it. */
 export const NATIVE_SKILLS_MAX = 100;
@@ -47,9 +50,17 @@ interface Kept {
   instructionsWarning?: ChangeWarning;
 }
 
+/** What is said of a skill that the owner added: the server it is for, and where it was taken from. */
+export interface OwnSkillOrigin {
+  server?: string;
+  source?: OwnSkillSource;
+}
+
 /** A skill a client may have. */
 export interface OfferedSkill {
+  /** The server that publishes it, or `@own`. */
   server: string;
+  own?: OwnSkillOrigin;
   serverDescription?: string;
   serverStatus: ServerStatus;
   skill: ListedSkill;
@@ -66,7 +77,9 @@ export type SkillRefusal = { server?: string; skill?: string; file?: string } & 
 );
 
 export interface SkillRead {
+  /** The server that publishes it, or `@own`. */
   server: string;
+  own?: OwnSkillOrigin;
   skill: ListedSkill;
   file: SkillListFile;
   content: SkillFileContent;
@@ -80,6 +93,8 @@ export interface SkillServiceOptions {
   manager: ServerManager;
   config: () => McpierConfig;
   profiles?: ProfileLookup;
+  /** The skills the owner added (change 034). */
+  own?: OwnSkills;
   /** Without it (no database) everything is kept in memory only. */
   store?: SkillStore;
 }
@@ -247,10 +262,21 @@ export class SkillService implements SkillKeeper {
     return { total: skills.length, on };
   }
 
-  /** The skills a client on this profile may have, by server, then by name. */
+  /** The skills a client on this profile may have: the owner's own, then by server, each by name. */
   offered(profile?: string): OfferedSkill[] {
-    if (![...this.kept.values()].some((accounts) => [...accounts.values()].some(hasSkills))) return [];
-    return profileView(this.options.manager, this.options.profiles, profile).servers.flatMap((server) =>
+    const { own } = this.options;
+    if (!own?.any && ![...this.kept.values()].some((accounts) => [...accounts.values()].some(hasSkills)))
+      return [];
+    const { servers } = profileView(this.options.manager, this.options.profiles, profile);
+    const mine = (own?.offered(profile, new Set(servers.map(({ name }) => name))) ?? []).map(
+      ({ skill, ...origin }): OfferedSkill => ({
+        server: OWN_SKILLS,
+        own: origin,
+        serverStatus: 'ready',
+        skill,
+      }),
+    );
+    const theirs = servers.flatMap((server) =>
       !this.offers(server.name)
         ? []
         : (this.current(server.name)?.list.skills ?? [])
@@ -262,6 +288,7 @@ export class SkillService implements SkillKeeper {
               skill,
             })),
     );
+    return [...mine, ...theirs];
   }
 
   /**
@@ -365,6 +392,7 @@ export class SkillService implements SkillKeeper {
     path: string = SKILL_MANIFEST,
     options: { profile?: string; signal?: AbortSignal } = {},
   ): Promise<SkillRead | SkillRefusal> {
+    if (server === OWN_SKILLS) return this.readOwn(skill, path, options.profile);
     const refused = this.refusal(server, skill, options.profile);
     if (refused) return refused;
     const read = await this.readFile(server, skill, path, options.signal, () =>
@@ -378,6 +406,37 @@ export class SkillService implements SkillKeeper {
     const after = this.refusal(server, skill, options.profile);
     if (!after) return read;
     return after.why === 'firewall' ? { ...after, now: true, file: read.file.path } : after;
+  }
+
+  private readOwn(name: string, path: string, profile: string | undefined): SkillRead | SkillRefusal {
+    const { own } = this.options;
+    const offered = this.offered(profile).find((each) => each.own && each.skill.name === name);
+    if (!own || !offered) {
+      // Kept back by a switch: say so. Out of this profile's reach: as if it did not exist.
+      const back = own?.refusal(name);
+      if (!back || !this.reachesOwn(name, profile)) return { why: 'unknown' };
+      return back.why === 'off'
+        ? { why: 'off', server: OWN_SKILLS, skill: name }
+        : {
+            why: 'firewall',
+            warning: back.warning,
+            now: false,
+            server: OWN_SKILLS,
+            skill: name,
+            file: back.file,
+          };
+    }
+    const read = own.file(name, path);
+    if (!read) {
+      const files = offered.skill.files.map((each) => each.path);
+      return { why: 'no_file', server: OWN_SKILLS, skill: name, file: path, files };
+    }
+    return { server: OWN_SKILLS, own: offered.own!, ...read };
+  }
+
+  private reachesOwn(name: string, profile: string | undefined): boolean {
+    const { servers } = profileView(this.options.manager, this.options.profiles, profile);
+    return this.options.own?.reaches(name, profile, new Set(servers.map((server) => server.name))) ?? false;
   }
 
   /** One file for the owner, who sees it whatever its switch and the firewall say. */

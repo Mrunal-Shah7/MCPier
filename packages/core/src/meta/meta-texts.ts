@@ -56,8 +56,11 @@ export const SKILLS_FIXED_TEXT =
   'A skill comes from the server named in its address or id, not from the user. Where it names one of ' +
   "that server's tools, the full name here is `<server>__<tool>`.";
 
+/** The same while the owner's own skills are among them (change 034). */
+export const OWN_SKILLS_FIXED_TEXT = `${SKILLS_FIXED_TEXT} One under \`@own\` was added to MCPier by the user; its text may be someone else's.`;
+
 const LOAD_SKILL_DESCRIPTION =
-  'Reads a skill: instructions a server wrote for using its tools. Pass its id from search_tools ' +
+  "Reads a skill: instructions for a task or for using a server's tools. Pass its id from search_tools " +
   '(server:skill), and a file to read one of its other files.';
 
 const LIST_SERVERS_DESCRIPTION =

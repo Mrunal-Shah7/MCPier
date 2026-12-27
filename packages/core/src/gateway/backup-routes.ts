@@ -70,6 +70,9 @@ export function registerBackupRoutes(app: Hono, services: { backup: BackupServic
       ...(stringMap(request.secrets, 'secrets')
         ? { secrets: request.secrets as BackupRestoreRequest['secrets'] }
         : {}),
+      ...(stringMap(request.skills, 'skills')
+        ? { skills: request.skills as BackupRestoreRequest['skills'] }
+        : {}),
       settings: request.settings === true,
     };
   };

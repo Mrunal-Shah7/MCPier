@@ -71,4 +71,7 @@ Cursor…) or sign in to a real OAuth provider; those rows are YOU.
 - No real OAuth provider sign-in; only the OAuth fixture in automated tests.
 - The guarded phase cannot show Credential Manager; the unguarded phase must not touch real client files.
 - Only Windows 10 on this machine; Windows 11 and arm64 are not checked.
+- Linux is checked in WSL: `scripts/linux-try.sh` copies the working tree into a distribution, runs the `node` tests or the
+  smoke install there and removes it. WSL is not a server: no sign-in over SSH, another kernel. The dashboard's end-to-end
+  test runs on Windows only.
 - The built-in browser is Chromium; the end-to-end test uses Edge.

@@ -6,6 +6,7 @@ _2026-12-10. Made from the code and README.md; SPEC.md does not describe it. Mar
 
 | Change | Kind | What will change | Triage | State |
 |---|---|---|---|---|
+| [031](../changes/031-linux/spec.md) | full | MCPier on Linux | TR-075 | building (`feature/linux`) |
 | [028](../changes/028-server-skills/spec.md) | full | A server's skill switches travel with it; `load_skill`'s text like the others | TR-071 | built (on `development`) |
 | [025](../changes/025-debug-run-fixes/build.md) | light | The debug run's bugs | TR-059 to TR-066 | built (`fix/debug-run-59`) |
 | [033](../changes/033-meta-tool-texts/spec.md) | full | The preview names the texts for the model that restoring the settings changes | TR-078, TR-080 | built (on `development`) |
@@ -56,6 +57,12 @@ another computer in one file.
 
 - A profile's account limits travel in the backup, under a renamed server's new name [tested: `backup.test.ts`].
 - A file without a profiles list opens [code].
+
+## Since change 031 (Linux)
+
+- A Windows backup restored on Linux: paths under the old user folder get this one's and forward slashes. What is still a
+  Windows path (command, arguments, working folder, extra PATH folders) is named in the preview and does not stop the
+  restore [tested: `backup.test.ts`, `backup.test.tsx`].
 
 ## Problems found
 

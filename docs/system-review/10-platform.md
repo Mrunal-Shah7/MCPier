@@ -7,6 +7,7 @@ _2026-12-10. Made from the code, SPEC.md (2.0.0, sections 3, 6.4, 7.3 and 9) and
 
 | Change | Kind | What will change | Triage | State |
 |---|---|---|---|---|
+| [031](../changes/031-linux/spec.md) | full | MCPier on Linux | TR-075 | building (`feature/linux`) |
 | [028](../changes/028-server-skills/spec.md) | full | A Skills tab; migration 9; three routes; the drawer's section is called Changes | TR-071 | built (on `development`) |
 | [033](../changes/033-meta-tool-texts/spec.md) | full | Settings → Tools & search gets Texts for the model; one new route | TR-078, TR-080 | built (on `development`) |
 | [032](../changes/032-mcp-sdk-2-6/build.md) | light | MCP SDK 2.6.0 | TR-077 | built (on `development`) |
@@ -95,7 +96,7 @@ npm package.
   fixes the list of public routes (`packages/core/test/security-review.test.ts`) [tested].
 - The admin token never appears in a URL, cookie, browser storage or log [code; SPEC.md 7.3].
 - Tests refuse the real data directory (`MCPIER_TEST_FORBIDDEN_HOME`, `test/setup.ts`) [code].
-- All Windows-specific code stays in `packages/core/src/platform/windows` [code].
+- Code of one system stays in `packages/core/src/platform/windows` or `platform/linux` [tested: `platform.test.ts`].
 
 ## Since change 025
 
@@ -126,6 +127,25 @@ npm package.
   `migration-9.test.ts`].
 - The server's page has the tab Skills; the drawer's section is now Changes, with one line a server for tools, skills and
   instructions [tested: `server-skills.test.tsx`, `notifications.test.tsx`].
+
+## Since change 031 (Linux)
+
+- What differs between the systems is behind `platform/types.ts`: processes, files, secrets, autostart, and the rules for
+  commands, paths, environment and client folders (`SystemRules`). `getPlatform` refuses any other system [tested:
+  `platform.test.ts`].
+- **Processes:** each stdio server leads a session of its own; that session and its descendants are the server. They are
+  told from another process with the same id by their start in clock ticks. A process that leads no session is ended without
+  its session [tested: `linux-processes.test.ts`]. The guard is `sentinel-linux.js` [tested: `orphans.test.ts`].
+- **Data directory:** `~/.local/share/mcpier`, 700, restricted again at every start; when that fails MCPier does not start
+  [tested: `linux-files.test.ts`].
+- **Autostart** is the systemd user service `mcpier`. `enable` stops what runs, starts the service, and puts everything back
+  when it does not come up. `start` and the bridge use the service of their data directory; `stop` asks MCPier first
+  [tested: `linux-service.test.ts`, `service-commands.test.ts`, both also with a real test service].
+- **No browser:** `start`, `open` and `auth login` print an `ssh -L` command and the link [tested: `tunnel.test.ts`].
+- **Root** is a warning at `start`, in `doctor` and in the log.
+- `/api/status` has `system`; the dashboard's words follow it. The page for a browser that is not signed in names neither.
+- **doctor** on Linux has `secret-store`, `secret-key`, `service`, `service-state`, `linger`, `service-path`, `root` [tested:
+  `doctor.test.ts`].
 
 ## Problems found
 

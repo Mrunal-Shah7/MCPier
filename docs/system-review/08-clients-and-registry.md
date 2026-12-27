@@ -6,6 +6,7 @@ _2026-12-10. Made from the code, SPEC.md (2.0.0, 2.1 and 6.6) and README.md. Mar
 
 | Change | Kind | What will change | Triage | State |
 |---|---|---|---|---|
+| [031](../changes/031-linux/spec.md) | full | MCPier on Linux | TR-075 | building (`feature/linux`) |
 | [025](../changes/025-debug-run-fixes/build.md) | light | The debug run's bugs | TR-059 to TR-066 | built (`fix/debug-run-59`) |
 | [005](../changes/005-ui-review-fixes/spec.md) | full | Registry ranking and icon wait; snippets carry --home/--port; short paths | TR-009, TR-010, TR-019, TR-028, TR-030 | merged (PR 22) |
 | [013](../changes/013-redesign-features/build.md) | full | `/clients` in three tabs: Applications, Manual setup, History (`?tab=manual\|history`); `/connect` opens Manual setup | TR-046 | merged (PR 31) |
@@ -87,6 +88,13 @@ updates.
   OAuth client ID or secret holds `${...}`, name the field and the placeholder, and store nothing for it. Command
   arguments stay as written. Import keeps such an entry in the client [tested: `import.test.ts`, `client-import.test.ts`,
   `commands.test.ts`, `debug-run-behaviour.test.ts`].
+
+## Since change 031 (Linux)
+
+- Claude Desktop is listed as not available; Apply, Import and `connect` say so [tested: `client-service.test.ts`].
+- A client's file keeps its mode, a new one is 600, and a symbolic link stays: its target is replaced. A link to nothing is
+  refused [tested: `linux-files.test.ts`, `client-service.test.ts`].
+- The test guard also refuses a path that leads to a real client file through a link, on both systems [tested].
 
 ## Problems found
 

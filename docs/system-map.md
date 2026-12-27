@@ -8,8 +8,8 @@ before everything else._
 
 | | |
 |---|---|
-| What | MCPier: a local Windows MCP gateway. Every MCP client connects to one endpoint (`http://127.0.0.1:47800/mcp` or the `mcpier stdio` bridge); MCPier runs the user's stdio and remote MCP servers behind it and exposes a few meta-tools. Managed from a localhost web dashboard and the `mcpier` CLI. |
-| Platforms | Windows 10/11 only, Node.js 24 (`engines: >=24 <25`). npm package `mcpier-gateway` 2.0.0, command `mcpier`; `os: win32`, `cpu: x64, arm64` (`scripts/build-package.mjs`). |
+| What | MCPier: a local MCP gateway for Windows and Linux. Every MCP client connects to one endpoint (`http://127.0.0.1:47800/mcp` or the `mcpier stdio` bridge); MCPier runs the user's stdio and remote MCP servers behind it and exposes a few meta-tools. Managed from a localhost web dashboard and the `mcpier` CLI. |
+| Platforms | Windows 10/11, and Linux with glibc (checked on Ubuntu 24.04; change 031), Node.js 24 (`engines: >=24 <25`). npm package `mcpier-gateway` 2.0.0, command `mcpier`; `os: win32, linux`, `cpu: x64, arm64` (`scripts/build-package.mjs`). |
 | People | One kind of user: the person on whose Windows account it runs. Callers are MCP clients (Claude Code, Claude Desktop, Codex, Cursor, VS Code, any other), the dashboard (browser sessions) and the CLI (admin token). |
 | Money | None. |
 | Data | All on the user's machine under `%LOCALAPPDATA%\MCPier\` (or `MCPIER_HOME`): server config, call log with tool arguments and results (redacted, optional, 30-day retention by default), OAuth tokens (encrypted), secrets in Windows Credential Manager, backups of client config files. Nothing is sent to MCPier's author. Export: `mcpier backup`. Deletion: Clear log, retention, removing servers and secrets. |
@@ -51,8 +51,11 @@ pnpm workspace (`pnpm-workspace.yaml`: `packages/*`, `apps/*`), TypeScript 6 str
 - **Other files** in the data directory: `admin-token`, `state-key`, `sessions.json`, `oauth\<server>.json`
   (encrypted), `icons\`, `logs\`, `backups\clients\`, `client-changes.json`, `registry-check.json`,
   `update-check.json`, `gateway.pid` (SPEC.md 3.3 lists each).
-- **Secrets:** Windows Credential Manager, service `MCPier/` (`packages/core/src/platform/windows/secret-store.ts`).
-- **Data directory:** `MCPIER_HOME`, else `%LOCALAPPDATA%\MCPier` (`packages/core/src/platform/windows/index.ts`).
+- **Secrets:** Windows Credential Manager, service `MCPier/` (`packages/core/src/platform/windows/secret-store.ts`); on
+  Linux `secrets.json` in the data directory, encrypted, with its key in `~/.config/mcpier/secret-key`
+  (`platform/linux/secret-store.ts`).
+- **Data directory:** `MCPIER_HOME`, else `%LOCALAPPDATA%\MCPier` (`packages/core/src/platform/windows/index.ts`) or
+  `~/.local/share/mcpier` (`platform/linux/folders.ts`).
 
 ## Integrations
 
@@ -63,6 +66,7 @@ pnpm workspace (`pnpm-workspace.yaml`: `packages/*`, `apps/*`), TypeScript 6 str
 | Server websites / icon hosts | Server logos (`packages/core/src/icons/`) | Yes | Plain GETs without credentials |
 | The user's MCP servers (stdio processes, remote HTTP, OAuth authorization servers) | What the gateway exists for | Yes: any server added is real | Tool calls and their arguments; OAuth flows |
 | Windows Credential Manager | Secrets and the OAuth store key | Yes; the owner allows it in tests (2026-12-10) | Secret values |
+| systemd (Linux) | `mcpier autostart`: the user service `mcpier`, and lingering | Yes; tests only `MCPierTest-…` services | Unit file |
 | Windows Task Scheduler | `mcpier autostart` logon task | Yes; tests only `MCPierTest-…` tasks | Task definition |
 | Client config files (Claude Desktop, Cursor, VS Code, Codex, Claude Code) | Apply / Import / Undo / Restore | Yes; refused under the test guard, tests use `MCPIER_TEST_CLIENT_ROOT` | MCPier's entry |
 

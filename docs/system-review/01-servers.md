@@ -6,6 +6,7 @@ _2026-12-10. Made from the code, SPEC.md (2.0.0) and README.md. Marks: see [READ
 
 | Change | Kind | What will change | Triage | State |
 |---|---|---|---|---|
+| [031](../changes/031-linux/spec.md) | full | MCPier on Linux | TR-075 | building (`feature/linux`) |
 | [028](../changes/028-server-skills/spec.md) | full | Skills and instructions of servers are read and kept; a Skills tab; `offerSkills`, `skillSwitches`; `mcpier skills` | TR-071 | built (on `development`) |
 | [035](../changes/035-tool-change-notices/build.md) | light | Changes of a server's tools are heard on 2026-07-28 too | TR-081 | built (on `development`) |
 | [032](../changes/032-mcp-sdk-2-6/build.md) | light | MCP SDK 2.6.0: large stdio messages in linear time; a tool with an output schema may ask for input | TR-077 | built (on `development`) |
@@ -151,6 +152,12 @@ with several accounts per server and a logo for each.
   `skills-commands.test.ts`, `server-skills.test.tsx`].
 - The Changes list covers skills (their files by digest) and instructions beside tools (`kind`) [tested:
   `tool-changes.test.ts`].
+
+## Since change 031 (Linux)
+
+- What a stdio server's launcher leaves running after it ends is stopped before the server counts as lost or is started
+  again, and closing waits for it. Until then it stays tracked, so it does not outlive MCPier [tested:
+  `connectors.test.ts`]. On Windows there is nothing to wait for.
 
 ## Problems found
 

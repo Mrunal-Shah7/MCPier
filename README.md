@@ -9,7 +9,7 @@
 Add your MCP servers once. Point every client at MCPier. Done.
 
 [![Version 2.5.0](https://img.shields.io/badge/version-2.5.0-10b981)](#install)
-[![Platform: Windows](https://img.shields.io/badge/platform-Windows-0078d4)](#requirements)
+[![Platform: Windows and Linux](https://img.shields.io/badge/platform-Windows%20%7C%20Linux-0078d4)](#requirements)
 [![Node.js 24](https://img.shields.io/badge/node-24-339933)](https://nodejs.org/)
 [![MCP 2026-07-28](https://img.shields.io/badge/MCP-2026--07--28%20stateless-8b5cf6)](https://modelcontextprotocol.io/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-f59e0b)](LICENSE)
@@ -42,7 +42,7 @@ Clients add MCPier once, at `http://127.0.0.1:47800/mcp` or through the stdio br
 
 ### Apply to client, Import and the MCP registry
 
-- **Apply to client and Import:** `mcpier apply <client>` (or **Apply** on the Clients page) adds MCPier to Claude Desktop, Cursor, VS Code, Codex or Claude Code after a preview and a backup, and Undo puts it back; `mcpier import-client <client>` brings a client's own servers into MCPier, secrets into Credential Manager.
+- **Apply to client and Import:** `mcpier apply <client>` (or **Apply** on the Clients page) adds MCPier to Claude Desktop, Cursor, VS Code, Codex or Claude Code after a preview and a backup, and Undo puts it back; `mcpier import-client <client>` brings a client's own servers into MCPier, secrets into the secret store.
 - **The MCP registry:** search the official MCP registry (or browse what was updated lately) and add a server from it (npm, PyPI or remote), pinned to its version, with a notice when a newer one is published. Results show each server's icon and which ones you already added; **More details** opens inside the row, the arrow keys move between results, and **Load more** brings the next page. The gateway fetches the icons, so the dashboard still loads nothing from other sites; a server's website favicon is fetched only when you open its details, and the icon carries over when you add it.
 
 ### Several accounts per server
@@ -69,7 +69,7 @@ Clients add MCPier once, at `http://127.0.0.1:47800/mcp` or through the stdio br
 ### 🔐 OAuth and header-based auth
 
 - **OAuth:** MCPier handles the whole sign-in: discovery, dynamic client registration or your own client ID, the browser flow, scopes, step-up and automatic token refresh. Tested with Notion, Atlassian and Canva.
-- **Headers and environment variables:** `Authorization: Bearer secret:github-token`. The `secret:` reference is resolved from Windows Credential Manager at run time, so the value never sits in a config file.
+- **Headers and environment variables:** `Authorization: Bearer secret:github-token`. The `secret:` reference is resolved from the secret store (Windows Credential Manager, or an encrypted file on Linux) at run time, so the value never sits in a config file.
 
 <p align="center"><img alt="A server's page with its Authorization card: client registration, issuer, granted scopes, token expiry and the sign-in actions" src="https://raw.githubusercontent.com/Mrunal-Shah7/mcpier/main/assets/screenshots/server-auth.png" width="85%"></p>
 
@@ -177,11 +177,11 @@ Claude Code, Claude Desktop, Codex, Cursor and VS Code can be set up with one co
 
 ### 📥 Import your existing config
 
-Already have servers in a client? `mcpier import-client <client>` reads them from the client's own config, and `mcpier server import` reads any `mcpServers` (or VS Code `servers`) block. Credential-looking values and OAuth client secrets move into Credential Manager on the way in. A server whose env variable, header, URL or OAuth client still holds a placeholder such as `${input:token}` is left out, and the message names the value to replace.
+Already have servers in a client? `mcpier import-client <client>` reads them from the client's own config, and `mcpier server import` reads any `mcpServers` (or VS Code `servers`) block. Credential-looking values and OAuth client secrets move into the secret store on the way in. A server whose env variable, header, URL or OAuth client still holds a placeholder such as `${input:token}` is left out, and the message names the value to replace.
 
 ## Requirements
 
-- Windows 10 or 11
+- Windows 10 or 11, or Linux with glibc and systemd. It is checked on Ubuntu 24.04 (x64); other versions of Ubuntu and Debian should work but are not checked. Alpine is not supported
 - [Node.js 24](https://nodejs.org/)
 
 ## Install
@@ -199,9 +199,25 @@ To try it without installing:
 npx mcpier-gateway start
 ```
 
-MCPier keeps its data in `%LOCALAPPDATA%\MCPier\` whichever way it runs, so moving from `npx` to a global install keeps every server, secret, sign-in and profile. Commands work in Git Bash, PowerShell and Command Prompt.
+MCPier keeps its data in `%LOCALAPPDATA%\MCPier\` (on Linux `~/.local/share/mcpier`) whichever way it runs, so moving from `npx` to a global install keeps every server, secret, sign-in and profile. Commands work in Git Bash, PowerShell and Command Prompt.
 
 **From source** (for development): clone the repository, then run `pnpm install` and `pnpm build`. The CLI is `apps/cli/dist/mcpier.js` (run it with `node`), and `pnpm package:pack` builds the npm package into `dist/`.
+
+### On Linux, or on a server you reach over SSH
+
+```bash
+npm install -g mcpier-gateway
+mcpier autostart enable
+```
+
+`autostart enable` runs MCPier as a systemd service of your own user: it starts with the machine, before anybody signs in, and again after a crash. If Ubuntu or Debian asks for it, it prints one `sudo loginctl enable-linger` command to run once. Without systemd, keep `mcpier start --foreground` running instead.
+
+- **No browser on the server:** `mcpier open` prints an `ssh -L` command for your own computer and a link to open there. The dashboard and OAuth sign-ins then work through that tunnel; MCPier itself listens on `127.0.0.1` only.
+- **Use an ordinary user, not root.** Every MCP server runs with the rights of the user MCPier runs as.
+- **Other users of the same machine** can call `/mcp`, because it needs no key.
+- **Secrets** are in `~/.local/share/mcpier/secrets.json`, encrypted; their key is in `~/.config/mcpier/secret-key`. Back up both: one alone opens nothing. A program that runs as your user can read both.
+- **Moving from Windows:** `mcpier backup` there, `mcpier restore` here. The preview names every command that is missing and every path that is still a Windows path.
+- **Clients:** Apply and Import know Claude Code, Codex, Cursor and VS Code. Claude Desktop is not available on Linux.
 
 ## Quick start
 
@@ -263,7 +279,7 @@ Every command has `--help`, and most accept `--json`.
 | `mcpier stop`             | Stop the gateway                                                                  |
 | `mcpier status`           | Whether it runs, with version, port and server counts                             |
 | `mcpier open`             | Open the dashboard, signed in                                                     |
-| `mcpier autostart enable` | Start MCPier hidden when you sign in to Windows                                   |
+| `mcpier autostart enable` | Start MCPier with your computer: hidden at sign-in on Windows, a service on Linux |
 | `mcpier doctor`           | Check the whole setup and say how to fix what's wrong                             |
 | `mcpier sessions list`    | Browsers signed in to the dashboard (`sessions revoke <id>`, `--all`)             |
 
@@ -352,8 +368,8 @@ Every command has `--help`, and most accept `--json`.
 ## Security
 
 - **Local only.** The gateway listens on `127.0.0.1` and checks the Host and Origin of every request. The CLI uses a token that never leaves your machine; each browser gets its own sign-in, stored only as a hash.
-- **Secrets in Credential Manager.** Config holds `secret:<name>` references only. Secret values are never written to config, logs or the call log.
-- **Encrypted OAuth tokens.** Sign-ins are stored encrypted (AES-256-GCM) with a key kept in Credential Manager.
+- **Secrets out of the config.** They are in Windows Credential Manager, or in an encrypted file on Linux. Config holds `secret:<name>` references only. Secret values are never written to config, logs or the call log.
+- **Encrypted OAuth tokens.** Sign-ins are stored encrypted (AES-256-GCM) with a key kept in the secret store.
 - **Strict dashboard.** A strict Content Security Policy with no inline scripts or styles.
 - **Sandboxed scripts.** Code mode scripts run in QuickJS with no network, file or environment access, and reach only their profile's tools.
 - **Approvals.** Risky tools can wait for your OK, in the chat or in the dashboard (Settings → Approvals).

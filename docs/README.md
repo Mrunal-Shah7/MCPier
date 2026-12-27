@@ -41,6 +41,7 @@ review says what is true. They are the owner's: changed only on the owner's word
 _One line per change folder, newest first: number, title, triage IDs, path, status. Added when the folder is
 created._
 
+- 037, Undo leaves nothing behind; a finished sign-in is not called unfinished, TR-082, TR-083, light, [changes/037-undo-and-sign-in](changes/037-undo-and-sign-in/build.md): built (on `development`).
 - 036, A website people and AI searches can find, TR-085, full, [changes/036-website](changes/036-website/build.md): first part merged (PR 43).
 - 035, Hear that a server's tools changed on the newer protocol, TR-081, light, [changes/035-tool-change-notices](changes/035-tool-change-notices/build.md): built (on `development`).
 - 034, Add your own skills, TR-079, full, [changes/034-own-skills](changes/034-own-skills/intent.md): intent accepted.

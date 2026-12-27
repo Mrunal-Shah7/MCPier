@@ -365,7 +365,7 @@ describe('Undo and Restore', () => {
     expect(undo).toMatchObject({ replaced: ['mcpier'], needsAcknowledge: true });
     await expect(t.service.confirm(undo.planId)).rejects.toMatchObject({ code: 'confirmation_required' });
     await t.service.confirm(undo.planId, { acknowledge: true });
-    expect(JSON.parse(t.clients.read('cursor'))).toEqual({ mcpServers: {} });
+    expect(JSON.parse(t.clients.read('cursor'))).toEqual({});
   });
 
   it('Restore replaces the whole file after a destructive confirmation', async () => {
@@ -422,6 +422,46 @@ describe('the test guard', () => {
     });
     expect(guarded.status(client).state).toBe('guarded');
     await expect(guarded.planApply(client)).rejects.toThrow('Refusing to touch the real client location');
+  });
+});
+
+describe('undoing puts the file back as it was (change 037, TR-083)', () => {
+  const befores: [string, ClientId, string][] = [
+    ['no container', 'cursor', '{\n  "theme": "dark"\n}\n'],
+    ['an empty object', 'cursor', '{}'],
+    ['one line without a container', 'cursor', '{"theme":"dark"}'],
+    ['Windows line endings and tabs', 'cursor', '{\r\n\t"theme": "dark"\r\n}\r\n'],
+    ['comments and a trailing comma', 'vscode', '{\n  // mine\n  "inputs": [],\n}\n'],
+    ['an empty container', 'cursor', '{\n  "mcpServers": {}\n}\n'],
+    ['TOML without servers', 'codex', 'model = "x"\n'],
+  ];
+  it.each(befores)('%s: every byte is back', async (_name, client, before) => {
+    const t = setup();
+    const file = t.clients.write(client, before);
+    const { change } = await t.service.confirm((await t.service.planApply(client)).planId);
+    expect(readFileSync(file, 'utf8')).not.toBe(before);
+    await t.service.confirm((await t.service.planUndo(change.id)).planId);
+    expect(readFileSync(file, 'utf8')).toBe(before);
+  });
+
+  it('something else changed since: that stays, and the container MCPier added goes', async () => {
+    const t = setup();
+    const file = t.clients.write('cursor', '{\n  "theme": "dark"\n}\n');
+    const { change } = await t.service.confirm((await t.service.planApply('cursor')).planId);
+    writeFileSync(file, readFileSync(file, 'utf8').replace('"dark"', '"light"'));
+    await t.service.confirm((await t.service.planUndo(change.id)).planId);
+    expect(readFileSync(file, 'utf8')).toBe('{\n  "theme": "light"\n}\n');
+  });
+
+  it('a server added since keeps the container', async () => {
+    const t = setup();
+    const file = t.clients.write('cursor', '{\n  "theme": "dark"\n}\n');
+    const { change } = await t.service.confirm((await t.service.planApply('cursor')).planId);
+    const now = JSON.parse(readFileSync(file, 'utf8')) as { mcpServers: Record<string, unknown> };
+    now.mcpServers.github = other;
+    writeFileSync(file, JSON.stringify(now, null, 2));
+    await t.service.confirm((await t.service.planUndo(change.id)).planId);
+    expect(JSON.parse(readFileSync(file, 'utf8'))).toEqual({ theme: 'dark', mcpServers: { github: other } });
   });
 });
 

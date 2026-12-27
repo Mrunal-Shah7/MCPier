@@ -230,6 +230,8 @@ function isOAuthEntry(entry: ServerEntry | undefined): entry is HttpServerEntry 
  */
 export class OAuthService extends EventEmitter<OAuthServiceEvents> {
   readonly pending: PendingSignIns;
+  /** Sign-ins whose browser is back and whose tokens are not saved yet: they still count as waiting. */
+  private readonly finishing = new Map<string, PendingSignIn>();
   private readonly refreshing = new Map<string, Promise<void>>();
   /** Problems that live in memory only (a missing client ID shows until the next attempt). */
   private readonly transientProblems = new Map<string, NeedsAuthReason>();
@@ -311,8 +313,9 @@ export class OAuthService extends EventEmitter<OAuthServiceEvents> {
   /** One server's sign-in, with no values. */
   async status(name: string): Promise<AuthStatus> {
     const entry = this.entry(name);
+    // Before the record is read: a sign-in that ends in between is then in the record.
+    const pending = this.finishing.get(name) ?? this.pending.forServer(name);
     const record = await this.record(entry);
-    const pending = this.pending.forServer(name);
     const tokens = record?.tokens;
     const reason = this.reasonOf(entry, record);
     const { server, account } = parseConnectionName(name);
@@ -926,6 +929,23 @@ export class OAuthService extends EventEmitter<OAuthServiceEvents> {
    */
   async completeSignIn(params: URLSearchParams): Promise<CallbackOutcome> {
     const pending = this.pending.take(params.get('state'));
+    if (pending) this.finishing.set(pending.server, pending);
+    try {
+      return await this.finishSignIn(pending, params);
+    } finally {
+      if (pending) this.finished(pending);
+    }
+  }
+
+  /** The sign-in is over, whichever way. A newer one for the same server is left alone. */
+  private finished(pending: PendingSignIn): void {
+    if (this.finishing.get(pending.server) === pending) this.finishing.delete(pending.server);
+  }
+
+  private async finishSignIn(
+    pending: PendingSignIn | undefined,
+    params: URLSearchParams,
+  ): Promise<CallbackOutcome> {
     if (!pending) {
       return {
         ok: false,
@@ -962,6 +982,7 @@ export class OAuthService extends EventEmitter<OAuthServiceEvents> {
       return out;
     };
     const fail = async (reason: string): Promise<CallbackOutcome> => {
+      this.finished(pending);
       await this.announce(name, 'needs_auth');
       return { ok: false, server: name, reason, next };
     };
@@ -1077,6 +1098,7 @@ export class OAuthService extends EventEmitter<OAuthServiceEvents> {
       );
       return fail('MCPier could not save the sign-in, so nothing was stored. The gateway log says why.');
     }
+    this.finished(pending);
     this.transientProblems.delete(name);
     this.options.logger.info(
       { server: name, issuer: pending.issuer, refreshToken: Boolean(tokens.refresh_token) },

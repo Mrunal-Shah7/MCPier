@@ -81,6 +81,10 @@ servers (including sign-in started from the chat).
   failed meanwhile need a restart [tested].
 - Any program of the same user can read both files: weaker than Credential Manager (spec of 031, "Risks and limits").
 
+## Since change 037
+
+- A sign-in whose browser is back counts as waiting until its tokens are saved or it has failed, so a status is never neither [tested: `oauth-api.test.ts`].
+
 ## Problems found
 
 | # | Problem | Status |

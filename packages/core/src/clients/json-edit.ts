@@ -274,6 +274,18 @@ function removeMember(text: string, object: Node, property: Node): string {
   return out;
 }
 
+/** Takes an empty container (`"mcpServers": {}`) out again; one that holds anything stays. */
+export function dropEmptyContainer(text: string, comments: boolean, container: string): string {
+  const parsed = parseJsonDocument(text, comments);
+  if (!parsed.ok || !parsed.root) return text;
+  const property = member(parsed.root, container);
+  const value = property?.children?.[1];
+  if (!property || value?.type !== 'object' || (value.children?.length ?? 0) > 0) return text;
+  // A comment inside it is the user's.
+  if (text.slice(value.offset + 1, value.offset + value.length - 1).trim() !== '') return text;
+  return removeMember(text, parsed.root, property);
+}
+
 /** Applies edits to a JSON document's container, in order. */
 export function editJson(text: string, comments: boolean, container: string, edits: JsonEdit[]): string {
   let out = text;

@@ -7,6 +7,7 @@ import {
   containerEntries,
   containerIsNotObject,
   detectEol,
+  dropEmptyContainer,
   editJson,
   member,
   parseJsonDocument,
@@ -113,11 +114,24 @@ export function readClientDocument(
   return documentFromBytes(target, bytes, exists || existsSync(target.folder));
 }
 
-/** The file's new text after the edits, with its byte-order mark and line endings kept. */
-export function renderEdits(document: ClientDocument, edits: EntryEdit[]): string {
-  const text =
-    document.target.format === 'toml'
-      ? editToml(document.text, edits, document.eol)
-      : editJson(document.text, document.target.format === 'jsonc', document.target.container, edits);
+/** Whether a JSON file has the member that holds servers (always true for TOML, which has only tables). */
+export function hasContainer(document: ClientDocument): boolean {
+  if (document.target.format === 'toml') return true;
+  const parsed = parseJsonDocument(document.text, document.target.format === 'jsonc');
+  return parsed.ok && member(parsed.root, document.target.container) !== undefined;
+}
+
+/**
+ * The file's new text after the edits, with its byte-order mark and line endings kept.
+ * `dropContainer`: the member that holds servers goes too when the edits leave it empty.
+ */
+export function renderEdits(document: ClientDocument, edits: EntryEdit[], dropContainer = false): string {
+  const { format, container } = document.target;
+  let text: string;
+  if (format === 'toml') text = editToml(document.text, edits, document.eol);
+  else {
+    text = editJson(document.text, format === 'jsonc', container, edits);
+    if (dropContainer) text = dropEmptyContainer(text, format === 'jsonc', container);
+  }
   return (document.bom ? BOM : '') + text;
 }

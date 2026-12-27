@@ -40,6 +40,7 @@ import type { Logger } from '../logger.js';
 import type { FileSecurity } from '../platform/index.js';
 import {
   documentFromBytes,
+  hasContainer,
   hashBytes,
   readClientDocument,
   renderEdits,
@@ -126,6 +127,10 @@ interface Plan {
   /** A Restore: the whole file is replaced by these bytes. */
   restore?: { bytes: Buffer; name: string };
   undoes?: string;
+  /** An Undo of a file that is still as the change left it: these bytes, from before the change. */
+  original?: Buffer;
+  /** An Undo: the change also added the member that holds servers, so it goes when it is left empty. */
+  dropContainer?: boolean;
   import?: ImportDraft;
   expires: number;
   /** The same request again, on the file as it is now (a fresh preview after a refusal). */
@@ -374,6 +379,8 @@ export class ClientService {
       replaced?: string[];
       restore?: { bytes: Buffer; name: string };
       undoes?: string;
+      original?: Buffer;
+      dropContainer?: boolean;
       import?: ImportDraft;
       names?: { added: string[]; changed: string[]; removed: string[] };
       acknowledge?: boolean;
@@ -422,6 +429,8 @@ export class ClientService {
       edits: parts.edits,
       ...(parts.restore ? { restore: parts.restore } : {}),
       ...(parts.undoes ? { undoes: parts.undoes } : {}),
+      ...(parts.original ? { original: parts.original } : {}),
+      ...(parts.dropContainer ? { dropContainer: true } : {}),
       ...(parts.import ? { import: parts.import } : {}),
       expires,
       replan,
@@ -551,8 +560,22 @@ export class ClientService {
       notes.push(
         `Changed since: ${replaced.join(', ')}. Undo replaces ${replaced.length === 1 ? 'it' : 'them'}.`,
       );
-    return this.newPlan('undo', target, document, { edits, ours, notes, replaced, undoes: change.id }, () =>
-      this.buildUndo(changeId),
+    const was = change.backup ? this.copyBytes(target, change.backup) : undefined;
+    const left = change.backup ? this.copyBytes(target, afterName(change.backup)) : undefined;
+    return this.newPlan(
+      'undo',
+      target,
+      document,
+      {
+        edits,
+        ours,
+        notes,
+        replaced,
+        undoes: change.id,
+        ...(was && left && document.bytes?.equals(left) ? { original: was } : {}),
+        ...(was && !hasContainer(documentFromBytes(target, was, true)) ? { dropContainer: true } : {}),
+      },
+      () => this.buildUndo(changeId),
     );
   }
 
@@ -662,7 +685,10 @@ export class ClientService {
   private write(plan: Plan, current: Buffer | undefined, servers: string[] | undefined): ClientChange {
     const { target } = plan;
     const document = documentFromBytes(target, current, true);
-    const next = plan.restore ? plan.restore.bytes : Buffer.from(renderEdits(document, plan.edits), 'utf8');
+    const next =
+      plan.restore?.bytes ??
+      plan.original ??
+      Buffer.from(renderEdits(document, plan.edits, plan.dropContainer), 'utf8');
     const backup = current ? this.saveBackup(target, current) : null;
     // Undoing the change that created the file, with nothing else in it since: the file goes too.
     const removeFile = this.createdFile(plan.undoes) && isEmptyClientFile(target, next);
@@ -791,6 +817,12 @@ export class ClientService {
 
   private saveCopy(target: ClientTarget, name: string, bytes: Buffer): void {
     writeFileSync(join(this.ensureBackupDir(target), name), bytes);
+  }
+
+  /** A copy in the client's backups folder, or undefined when it is gone. */
+  private copyBytes(target: ClientTarget, name: string): Buffer | undefined {
+    const file = join(this.backupDir(target), name);
+    return existsSync(file) ? readFileSync(file) : undefined;
   }
 
   private backupEntries(

@@ -96,6 +96,11 @@ updates.
   refused [tested: `linux-files.test.ts`, `client-service.test.ts`].
 - The test guard also refuses a path that leads to a real client file through a link, on both systems [tested].
 
+## Since change 037
+
+- Undo puts back every byte of a file that is still as the change left it. In one edited since, a container that Apply had added goes when it is left
+  empty [tested: `client-service.test.ts`].
+
 ## Problems found
 
 | # | Problem | Status |

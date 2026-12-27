@@ -45,6 +45,7 @@ import { registerOAuthRoutes } from './oauth-routes.js';
 import { registerProfileRoutes } from './profile-routes.js';
 import { registerApprovalRoutes } from './approval-routes.js';
 import { registerChangeRoutes } from './change-routes.js';
+import { registerSkillRoutes } from './skill-routes.js';
 import { registerMetaTextRoutes } from './meta-text-routes.js';
 import { serveWeb } from './web.js';
 import type { IconService } from '../icons/service.js';
@@ -298,6 +299,7 @@ export function createApp(options: AppOptions): Hono {
   registerBackupRoutes(app, options.services);
   registerAccountRoutes(app, options.services);
   registerChangeRoutes(app, options.services);
+  if (options.services.meta.skills) registerSkillRoutes(app, options.services, options.services.meta.skills);
   registerMetaTextRoutes(app, options.services, options.logger);
 
   // ---- OAuth callback (public, outside /api; the Host/Origin checks still apply). A browser

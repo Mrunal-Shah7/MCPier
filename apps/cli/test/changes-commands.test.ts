@@ -73,7 +73,7 @@ describe('mcpier changes', () => {
     expect((await cli('list')).stdout).toContain('Nothing changed');
     await change(tool('a'), tool('c'), tool('d'));
     const marked = JSON.parse((await cli('seen', 'files', '--json')).stdout) as MarkSeenResponse;
-    expect(marked).toEqual({ marked: [{ name: 'a', state: 'changed' }], left: 0 });
+    expect(marked).toEqual({ marked: [{ kind: 'tool', name: 'a', state: 'changed' }], left: 0 });
     // Ten runs of the CLI: over the usual 30 s on a busy machine.
   }, 90_000);
 
@@ -128,7 +128,7 @@ describe('mcpier changes', () => {
       },
     });
     await change(tool('a'));
-    expect((await cli('list')).stdout).toMatch(/^files\s+0\s+0\s+2\s+0\s+off$/m);
+    expect((await cli('list')).stdout).toMatch(/^files\s+0\s+0\s+2\s+0\s+0\s+off$/m);
     const unknown = await cli('show', 'nope');
     expect(unknown.code).toBe(1);
     expect(unknown.stderr).toContain('No server named "nope"');

@@ -132,6 +132,9 @@ describe('security review: every registered route', () => {
     const all = routes().map((route) => `${route.method} ${route.path}`);
     expect(all).toContain('GET /api/servers/:name/changes');
     expect(all).toContain('POST /api/servers/:name/changes/seen');
+    for (const route of ['GET', 'PATCH'].map((method) => `${method} /api/servers/:name/skills`))
+      expect(all).toContain(route);
+    expect(all).toContain('GET /api/servers/:name/skills/:skill');
   });
 
   it("change 033's route is among them, so the checks below cover it", () => {

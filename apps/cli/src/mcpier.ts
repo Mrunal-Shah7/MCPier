@@ -46,6 +46,7 @@ import { sessionsList, sessionsRevoke } from './commands/sessions.js';
 import { changesList, changesSeen, changesShow } from './commands/changes.js';
 import { execCommand } from './commands/exec.js';
 import { settingsSet, settingsShow } from './commands/settings.js';
+import { skillsList, skillsShow, skillsSwitch } from './commands/skills.js';
 import { statusCommand } from './commands/status.js';
 import { stopCommand } from './commands/stop.js';
 import { reportError } from './errors.js';
@@ -711,23 +712,24 @@ settings
 
 const changesCommand = program
   .command('changes')
-  .description("what changed in your servers' tools since you last looked")
+  .description("what changed in your servers' tools, skills and instructions since you last looked")
   .addHelpText(
     'after',
     `
-A changed tool keeps working: this list only tells you. To turn one off: mcpier tools disable <server__tool>
+A changed tool or skill keeps working: this list only tells you. To turn one off:
+  mcpier tools disable <server__tool>, or mcpier skills disable <server>:<skill>
 ${examples('mcpier changes list', 'mcpier changes show github', 'mcpier changes seen github')}`,
   );
 
 changesCommand
   .command('list')
-  .description('the servers whose tools changed, with how many')
+  .description('the servers that changed something, with how much')
   .option('--json', 'print machine-readable JSON')
   .action((options: { json?: boolean }) => run(() => changesList(options)));
 
 changesCommand
   .command('show <server>')
-  .description('each changed tool of a server, old and new')
+  .description('each change of a server, old and new')
   .option('--json', 'print machine-readable JSON')
   .action((server: string, options: { json?: boolean }) => run(() => changesShow(server, options)));
 
@@ -736,6 +738,52 @@ changesCommand
   .description("mark a server's changes as seen, which empties its list")
   .option('--json', 'print what was marked as JSON')
   .action((server: string, options: { json?: boolean }) => run(() => changesSeen(server, options)));
+
+// ---- skills
+
+const skillsCommand = program
+  .command('skills')
+  .description('the skills your servers publish, and which of them clients get')
+  .addHelpText(
+    'after',
+    `
+A skill is a server's own instructions for using its tools. To switch all of a server's off, with its
+instructions, name the server alone.
+${examples(
+  'mcpier skills list',
+  'mcpier skills show github:issue-triage',
+  'mcpier skills disable github:issue-triage',
+  'mcpier skills disable github',
+)}`,
+  );
+
+skillsCommand
+  .command('list')
+  .description('each skill: its state, its files and what it is for')
+  .option('--server <name>', 'only the skills of this server')
+  .option('--json', 'print machine-readable JSON')
+  .action((options: { server?: string; json?: boolean }) => run(() => skillsList(options)));
+
+skillsCommand
+  .command('show <skill>')
+  .description("a skill's text, or one of its other files (<server>:<skill>)")
+  .option('--file <path>', 'the file to show (default: SKILL.md)')
+  .option('--json', 'print machine-readable JSON')
+  .action((skill: string, options: { file?: string; json?: boolean }) =>
+    run(() => skillsShow(skill, options)),
+  );
+
+for (const [verb, on] of [
+  ['enable', true],
+  ['disable', false],
+] as const)
+  skillsCommand
+    .command(`${verb} <target>`)
+    .description(
+      `switch a skill (<server>:<skill>), or everything of a server (<server>), ${on ? 'on' : 'off'}`,
+    )
+    .option('--json', "print the server's skills as JSON")
+    .action((target: string, options: { json?: boolean }) => run(() => skillsSwitch(target, on, options)));
 
 // ---- sessions
 

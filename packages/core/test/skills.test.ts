@@ -313,6 +313,24 @@ describe('skills on a gateway', () => {
     expect(why(await t.gateway.skills.read('s', 'issue-triage'))).toMatch(/failed|unknown/);
   });
 
+  it('a changed skill stays on offer and the Changes list names its file; a finding in it is added there (AC-8)', async () => {
+    const server = await fixture({ skills: TRIAGE });
+    const t = await gateway([http('s', server.url)]);
+    await listed(t);
+    expect(t.gateway.manager.summary('s').changes).toBeUndefined();
+    server.setSkills({ ...TRIAGE, 'acme/issue-triage/ref/Q&A é.md': HOSTILE });
+    await t.gateway.manager.refreshSkills('s');
+    expect(names(t)).toEqual(['s:issue-triage']);
+    expect(t.gateway.manager.summary('s').changes).toMatchObject({ skills: { changed: 1 }, warned: 0 });
+    const [entry] = t.gateway.manager.changes('s').entries;
+    const files = (text?: string) => text!.split('\n');
+    expect(files(entry!.after!.files).filter((line) => !files(entry!.before!.files).includes(line))).toEqual([
+      expect.stringMatching(/^ref\/Q&A é\.md {2}\d+ bytes {2}sha256:/),
+    ]);
+    expect(why(await t.gateway.skills.read('s', 'issue-triage', 'ref/Q&A é.md'))).toBe('firewall');
+    expect(t.gateway.manager.changes('s').entries[0]).toMatchObject({ warning: { rules: ['override'] } });
+  });
+
   it.each(['legacy', 'modern'])(
     'a notice of changed resources lists the skills again (%s)',
     async (protocol) => {

@@ -141,8 +141,8 @@ describe('finding changes', () => {
     const marked = await api<MarkSeenResponse>(t, 'POST', CHANGES_API_PATHS.seen('s'), { revision });
     expect(marked.body).toEqual({
       marked: [
-        { name: 'a', state: 'changed' },
-        { name: 'b', state: 'gone' },
+        { kind: 'tool', name: 'a', state: 'changed' },
+        { kind: 'tool', name: 'b', state: 'gone' },
       ],
       left: 0,
     });

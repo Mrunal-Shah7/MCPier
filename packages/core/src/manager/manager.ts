@@ -12,9 +12,11 @@ import {
   serverDefaultAccount,
   splitFullToolName,
   CHANGES_UNAVAILABLE,
+  changeTotal,
   firewallSettings,
   type AccountSummary,
   type ChangeCounts,
+  type ChangeWarning,
   type MarkSeenResponse,
   type ServerChangesResponse,
   type McpierConfig,
@@ -211,11 +213,17 @@ export class ServerManager extends EventEmitter<ManagerEvents> {
   private keepSkills(runtime: ServerRuntime, server: string, account: string): void {
     runtime.on('skills', (list) => {
       this.skillKeeper?.listed(server, account, list);
+      // As for tools, only the server's own account is compared.
+      const changed = account === DEFAULT_ACCOUNT && this.options.toolChanges?.recordSkills(server, list);
       this.emit('skills', server);
+      if (changed) this.emit('changes', server);
     });
     runtime.on('instructions', (text) => {
       this.skillKeeper?.instructed(server, account, text);
+      const changed =
+        account === DEFAULT_ACCOUNT && this.options.toolChanges?.recordInstructions(server, text);
       this.emit('skills', server);
+      if (changed) this.emit('changes', server);
     });
   }
 
@@ -560,6 +568,11 @@ export class ServerManager extends EventEmitter<ManagerEvents> {
     if (this.runtimes.has(server)) this.emit('skills', server);
   }
 
+  /** The firewall found something inside a file of a skill: its entry in the Changes list says so too. */
+  warnAboutSkill(server: string, skill: string, warning: ChangeWarning): void {
+    if (this.options.toolChanges?.warn(server, 'skill', skill, warning)) this.emit('changes', server);
+  }
+
   /** The account whose connection a server's tools, and so its skills, come from. */
   skillAccount(server: string): string {
     const runtime = this.runtime(server);
@@ -623,7 +636,7 @@ export class ServerManager extends EventEmitter<ManagerEvents> {
   /** What is listed as changed, by the settings of this moment; undefined when nothing is. */
   private changeCounts(runtime: ServerRuntime): ChangeCounts | undefined {
     const counts = this.options.toolChanges?.counts(runtime.name);
-    if (!counts || counts.changed + counts.added + counts.removed === 0) return undefined;
+    if (!counts || changeTotal(counts) === 0) return undefined;
     return {
       ...counts,
       ...(this.warnsAbout(runtime.name) ? {} : { warned: 0 }),

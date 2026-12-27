@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   changedFields,
   changesNotice,
+  changeTotal,
   comparisonOf,
   MAX_SHOWN_CHARS,
   revealHidden,
@@ -27,7 +28,26 @@ describe('changesNotice', () => {
     [counts(0, 2, 1), 'github added 2 tools and removed 1'],
     [counts(1, 0, 1), 'github changed 1 tool and removed 1'],
     [counts(1, 2, 1, 2), 'github changed 1 tool, added 2 and removed 1, 2 with a warning'],
+    [
+      { ...counts(2, 1, 0, 1), skills: { changed: 1, added: 0, removed: 0 }, instructions: true as const },
+      'github changed 2 tools and added 1; changed 1 skill; changed its instructions, 1 with a warning',
+    ],
+    [
+      { ...counts(0, 0, 0), skills: { changed: 0, added: 2, removed: 1 } },
+      'github added 2 skills and removed 1',
+    ],
   ])('%j', (given, text) => expect(changesNotice('github', given)).toBe(text));
+
+  it('changeTotal counts every kind once, and no warning', () => {
+    expect(changeTotal(counts(1, 2, 3, 6))).toBe(6);
+    expect(
+      changeTotal({
+        ...counts(0, 0, 0, 1),
+        skills: { changed: 1, added: 1, removed: 1 },
+        instructions: true,
+      }),
+    ).toBe(4);
+  });
 });
 
 describe('changedFields', () => {
@@ -73,6 +93,7 @@ describe('what is shown of a very large part', () => {
 
 describe('comparisonOf', () => {
   const entry = (extra: Partial<ChangeEntry>): ChangeEntry => ({
+    kind: 'tool',
     name: 'a',
     state: 'back',
     foundAt: '',

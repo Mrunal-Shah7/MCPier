@@ -1,6 +1,7 @@
 // `mcpier changes` (change 029): what changed in the servers' tools since the owner last looked.
 import {
   API_PATHS,
+  CHANGE_KIND_LABELS,
   CHANGE_STATE_LABELS,
   CHANGES_API_PATHS,
   CHANGES_UNAVAILABLE,
@@ -15,13 +16,22 @@ import {
   type ServerListResponse,
   type StatusResponse,
 } from '@mcpier/shared';
+import type { ChangeEntry } from '@mcpier/shared';
 import { connectApi, type Api } from '../api.js';
 import { CliError } from '../errors.js';
 import { printJsonSafe, table } from '../format.js';
 
-const NOTHING = 'No tool changes since you last looked.';
+const NOTHING = 'Nothing changed since you last looked.';
 
 const when = (iso: string) => new Date(iso).toLocaleString();
+
+/** A tool by its name, as before; anything else with what it is. */
+const titleOf = ({ kind, name }: Pick<ChangeEntry, 'kind' | 'name'>): string =>
+  kind === 'tool'
+    ? revealName(name)
+    : kind === 'instructions'
+      ? CHANGE_KIND_LABELS.instructions
+      : `${CHANGE_KIND_LABELS[kind]} ${revealName(name)}`;
 
 export async function changesList(options: { json?: boolean }): Promise<number> {
   const api = await connectApi();
@@ -39,12 +49,14 @@ export async function changesList(options: { json?: boolean }): Promise<number> 
   }
   console.log(
     table(
-      ['SERVER', 'CHANGED', 'ADDED', 'REMOVED', 'WARNINGS', 'NOTICES'],
+      ['SERVER', 'CHANGED', 'ADDED', 'REMOVED', 'SKILLS', 'INSTRUCTIONS', 'WARNINGS', 'NOTICES'],
       changed.map(({ name, changes }) => [
         name,
         String(changes.changed),
         String(changes.added),
         String(changes.removed),
+        String(changes.skills ? changes.skills.changed + changes.skills.added + changes.skills.removed : 0),
+        changes.instructions ? 'changed' : '',
         String(changes.warned),
         changes.silenced ? 'off' : 'on',
       ]),
@@ -84,7 +96,7 @@ export async function changesShow(server: string, options: { json?: boolean }): 
   for (const entry of list.entries) {
     const often = entry.times > 1 ? `, changed ${entry.times} times` : '';
     console.log(
-      `${revealName(entry.name)} (${CHANGE_STATE_LABELS[entry.state].toLowerCase()}, found ${when(entry.foundAt)}${often})`,
+      `${titleOf(entry)} (${CHANGE_STATE_LABELS[entry.state].toLowerCase()}, found ${when(entry.foundAt)}${often})`,
     );
     if (entry.warning) printWarning('Warning', entry.warning);
     const { headings, sides, fields, note } = comparisonOf(entry);
@@ -117,7 +129,7 @@ export async function changesSeen(server: string, options: { json?: boolean }): 
     return 0;
   }
   console.log(`Marked as seen for ${server}:`);
-  for (const { name, state } of answer.marked)
-    console.log(`  ${revealName(name)} (${CHANGE_STATE_LABELS[state].toLowerCase()})`);
+  for (const { state, ...entry } of answer.marked)
+    console.log(`  ${titleOf(entry)} (${CHANGE_STATE_LABELS[state].toLowerCase()})`);
   return 0;
 }

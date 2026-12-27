@@ -1,6 +1,7 @@
 import {
   type ChangeCounts,
   type ChangeEntry,
+  type ChangeKind,
   type ChangeState,
   type ChangeWarning,
   type MarkSeenResponse,
@@ -9,25 +10,32 @@ import type { Logger } from '../logger.js';
 import { scanDefinition } from '../meta/firewall.js';
 import type { Tool } from '../upstream/types.js';
 import type { Db } from './database.js';
-import { definitionFrom, versionKey, versionsOf } from './tool-versions.js';
-
-/** The kind of thing these rows are about. Change 028 adds skills and instructions. */
-const KIND = 'tool';
+import {
+  definitionFrom,
+  instructionVersionsOf,
+  skillVersionsOf,
+  versionKey,
+  versionsOf,
+} from './tool-versions.js';
+import type { SkillList } from '../skills/entries.js';
 
 /**
- * How many tools that came and went without ever being seen are kept for a server. A server that makes
+ * How many tools (and how many skills) that came and went without ever being seen are kept for a server. A server that makes
  * up new names at every listing would fill the database with them; the newest are enough to show it.
  */
 export const MAX_PASSING_TOOLS = 100;
 
 /** One row of `seen_versions`. The versions are JSON (`versionsOf`). */
 interface Row {
+  kind: ChangeKind;
   name: string;
   seen: string | null;
   latest: string | null;
   between_version: string | null;
   warned_version: string | null;
   warning: string | null;
+  /** The warning of `warned_version`; null in rows from before migration 9. */
+  earlier_warning: string | null;
   state: ChangeState | null;
   times: number;
   revision: number;
@@ -65,62 +73,64 @@ export class ToolChanges {
     this.statements = {
       compared: db.prepare(
         `SELECT name, seen, latest, state, times, found_at FROM seen_versions
-         WHERE server = ? AND kind = '${KIND}'`,
+         WHERE server = ? AND kind = ?`,
       ),
-      listed: db.prepare(
-        `SELECT * FROM seen_versions WHERE server = ? AND kind = '${KIND}' AND state IS NOT NULL`,
-      ),
-      started: db.prepare(`SELECT 1 FROM seen_lists WHERE server = ? AND kind = '${KIND}'`),
+      listed: db.prepare('SELECT * FROM seen_versions WHERE server = ? AND state IS NOT NULL'),
+      started: db.prepare('SELECT 1 FROM seen_lists WHERE server = ? AND kind = ?'),
       // Over every kind, so one number covers all that a server lists.
       revision: db.prepare('SELECT MAX(revision) AS revision FROM seen_lists WHERE server = ?'),
       setRevision: db.prepare(
-        `INSERT INTO seen_lists (server, kind, revision) VALUES (?, '${KIND}', ?)
+        `INSERT INTO seen_lists (server, kind, revision) VALUES (?, ?, ?)
          ON CONFLICT (server, kind) DO UPDATE SET revision = excluded.revision`,
       ),
       addSeen: db.prepare(
-        `INSERT OR IGNORE INTO seen_versions (server, kind, name, seen, latest) VALUES (?, '${KIND}', ?, ?, ?)`,
+        `INSERT OR IGNORE INTO seen_versions (server, kind, name, seen, latest) VALUES (?, ?, ?, ?, ?)`,
       ),
       // The version before becomes the one in between, and is remembered when it had a warning.
       put: db.prepare(
         `INSERT INTO seen_versions (server, kind, name, latest, warning, state, times, revision, found_at,
            changed_at)
-         VALUES (@server, '${KIND}', @name, @latest, @warning, @state, @times, @revision, @found_at, @changed_at)
+         VALUES (@server, @kind, @name, @latest, @warning, @state, @times, @revision, @found_at, @changed_at)
          ON CONFLICT (server, kind, name) DO UPDATE SET
            between_version = seen_versions.latest,
            warned_version = CASE WHEN seen_versions.warning IS NOT NULL THEN seen_versions.latest
                                  ELSE seen_versions.warned_version END,
+           earlier_warning = COALESCE(seen_versions.warning, seen_versions.earlier_warning),
            latest = excluded.latest, warning = excluded.warning, state = excluded.state,
            times = excluded.times, revision = excluded.revision, found_at = excluded.found_at,
            changed_at = excluded.changed_at`,
       ),
       dropPassing: db.prepare(
-        `DELETE FROM seen_versions WHERE server = @server AND kind = '${KIND}' AND name IN (
+        `DELETE FROM seen_versions WHERE server = @server AND kind = @kind AND name IN (
            SELECT name FROM seen_versions
-           WHERE server = @server AND kind = '${KIND}' AND seen IS NULL AND latest IS NULL
+           WHERE server = @server AND kind = @kind AND seen IS NULL AND latest IS NULL
            ORDER BY changed_at DESC, name LIMIT -1 OFFSET ${MAX_PASSING_TOOLS})`,
       ),
       markable: db.prepare(
-        `SELECT name, state FROM seen_versions
-         WHERE server = ? AND kind = '${KIND}' AND state IS NOT NULL AND revision <= ? ORDER BY name`,
+        `SELECT kind, name, state FROM seen_versions
+         WHERE server = ? AND state IS NOT NULL AND revision <= ? ORDER BY kind = 'tool' DESC, kind, name`,
       ),
       dropGone: db.prepare(
         `DELETE FROM seen_versions
-         WHERE server = ? AND kind = '${KIND}' AND state IS NOT NULL AND revision <= ? AND latest IS NULL`,
+         WHERE server = ? AND state IS NOT NULL AND revision <= ? AND latest IS NULL`,
       ),
       mark: db.prepare(
         `UPDATE seen_versions SET seen = latest, state = NULL, times = 0, between_version = NULL,
-           warned_version = NULL, warning = NULL
-         WHERE server = ? AND kind = '${KIND}' AND state IS NOT NULL AND revision <= ?`,
+           warned_version = NULL, warning = NULL, earlier_warning = NULL
+         WHERE server = ? AND state IS NOT NULL AND revision <= ?`,
       ),
-      left: db.prepare(
-        `SELECT COUNT(*) AS n FROM seen_versions WHERE server = ? AND kind = '${KIND}' AND state IS NOT NULL`,
+      warn: db.prepare(
+        `UPDATE seen_versions SET warning = @warning, revision = @revision
+         WHERE server = @server AND kind = @kind AND name = @name AND state IS NOT NULL
+           AND latest IS NOT NULL AND warning IS NOT @warning`,
       ),
+      left: db.prepare('SELECT COUNT(*) AS n FROM seen_versions WHERE server = ? AND state IS NOT NULL'),
       counts: db.prepare(
-        `SELECT COALESCE(SUM(state IN ('changed', 'back')), 0) AS changed,
+        `SELECT kind, COALESCE(SUM(state IN ('changed', 'back')), 0) AS changed,
                 COALESCE(SUM(state = 'new'), 0) AS added,
                 COALESCE(SUM(state = 'gone'), 0) AS removed,
                 COALESCE(SUM(warning IS NOT NULL OR warned_version IS NOT NULL), 0) AS warned
-         FROM seen_versions WHERE server = ? AND state IS NOT NULL`,
+         FROM seen_versions WHERE server = ? AND state IS NOT NULL GROUP BY kind`,
       ),
       servers: db.prepare('SELECT server FROM seen_lists UNION SELECT server FROM seen_versions'),
       forgetLists: db.prepare('DELETE FROM seen_lists WHERE server = ?'),
@@ -134,18 +144,32 @@ export class ToolChanges {
    * failed. Never throws: it runs inside a tool listing, which must reach the agents whatever happens here.
    */
   record(server: string, tools: readonly Tool[]): boolean {
+    return this.recordAll(server, 'tool', () => versionsOf(tools));
+  }
+
+  /** The same for a list of skills. A server without any lists none. */
+  recordSkills(server: string, list: SkillList): boolean {
+    return this.recordAll(server, 'skill', () => skillVersionsOf(list));
+  }
+
+  /** The same for what a server says of its use. */
+  recordInstructions(server: string, text: string | undefined): boolean {
+    return this.recordAll(server, 'instructions', () => instructionVersionsOf(text));
+  }
+
+  private recordAll(server: string, kind: ChangeKind, read: () => ReadonlyMap<string, string>): boolean {
     try {
-      const listed = versionsOf(tools);
-      const found = this.db.transaction(() => this.compare(server, listed))();
+      const listed = read();
+      const found = this.db.transaction(() => this.compare(server, kind, listed))();
       if (!found) return false;
       this.countCache.delete(server);
-      this.logger.info({ server, ...found }, 'Tools changed');
+      this.logger.info({ server, kind, ...found }, 'What a server lists changed');
       return true;
     } catch (error) {
       this.countCache.delete(server);
       this.logger.warn(
         { server, err: { message: (error as Error).message } },
-        'Could not compare the tools with the ones seen before',
+        `Could not compare what the server lists with what was seen before (${kind})`,
       );
       return false;
     }
@@ -154,14 +178,17 @@ export class ToolChanges {
   /** Writes what a listing changed; how much, or undefined when there was nothing to list. */
   private compare(
     server: string,
+    kind: ChangeKind,
     listed: ReadonlyMap<string, string>,
   ): { changed: number; added: number; removed: number } | undefined {
-    if (!this.statements.started.get(server)) {
-      this.statements.setRevision.run(server, this.revision(server));
-      for (const [name, json] of listed) this.statements.addSeen.run(server, name, json, json);
+    if (!this.statements.started.get(server, kind)) {
+      this.statements.setRevision.run(server, kind, this.revision(server));
+      for (const [name, json] of listed) this.statements.addSeen.run(server, kind, name, json, json);
       return undefined;
     }
-    const rows = new Map((this.statements.compared.all(server) as Compared[]).map((row) => [row.name, row]));
+    const rows = new Map(
+      (this.statements.compared.all(server, kind) as Compared[]).map((row) => [row.name, row]),
+    );
     const revision = this.revision(server) + 1;
     const now = this.now();
     const found = { changed: 0, added: 0, removed: 0 };
@@ -170,6 +197,7 @@ export class ToolChanges {
       const warning = latest === null ? undefined : scanDefinition([name, definitionFrom(latest)]);
       this.statements.put.run({
         server,
+        kind,
         name,
         latest,
         warning: warning ? JSON.stringify(warning) : null,
@@ -194,9 +222,36 @@ export class ToolChanges {
       if (row.latest !== null && !listed.has(name)) change(name, row, null);
     }
     if (found.changed + found.added + found.removed === 0) return undefined;
-    this.statements.dropPassing.run({ server });
-    this.statements.setRevision.run(server, revision);
+    this.statements.dropPassing.run({ server, kind });
+    this.statements.setRevision.run(server, kind, revision);
     return found;
+  }
+
+  /**
+   * Puts a warning found after the listing (inside a skill's file) on that entry. The revision goes up,
+   * so a list opened before it does not mark it as seen. False when the entry is not on the list, or
+   * says so already. Never throws.
+   */
+  warn(server: string, kind: ChangeKind, name: string, warning: ChangeWarning): boolean {
+    try {
+      const changed = this.db.transaction(() => {
+        const revision = this.revision(server) + 1;
+        const { changes } = this.statements.warn.run({
+          server,
+          kind,
+          name,
+          revision,
+          warning: JSON.stringify(warning),
+        });
+        if (changes > 0) this.statements.setRevision.run(server, kind, revision);
+        return changes > 0;
+      })();
+      if (changed) this.countCache.delete(server);
+      return changed;
+    } catch (error) {
+      this.logger.warn({ server, err: { message: (error as Error).message } }, 'Could not note a warning');
+      return false;
+    }
   }
 
   private revision(server: string): number {
@@ -211,8 +266,12 @@ export class ToolChanges {
       revision: this.revision(server),
       entries: rows.map((row) => {
         const earlier = row.warned_version === null ? undefined : definitionFrom(row.warned_version);
-        const earlierWarning = earlier && scanDefinition([row.name, earlier]);
+        const earlierWarning =
+          row.earlier_warning !== null
+            ? (JSON.parse(row.earlier_warning) as ChangeWarning)
+            : earlier && scanDefinition([row.name, earlier]);
         return {
+          kind: row.kind,
           name: row.name,
           state: row.state!,
           foundAt: iso(row.found_at),
@@ -237,7 +296,16 @@ export class ToolChanges {
     let counts = this.countCache.get(server);
     if (!counts) {
       try {
-        counts = this.statements.counts.get(server) as RawCounts;
+        counts = { changed: 0, added: 0, removed: 0, warned: 0 };
+        for (const { kind, warned, ...of } of this.statements.counts.all(server) as ({
+          kind: ChangeKind;
+        } & RawCounts)[]) {
+          counts.warned += warned;
+          if (kind === 'tool') Object.assign(counts, of);
+          else if (kind === 'skill')
+            counts.skills = { changed: of.changed, added: of.added, removed: of.removed };
+          else counts.instructions = true;
+        }
       } catch (error) {
         this.logger.warn(
           { server, err: { message: (error as Error).message } },

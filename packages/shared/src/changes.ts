@@ -1,4 +1,4 @@
-// Changes of a server's tools (change 029). MCPier keeps, for each tool, the version the owner last
+// Changes of a server's tools (change 029), skills and instructions (change 028). MCPier keeps, for each, the version the owner last
 // marked as seen (or the first one it received) and the latest one, and lists where they differ.
 // Nothing is held back: agents get the latest version at once and never hear of this list.
 import { z } from 'zod';
@@ -14,8 +14,12 @@ import type { FirewallRule } from './firewall.js';
 export const CHANGE_STATES = ['new', 'gone', 'changed', 'back'] as const;
 export type ChangeState = (typeof CHANGE_STATES)[number];
 
-/** The parts of a tool that count as its definition: text and rules a model or a client acts on. */
-export interface ToolDefinition {
+/** What an entry is about. A server's instructions are one entry, named `instructions`. */
+export const CHANGE_KINDS = ['tool', 'skill', 'instructions'] as const;
+export type ChangeKind = (typeof CHANGE_KINDS)[number];
+
+/** The parts of a tool, skill or instructions that are compared: text and rules a model or a client acts on. */
+export interface SeenDefinition {
   title?: string;
   description?: string;
   inputSchema?: Record<string, unknown>;
@@ -25,7 +29,13 @@ export interface ToolDefinition {
   /** The tool's card: its link, and who may call the tool. */
   card?: ToolUi;
   /** Other tools the server listed under the same name: search shows them to the model as well. */
-  alsoListed?: ToolDefinition[];
+  alsoListed?: SeenDefinition[];
+  /** A skill's frontmatter without its name and description. */
+  frontmatter?: Record<string, unknown>;
+  /** A skill's files, one line each: path, size and digest. */
+  files?: string;
+  /** The text of a server's instructions. */
+  text?: string;
 }
 
 /** What the firewall's rules found in one version of a definition. */
@@ -36,7 +46,8 @@ export interface ChangeWarning {
 }
 
 export interface ChangeEntry {
-  /** The tool's name on its server. */
+  kind: ChangeKind;
+  /** The tool's or the skill's name on its server. */
   name: string;
   state: ChangeState;
   /** When the first of these changes was found (ISO 8601). */
@@ -46,23 +57,29 @@ export interface ChangeEntry {
   /** Listings in which it changed, its first appearance included. */
   times: number;
   /** The seen version; absent when there is none. */
-  before?: ToolDefinition;
+  before?: SeenDefinition;
   /** The latest version; absent when the tool is not listed now. */
-  after?: ToolDefinition;
+  after?: SeenDefinition;
   /** Only for `back`: the version in between; absent when the tool was gone in between. */
-  between?: ToolDefinition;
+  between?: SeenDefinition;
   /** About `after`. */
   warning?: ChangeWarning;
   /** The last earlier version (since the seen one) that carried a warning. */
-  earlierWarning?: { version: ToolDefinition; warning: ChangeWarning };
+  earlierWarning?: { version: SeenDefinition; warning: ChangeWarning };
 }
 
 /** How much is listed for one server (`ServerSummary.changes`). */
 export interface ChangeCounts {
-  /** Changed, or changed and back again. */
+  /** Tools that changed, or changed and are back again. */
   changed: number;
+  /** Tools. */
   added: number;
+  /** Tools. */
   removed: number;
+  /** The same of its skills; absent when none of them changed. */
+  skills?: { changed: number; added: number; removed: number };
+  /** Its instructions changed, came or went. */
+  instructions?: true;
   /** Entries whose latest or an earlier version carries a warning. */
   warned: number;
   /** The owner asked for no notice about this server (`notifyChanges: false`). */
@@ -87,7 +104,7 @@ export const MarkSeenRequestSchema = z.object({ revision: z.int().min(0) });
 export type MarkSeenRequest = z.infer<typeof MarkSeenRequestSchema>;
 
 export interface MarkSeenResponse {
-  marked: { name: string; state: ChangeState }[];
+  marked: { kind: ChangeKind; name: string; state: ChangeState }[];
   /** Entries still listed: they changed again after the revision that was marked. */
   left: number;
 }
@@ -108,10 +125,13 @@ const DEFINITION_FIELDS = [
   'annotations',
   'card',
   'alsoListed',
-] as const satisfies readonly (keyof ToolDefinition)[];
+  'frontmatter',
+  'files',
+  'text',
+] as const satisfies readonly (keyof SeenDefinition)[];
 
 export interface ChangedField {
-  field: keyof ToolDefinition;
+  field: keyof SeenDefinition;
   before?: string;
   after?: string;
 }
@@ -166,7 +186,7 @@ function cut(before: string | undefined, after: string | undefined): [string?, s
 }
 
 /** The fields in which two versions differ, as text (schemas, hints and the card as indented JSON). */
-export function changedFields(before?: ToolDefinition, after?: ToolDefinition): ChangedField[] {
+export function changedFields(before?: SeenDefinition, after?: SeenDefinition): ChangedField[] {
   return DEFINITION_FIELDS.flatMap((field) => {
     const [old, now] = [before, after].map((version) =>
       version?.[field] === undefined ? undefined : shownText(version[field]),
@@ -207,14 +227,22 @@ export function comparisonOf(entry: ChangeEntry): ChangeComparison {
     };
   }
   const headings = ['Seen', 'In between'] as const;
+  const [it, was] =
+    entry.kind === 'instructions' ? ['These instructions', 'were'] : [`This ${entry.kind}`, 'was'];
+  const is = entry.kind === 'instructions' ? 'are' : 'is';
   if (before && between) return { headings, sides: 2, fields: changedFields(before, between) };
   if (before)
-    return { headings, sides: 1, fields: [], note: 'This tool was gone for a while and is back unchanged.' };
+    return {
+      headings,
+      sides: 1,
+      fields: [],
+      note: `${it} ${was} gone for a while and ${is} back unchanged.`,
+    };
   return {
     headings,
     sides: 1,
     fields: changedFields(undefined, between),
-    note: 'This tool was added and removed again.',
+    note: `${it} ${was} added and removed again.`,
   };
 }
 
@@ -227,7 +255,7 @@ export const CHANGE_STATE_LABELS: Record<ChangeState, string> = {
 };
 
 /** A field of a definition in words. */
-export const DEFINITION_FIELD_LABELS: Record<keyof ToolDefinition, string> = {
+export const DEFINITION_FIELD_LABELS: Record<keyof SeenDefinition, string> = {
   title: 'Title',
   description: 'Description',
   inputSchema: 'Input schema',
@@ -235,22 +263,53 @@ export const DEFINITION_FIELD_LABELS: Record<keyof ToolDefinition, string> = {
   annotations: 'Hints',
   card: 'Card',
   alsoListed: 'Also listed under this name',
+  frontmatter: 'Other fields',
+  files: 'Files',
+  text: 'Text',
 };
 
-/** "github changed 3 tools and added 1, 1 with a warning". */
-export function changesNotice(server: string, counts: ChangeCounts): string {
+/** A kind in words, for a list that mixes them. */
+export const CHANGE_KIND_LABELS: Record<ChangeKind, string> = {
+  tool: 'Tool',
+  skill: 'Skill',
+  instructions: 'Instructions',
+};
+
+/** How many entries are listed, of every kind. */
+export const changeTotal = ({ changed, added, removed, skills, instructions }: ChangeCounts): number =>
+  changed +
+  added +
+  removed +
+  (skills ? skills.changed + skills.added + skills.removed : 0) +
+  (instructions ? 1 : 0);
+
+/** "changed 3 tools and added 1"; undefined when there is nothing to say. */
+function noticePart(
+  { changed, added, removed }: { changed: number; added: number; removed: number },
+  noun: string,
+): string | undefined {
   const parts = (
     [
-      ['changed', counts.changed],
-      ['added', counts.added],
-      ['removed', counts.removed],
+      ['changed', changed],
+      ['added', added],
+      ['removed', removed],
     ] as const
   )
     .filter(([, count]) => count > 0)
     .map(([verb, count], index) =>
-      index === 0 ? `${verb} ${count} ${count === 1 ? 'tool' : 'tools'}` : `${verb} ${count}`,
+      index === 0 ? `${verb} ${count} ${noun}${count === 1 ? '' : 's'}` : `${verb} ${count}`,
     );
-  const what = parts.length < 2 ? parts.join('') : `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}`;
+  if (parts.length < 2) return parts[0];
+  return `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}`;
+}
+
+/** "github changed 3 tools and added 1; changed 1 skill; changed its instructions, 1 with a warning". */
+export function changesNotice(server: string, counts: ChangeCounts): string {
+  const what = [
+    noticePart(counts, 'tool'),
+    counts.skills && noticePart(counts.skills, 'skill'),
+    counts.instructions && 'changed its instructions',
+  ].filter(Boolean);
   const warned = counts.warned > 0 ? `, ${counts.warned} with a warning` : '';
-  return `${server} ${what}${warned}`;
+  return `${server} ${what.join('; ')}${warned}`;
 }

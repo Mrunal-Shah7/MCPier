@@ -47,7 +47,8 @@ export interface SkillFixture extends RunningFixture {
   reads(): string[];
 }
 
-const uriOf = (path: string) => `skill://${path.split('/').map(encodeURIComponent).join('/')}`;
+/** The path in an address, however the client or the SDK spelled it. */
+const pathOf = (uri: string) => decodeURIComponent(new URL(uri).href.slice('skill://'.length));
 
 async function entriesOf(files: SkillFileMap): Promise<Skill[]> {
   const folders = Object.keys(files)
@@ -104,10 +105,10 @@ export async function startSkillServer(options: SkillServerOptions = {}): Promis
     server.server.setRequestHandler('resources/list', () => ({ resources: [] }));
     server.server.setRequestHandler('resources/read', (request) => {
       const { uri } = request.params;
-      const path = Object.keys(files).find((each) => new URL(uriOf(each)).href === new URL(uri).href);
-      if (path === undefined) throw new Error(`No such file: ${uri}`);
+      const path = pathOf(uri);
+      if (files[path] === undefined) throw new Error(`No such file: ${uri}`);
       reads.push(path);
-      const content = tampered.get(path) ?? files[path]!;
+      const content = tampered.get(path) ?? files[path];
       return {
         contents: [
           typeof content === 'string'

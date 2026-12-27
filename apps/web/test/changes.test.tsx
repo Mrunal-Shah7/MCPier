@@ -8,6 +8,7 @@ import { fakeApi, renderApp, server, status, type FakeCall } from './helpers';
 
 const at = '2026-12-26T10:00:00.000Z';
 const entry = (name: string, extra: Partial<ChangeEntry> = {}): ChangeEntry => ({
+  kind: 'tool',
   name,
   state: 'changed',
   foundAt: at,

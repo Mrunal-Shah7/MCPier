@@ -438,7 +438,9 @@ export class SkillService implements SkillKeeper {
     if (text === undefined || !this.reads(server)) return undefined;
     const warning = scanDefinition([text]);
     if (!warning) return undefined;
-    if (this.setFinding(server, skill, { file, warning })) this.options.manager.skillsChanged(server);
+    const { manager } = this.options;
+    if (this.setFinding(server, skill, { file, warning })) manager.skillsChanged(server);
+    if (manager.skillAccount(server) === DEFAULT_ACCOUNT) manager.warnAboutSkill(server, skill, warning);
     return warning;
   }
 }

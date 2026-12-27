@@ -1,8 +1,10 @@
-// What is kept of a tool to tell one version from another (change 029), and how versions compare. All
+// What is kept of a tool, a skill or a server's instructions to tell one version from another (changes 029
+// and 028), and how versions compare. All
 // of it is text a server wrote, perhaps to do harm: nothing here recurses, takes more than linear time,
 // or lets one tool that cannot be read hide a change of another.
 import { createHash } from 'node:crypto';
-import { toolUiOf, type ToolDefinition } from '@mcpier/shared';
+import { toolUiOf, type SeenDefinition } from '@mcpier/shared';
+import type { SkillList } from '../skills/entries.js';
 import type { Tool } from '../upstream/types.js';
 
 /** Parts nested deeper than this are kept as a fingerprint: writing them can end the process's stack. */
@@ -37,7 +39,7 @@ function kept(part: unknown): unknown {
 }
 
 /** The parts of a listed tool that count as its definition. Parts the server left out stay out. */
-function partsOf(tool: Tool): ToolDefinition {
+function partsOf(tool: Tool): SeenDefinition {
   const card = toolUiOf(tool);
   const parts: Record<string, unknown> = {
     title: tool.title,
@@ -51,7 +53,7 @@ function partsOf(tool: Tool): ToolDefinition {
     Object.entries(parts)
       .filter(([, value]) => value !== undefined && value !== null)
       .map(([field, value]) => [field, kept(value)]),
-  ) as ToolDefinition;
+  ) as SeenDefinition;
 }
 
 /**
@@ -60,7 +62,7 @@ function partsOf(tool: Tool): ToolDefinition {
  * Items without a name are left out.
  */
 export function versionsOf(tools: readonly unknown[]): Map<string, string> {
-  const found = new Map<string, ToolDefinition>();
+  const found = new Map<string, SeenDefinition>();
   for (const item of tools) {
     const name = (item as { name?: unknown } | null)?.name;
     if (typeof name !== 'string' || name === '') continue;
@@ -71,6 +73,27 @@ export function versionsOf(tools: readonly unknown[]): Map<string, string> {
   }
   return new Map([...found].map(([name, definition]) => [name, JSON.stringify(definition)]));
 }
+
+/** Each skill by name. Its files are text, so that the two versions show which of them differ. */
+export function skillVersionsOf(list: SkillList): Map<string, string> {
+  return new Map(
+    list.skills.map(({ name, description, entry, files }) => {
+      const { name: _name, description: _description, ...frontmatter } = entry.frontmatter;
+      const definition: SeenDefinition = {
+        description,
+        ...(Object.keys(frontmatter).length > 0
+          ? { frontmatter: kept(frontmatter) as Record<string, unknown> }
+          : {}),
+        files: files.map((file) => `${file.path}  ${file.size} bytes  ${file.digest}`).join('\n'),
+      };
+      return [name, JSON.stringify(definition)];
+    }),
+  );
+}
+
+/** A server's instructions, under the one name they have; nothing when it sends none. */
+export const instructionVersionsOf = (text: string | undefined): Map<string, string> =>
+  new Map(text === undefined ? [] : [['instructions', JSON.stringify({ text } satisfies SeenDefinition)]]);
 
 /** The text without the blank space around it. Not `trim()`: that also removes U+FEFF, which can hide. */
 function withoutOuterSpace(text: string): string {
@@ -123,7 +146,7 @@ function define(target: Record<string, unknown>, key: string, value: unknown): v
 }
 
 /** A kept version, ready to compare or show. */
-export const definitionFrom = (json: string): ToolDefinition => canonical(JSON.parse(json) as ToolDefinition);
+export const definitionFrom = (json: string): SeenDefinition => canonical(JSON.parse(json) as SeenDefinition);
 
 /** Equal versions have the same key. Null (no version) is equal only to null. */
 export const versionKey = (json: string | null): string | null =>

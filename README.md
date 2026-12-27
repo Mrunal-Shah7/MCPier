@@ -4,7 +4,7 @@
 
 # MCPier
 
-**One local MCP gateway for all your clients and all your servers.**
+**One local MCP gateway for all your clients and servers.**
 
 Add your MCP servers once. Point every client at MCPier. Done.
 
@@ -14,7 +14,7 @@ Add your MCP servers once. Point every client at MCPier. Done.
 [![MCP 2026-07-28](https://img.shields.io/badge/MCP-2026--07--28%20stateless-8b5cf6)](https://modelcontextprotocol.io/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-f59e0b)](LICENSE)
 
-[Features](#features) · [Install](#install) · [Quick start](#quick-start) · [Connect your clients](#connect-your-clients) · [Commands](#commands) · [Security](#security)
+[Website](https://mcpier.mrunal.tech/) · [Documentation](https://mcpier.mrunal.tech/docs/) · [Features](#features) · [Install](#install) · [Quick start](#quick-start) · [Connect your clients](#connect-your-clients) · [Commands](#commands) · [Security](#security)
 
 ![The MCPier dashboard: the Servers page with the gateway overview, filters, search, a list or grid view, and each server's status, transport, tools and 7-day calls](https://raw.githubusercontent.com/Mrunal-Shah7/mcpier/main/assets/screenshots/servers.png)
 

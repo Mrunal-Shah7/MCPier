@@ -119,10 +119,10 @@ describe.runIf(built)('the npm package', () => {
     expect(manifest.license).toBe('MIT');
     expect(manifest.type).toBe('module');
     expect(JSON.stringify(manifest.repository)).toContain('github.com/Mrunal-Shah7/mcpier');
-    expect(manifest.homepage).toMatch(/^https:\/\/github\.com\/Mrunal-Shah7\/mcpier/);
+    expect(manifest.homepage).toBe('https://mcpier.mrunal.tech/');
     expect(JSON.stringify(manifest.bugs)).toContain('github.com/Mrunal-Shah7/mcpier/issues');
     expect(manifest.version).toBe(JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).version);
-    expect(String(manifest.description).length).toBeGreaterThan(20);
+    expect(manifest.description).toBe('One local MCP gateway for all your clients and servers.');
     expect((manifest.keywords as string[]).length).toBeGreaterThan(2);
     expect(manifest).not.toHaveProperty('gitHead');
   });

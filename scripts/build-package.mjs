@@ -137,10 +137,9 @@ export async function buildPackage({ log = console.log } = {}) {
   const manifest = {
     name: PACKAGE_NAME,
     version: workspaceRoot.version,
-    description:
-      'One local MCP gateway for every client and server on Windows: profiles, OAuth, a dashboard and a CLI.',
+    description: 'One local MCP gateway for all your clients and servers.',
     keywords: ['mcp', 'model-context-protocol', 'mcp-gateway', 'mcp-server', 'windows', 'cli'],
-    homepage: 'https://github.com/Mrunal-Shah7/mcpier#readme',
+    homepage: 'https://mcpier.mrunal.tech/',
     bugs: { url: 'https://github.com/Mrunal-Shah7/mcpier/issues' },
     repository: { type: 'git', url: 'git+https://github.com/Mrunal-Shah7/mcpier.git' },
     license: 'MIT',

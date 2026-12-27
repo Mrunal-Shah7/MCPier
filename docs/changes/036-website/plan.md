@@ -179,4 +179,14 @@ Commands: `pnpm typecheck`, `pnpm lint`, `pnpm format:check`, `pnpm test`, `pnpm
 
 ## Decided while building
 
-None.
+- **The comparison draws without the graphics card and without partial repainting** (`compare.mjs`). With them the original differs from itself by a few pixels, one
+  step of a colour. It now counts the edges of letters too, and the match is still exact: 126 pictures, none different.
+- **The four screenshots are lossless WebP,** a third of the size, every pixel the same. With PNG the largest content of the landing page took 3.3 s on Lighthouse's
+  phone; AC-7 allows 2.5 s.
+- **Fallback fonts with the measurements of Geist,** and both fonts are loaded early. The original had its fonts inside; as files they arrive late and moved
+  the text of `/docs/cli/` by 0.175 (AC-7 allows 0.1).
+- **`scripts/preview.mjs` makes the preview picture,** without the version, so that it stays true after a release.
+- **`publish` goes on when `main` has moved by commits that do not touch the site.** Such a commit starts no run, so stopping, as planned, would leave the site unpublished.
+- **`mcpier backup`, `restore` and `server import` were not run either:** with the guards they refuse, because they read Credential Manager. Checked like the other three.
+- **`test.sh` refuses to run as root,** where the program would change to its own user.
+- **`pages.test.mjs`** holds the tests of the changelog, the 404 page and the pages without scripts. What the plan calls `behaviour.test.mjs` is `landing.test.mjs` and `docs.test.mjs`.

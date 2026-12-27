@@ -48,7 +48,7 @@ created._
 - 031, MCPier on Linux, TR-075, full, [changes/031-linux](changes/031-linux/spec.md): spec accepted.
 - 030, Apply and Import for more clients, TR-074, full, [changes/030-more-clients](changes/030-more-clients/spec.md): spec accepted.
 - 029, Tell the owner when a server's tools change, TR-073, full, [changes/029-tool-change-review](changes/029-tool-change-review/build.md): built (on `development`).
-- 028, Skills and instructions that come with MCP servers, TR-071, full, [changes/028-server-skills](changes/028-server-skills/plan.md): building.
+- 028, Skills and instructions that come with MCP servers, TR-071, full, [changes/028-server-skills](changes/028-server-skills/build.md): built (`feature/server-skills`).
 - 027, Release 2.5.0, TR-070, light, [changes/027-release-2-5-0](changes/027-release-2-5-0/build.md): merged (PR 41).
 - 026, Four debug-run bugs that change behaviour, TR-067, full, [changes/026-debug-run-behaviour](changes/026-debug-run-behaviour/build.md): merged (PR 40).
 - 025, The bugs of the debug run, TR-059 to TR-066, TR-068, TR-069, light, [changes/025-debug-run-fixes](changes/025-debug-run-fixes/build.md): merged (PR 40).

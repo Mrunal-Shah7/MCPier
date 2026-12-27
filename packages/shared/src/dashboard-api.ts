@@ -32,6 +32,8 @@ export const DASHBOARD_API_PATHS = {
   connectionTest: '/api/connection-test',
   /** `GET` / `PATCH` the `settings` part of config.json. */
   settings: '/api/settings',
+  /** `GET`: what MCPier's own tools tell the model now, as clients get it. */
+  metaTexts: '/api/meta-texts',
   /** `GET` the client setup snippets with this gateway's paths and port. */
   connect: '/api/connect',
   /** `POST`: store a plain env or header value as a secret and put the reference in config. */

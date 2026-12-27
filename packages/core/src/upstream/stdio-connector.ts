@@ -19,6 +19,7 @@ import {
   isTimeout,
   isUnsupportedVersion,
   MODERN_PROTOCOL_VERSION,
+  subscribeToChanges,
 } from './client.js';
 import { LineSplitter, type ServerLog } from './server-log.js';
 import {
@@ -159,11 +160,12 @@ export class StdioConnector extends EventEmitter<ConnectorEvents> implements Con
     const transport = new ChildProcessTransport(child, (error) =>
       log.write('mcpier', `Ignored a stdout line that is not JSON-RPC: ${error.message}`),
     );
-    const client = createUpstreamClient(mode, {
+    const hooks = {
       log,
-      onToolsChanged: () => this.emit('toolsChanged'),
+      onToolsChanged: () => void this.emit('toolsChanged'),
       cards: this.options.cards,
-    });
+    };
+    const client = createUpstreamClient(mode, hooks);
 
     this.pending = { child, client };
     let timer: NodeJS.Timeout | undefined;
@@ -203,6 +205,7 @@ export class StdioConnector extends EventEmitter<ConnectorEvents> implements Con
         log.write('mcpier', `Process ${how}`);
         this.emit('lost', `The server process ${how}.${this.tailText()}`);
       });
+      await subscribeToChanges(client, hooks);
       return;
     }
 

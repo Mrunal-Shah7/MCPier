@@ -695,8 +695,16 @@ settings
   .command('set <key> <value>')
   .description('change one setting (a dotted key goes one level down, such as codeMode.exposure)')
   .option('--json', 'print the saved settings as JSON')
-  .action((key: string, value: string, options: { json?: boolean }) =>
-    run(() => settingsSet(key, value, options)),
+  .addHelpText(
+    'after',
+    examples(
+      'mcpier settings set metaDescriptions.search_tools "Finds tools. Give a few words about the task."',
+      'mcpier settings set metaDescriptions.search_tools null',
+    ),
+  )
+  // `settings` has --json too, and takes it: ask for both.
+  .action((key: string, value: string, _options: { json?: boolean }, command: Command) =>
+    run(() => settingsSet(key, value, command.optsWithGlobals())),
   );
 
 // ---- changes

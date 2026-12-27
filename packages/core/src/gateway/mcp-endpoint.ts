@@ -171,7 +171,7 @@ export class McpEndpoint {
     const counts = request.method === 'POST';
     session.lastUsed = this.now();
     if (counts) session.busy++;
-    // A change of codeMode.exposure applies to this session's next request.
+    // A change of Code mode or of a description applies to this session's next request.
     syncExposure(session.server);
     try {
       return await session.transport.handleRequest(request);

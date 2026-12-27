@@ -6,7 +6,7 @@ _2026-12-10. Made from the code, SPEC.md (2.0.0, 5.3) and README.md. Marks: see 
 
 | Change | Kind | What will change | Triage | State |
 |---|---|---|---|---|
-| — | | None yet | | |
+| [033](../changes/033-meta-tool-texts/spec.md) | full | Settings shows the texts of the current Code mode; an edited one is the same in every mode | TR-078, TR-080 | built (`feature/meta-tool-texts`) |
 
 ## What it is for
 
@@ -40,6 +40,10 @@ returns only what it needs, so large results stay out of its context.
 - A tool call that waits for approval in the dashboard waits at most until 1 s before the script's deadline,
   then the script gets `needs_input` with the dashboard message (`APPROVAL_ANSWER_MARGIN_MS`,
   `packages/core/src/meta/execute.ts`) [tested: `packages/core/test/execute.test.ts`, TR-011].
+
+- MCPier's own instructions, `search_tools`'s description and which tools are listed follow the Code mode. A text the owner
+  edited does not, `execute`'s included; it is kept while the mode hides its tool (change 033) [tested:
+  `meta-texts.test.ts`].
 
 ## Rules it enforces
 

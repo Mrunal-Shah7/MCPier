@@ -4,6 +4,7 @@
 // in config.json. OAuth sign-ins never travel: they are tied to the computer, so each OAuth server
 // signs in again after a restore.
 
+import type { MetaTextChange } from './meta-texts.js';
 import type { ProfileAccountRule } from './accounts.js';
 
 export const BACKUP_FORMAT = 'mcpier-backup';
@@ -120,6 +121,11 @@ export interface BackupPreview {
   /** The old and new user folders, when they differ. */
   home?: { from: string; to: string };
   settingsPaths: BackupPathChange[];
+  /**
+   * The texts for the model that restoring the settings would change. Absent when the backup holds none,
+   * or some that are not valid (the restore then refuses the settings).
+   */
+  metaTexts?: MetaTextChange[];
 }
 
 export interface BackupPreviewRequest {

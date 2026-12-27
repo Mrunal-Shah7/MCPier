@@ -296,6 +296,7 @@ describe('Settings: Code mode', () => {
     const { calls } = fakeApi({
       ...routes(),
       'GET /api/settings': { settings: defaultConfig().settings },
+      'GET /api/meta-texts': { texts: [], anyEdited: false },
       'GET /api/autostart': {
         status: { enabled: false, taskName: 'MCPier' },
         commands: { enable: 'e', disable: 'd' },
@@ -407,6 +408,7 @@ describe('Usage', () => {
       ...routes(),
       'GET /api/usage': usage(),
       'GET /api/settings': { settings: defaultConfig().settings },
+      'GET /api/meta-texts': { texts: [], anyEdited: false },
     });
     renderApp('/usage');
     const scripts = (await screen.findByText('Scripts')).closest('div')!;
@@ -424,6 +426,7 @@ describe('Settings: Cards in the chat (TR-040)', () => {
     fakeApi({
       ...routes(),
       'GET /api/settings': { settings: defaultConfig().settings },
+      'GET /api/meta-texts': { texts: [], anyEdited: false },
       'GET /api/autostart': {
         status: { enabled: false, taskName: 'MCPier' },
         commands: { enable: 'e', disable: 'd' },

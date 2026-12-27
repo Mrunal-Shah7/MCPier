@@ -12,6 +12,8 @@ removed after it merges._
 - `development`, from `main`: changes 014 and 028 to 031 are merged onto it and tested there together. Only then does it go
   to `main` (owner, 2026-12-26). 033 (TR-078) and 034 (TR-079) joined them the same day. Branches for these changes are cut from it. On it so far: 029 (TR-073,
   `feature/tool-changes`), 032 (TR-077, `chore/mcp-sdk-2.6.0`) and the documents of the others.
+- `feature/meta-tool-texts` (TR-078, TR-080, change 033; TR-081, change 035), from `development`: both built and checked, not
+  pushed. Left: a commit for each, and the merge onto `development`.
 
 Change 027 (TR-070) is merged and 2.5.0 is published (PR 41).
 
@@ -34,6 +36,21 @@ Changes 009 (TR-043) and 010 (TR-042) are merged (PR 28) and released in 2.2.0. 
 Change 007 (TR-040) is merged (PR 25); AC-7 against real GitHub is left for the owner after the release.
 
 2.1.1 is published (PR 24).
+
+## 2026-12-27 - The owner can edit what MCPier's own tools tell the model (TR-078, TR-080, TR-081, changes 033 and 035)
+
+- **Done:** change 033 finished: tests, CLI, dashboard panel, documents. Walked, with a real Claude Code quoting both edited
+  texts; the verifier's and the reviewer's points fixed. The plan of 028 written, reviewed with EGM, its 44 points fixed, and agreed. That
+  review found TR-081, fixed as change 035.
+- **Left for the owner:** the go-ahead to commit and to merge onto `development`.
+- **Next:** build 028 (server skills) once both are merged; the open questions of 034; 031 before 014; 030 at any time.
+  TR-076, an end-to-end test that fails now and then.
+- **Still running:** nothing.
+- **Settings changed and not put back:** none.
+- **Slowed down by:**
+  - The usage limit ended the session twice in the middle of the work, and stopped the Claude Code check until it reset.
+  - Another program loaded the machine for an hour: two full test runs had 13 and 22 failures, nearly all time limits.
+  - Two halves of the dashboard's tests at once overload the machine: tests time out that pass alone.
 
 ## 2026-12-26 - Specs for five features, and tool change notices built (TR-047, TR-071 to TR-076, changes 014 and 028 to 031)
 
@@ -97,38 +114,3 @@ Change 007 (TR-040) is merged (PR 25); AC-7 against real GitHub is left for the 
   - TR-016's timing failures needed runs on a `main` worktree to tell them apart from this change.
   - A screenshot gateway started without `MCPIER_TEST_FORBIDDEN_HOME` read (not wrote) the real client config
     files: `MCPIER_TEST_CLIENT_ROOT` is honoured only under the test guard. Walks need both variables.
-
-## 2026-12-15 - The official logo and images in results (TR-042, TR-043, changes 009 and 010)
-
-- **Done:** the owner's `Logo.png` as favicon, sidebar brand, sign-in and status pages' mark and README header
-  (change 010, light). Images from tool results kept apart from the 64 KB text limit, up to 2 MB per call, served by
-  `GET /api/calls/:id/images/:index` and drawn in the call detail and a script's detail; the Tester's drawing proved
-  with a real PNG (change 009, full: intent, spec and plan approved by the owner, EGM skipped by the owner). Both
-  walked in Chrome; merged as PR 28 (merge `f4b31c5`).
-- **Left for the owner:** a release with these changes, if wanted; `Logo.png` (4.7 MB) is still untracked in the
-  repository root (only the resized copies are committed); the not-checked lists in both build notes (JPEG, GIF,
-  WebP from a real server; a real MCP client; the light theme).
-- **Next:** TR-016, now also seen in `apps/web/test/code-mode.test.tsx` ("an error shows its position"); TR-035;
-  TR-003.
-- **Still running:** nothing. The test gateway is stopped, its data folder deleted, Chrome's tabs closed.
-- **Settings changed and not put back:** none.
-- **Slowed down by:**
-  - `gh` is not installed, so the pull requests went through MCPier's GitHub server.
-  - `pnpm test` was first run only after the logo change was called built, so the package test's refusal of the
-    new files was found a change later.
-  - The full suite's timing failures (TR-016) needed a rerun of each file alone to tell them apart.
-
-<!--
-Entry format. Copy it above the newest entry at the end of every session.
-
-## YYYY-MM-DD - what the session was about (TR-nnn, PR n)
-
-- **Done:** what changed and where it is written (change folder, pull request).
-- **Left for the owner:** decisions, approvals, things only the owner can run.
-- **Next:** the first thing the next session should do.
-- **Still running:** servers, watchers, background jobs, or "nothing".
-- **Settings changed and not put back:** or "none".
-- **Slowed down by:**
-  - what cost time (a missing tool, a wrong assumption, a step that had to be rediscovered), and where the rule
-    that prevents it now lives (CLAUDE.md section, docs/testing.md), or "not likely to repeat".
--->

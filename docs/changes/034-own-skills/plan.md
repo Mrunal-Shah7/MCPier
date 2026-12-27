@@ -1,6 +1,6 @@
 # Plan: Add your own skills
 
-**Status:** Building
+**Status:** Built
 **Triage:** [TR-079](../../triage.md) · **Spec:** [spec.md](spec.md) · **Branch:** `feature/own-skills` from `development`
 **EGM review:** skipped (Claude for the owner, 2026-12-28): the owner is away, and the finished branch gets the reviewer
 
@@ -46,4 +46,5 @@ Each criterion: `own-skills.test.ts` (core), `own-skills-api.test.ts`, `own-skil
 
 ## Decided while building
 
-None.
+- **`list_servers` names the owner's skills** (spec, Revisions): seen in the walk.
+- **One API test file,** `own-skills.test.ts`, instead of two.

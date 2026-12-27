@@ -100,9 +100,9 @@ Run from the repository root, in Git Bash or PowerShell. Each exits non-zero on 
 - Windows Credential Manager may be used in tests and walks (owner, 2026-12-10). It is shared by every data
   directory, so a dev gateway sees the owner's real secrets: create only names starting with `mcpiertest-`, delete
   them afterwards, and never replace or delete any other secret or copy its name or value into a file.
-- Real even locally: the npm update check, the official MCP registry, icon fetching, and every MCP server or
+- Real even locally: the npm update check, the official MCP registry, GitHub (skills added from an address), icon fetching, and every MCP server or
   OAuth provider added to a gateway. Walks use the fixtures in `packages/test-fixtures`; tests point the registry
-  at `MCPIER_TEST_REGISTRY_URL`.
+  at `MCPIER_TEST_REGISTRY_URL` and GitHub at `MCPIER_TEST_GITHUB_URL`.
 - Never sign in as, message or change a real person's account through a real MCP server.
 - Releases to npm need the owner's go-ahead each time, and the owner runs `npm publish`. Prepare the release
   (`pnpm package:pack`) and stop there.

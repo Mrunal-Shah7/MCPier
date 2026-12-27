@@ -6,6 +6,7 @@ _2026-12-10. Made from the code, SPEC.md (2.0.0, 4.5) and README.md. Marks: see 
 
 | Change | Kind | What will change | Triage | State |
 |---|---|---|---|---|
+| [034](../changes/034-own-skills/spec.md) | full | A skill of the owner's can be limited to profiles | TR-079 | built (`feature/own-skills`) |
 | [028](../changes/028-server-skills/spec.md) | full | A profile limits skills and instructions as it limits tools | TR-071 | built (on `development`) |
 | [025](../changes/025-debug-run-fixes/build.md) | light | The debug run's bugs | TR-059 to TR-066 | built (`fix/debug-run-59`) |
 | — | | None yet | | |
@@ -54,6 +55,11 @@ Giving each client only the servers it needs: a profile is a named list of serve
 
 - A client gets only skills and instructions of its profile's servers; one outside it is answered as one that does not exist, and
   suggestions name none of them [tested: `skills-gateway.test.ts`].
+
+## Since change 034
+
+- One of the owner's skills follows its server, or its own list of profiles. Without a list every profile has it; an empty one means none, also after
+  the last profile in it was deleted [tested: `own-skills.test.ts`].
 
 ## Problems found
 

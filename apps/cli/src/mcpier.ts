@@ -764,7 +764,7 @@ const skillsCommand = program
   .addHelpText(
     'after',
     `
-A skill is a server's own instructions for using its tools. To switch all of a server's off, with its
+A skill tells an agent how to do something. To switch all of a server's off, with its
 instructions, name the server alone. Your own have an id that begins with @own: add them from a file, a
 folder or GitHub. MCPier shows each one before it saves it.
 ${examples(

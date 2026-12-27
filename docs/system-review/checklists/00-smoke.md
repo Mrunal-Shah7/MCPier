@@ -33,6 +33,7 @@ gone; stop the gateway (S-16); delete the temporary data and client folders.
 | S-14 | P | Clients (temporary client folder with `.cursor\`) → Apply… on Cursor → Apply; then Undo in History → Undo | Preview: new file, Added `mcpier` with `"url": "http://127.0.0.1:47801/mcp"`; Cursor shows "Set up"; after Undo, "Missing"; backups in `backups\clients\cursor\` | 08, Every write; Undo |
 | S-15 | A | `mcpier backup <temp>\smoke-backup.json --server fixture`, then `mcpier restore <same file> --dry-run` | `Backup saved … 1 server.`; preview lists `fixture  yes  skip`; `Dry run: nothing was changed.` | 09 |
 | S-16 | P, A | Header → Sign out; then `mcpier stop` and `mcpier status` | The "Not signed in" page with `mcpier open`; `MCPier stopped.`; `MCPier is stopped.` with exit code 3 | 10, dashboard sign-in |
+| S-17 | P | Skills → Add skill → Folder: a small folder with a `SKILL.md`; Save; `mcpier skills list`; switch it off; Remove | Name, files and text before saving; then `@own:<name>` in the list, `off`, and gone | 03, 10: since change 034 |
 
 ## YOU
 

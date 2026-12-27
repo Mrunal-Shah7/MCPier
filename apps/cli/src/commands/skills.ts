@@ -75,7 +75,7 @@ export async function skillsList(options: { server?: string; json?: boolean }): 
   console.log(
     rows.length > 0
       ? table(['SERVER', 'SKILL', 'STATE', 'FILES', 'DESCRIPTION'], rows)
-      : `${options.server ? `${options.server} publishes` : 'Your servers publish'} no skills.`,
+      : `${options.server ? `${options.server} publishes` : 'You have none, and your servers publish'} no skills.`,
   );
   const found = [...own, ...servers.flatMap((list) => list.skills)].flatMap((skill) => {
     const finding = findingOf(skill);

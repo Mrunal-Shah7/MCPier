@@ -130,6 +130,20 @@ Some MCP servers bring their own skills: instructions that teach an agent to use
 
 The **Skills** tab on a server's page shows each skill, its files and its switch, and what MCPier cannot offer and why. The firewall reads a skill's description and file names when it is listed and each file when an agent first asks for it. Text that looks written to steer the model switches the skill off until you have looked and switched it on; hostile instructions are left out. These rules are patterns: they miss some, so look at a skill before you rely on it.
 
+### Your own skills
+
+A skill is a folder with a `SKILL.md`: it tells an agent how you want something done. Add yours on the **Skills** page, or in the terminal, and every connected client can find and read them:
+
+```bash
+mcpier skills add ./release-notes
+mcpier skills add https://github.com/owner/repository/tree/main/skills/release-notes
+```
+
+- **You see it first:** name, files, text, and what the firewall finds in any of them. It is saved after you confirm.
+- **For all or for some:** a skill can belong to a server, to some profiles, or to every client. `list_servers` names yours, so agents know they are there.
+- **From GitHub** it comes from public repositories and stays at the version you looked at. MCPier looks once a day for a newer one, shows what changed, and takes it only when you say so.
+- **Not an editor:** to change a skill's text, add it again. Up to 512 files and 5 MB each. Backups include them.
+
 ### Know when a server changes its tools or skills
 
 A tool's description and schema are text the model trusts, and a server can change them at any time. MCPier remembers the version of each tool you last saw and tells you when a server lists another one:
@@ -352,6 +366,10 @@ Every command has `--help`, and most accept `--json`.
 | `mcpier skills list`                            | The skills your servers publish, and which are on                       |
 | `mcpier skills show <server>:<skill>`           | A skill's text, or one of its files (`--file <path>`)                   |
 | `mcpier skills disable <server>[:<skill>]`      | Switch one skill, or everything of a server, off (`enable`: on)         |
+| `mcpier skills add <file, folder or address>`   | Add a skill of your own (`--server`, `--profile`)                       |
+| `mcpier skills set @own:<skill>`                | Change which server or profiles have it                                 |
+| `mcpier skills check`                           | Look on GitHub for newer versions (`skills update @own:<skill>`: take)  |
+| `mcpier skills remove @own:<skill>`             | Remove a skill of yours                                                 |
 | `mcpier changes list`                           | Servers whose tools or skills changed since you last looked             |
 | `mcpier changes show <server>`                  | Each change, old and new                                                |
 | `mcpier changes seen <server>`                  | Mark a server's changes as seen                                         |

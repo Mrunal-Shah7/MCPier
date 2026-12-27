@@ -21,6 +21,9 @@ MCPier set up five clients. For Windsurf (now Devin), Cline and OpenCode people 
   - **Cline CLI 3.0.77:** run against a stand-in model server, so without an account. It offered the model `mcpier__list_servers`, `mcpier__search_tools`, `mcpier__call_tool` and `mcpier__execute`.
 - **Dashboard** at 1024 and 768 px: all eight cards and nine tabs in sight, nothing wider than the window, no error in the console. Before the change the last tabs in Manual setup were out of sight.
 
+- **Reviewer:** see [change 037's note](../037-undo-and-sign-in/build.md), which covers both.
+- **Commands:** type check, lint, format and docs check clean; the full suite runs on `development` with everything on it ([handover](../../handover.md)).
+
 ## Found while building
 
 - `connect`, `doctor` and the documentation of Cline agree on the flat form, but the CLI writes a nested one. Without the walk, Import would have refused every server added with `cline mcp add`.

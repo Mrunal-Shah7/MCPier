@@ -58,6 +58,18 @@ const outdated: Record<ClientId, string> = {
 };
 const CLIENTS = CLIENTS_HERE;
 
+describe('doctor: OpenCode', () => {
+  it("version 2's layout: says where to put the entry by hand", () => {
+    const { root, run } = world();
+    root.write('opencode', '{ "mcp": { "servers": {} } }');
+    expect(run('opencode')).toMatchObject({
+      status: 'warn',
+      message: expect.stringContaining("OpenCode 2's layout is not supported yet."),
+      fix: expect.stringContaining(`"mcpier": {"type":"remote","url":"http://127.0.0.1:${PORT}/mcp"}`),
+    });
+  });
+});
+
 describe('doctor: each client state', () => {
   it.each(CLIENTS)('%s: not found, no file, set up, outdated, no entry, unreadable', (client) => {
     const { root, run } = world();

@@ -232,6 +232,8 @@ export class OAuthService extends EventEmitter<OAuthServiceEvents> {
   readonly pending: PendingSignIns;
   /** Sign-ins whose browser is back and whose tokens are not saved yet: they still count as waiting. */
   private readonly finishing = new Map<string, PendingSignIn>();
+  /** Those whose server was signed out, changed or removed meanwhile: their tokens are not kept. */
+  private readonly cancelled = new WeakSet<PendingSignIn>();
   private readonly refreshing = new Map<string, Promise<void>>();
   /** Problems that live in memory only (a missing client ID shows until the next attempt). */
   private readonly transientProblems = new Map<string, NeedsAuthReason>();
@@ -937,6 +939,15 @@ export class OAuthService extends EventEmitter<OAuthServiceEvents> {
     }
   }
 
+  /** Ends a server's sign-in, also one that is just being finished (TR-086). */
+  private cancelSignIn(name: string): void {
+    this.pending.cancel(name);
+    const finishing = this.finishing.get(name);
+    if (!finishing) return;
+    this.cancelled.add(finishing);
+    this.finishing.delete(name);
+  }
+
   /** The sign-in is over, whichever way. A newer one for the same server is left alone. */
   private finished(pending: PendingSignIn): void {
     if (this.finishing.get(pending.server) === pending) this.finishing.delete(pending.server);
@@ -1066,6 +1077,7 @@ export class OAuthService extends EventEmitter<OAuthServiceEvents> {
     const now = this.now();
     try {
       await this.options.store.update(name, (current) => {
+        if (this.cancelled.has(pending)) return current;
         const registration =
           pending.newRegistration ??
           (current?.registration && current.registration.clientId === pending.client.clientId
@@ -1098,6 +1110,10 @@ export class OAuthService extends EventEmitter<OAuthServiceEvents> {
       );
       return fail('MCPier could not save the sign-in, so nothing was stored. The gateway log says why.');
     }
+    if (this.cancelled.has(pending))
+      return fail(
+        'MCPier was signed out of this server, or the server was changed, before the sign-in was finished.',
+      );
     this.finished(pending);
     this.transientProblems.delete(name);
     this.options.logger.info(
@@ -1427,7 +1443,7 @@ export class OAuthService extends EventEmitter<OAuthServiceEvents> {
    */
   async signOut(name: string): Promise<AuthStatus> {
     const entry = this.entry(name);
-    this.pending.cancel(name);
+    this.cancelSignIn(name);
     this.transientProblems.delete(name);
     const record = await this.record(entry);
     if (record?.tokens) await this.revoke(entry, record);
@@ -1474,7 +1490,7 @@ export class OAuthService extends EventEmitter<OAuthServiceEvents> {
         if (stays) continue;
         // The change is already written: a failure here is logged, and the tidy-up still deletes the record.
         try {
-          this.pending.cancel(entry.name);
+          this.cancelSignIn(entry.name);
           this.transientProblems.delete(entry.name);
           if (record?.tokens && record.serverUrl === entry.url) await this.revoke(entry, record);
           await this.options.store.remove(entry.name);
@@ -1497,7 +1513,7 @@ export class OAuthService extends EventEmitter<OAuthServiceEvents> {
   /** Signs out, then deletes the stored registration too: the next sign-in registers again. */
   async forget(name: string): Promise<AuthStatus> {
     const entry = this.entry(name);
-    this.pending.cancel(name);
+    this.cancelSignIn(name);
     this.transientProblems.delete(name);
     const record = await this.record(entry);
     if (record?.tokens) await this.revoke(entry, record);
@@ -1581,7 +1597,7 @@ export class OAuthService extends EventEmitter<OAuthServiceEvents> {
       })),
     );
     for (const name of removed) {
-      this.pending.cancel(name);
+      this.cancelSignIn(name);
       this.options.logger.info({ server: name }, 'OAuth record removed with its server or its URL or client');
     }
   }

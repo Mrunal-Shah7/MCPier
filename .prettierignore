@@ -7,6 +7,10 @@ SPEC.md
 SPRINT-*.md
 docs/design
 **/__snapshots__
+apps/site/reference
+apps/site/src/content/docs
+apps/site/shots
+.astro
 # The development cycle kit: its documents, skills and scripts keep the kit's own format.
 CLAUDE.md
 SDLC-GUIDE.md

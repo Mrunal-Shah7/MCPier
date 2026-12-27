@@ -1,0 +1,17 @@
+<!-- {"title": "Profiles", "group": "Using MCPier", "order": 5, "description": "Give each MCP client its own set of servers with a profile, connect a client to it and change the access later."} -->
+    <h1>Profiles</h1>
+    <p>A profile gives a client access to a named set of servers. The built-in default endpoint still exposes every enabled server.</p>
+    <h2>Create a profile</h2>
+    <p>With the <code>files</code> server connected, create a profile named <code>work</code>. Choose the name carefully because it becomes part of the URL.</p>
+    <pre>mcpier profile add work --server files
+mcpier profile show work</pre>
+    <h2>Connect a client</h2>
+    <pre>mcpier apply vscode --profile work --dry-run
+mcpier apply vscode --profile work</pre>
+    <p>For manual HTTP setup, use <code>http://127.0.0.1:47800/mcp/p/work</code>. For stdio, use <code>mcpier stdio --profile work</code>.</p>
+    <aside>Check for a separate default connection in the same client. If it remains enabled, the client can still use servers outside the work profile.</aside>
+    <h2>Change access</h2>
+    <p>After connecting a server named <code>notion</code>, add it to the profile and verify the resulting list.</p>
+    <pre>mcpier profile add-server work notion
+mcpier profile list</pre>
+    <p>Use <code>mcpier profile remove-server work notion</code> to remove the server from this profile while keeping it in MCPier. Reconnect clients if they still show cached tools.</p>

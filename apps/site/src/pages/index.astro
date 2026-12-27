@@ -1,0 +1,150 @@
+---
+import servers from '../assets/screens/servers.png';
+import clients from '../assets/screens/clients.png';
+import usage from '../assets/screens/usage.png';
+import calls from '../assets/screens/calls.png';
+import Footer from '../components/Footer.astro';
+import ThemeButton from '../components/ThemeButton.astro';
+import Base from '../layouts/Base.astro';
+import { docsPages } from '../lib/site.js';
+import oldLinks from '../scripts/old-links.js?raw';
+
+const topics = JSON.stringify((await docsPages()).map((page) => page.topic));
+---
+
+<Base
+  title="MCPier — One local gateway for all your MCP servers"
+  description="One local MCP gateway for all your clients and servers."
+>
+<script slot="head" is:inline set:html={`(() => {\nconst topics = ${topics};\n${oldLinks}})();`} />
+<header class="top" id="landing-nav">
+ <nav aria-label="Main" class="wrap row">
+  <a class="brand" href="#top"><svg aria-hidden="true"><use href="#crab"/></svg>MCPier</a>
+  <div class="nav-links" id="links">
+    <a href="#features">Features</a>
+    <a href="#quick-start">Quick start</a>
+    <a target="_blank" rel="noopener noreferrer" href="/docs/">Documentation <svg class="icon"><use href="#out"/></svg></a>
+  </div>
+  <div class="nav-actions">
+   <ThemeButton />
+   <a class="btn dark" aria-label="GitHub" href="https://github.com/Mrunal-Shah7/MCPier"><svg class="icon"><use href="#github"/></svg>GitHub</a>
+  </div>
+  <button type="button" class="menu" aria-label="Navigation menu" aria-controls="links" aria-expanded="false"><svg class="icon" viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button>
+ </nav>
+</header>
+<main id="landing">
+ <section class="hero" aria-labelledby="headline">
+  <button type="button" id="motion" aria-label="Pause animation" title="Pause animation"><svg class="icon" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" stroke-width="3.5"/></svg></button>
+  <div class="intro">
+   <div class="scene" aria-hidden="true"><canvas id="harbor"></canvas></div>
+   <div class="pitch">
+    <a target="_blank" rel="noopener noreferrer" href="https://www.npmjs.com/package/mcpier-gateway" class="tag"><b>v2.3.1</b><span>Available on npm</span><svg class="icon"><use href="#out"/></svg></a>
+    <h1 id="headline">All your MCP servers.<span>One local gateway.</span></h1>
+    <p>MCPier is an open-source gateway for Windows. Set up your servers once and use them in Claude, Codex, Cursor, and VS Code.</p>
+    <div class="row actions">
+     <a class="btn primary" href="#quick-start">Get started <svg class="icon"><use href="#next"/></svg></a>
+     <button class="copy" aria-label="Copy install command"><code>npm install -g mcpier-gateway</code><svg class="icon"><use href="#duplicate"/></svg></button>
+    </div>
+   </div>
+  </div>
+  <figure class="gallery" aria-label="Dashboard screenshots">
+   <div class="frame">
+    <button class="preview" aria-label="Enlarge dashboard screenshot" aria-haspopup="dialog">
+     <img id="shot" alt="Servers dashboard showing connected servers, status, tool counts and call volume" src={servers.src}>
+     <span class="expand"><svg class="icon" viewBox="0 0 24 24"><path d="M14 4h6v6M4 14v6h6m3-9 7-7M4 20l7-7"/></svg></span>
+    </button>
+   </div>
+   <figcaption class="switcher" role="group" aria-label="Choose dashboard screenshot">
+    <button aria-pressed="true" data-src={servers.src} data-alt="Servers dashboard showing connected servers, status, tool counts and call volume"><svg class="icon"><use href="#servers"/></svg>Servers</button>
+    <button aria-pressed="false" data-src={clients.src} data-alt="Client setup and configuration options in MCPier"><svg class="icon"><use href="#clients"/></svg>Clients</button>
+    <button aria-pressed="false" data-src={usage.src} data-alt="Tool usage and estimated tokens by server"><svg class="icon"><use href="#usage"/></svg>Usage</button>
+    <button aria-pressed="false" data-src={calls.src} data-alt="Call history and details of a single tool call"><svg class="icon"><use href="#calls"/></svg>Call log</button>
+   </figcaption>
+  </figure>
+ </section>
+ <section class="section wrap" id="features">
+  <div class="kicker">Features</div>
+  <h2>One setup for every client.</h2>
+  <div class="features">
+   <article>
+    <svg class="icon"><use href="#clients"/></svg>
+    <h3>Bring your existing servers</h3>
+    <p>Import servers from a client or add them from the MCP registry. Preview each config change and undo it from the dashboard.</p>
+   </article>
+   <article>
+    <svg class="icon"><use href="#servers"/></svg>
+    <h3>Mix local and remote tools</h3>
+    <p>Run local stdio servers alongside remote HTTP servers. MCPier restarts local processes if they crash and refreshes OAuth tokens for you.</p>
+   </article>
+   <article>
+    <svg class="icon" viewBox="0 0 24 24"><path d="m12 3 10 5-10 5L2 8l10-5Zm-10 9 10 5 10-5M2 16l10 5 10-5"/></svg>
+    <h3>Set access by profile</h3>
+    <p>Choose which servers and accounts each client can use. Switch profiles while keeping a single copy of each server configuration.</p>
+   </article>
+   <article>
+    <svg class="icon" viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6M7 10h6m-3-3v6"/></svg>
+    <h3>Save context space</h3>
+    <p>Clients look up tool definitions as they need them. That leaves more room in the context window for your code and conversation.</p>
+   </article>
+   <article>
+    <svg class="icon" viewBox="0 0 24 24"><path d="M12 2c3 2 6 3 9 3v6c0 5-4 9-9 11-5-2-9-6-9-11V5c3 0 6-1 9-3Z"/><path d="m8 12 3 3 5-6"/></svg>
+    <h3>Approve sensitive actions</h3>
+    <p>Decide which tools need your approval before they run. Store tokens in Windows Credential Manager and reference them by name.</p>
+   </article>
+   <article>
+    <svg class="icon"><use href="#usage"/></svg>
+    <h3>Inspect each call</h3>
+    <p>See which client called a tool, how long it took, and what came back. Track errors and estimated token usage across servers.</p>
+   </article>
+  </div>
+ </section>
+ <section class="install section" id="quick-start">
+  <div class="wrap setup">
+   <div>
+    <div class="kicker">Quick start</div>
+    <h2>Run MCPier locally.</h2>
+    <p>You’ll need Windows 10 or 11 and Node.js 24. Use PowerShell, Command Prompt, or Git Bash.</p>
+    <a target="_blank" rel="noopener noreferrer" class="inline" href="/docs/installation/">Read the installation guide <svg class="icon"><use href="#out"/></svg></a>
+   </div>
+   <ol class="steps">
+    <li><h3>Install MCPier</h3>
+     <button class="copy" aria-label="Copy install command"><code>npm install -g mcpier-gateway</code><svg class="icon"><use href="#duplicate"/></svg></button>
+    </li>
+    <li><h3>Start the gateway</h3>
+     <button class="copy" aria-label="Copy start command"><code>mcpier start</code><svg class="icon"><use href="#duplicate"/></svg></button>
+     <p>The dashboard opens in your browser. Choose <strong>Add server</strong> to connect your first server.</p>
+    </li>
+    <li><h3>Connect <span class="picker">
+ <button id="client" type="button" aria-haspopup="listbox" aria-expanded="false" aria-controls="client-options" aria-label="Choose client, Claude Code">
+  <span class="selection"></span>
+  <svg class="icon" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg>
+ </button>
+ <span id="client-options" role="listbox" aria-label="MCP client" hidden></span>
+</span></h3>
+     <button class="copy" aria-label="Copy client command"><code id="apply">mcpier apply claude-code</code><svg class="icon"><use href="#duplicate"/></svg></button>
+     <p>Review the changes before confirming. MCPier backs up your client’s config so you can undo the change later.</p>
+    </li>
+   </ol>
+  </div>
+ </section>
+ <section class="wrap section about">
+   <div class="brand"><svg aria-hidden="true"><use href="#crab"/></svg></div>
+   <h2>Free and open source.</h2>
+   <p>MCPier is released under the MIT license. Explore the code, report a bug, or contribute a new feature.</p>
+   <div class="row">
+    <a class="btn dark" href="https://github.com/Mrunal-Shah7/MCPier"><svg class="icon"><use href="#github"/></svg>View on GitHub</a>
+    <a target="_blank" rel="noopener noreferrer" class="inline" href="https://github.com/Mrunal-Shah7/MCPier#contributing">Contribute <svg class="icon"><use href="#out"/></svg></a>
+   </div>
+ </section>
+</main>
+
+<Footer />
+<dialog aria-labelledby="caption">
+ <div class="row"><span id="caption"></span><button aria-label="Close preview" autofocus><svg class="icon" viewBox="0 0 24 24"><path d="M5 5l14 14M5 19 19 5"/></svg></button></div>
+ <div class="zoom" tabindex="0"><img alt="" src="data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs="></div>
+</dialog>
+<script>
+  import '../scripts/landing.js';
+  import '../scripts/harbour.js';
+</script>
+</Base>

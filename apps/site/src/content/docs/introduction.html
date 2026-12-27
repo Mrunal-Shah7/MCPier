@@ -1,0 +1,19 @@
+<!-- {"title": "Introduction", "group": "Getting started", "order": 1, "description": "What MCPier is and how a request travels from an AI client through the local MCP gateway to your MCP servers."} -->
+    <h1>Introduction</h1>
+    <p>MCPier connects your AI clients to a shared set of Model Context Protocol (MCP) servers on Windows. Configure a server once, then choose which clients can use it.</p>
+    <div class="flow" aria-label="Clients connect to MCPier, which connects to servers">
+     <div><svg class="icon" viewBox="0 0 24 24"><path d="M2 4h20v13H2zM12 17v3M8 20h8"/></svg>AI clients</div>
+     <i></i><div><svg class="icon"><use href="#crab"/></svg>MCPier</div><i></i>
+     <div><svg class="icon"><use href="#servers"/></svg>MCP servers</div>
+    </div>
+    <h2>How a request travels</h2>
+    <p>Suppose you want Claude Code and Cursor to read the same project files. Add a filesystem server in MCPier and point both clients at the gateway. When a client requests a file, MCPier routes the call to that server and returns its result.</p>
+    <p>The gateway listens locally at <code>http://127.0.0.1:47800/mcp</code> by default. Clients that launch a command instead of connecting to a URL use the stdio bridge. Remote servers still receive the requests you send to them.</p>
+    <h2>Choose a starting point</h2>
+    <ul>
+     <li><a href="#docs/installation">Install MCPier</a> and test a connection with a dedicated project folder.</li>
+     <li><a href="#docs/clients/import-existing-servers">Import existing servers</a> from a client configuration.</li>
+     <li><a href="#docs/profiles">Create a profile</a> to give one client a smaller set of tools.</li>
+    </ul>
+    <h2>Dashboard or terminal</h2>
+    <p>Run <code>mcpier open</code> to manage servers, inspect calls, and review approvals in the dashboard. Use the <a href="#docs/cli">CLI reference</a> for repeatable operations and machine-readable output.</p>

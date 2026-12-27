@@ -1,6 +1,31 @@
 import js from '@eslint/js';
 import tseslint from 'typescript-eslint';
 
+const browserNames = Object.fromEntries(
+  [
+    'window',
+    'location',
+    'history',
+    'localStorage',
+    'navigator',
+    'matchMedia',
+    'requestAnimationFrame',
+    'cancelAnimationFrame',
+    'requestIdleCallback',
+    'getComputedStyle',
+    'IntersectionObserver',
+    'ResizeObserver',
+    'MutationObserver',
+    'CustomEvent',
+    'Image',
+    'innerHeight',
+    'scrollY',
+    'scrollTo',
+    'addEventListener',
+    'Buffer',
+  ].map((name) => [name, 'readonly']),
+);
+
 export default tseslint.config(
   {
     ignores: [
@@ -8,6 +33,11 @@ export default tseslint.config(
       '**/node_modules/**',
       'coverage/**',
       '.dev-home/**',
+      // The website: the original page's parts, and what Astro generates.
+      '**/.astro/**',
+      'apps/site/reference/**',
+      // Working files of an EGM review; not in Git.
+      'docs/changes/*/egm/**',
       // Other sessions' checkouts of this repository.
       '.claude/worktrees/**',
       // The development cycle kit's scripts keep the kit's own style.
@@ -35,5 +65,10 @@ export default tseslint.config(
     rules: {
       '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_', varsIgnorePattern: '^_' }],
     },
+  },
+  {
+    // The website's scripts run in the browser; its checks run code in one.
+    files: ['apps/site/{src/scripts,scripts,test}/**/*.{js,mjs}'],
+    languageOptions: { globals: browserNames },
   },
 );

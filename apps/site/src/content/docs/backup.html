@@ -1,0 +1,14 @@
+<!-- {"title": "Backup and restore", "group": "Reference", "order": 10, "description": "Export your MCPier setup, restore it on the same or another computer, and update the gateway to a new version."} -->
+    <h1>Backup and restore</h1>
+    <p>Move servers, profile memberships, and their referenced secrets to another Windows computer. OAuth sign-ins stay on the original machine.</p>
+    <h2>Create a backup</h2>
+    <p>Start the gateway and choose a new filename. The optional <code>--settings</code> flag includes gateway preferences. Omit it to keep the backup focused on connections.</p>
+    <pre>mcpier backup mcpier-backup.json --settings</pre>
+    <p>Enter the passphrase at the prompt. MCPier encrypts the secrets in the file. Keep the passphrase separately and protect the file because it contains configuration details.</p>
+    <h2>Preview the restore</h2>
+    <p>Install and start MCPier on the destination computer. Open a terminal in the folder containing your backup and inspect the proposed changes.</p>
+    <pre>mcpier restore mcpier-backup.json --settings --dry-run</pre>
+    <p>Check duplicate server names, existing secrets, paths, and missing programs. Install missing launchers and decide which entries you want to keep.</p>
+    <h2>Restore and verify</h2>
+    <pre>mcpier restore mcpier-backup.json --settings</pre>
+    <p>Review each conflict before confirming. Profiles with matching names merge. The destination keeps its own port. Sign in to OAuth servers again and run <code>mcpier server list</code> to check their status.</p>

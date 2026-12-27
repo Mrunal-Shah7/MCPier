@@ -1,0 +1,35 @@
+<!-- {"title": "CLI reference", "group": "Reference", "order": 11, "description": "Reference of the mcpier command: gateway, servers, clients, profiles, secrets, tools and logs, with common options."} -->
+    <h1>CLI reference</h1>
+    <p>Use <code>mcpier --help</code> to list commands. Append <code>--help</code> to a subcommand for its options. Replace values in angle brackets with your own names or IDs.</p>
+    <h2>Gateway lifecycle</h2>
+    <table><thead><tr><th>Command</th><th>Purpose</th></tr></thead><tbody>
+     <tr><td><code>mcpier start</code></td><td>Start the gateway and open the dashboard.</td></tr>
+     <tr><td><code>mcpier start --no-open</code></td><td>Start without opening a tab.</td></tr>
+     <tr><td><code>mcpier status</code></td><td>Show the port, version, and connection counts.</td></tr>
+     <tr><td><code>mcpier open</code></td><td>Open a signed-in dashboard.</td></tr>
+     <tr><td><code>mcpier autostart enable</code></td><td>Start at Windows sign-in. Use <code>disable</code> to reverse.</td></tr>
+     <tr><td><code>mcpier stop</code></td><td>Stop the gateway and disconnect clients.</td></tr>
+     <tr><td><code>mcpier doctor</code></td><td>Run diagnostic checks.</td></tr>
+    </tbody></table>
+    <h2>Servers and clients</h2>
+    <table><thead><tr><th>Command</th><th>Purpose</th></tr></thead><tbody>
+     <tr><td><code>mcpier server list</code></td><td>Check server status and tool counts.</td></tr>
+     <tr><td><code>mcpier server show &lt;name&gt;</code></td><td>Inspect one server.</td></tr>
+     <tr><td><code>mcpier server import &lt;file&gt; --dry-run</code></td><td>Preview a JSON import.</td></tr>
+     <tr><td><code>mcpier clients</code></td><td>Find supported clients and config paths.</td></tr>
+     <tr><td><code>mcpier connect &lt;client&gt;</code></td><td>Print a configuration snippet.</td></tr>
+     <tr><td><code>mcpier apply &lt;client&gt;</code></td><td>Preview and write a gateway entry.</td></tr>
+     <tr><td><code>mcpier profile list</code></td><td>List profile endpoints.</td></tr>
+    </tbody></table>
+    <h2>Tools and authentication</h2>
+    <table><thead><tr><th>Command</th><th>Purpose</th></tr></thead><tbody>
+     <tr><td><code>mcpier tools search &lt;query&gt;</code></td><td>Search available tool descriptions.</td></tr>
+     <tr><td><code>mcpier tools list --server &lt;name&gt;</code></td><td>List the server’s tool names.</td></tr>
+     <tr><td><code>mcpier exec &lt;file&gt;</code></td><td>Run a code mode script.</td></tr>
+     <tr><td><code>mcpier auth status</code></td><td>Inspect OAuth sign-ins.</td></tr>
+     <tr><td><code>mcpier auth login &lt;server&gt;</code></td><td>Start a new sign-in.</td></tr>
+     <tr><td><code>mcpier secret list</code></td><td>List names of stored credentials.</td></tr>
+    </tbody></table>
+    <h2>Automation</h2>
+    <p>Commands that support <code>--json</code> can send structured output to another process. In PowerShell, pipe the output into <code>ConvertFrom-Json</code> to inspect it as objects.</p>
+    <pre>mcpier server list --json | ConvertFrom-Json</pre>

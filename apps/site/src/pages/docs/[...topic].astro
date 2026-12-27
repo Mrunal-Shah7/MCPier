@@ -1,0 +1,15 @@
+---
+import Docs from '../../layouts/Docs.astro';
+import { docsPages } from '../../lib/site.js';
+
+export async function getStaticPaths() {
+  const pages = await docsPages();
+  return pages.map((page) => ({
+    params: { topic: page.topic === 'introduction' ? undefined : page.topic },
+    props: { page, pages },
+  }));
+}
+const { page, pages } = Astro.props;
+---
+
+<Docs {page} {pages} title={`${page.name} · MCPier Docs`} />

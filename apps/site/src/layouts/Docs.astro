@@ -1,0 +1,53 @@
+---
+import Footer from '../components/Footer.astro';
+import ThemeButton from '../components/ThemeButton.astro';
+import type { ListedPage } from '../lib/site.js';
+import Base from './Base.astro';
+
+interface Props {
+  page: ListedPage;
+  /** Every page of the list at the side, in its order. */
+  pages: ListedPage[];
+  /** The page's title in the browser. */
+  title: string;
+}
+const { page, pages, title } = Astro.props;
+const index = pages.findIndex((other) => other.url === page.url);
+const previous = pages[index - 1];
+const next = pages[index + 1];
+---
+
+<Base title={title} description={page.description}>
+<main id="docs">
+ <header class="docs-top">
+  <div class="docs-wrap row">
+   <a class="brand" href="/"><svg aria-hidden="true"><use href="#crab"/></svg>MCPier</a>
+   <a href="/docs/" class="docs-label">Docs</a>
+   <div class="lookup">
+    <svg class="icon" viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
+    <input type="search" id="query" aria-label="Search documentation" autocomplete="off" placeholder="Search docs…" aria-controls="matches" aria-expanded="false" role="combobox" aria-autocomplete="list">
+    <kbd>Ctrl K</kbd>
+    <div id="matches" role="listbox" aria-label="Documentation results" hidden></div>
+   </div>
+   <ThemeButton />
+   <a class="btn dark" href="https://github.com/Mrunal-Shah7/MCPier" aria-label="GitHub"><svg class="icon"><use href="#github"/></svg><span>GitHub</span></a>
+  </div>
+ </header>
+ <div class="docs-wrap docs-grid">
+  <aside id="topics">
+   <button id="browse" aria-expanded="false" aria-controls="chapter-list"><svg class="icon" viewBox="0 0 24 24"><path d="M3 5h18M3 12h18M3 19h18"/></svg><span>Browse documentation</span><svg class="icon" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></button>
+   <div id="chapter-list" aria-label="Documentation topics" role="navigation">{pages.map((other, i) => (<>{other.group !== pages[i - 1]?.group && <div class="group-title">{other.group}</div>}<a href={other.url} aria-current={other === page ? 'page' : undefined}>{other.name}</a></>))}</div>
+  </aside>
+  <div id="pages">
+   <div class="crumb">{`${page.group}  /  ${page.name}`}</div>
+   <article set:html={page.html} />
+   <div id="pager" aria-label="Previous and next pages" role="navigation">{previous && <a href={previous.url}><span>← Previous</span>{previous.name}</a>}{next && <a href={next.url} class="forward"><span>Next →</span>{next.name}</a>}</div>
+  </div>
+  <aside id="outline" aria-label="On this page"><div class="group-title">On this page</div>{page.outline.map((heading) => <a href={`#${heading.id}`}>{heading.text}</a>)}</aside>
+ </div>
+</main>
+<Footer />
+<script>
+  import '../scripts/docs.js';
+</script>
+</Base>

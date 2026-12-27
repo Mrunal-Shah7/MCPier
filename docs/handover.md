@@ -9,7 +9,7 @@ entry before anything else. This file keeps the latest five entries; older ones 
 _One line per open branch: `` `branch` `` (TR-nnn, change NNN): what is left. Added when the branch is cut,
 removed after it merges._
 
-None.
+- `feature/website` (TR-085, change 036): the website; first of two pull requests. Cut from `main`; `development` waits.
 
 Change 027 (TR-070) is merged and 2.5.0 is published (PR 41).
 

@@ -23,6 +23,7 @@ const browserNames = Object.fromEntries(
     'scrollTo',
     'addEventListener',
     'Buffer',
+    'AbortSignal',
   ].map((name) => [name, 'readonly']),
 );
 

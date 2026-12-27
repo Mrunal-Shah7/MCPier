@@ -1,0 +1,19 @@
+<!-- {"title": "Approvals and firewall", "group": "Using MCPier", "order": 8, "description": "Choose which MCP tools need your approval before they run, answer requests, and find each call in the call log."} -->
+    <h1>Approvals and firewall</h1>
+    <p>Use approvals to review tool calls before they run. Use the firewall to check the content a server returns to your client.</p>
+    <h2>Choose an approval mode</h2>
+    <p>Open <strong>Settings → Security</strong> or set a mode from the terminal. Use <code>all</code> to review every call when testing a new server.</p>
+    <pre>mcpier settings set approvals.mode all</pre>
+    <table><thead><tr><th>Mode</th><th>When MCPier asks</th></tr></thead><tbody>
+     <tr><td><code>off</code></td><td>No general approval prompt. This is the default.</td></tr>
+     <tr><td><code>destructive</code></td><td>When a tool declares a destructive action.</td></tr>
+     <tr><td><code>writes</code></td><td>Unless the tool declares itself read-only.</td></tr>
+     <tr><td><code>all</code></td><td>Before each call.</td></tr>
+    </tbody></table>
+    <p>Tool-specific rules under <code>approvals.alwaysAsk</code> and <code>approvals.neverAsk</code> override this mode. The two intermediate modes rely on hints supplied by the server.</p>
+    <h2>Review a request</h2>
+    <p>Check the client, tool name, and arguments in chat or on the dashboard. Code mode requests appear on the dashboard. An approval covers the arguments shown and, for a server with several accounts, only the account named in the request. “Always approve” lasts until you revoke it or restart the gateway.</p>
+    <h2>Check tool results</h2>
+    <p>The default <strong>Warn</strong> mode removes hidden characters and adds a warning to suspicious output. <strong>Block</strong> holds back flagged results and returns an error. <strong>Off</strong> skips the scan.</p>
+    <pre>mcpier settings set firewall.mode block</pre>
+    <p>Inspect flagged responses in the call log. The firewall recognizes specific patterns and can miss other attempts to influence a model.</p>

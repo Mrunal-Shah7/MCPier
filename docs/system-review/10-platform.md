@@ -84,6 +84,8 @@ npm package.
 - **Package:** `pnpm package:pack` bundles CLI and gateway with rolldown into `dist/package` and packs
   `dist/mcpier-gateway-<version>.tgz`; install modes `repo`, `global`, `npx` (`scripts/build-package.mjs`,
   `packages/core/src/install.ts`) [code].
+  npm shows the one description of the project and links to <https://mcpier.mrunal.tech/> (change 036; from the
+  release after 2.5.0) [tested: `test/package.test.ts`].
 
 ## Rules it enforces
 

@@ -40,6 +40,7 @@ review says what is true. They are the owner's: changed only on the owner's word
 _One line per change folder, newest first: number, title, triage IDs, path, status. Added when the folder is
 created._
 
+- 036, A website people and AI searches can find, TR-085, full, [changes/036-website](changes/036-website/build.md): first part built (`feature/website`).
 - 027, Release 2.5.0, TR-070, light, [changes/027-release-2-5-0](changes/027-release-2-5-0/build.md): merged (PR 41).
 - 026, Four debug-run bugs that change behaviour, TR-067, full, [changes/026-debug-run-behaviour](changes/026-debug-run-behaviour/build.md): merged (PR 40).
 - 025, The bugs of the debug run, TR-059 to TR-066, TR-068, TR-069, light, [changes/025-debug-run-fixes](changes/025-debug-run-fixes/build.md): merged (PR 40).
@@ -81,6 +82,7 @@ created._
 | 08 | [Clients and registry](system-review/08-clients-and-registry.md) | From the code, 2026-12-10; smoke-walked; 3 problems |
 | 09 | [Backup and restore](system-review/09-backup-and-restore.md) | From the code, 2026-12-10; CLI walked |
 | 10 | [Platform](system-review/10-platform.md) | From the code, 2026-12-10; smoke-walked; 2 problems |
+| 11 | [Website](system-review/11-website.md) | Written with change 036, 2026-12-27; not live yet |
 
 ## Questions
 
@@ -97,7 +99,7 @@ _Each gets a triage line when it is picked up._
 
 | ID | What | Why |
 |---|---|---|
-| T-001 | CI that runs install, type check, lint and tests on every pull request | Nothing runs the checks before a merge today; there is no `.github/workflows` |
+| T-001 | CI that runs install, type check, lint and tests on every pull request | Nothing runs the gateway's checks before a merge today; the only workflow is the website's |
 | T-002 | A written and practised rollback for an npm release (`npm deprecate`, a fixed patch) | A bad release reaches every user who updates |
 | T-003 | A reproducible seed for hands-on walks (a script that builds a dev data directory with fixture servers) | `.dev-home/` is hand-made; each walk rebuilds its data by hand |
 | T-004 | Bring SPEC.md up to date with the features merged after 2.0.0 (approvals, firewall, chat sign-in, cards, accounts, backup), on the owner's word | SPEC.md is the statement of intent but stops at 2.0.0 |

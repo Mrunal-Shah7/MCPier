@@ -1,0 +1,58 @@
+---
+import '../styles/site.css';
+import Sprite from '../components/Sprite.astro';
+import { NAME, ORIGIN } from '../lib/site.js';
+import mono from '../assets/fonts/geist-mono.woff2?url';
+import font from '../assets/fonts/geist.woff2?url';
+import theme from '../scripts/theme-head.js?raw';
+
+interface Props {
+  title: string;
+  description: string;
+  /** The page's own address. A page without one is not for search engines. */
+  url?: string;
+  /** Structured data, one object for each fact. */
+  data?: object[];
+}
+const { title, description, url, data = [] } = Astro.props;
+const preview = `${ORIGIN}/preview.png`;
+/** JSON inside a script element must not be able to end it. */
+const json = (value: object) => JSON.stringify(value).replaceAll('<', '\\u003c');
+---
+
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#ffffff">
+<script is:inline set:html={theme} />
+<slot name="head" />
+<title>{title}</title>
+<meta name="description" content={description}>
+{url ? <link rel="canonical" href={ORIGIN + url}> : <meta name="robots" content="noindex">}
+<meta property="og:type" content="website">
+<meta property="og:site_name" content={NAME}>
+<meta property="og:title" content={title}>
+<meta property="og:description" content={description}>
+{url && <meta property="og:url" content={ORIGIN + url}>}
+<meta property="og:image" content={preview}>
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="MCPier: all your MCP servers, one local gateway">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preload" as="font" type="font/woff2" href={font} crossorigin>
+<link rel="preload" as="font" type="font/woff2" href={mono} crossorigin>
+<link rel="icon" type="image/svg+xml" href="/icon.svg">
+{data.map((value) => <script is:inline type="application/ld+json" set:html={json(value)} />)}
+</head>
+<body id="top">
+<Sprite />
+<slot />
+<div id="feedback" role="status" style="position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden"></div>
+<script>
+  import '../scripts/theme.js';
+  import '../scripts/copy.js';
+</script>
+</body>
+</html>

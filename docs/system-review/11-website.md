@@ -1,0 +1,65 @@
+# 11. Website
+
+_2026-12-27. Made with [change 036](../changes/036-website/spec.md), from the code and its tests. Marks: see [README.md](README.md)._
+
+## Planned changes
+
+| Change | Kind | What will change | Triage | State |
+|---|---|---|---|---|
+| [036](../changes/036-website/plan.md) | feature | Second pull request: guides and comparisons, with their links in the footer | TR-085 | agreed |
+
+## What it is for
+
+People who look for an MCP gateway find MCPier, install it, and read how it works. It is <https://mcpier.mrunal.tech>.
+
+## Who uses it, and where
+
+- **People:** visitors; search engines and AI crawlers, for search and for training [confirmed].
+- **Pages:** `/`; `/docs/` and 11 topics below it; `/changelog/` and one page for each version on npm; a 404 page [tested: `pages.test.mjs`].
+- **For machines:** `/sitemap.xml`, `/robots.txt`, `/llms.txt`, `/search.json` (the documentation's search), `/release.json` (the commit it was built from) [code].
+
+## How it works
+
+- **Built, not served by a program:** Astro makes plain HTML files. Text, links and pictures are in them before any script runs [tested].
+- **Design:** the owner's original page, kept unchanged in `apps/site/reference/`. The rebuilt pages matched it with no pixel different
+  in 126 pictures (`scripts/compare.mjs`) [observed].
+- **Landing page:** harbour animation, menu, client picker, four screenshots with a large view, copy buttons, theme button [tested: `landing.test.mjs`].
+- **Documentation pages:** list of topics, outline that follows the reader, pager, search with `Ctrl K` over the 12 topics [tested: `docs.test.mjs`].
+  The changelog and the 404 page use the same layout.
+- **Text:** `src/content/docs/*.html` (one line of JSON, then the article) and `src/content/changelog/<version>.md`. `src/lib/article.ts` turns each into its
+  page: copy buttons, table frames, headings' addresses, links [tested: `article.test.mjs`].
+- **The version** shown is the changelog's newest [tested].
+- **Theme:** the visitor's choice is in the browser's `localStorage` (`mcpier-site-theme`), else the system's; set before the first paint [tested: `theme.test.mjs`].
+- **Fonts:** Geist and Geist Mono from the site itself. Fallback fonts have the same measurements, so text does not move when they arrive [observed].
+- **Going live:** `.github/workflows/site.yml` builds, checks and tests; on `main` it puts the files into the branch `site-live`. On the server
+  `mcpier-site` looks every five minutes, takes one commit, refuses all but plain files, and switches the link `current` in one step
+  ([server/README.md](../../apps/site/server/README.md)) [tested: `server/test.sh`].
+
+## Rules it enforces
+
+- No request to another site, no cookie, no tracking [tested: `pages.test.mjs`, `scripts/check.mjs`].
+- Old addresses `/#docs/<topic>/<section>` lead to the new page; an unknown topic to `/docs/` [tested: `old-links.test.mjs`].
+- The build check (`scripts/check.mjs`) fails on: a missing or repeated title or description, not exactly one `h1`, a wrong canonical address, a dead link
+  or section, an id twice, incomplete structured data, a page missing from the sitemap or more than three clicks away, a version npm does not have, an older
+  version that the changelog lacks [tested: tried with mistakes on purpose, 2026-12-27].
+- What is described is what npm has: features on `development` appear after their release [confirmed].
+- The server's program leaves the live site as it is when anything is wrong [tested: `server/test.sh`]. It never works as root and writes into `/srv/mcpier-site`
+  only [code; seen on the server: not yet].
+
+## Problems found
+
+| # | Problem | Status |
+|---|---|---|
+| 1 | The four screenshots show `v2.2.0` in small print | open: the owner decides |
+
+## Questions
+
+None.
+
+## How to test it
+
+`pnpm site:build`, `pnpm site:check`, `pnpm site:test`. Checklist: [11-website](checklists/11-website.md). No test data.
+
+## Not yet checked
+
+The server: nginx's file, the program as its own user, the timer, going live and back. Browsers other than Edge and Chrome.

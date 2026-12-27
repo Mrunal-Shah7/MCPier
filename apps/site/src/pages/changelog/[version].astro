@@ -1,0 +1,12 @@
+---
+import Docs from '../../layouts/Docs.astro';
+import { breadcrumb, CHANGELOG, versionPages } from '../../lib/site.js';
+
+export async function getStaticPaths() {
+  const pages = await versionPages();
+  return pages.map((page) => ({ params: { version: page.version }, props: { page, pages } }));
+}
+const { page, pages } = Astro.props;
+---
+
+<Docs {page} {pages} list="versions" title={`MCPier ${page.version} · Changelog`} data={[breadcrumb(CHANGELOG, page)]} />

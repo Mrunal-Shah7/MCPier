@@ -1,0 +1,25 @@
+<!-- {"title": "Installation", "group": "Getting started", "order": 2, "description": "Install MCPier with npm on Windows, start the gateway, add a first MCP server and connect a client to it."} -->
+    <h1>Installation</h1>
+    <p>Install the gateway, add a server, and verify your first connection. These examples use PowerShell on Windows 10 or 11.</p>
+    <h2>Check Node.js</h2>
+    <p>Install <a href="https://nodejs.org/en/download">Node.js 24</a> with npm. Open a fresh terminal and check that the first command prints a version beginning with <code>v24.</code></p>
+    <pre>node --version
+npm --version</pre>
+    <h2>Install and start</h2>
+    <p>The npm package is <code>mcpier-gateway</code>. It installs the shorter <code>mcpier</code> command.</p>
+    <pre>npm install -g mcpier-gateway
+mcpier --version
+mcpier start</pre>
+    <p>The dashboard opens in your browser. Check the gateway status in the sidebar. Use <code>mcpier open</code> to return after closing the tab.</p>
+    <aside>To try MCPier first, run <code>npx mcpier-gateway start</code>. The global installation uses the same local data. The remaining examples assume you installed the CLI globally.</aside>
+    <h2>Add a test server</h2>
+    <p>For a local test, create a dedicated folder and point the filesystem server at it. This downloads and runs the server package using npx. The server can read and change files in the folder you supply.</p>
+    <pre>New-Item -ItemType Directory -Path "$HOME\MCPierDemo" -Force
+mcpier server add files -- npx -y @modelcontextprotocol/server-filesystem "$HOME\MCPierDemo"
+mcpier server list</pre>
+    <p>Look for <strong>files</strong> in the output. Once it is ready, run <code>mcpier tools list --server files</code> to inspect its tools.</p>
+    <h2>Connect your client</h2>
+    <p>This example uses Cursor. Review the preview, then run the second command and confirm the change. For another client, choose its command in <a href="#docs/clients">Connect clients</a>.</p>
+    <pre>mcpier apply cursor --dry-run
+mcpier apply cursor</pre>
+    <p>Follow the reload instructions printed by the CLI. In your client, ask “Which MCPier servers are connected?” Check the result for <strong>files</strong>. If it’s missing, follow the <a href="#docs/troubleshooting">troubleshooting guide</a>.</p>

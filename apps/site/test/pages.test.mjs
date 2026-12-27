@@ -92,3 +92,42 @@ test('nothing is loaded from another site, and no cookie is set', async () => {
   assert.deepEqual(elsewhere, []);
   assert.deepEqual(await page.context().cookies(), []);
 });
+
+for (const [list, name, count] of [
+  ['guides', 'Guides', 6],
+  ['compare', 'Comparisons', 3],
+])
+  test(`${list}: the list leads to each page, which has its day and its data`, async () => {
+    const page = await run.page();
+    await page.goto(`${run.origin}/${list}/`);
+    const names = await texts(page, '#chapter-list a');
+    assert.equal(names.length, count);
+    assert.deepEqual((await texts(page, '#outline a')).slice(0, count), names);
+    const first = page.locator('article h2 + p a').first();
+    const address = await first.getAttribute('href');
+    await first.click();
+    await page.waitForURL(run.origin + address);
+    assert.equal(await page.textContent('.crumb'), `${name}  /  ${names[0]}`);
+    assert.match(await page.textContent('article'), /(Checked|Updated) on \d+ \w+ \d{4}\./);
+    const data = (await texts(page, 'script[type="application/ld+json"]')).map((text) => JSON.parse(text));
+    const article = data.find((it) => it['@type'] === 'TechArticle');
+    assert.equal(article.headline, await page.textContent('h1'));
+    assert.match(article.dateModified, /^\d{4}-\d\d-\d\d$/);
+    assert.deepEqual(page.errors, []);
+  });
+
+test('every fact about the other product in a comparison has a link', async () => {
+  const page = await run.page();
+  await page.goto(`${run.origin}/compare/`);
+  for (const address of await page
+    .locator('#chapter-list a')
+    .evaluateAll((all) => all.map((link) => link.getAttribute('href')))) {
+    await page.goto(run.origin + address);
+    const without = await page
+      .locator('article tbody tr')
+      .evaluateAll((rows) =>
+        rows.filter((row) => !row.cells[2].querySelector('a')).map((row) => row.cells[0].textContent),
+      );
+    assert.deepEqual(without, [], address);
+  }
+});

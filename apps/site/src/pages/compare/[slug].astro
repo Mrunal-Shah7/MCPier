@@ -1,0 +1,12 @@
+---
+import Docs from '../../layouts/Docs.astro';
+import { articleData, breadcrumb, COMPARE, datedPages } from '../../lib/site.js';
+
+export async function getStaticPaths() {
+  const pages = await datedPages('compare');
+  return pages.map((page) => ({ params: { slug: page.slug }, props: { page, pages } }));
+}
+const { page, pages } = Astro.props;
+---
+
+<Docs {page} {pages} list="comparisons" title={page.browserTitle} data={[articleData(page), breadcrumb(COMPARE, page)]} />

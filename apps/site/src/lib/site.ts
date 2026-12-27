@@ -69,6 +69,68 @@ export async function versionPages(): Promise<VersionPage[]> {
   });
 }
 
+export interface DatedPage extends ListedPage {
+  slug: string;
+  /** The page's title in the browser. */
+  browserTitle: string;
+  date: Date;
+}
+
+export const GUIDES = {
+  url: '/guides/',
+  name: 'Guides',
+  description:
+    'What an MCP gateway is, and how to connect Claude Code, Claude Desktop, Codex, Cursor and VS Code to MCPier, with checks and fixes.',
+};
+
+export const COMPARE = {
+  url: '/compare/',
+  name: 'Comparisons',
+  description:
+    'MCPier beside mcpproxy-go, MCPHub and 1MCP: facts with their sources, the day they were checked, and when the other one is the better choice.',
+};
+
+/** The guides, or the comparisons, in their order, each with its day after the first paragraph. */
+export async function datedPages(kind: 'guides' | 'compare'): Promise<DatedPage[]> {
+  const section = kind === 'guides' ? GUIDES : COMPARE;
+  const entries = await getCollection(kind);
+  return entries
+    .sort((a, b) => a.data.order - b.data.order)
+    .map((entry) => {
+      const article = prepareArticle(entry.rendered?.html ?? '', []);
+      const [date, words] =
+        'checked' in entry.data ? [entry.data.checked, 'Checked on'] : [entry.data.updated, 'Updated on'];
+      const line = `<p>${words} <time datetime="${date.toISOString().slice(0, 10)}">${day(date)}</time>.</p>`;
+      return {
+        ...article,
+        html: article.html.replace('</p>', `</p>\n${line}`),
+        slug: entry.id,
+        browserTitle: entry.data.title,
+        date,
+        url: `${section.url}${entry.id}/`,
+        name: entry.data.name,
+        group: section.name,
+        description: entry.data.description,
+      };
+    });
+}
+
+/** Facts about a guide or a comparison. */
+export function articleData(page: DatedPage): object {
+  const author = { '@type': 'Organization', name: NAME, url: `${ORIGIN}/` };
+  return {
+    '@context': CONTEXT,
+    '@type': 'TechArticle',
+    headline: page.title,
+    description: page.description,
+    url: ORIGIN + page.url,
+    image: `${ORIGIN}/preview.png`,
+    dateModified: page.date.toISOString().slice(0, 10),
+    author,
+    publisher: author,
+  };
+}
+
 /** The version that the site describes: the newest one of the changelog. */
 export async function currentVersion(): Promise<string> {
   const [newest] = await versionPages();
@@ -93,6 +155,8 @@ export async function sections(): Promise<Section[]> {
   return [
     { title: 'Start', pages: [{ url: '/', name: NAME, description: DESCRIPTION }] },
     { title: 'Documentation', pages: await docsPages() },
+    { title: 'Guides', pages: [GUIDES, ...(await datedPages('guides'))] },
+    { title: 'Comparisons', pages: [COMPARE, ...(await datedPages('compare'))] },
     { title: 'Changelog', pages: [CHANGELOG, ...(await versionPages())] },
   ];
 }

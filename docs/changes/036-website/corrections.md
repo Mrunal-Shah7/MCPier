@@ -17,6 +17,6 @@ _For the owner: what the new site says differently from the original page, which
 | Connect clients | Import reads server entries from the client into MCPier. Apply points the client at the gateway. | Import reads server entries from the client into MCPier and points the client at the gateway. Apply only does the second part. | `import-client` also adds MCPier's entry to the client |
 | Secrets and accounts | — | Accounts of a remote server can sign in differently. Use `mcpier server account auth` with `--oauth` or `--headers`, or choose **Change sign-in** on the account's row in the dashboard. | New in 2.4.0 |
 | Configuration | — | For another browser or a private window, use **Settings → Security → Sign in another browser**. | New in 2.4.0 |
+| Connect clients | — | For one client step by step, with its own checks and fixes, see the guides. | The guides are new |
 
-**Left as it is:** the four screenshots show `v2.2.0` in small print at the lower left. What they show still looks the same in 2.5.0. New ones would
-change the design's pictures, so that is the owner's decision.
+**The four screenshots** showed `v2.2.0` in small print. On the owner's word (2026-12-27) they are new ones, of 2.5.0, with made-up servers and calls.

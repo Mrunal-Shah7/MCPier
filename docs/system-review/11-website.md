@@ -15,7 +15,8 @@ People who look for an MCP gateway find MCPier, install it, and read how it work
 ## Who uses it, and where
 
 - **People:** visitors; search engines and AI crawlers, for search and for training [confirmed].
-- **Pages:** `/`; `/docs/` and 11 topics below it; `/changelog/` and one page for each version on npm; a 404 page [tested: `pages.test.mjs`].
+- **Pages:** `/`; `/docs/` and 11 topics below it; `/guides/` and six guides; `/compare/` and three comparisons;
+  `/changelog/` and one page for each version on npm; a 404 page [tested: `pages.test.mjs`].
 - **For machines:** `/sitemap.xml`, `/robots.txt`, `/llms.txt`, `/search.json` (the documentation's search), `/release.json` (the commit it was built from) [code].
 
 ## How it works
@@ -25,9 +26,11 @@ People who look for an MCP gateway find MCPier, install it, and read how it work
   in 126 pictures (`scripts/compare.mjs`) [observed].
 - **Landing page:** harbour animation, menu, client picker, four screenshots with a large view, copy buttons, theme button [tested: `landing.test.mjs`].
 - **Documentation pages:** list of topics, outline that follows the reader, pager, search with `Ctrl K` over the 12 topics [tested: `docs.test.mjs`].
-  The changelog and the 404 page use the same layout.
+  Guides, comparisons, the changelog and the 404 page use the same layout.
 - **Text:** `src/content/docs/*.html` (one line of JSON, then the article) and `src/content/changelog/<version>.md`. `src/lib/article.ts` turns each into its
   page: copy buttons, table frames, headings' addresses, links [tested: `article.test.mjs`].
+- **Guides and comparisons:** `src/content/guides/*.md` and `src/content/compare/*.md`, each with the day it was updated or checked. Every fact about the other
+  product in a comparison's table has a link to its source [tested: `pages.test.mjs`]. Comparisons are looked at again after three months (CLAUDE.md).
 - **The version** shown is the changelog's newest [tested].
 - **Theme:** the visitor's choice is in the browser's `localStorage` (`mcpier-site-theme`), else the system's; set before the first paint [tested: `theme.test.mjs`].
 - **Fonts:** Geist and Geist Mono from the site itself. Fallback fonts have the same measurements, so text does not move when they arrive [observed].
@@ -50,7 +53,7 @@ People who look for an MCP gateway find MCPier, install it, and read how it work
 
 | # | Problem | Status |
 |---|---|---|
-| 1 | The four screenshots show `v2.2.0` in small print | open: the owner decides |
+| 1 | The four screenshots showed `v2.2.0` in small print | fixed 2026-12-28 (owner: new ones); taken of 2.5.0 with made-up servers and calls |
 
 ## Questions
 

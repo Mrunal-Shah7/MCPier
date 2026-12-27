@@ -9,7 +9,7 @@ entry before anything else. This file keeps the latest five entries; older ones 
 _One line per open branch: `` `branch` `` (TR-nnn, change NNN): what is left. Added when the branch is cut,
 removed after it merges._
 
-- `feature/website` (TR-085, change 036): the website; first of two pull requests, built and checked. Left: the owner's approval, the pull request, then the server (plan, steps 8 to 10). Cut from `main`; `development` waits.
+- `feature/website` (TR-085, change 036): the website; first of two pull requests, built and checked. PR 43 is open. Left: the owner's merge, then the server (plan, steps 9 and 10). Cut from `main`; `development` waits.
 
 Change 027 (TR-070) is merged and 2.5.0 is published (PR 41).
 
@@ -35,16 +35,17 @@ Change 007 (TR-040) is merged (PR 25); AC-7 against real GitHub is left for the 
 
 ## 2026-12-27 - The website built, first part (TR-085, change 036)
 
-- **Done:** the landing page, documentation, changelog, files for search engines, build check, workflow and the server's program, on `feature/website`, not pushed. The design matches the original in
+- **Done:** the landing page, documentation, changelog, files for search engines, build check, workflow and the server's program, on `feature/website`, in PR 43; AC-9's two trials done there. The design matches the original in
   126 pictures. Text corrected for 2.5.0 ([corrections](changes/036-website/corrections.md)). Reviewer and verifier done, their findings fixed.
-- **Left for the owner:** approve the pictures, the corrections and the preview picture; the go-ahead to push and open the pull request; whether to take new dashboard screenshots (they show `v2.2.0`).
-- **Next:** the pull request with AC-9's two trials; after the merge the server, each step agreed first; the owner's steps at Cloudflare, Search Console, Bing and GitHub; then `feature/website-guides`.
+- **Left for the owner:** approve the pictures, the corrections and the preview picture, and merge PR 43; whether to take new dashboard screenshots (they show `v2.2.0`).
+- **Next:** after the merge the server, each step agreed first; the owner's steps at Cloudflare, Search Console, Bing and GitHub; then `feature/website-guides`.
   Newer work waits on `development`: its own handover names it.
 - **Still running:** nothing. The test gateway is stopped.
 - **Settings changed and not put back:** none.
 - **Slowed down by:**
   - The app closed three times in the middle of the work, once during a full test run.
   - The picture comparison takes five minutes, and drew differently with the graphics card on.
+  - The app cannot follow the pull request: `gh` is not installed on this machine.
   - `main`'s handover did not say that newer work is on `development`.
 
 ## 2026-12-25 - The debug run finished, 2.5.0 published (TR-067 to TR-070, changes 025 to 027)

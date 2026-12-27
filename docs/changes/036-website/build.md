@@ -37,7 +37,7 @@ Not a bug: the page was made as one file, with the documentation behind `#docs/`
 | AC-6 | The 404 page: `pages.test.mjs`. The slash and `http://`: on the server, open |
 | AC-7 | Below |
 | AC-8, AC-10, AC-12 to AC-15 | Open: they need the server |
-| AC-9 | The check finds both mistakes; the two trials on GitHub are open |
+| AC-9 | On PR 43: a dead link ([run](https://github.com/Mrunal-Shah7/MCPier/actions/runs/52151980495)) and version 9.9.9 ([run](https://github.com/Mrunal-Shah7/MCPier/actions/runs/52152115515)) each failed at the check; `publish` was skipped and no branch `site-live` was made. Both taken back |
 | AC-11 | `server/test.sh` on Ubuntu 24.04 in WSL: 98 passed, twelve runs at once without a failure. The step `publish`, against a local repository: first, new and same pages, and an old run again. On the server: open |
 | AC-16 | Below |
 | AC-17 | Second part |
@@ -77,7 +77,7 @@ Their form was read in `--help`.
 ## Not checked
 
 - Everything on the server, and nginx's file with `nginx -t`: no nginx on this machine.
-- The workflow on GitHub: it runs for the first time with the pull request.
+- The workflow's step `publish` on GitHub: it runs for the first time with the merge. The step `check` passed on PR 43.
 - Structured data with schema.org's own validator; the build check looks at the fields only.
 - Firefox, Safari and real phones.
 

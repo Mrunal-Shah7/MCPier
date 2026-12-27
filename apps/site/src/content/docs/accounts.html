@@ -12,6 +12,7 @@ mcpier secret list</pre>
     <pre>mcpier server account add notion business
 mcpier auth login notion --account business
 mcpier server account list notion</pre>
+    <p>Accounts of a remote server can sign in differently. Use <code>mcpier server account auth</code> with <code>--oauth</code> or <code>--headers</code>, or choose <strong>Change sign-in</strong> on the account’s row in the dashboard.</p>
     <h2>Limit a profile to one login</h2>
     <p>If your <code>work</code> profile includes Notion, choose <code>business</code> as its default and only allowed login.</p>
     <pre>mcpier profile accounts work notion --default business --only business</pre>

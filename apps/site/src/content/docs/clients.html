@@ -10,12 +10,12 @@
      <tr><td>Cursor</td><td><code>mcpier apply cursor</code></td><td>HTTP</td></tr>
      <tr><td>VS Code</td><td><code>mcpier apply vscode</code></td><td>HTTP</td></tr>
     </tbody></table>
-    <p>Follow the client-specific instructions printed after applying the change. Reconnect clients that cache their tool list.</p>
+    <p>Close every Claude Code session before applying to it, because it rewrites its file while it runs. For the other clients, follow the instructions printed after applying the change. Reconnect clients that cache their tool list.</p>
     <h2>Manual configuration</h2>
     <p>Run <code>mcpier connect codex</code> to print a snippet using your actual installation path. Replace <code>codex</code> with another supported client for its format. The command only prints the snippet.</p>
     <p>For other clients, choose Streamable HTTP and enter <code>http://127.0.0.1:47800/mcp</code>, or set the command to <code>mcpier</code> with the argument <code>stdio</code>. For restricted access, use a <a href="#docs/profiles">profile endpoint</a>.</p>
     <h2>Import existing servers</h2>
-    <p>Import reads server entries from the client into MCPier. Apply points the client at the gateway. To bring over Claude Desktop’s existing servers, review the plan first.</p>
+    <p>Import reads server entries from the client into MCPier and points the client at the gateway. Apply only does the second part. To bring over Claude Desktop’s existing servers, review the plan first.</p>
     <pre>mcpier import-client claude-desktop --dry-run
 mcpier import-client claude-desktop</pre>
     <p>The original entries remain by default. Check that the imported servers work before removing any duplicate direct connections.</p>

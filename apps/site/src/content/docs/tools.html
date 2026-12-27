@@ -4,14 +4,14 @@
     <h2>Discover tools</h2>
     <pre>mcpier tools list --server files
 mcpier tools search "list directory"</pre>
-    <p>Tool names include their server prefix, such as <code>files__list_directory</code>. In the dashboard, open the tool tester to review the input schema, supply arguments, and inspect a result.</p>
+    <p>Tool names include their server prefix, such as <code>files__list_directory</code>. In the dashboard, open <strong>Tools → Try a tool</strong> to review the input schema, supply arguments, and inspect a result.</p>
     <p>From a client, <code>list_servers</code> shows server readiness and accounts. <code>search_tools</code> finds matching tools. <code>call_tool</code> runs the chosen tool.</p>
     <h2>Run a script</h2>
-    <p>Code mode lets a client combine calls and return a smaller result. Paste this example into the tester’s Script mode or save it as <code>servers.ts</code>. It returns only server names.</p>
+    <p>Code mode lets a client combine calls and return a smaller result. Paste this example into the Script mode of <strong>Try a tool</strong> or save it as <code>servers.ts</code>. It returns only server names.</p>
     <pre>const result = await mcp.listServers()
 return result.servers.map(server =&gt; server.name)</pre>
     <p>To run the saved file against your work profile, open its folder in a terminal and run the command below. Omit the profile flag to use the default profile.</p>
     <pre>mcpier exec servers.ts --profile work</pre>
     <h2>Choose what clients see</h2>
-    <p>Under <strong>Settings → Code mode</strong>, choose <code>both</code> for direct calls and scripts, <code>classic</code> for direct calls only, or <code>code</code> to replace direct calls with <code>execute</code>. Reconnect the client after changing modes.</p>
+    <p>Under <strong>Settings → Tools &amp; search</strong>, choose <code>both</code> for direct calls and scripts, <code>classic</code> for direct calls only, or <code>code</code> to replace direct calls with <code>execute</code>. Reconnect the client after changing modes.</p>
     <aside>Scripts run in QuickJS with a 30-second time limit and 64 MB of memory. They can call tools available to the selected profile. They have no direct access to files, network connections, or environment variables.</aside>

@@ -1,0 +1,26 @@
+---
+import Docs from '../../layouts/Docs.astro';
+import { prepareArticle } from '../../lib/article.js';
+import { breadcrumb, COMPARE, datedPages } from '../../lib/site.js';
+
+const pages = await datedPages('compare');
+const entries = pages.map(
+  (page) => `<h2>${page.name}</h2>
+<p>${page.description} <a href="${page.url}">${page.title}</a></p>`,
+);
+const article = prepareArticle(
+  `<h1>Comparisons</h1>
+<p>Three gateways that are alive and close to MCPier. Each page has a table of facts with links to where they were read, the day of that reading, and when the other product suits you better.</p>
+${entries.join('\n')}
+<h2>Archived on GitHub</h2>
+<p>Two more names come up often, and both repositories are archived, which means read-only. Checked on 28 December 2026.</p>
+<ul>
+<li><a href="https://github.com/docker/mcp-gateway">Docker’s MCP Gateway</a>. Docker still <a href="https://docs.docker.com/ai/mcp-catalog-and-toolkit/mcp-gateway/">documents the gateway</a> as part of Docker Desktop.</li>
+<li><a href="https://github.com/mcp-router/mcp-router">MCP Router</a>. Its support and security updates ended on 18 September 2026.</li>
+</ul>`,
+  [],
+);
+const page = { ...article, ...COMPARE, group: COMPARE.name };
+---
+
+<Docs {page} {pages} list="comparisons" title="MCPier compared with other MCP gateways" data={[breadcrumb(COMPARE)]} />

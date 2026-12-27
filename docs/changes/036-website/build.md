@@ -40,7 +40,7 @@ Not a bug: the page was made as one file, with the documentation behind `#docs/`
 | AC-9 | On PR 43: a dead link ([run](https://github.com/Mrunal-Shah7/MCPier/actions/runs/52151980495)) and version 9.9.9 ([run](https://github.com/Mrunal-Shah7/MCPier/actions/runs/52152115515)) each failed at the check; `publish` was skipped and no branch `site-live` was made. Both taken back |
 | AC-11 | `server/test.sh` on Ubuntu 24.04 in WSL: 98 passed, twelve runs at once without a failure. The step `publish`, against a local repository: first, new and same pages, and an old run again. On the server: open |
 | AC-16 | Below |
-| AC-17 | Second part |
+| AC-17 | A second reader, fresh, opened every source on 2026-12-28 and checked about 190 statements: 18 findings, all corrected |
 
 **Lighthouse 13.9.1,** Edge, phone profile, middle of five runs, both from the same local server:
 
@@ -65,6 +65,24 @@ sessions, clients (`apply`, `import-client --dry-run`, `history`, `undo`, for al
 
 Their form was read in `--help`.
 
+## Second part: guides, comparisons, new pictures
+
+Branch `feature/website-guides`, from `development`. Built 2026-12-28, while the owner slept; decided by Claude on the owner's word of that night.
+
+- **Pages:** `/guides/` and six guides, `/compare/` and three comparisons: 36 pages in all. The footer leads to both. "Connect clients" links the guides.
+- **The four screenshots,** here and in the README, are new: 2.5.0 from npm, with made-up servers, clients and calls spread over two weeks.
+- **Decided:** the Cursor guide keeps the address `/guides/cursor/` and names Grok Build, the editor's new name; the maker's documentation still names the folder `.cursor`.
+- **Commands** (AC-16): `apply`, `connect` and `import-client --dry-run` for the five clients with 2.5.0 from npm in a test folder; `claude mcp add` and `claude mcp list` in an empty profile of
+  Claude Code ("Connected"); `codex mcp list` with the file that Apply wrote. Not tried: what the guides say to click in Claude Desktop, Cursor and VS Code; it is from their documentation.
+- **Checks:** `site:check`: 36 pages, 0 problems; `site:test`: 49 passed.
+
+| Page | Speed | Accessibility | SEO | Largest content | CLS |
+|---|---|---|---|---|---|
+| Landing page, new pictures | 63 | 100 | 100 | 1.99 s | 0.000 |
+| Guide (Claude Code) | 96 | 100 | 100 | 0.75 s | 0.001 |
+| Guides | 99 | 100 | 100 | 0.75 s | 0.001 |
+| Comparison (mcpproxy-go) | 99 | 100 | 100 | 0.75 s | 0.000 |
+
 ## Found while building
 
 - `server/test.sh` failed once in one check, right after WSL had woken up, and I did not see which. The names of the copies depended on the clock; they no longer do. It has not failed since.
@@ -72,6 +90,8 @@ Their form was read in `--help`.
 - The comparison of the last session skipped the edges of letters and took pictures again until they matched. The noise came from the graphics card and from partial repainting; without both, original and site match
   exactly.
 - The original's text had mistakes that were there before 2.5.0, such as what `import-client` does. They are in the list.
+
+- The makers renamed Cursor to Grok Build (TR-087), and VS Code gives up the file that Apply writes in February 2027 (TR-088).
 
 ## Not checked
 

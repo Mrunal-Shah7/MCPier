@@ -7,7 +7,7 @@ _2026-12-10. Made from the code and README.md; SPEC.md does not describe either.
 
 | Change | Kind | What will change | Triage | State |
 |---|---|---|---|---|
-| [034](../changes/034-own-skills/spec.md) | full | Skills of the owner's own are read before they are saved | TR-079 | built (`feature/own-skills`) |
+| [034](../changes/034-own-skills/spec.md) | full | Skills of the owner's own are read before they are saved | TR-079 | built (on `development`) |
 | [028](../changes/028-server-skills/spec.md) | full | The firewall also reads skills and instructions of servers | TR-071 | built (on `development`) |
 | [029](../changes/029-tool-change-review/spec.md) | full | The firewall's rules also read changed and new tool definitions, for the owner | TR-073 | built (on `development`) |
 | [025](../changes/025-debug-run-fixes/build.md) | light | The debug run's bugs | TR-059 to TR-066 | built (`fix/debug-run-59`) |

@@ -51,6 +51,27 @@ export const collections = {
     loader: docsLoader,
     schema: z.object({ title: z.string(), group: z.string(), order: z.number().int(), description }),
   }),
+  guides: defineCollection({
+    loader: markdown('guides'),
+    schema: z.object({
+      name: z.string(),
+      title: z.string(),
+      order: z.number().int(),
+      description,
+      updated: z.coerce.date(),
+    }),
+  }),
+  compare: defineCollection({
+    loader: markdown('compare'),
+    schema: z.object({
+      name: z.string(),
+      title: z.string(),
+      order: z.number().int(),
+      description,
+      /** The day on which every fact was read at its source. */
+      checked: z.coerce.date(),
+    }),
+  }),
   changelog: defineCollection({
     loader: markdown('changelog'),
     schema: z.object({ date: z.coerce.date(), description }),

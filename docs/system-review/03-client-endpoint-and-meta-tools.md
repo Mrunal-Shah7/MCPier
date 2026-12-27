@@ -7,7 +7,7 @@ _2026-12-10. Made from the code, SPEC.md (2.0.0, sections 2, 4 and 5) and README
 
 | Change | Kind | What will change | Triage | State |
 |---|---|---|---|---|
-| [034](../changes/034-own-skills/spec.md) | full | The owner's own skills beside the servers'; `list_servers` names them | TR-079 | built (`feature/own-skills`) |
+| [034](../changes/034-own-skills/spec.md) | full | The owner's own skills beside the servers'; `list_servers` names them | TR-079 | built (on `development`) |
 | [028](../changes/028-server-skills/spec.md) | full | Skills natively and through `load_skill`; servers' instructions in `list_servers` | TR-071 | built (on `development`) |
 | [033](../changes/033-meta-tool-texts/spec.md) | full | The owner can edit the meta-tools' descriptions and the instructions | TR-078, TR-080 | built (on `development`) |
 | [029](../changes/029-tool-change-review/spec.md) | full | Nothing for clients: changed tools are listed for the owner only | TR-073 | built (on `development`) |

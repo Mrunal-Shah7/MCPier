@@ -8,7 +8,7 @@ if [[ $EUID -eq 0 ]]; then
   exit 1
 fi
 
-program=${1:-$(dirname "$(readlink -f "$0")")/mcpier-site}
+program=$(readlink -f "${1:-$(dirname "$(readlink -f "$0")")/mcpier-site}")
 root=$(mktemp -d)
 trap 'rm -rf "$root"' EXIT
 export HOME=$root GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
@@ -42,8 +42,6 @@ publish() {
   commit=$(git -C "$offer" rev-parse HEAD)
 }
 object() { echo "$offer/.git/objects/${1:0:2}/${1:2}"; }
-# A copy's name holds a second; two states in one second would stand in the wrong order.
-tick() { sleep 1.1; }
 
 fresh
 publish one
@@ -59,9 +57,9 @@ check 'back with no copy before it fails' bash -c "! MCPIER_SITE_DIR='$site' bas
 check '  changes nothing' shows one
 check '  and does not hold' test ! -e "$site/hold"
 
-tick && publish two && run update
+publish two && run update
 check 'a new state replaces it' shows two
-tick && publish three && run update
+publish three && run update
 check 'and the next' shows three
 run back
 check 'back puts the one before it back' shows two
@@ -75,7 +73,45 @@ run go
 check 'go takes the newest' shows four
 check '  and ends the hold' test ! -e "$site/hold"
 
-for text in five six seven eight; do tick && publish "$text" && run update; done
+# From a folder that is closed to the program's account, as /root is.
+mkdir "$root/closed"
+run_closed() {
+  (cd "$root/closed" && chmod 000 . && run "$@")
+  local result=$?
+  chmod 700 "$root/closed"
+  return $result
+}
+publish closed
+check 'an update from a closed folder works' run_closed update
+check 'back from a closed folder works' run_closed back
+check '  and shows' shows four
+check 'go from a closed folder works' run_closed go
+check '  and shows' shows closed
+
+# While an update waits for GitHub.
+publish later
+flock "$site/update.lock" sleep 20 &
+waiting=$!
+sleep 0.5
+started=$SECONDS
+check 'back does not wait for an update' run back
+check '  and is quick' test $((SECONDS - started)) -lt 5
+kill "$waiting" 2>/dev/null
+wait "$waiting" 2>/dev/null
+run go
+check '  and go goes on' shows later
+
+# A clock that was set back must not turn the order round.
+newest=$(basename "$(readlink "$site/current")")
+mv "$site/copies/$newest" "$site/copies/20990101T000000Z-${newest#*-}"
+ln -sfn "copies/20990101T000000Z-${newest#*-}" "$site/current"
+publish 'after the clock' && run update
+check 'with the clock set back, the newest is still the last' test "$(find "$site/copies" -mindepth 1 -maxdepth 1 -printf '%f\n' | sort | tail -n 1)" = "$(basename "$(readlink "$site/current")")"
+run back
+check '  and back finds the one before' shows later
+run go
+
+for text in five six seven eight; do publish "$text" && run update; done
 check 'the newest five copies stay' test "$(find "$site/copies" -mindepth 1 -maxdepth 1 | wc -l)" -eq 5
 run back && run go
 check 'a copy that is there is only linked' said "$commit"
@@ -90,7 +126,6 @@ refused() {
 }
 fresh
 publish good && run update
-tick
 
 link() { ln -s /etc/passwd secret.html; }
 publish bad link && refused 'a link to another place' 'secret.html is not a plain file'

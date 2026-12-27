@@ -46,6 +46,16 @@ test('a topic that does not exist opens the introduction, and going back works',
   assert.equal(page.url(), 'about:blank', 'the old address is not in the way');
 });
 
+test('an old address opens its page when the landing page is already there', async () => {
+  const page = await run.page({ reducedMotion: 'reduce' });
+  await page.goto(`${run.origin}/`);
+  await page.evaluate(() => {
+    location.hash = '#docs/cli/automation';
+  });
+  await page.waitForURL(`${run.origin}/docs/cli/#automation`);
+  assert.equal(await page.textContent('#pages h1'), 'CLI reference');
+});
+
 test('the landing page’s own sections still work', async () => {
   const page = await run.page({ reducedMotion: 'reduce' });
   await page.goto(`${run.origin}/#quick-start`);

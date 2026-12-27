@@ -31,6 +31,9 @@ if [[ $DIR == "$DEFAULT_DIR" && $(id -un) != "$ACCOUNT" ]]; then
   exit 1
 fi
 
+# The caller's folder may be closed to this account, and then `find` fails.
+cd /
+
 say() { echo "mcpier-site: $*"; }
 refuse() {
   echo "mcpier-site: refused: $*. The live site stays." >&2
@@ -53,6 +56,19 @@ live() { if [[ -L $DIR/current ]]; then basename "$(readlink "$DIR/current")"; f
 # Every whole copy, oldest first: the names begin with the time.
 copies() { find "$DIR/copies" -mindepth 1 -maxdepth 1 -type d -name '2*' -printf '%f\n' | sort; }
 
+# The time for a new copy's name. It is later than every name there, also within one second and when the
+# clock was set back: the names say which copy came before which.
+stamp() {
+  local now last
+  now=$(date -u +%s)
+  last=$(copies | tail -n 1)
+  if [[ -n $last ]]; then
+    last=$(date -u -d "${last:0:8} ${last:9:2}:${last:11:2}:${last:13:2} UTC" +%s)
+    if ((now <= last)); then now=$((last + 1)); fi
+  fi
+  date -u -d "@$now" +%Y%m%dT%H%M%SZ
+}
+
 # Points `current` at a copy in one step: a visitor gets the old site or the new one, nothing between.
 switch() {
   ln -sfn "copies/$1" "$DIR/.next"
@@ -65,6 +81,23 @@ prune() {
   while read -r name; do
     if [[ $name != "$now" ]]; then rm -rf -- "${DIR:?}/copies/$name"; fi
   done < <(copies | head -n -"$KEEP")
+}
+
+# Taking a new state may wait for GitHub for minutes. `back` must not wait for that: only the moment of
+# switching is guarded against it.
+switching() { flock -w 30 8 || refuse "another switch does not end"; }
+switched() { flock -u 8; }
+
+# Puts a copy live, unless `back` has put a hold in the meantime.
+offer() {
+  switching
+  if [[ -e $DIR/hold ]]; then
+    say "held at $(live) meanwhile; $1 waits for mcpier-site go"
+  else
+    switch "$1"
+    say "live: $1"
+  fi
+  switched
 }
 
 # Refuses everything but plain files with ordinary names. $1: Git folder, $2: commit.
@@ -105,8 +138,7 @@ update() {
   fi
   known=$(copies | grep -- "-$commit\$" | tail -n 1 || true)
   if [[ -n $known ]]; then
-    switch "$known"
-    say "live: $known"
+    offer "$known"
     return
   fi
 
@@ -130,15 +162,17 @@ update() {
   [[ -z $(find "$work/site" ! -type f ! -type d -print -quit) ]] || refuse "something is not a plain file"
   [[ $(find "$work/site" -type f -printf x | wc -c) -eq $count ]] || refuse "files are missing"
   find "$work/site" -type f -exec chmod 644 {} +
-  name=$(date -u +%Y%m%dT%H%M%SZ)-$commit
+  name=$(stamp)-$commit
   mv -T "$work/site" "$DIR/copies/$name"
-  switch "$name"
-  say "live: $name"
+  offer "$name"
+  switching
   prune
+  switched
 }
 
 back() {
   local now before
+  switching
   now=$(live)
   [[ -n $now ]] || refuse "nothing is live yet"
   before=$(copies | awk -v now="$now" '$0 < now' | tail -n 1)
@@ -173,14 +207,12 @@ case ${1:-} in
 esac
 
 mkdir -p "$DIR/copies"
-# One run at a time.
-exec 9>"$DIR/lock"
+exec 8>"$DIR/switch.lock" 9>"$DIR/update.lock"
+if [[ $1 == back ]]; then
+  back
+  exit
+fi
+# One run at a time takes new states.
 flock -w 240 9 || refuse "another run does not end"
-case $1 in
-  update) update ;;
-  back) back ;;
-  go)
-    rm -f -- "$DIR/hold"
-    update
-    ;;
-esac
+if [[ $1 == go ]]; then rm -f -- "$DIR/hold"; fi
+update

@@ -186,7 +186,14 @@ Commands: `pnpm typecheck`, `pnpm lint`, `pnpm format:check`, `pnpm test`, `pnpm
 - **Fallback fonts with the measurements of Geist,** and both fonts are loaded early. The original had its fonts inside; as files they arrive late and moved
   the text of `/docs/cli/` by 0.175 (AC-7 allows 0.1).
 - **`scripts/preview.mjs` makes the preview picture,** without the version, so that it stays true after a release.
-- **`publish` goes on when `main` has moved by commits that do not touch the site.** Such a commit starts no run, so stopping, as planned, would leave the site unpublished.
+- **`publish` compares with what is offered,** not with `main`. It stops when `site-live` holds a newer commit's site (an old run started again by hand), and when the pages are the same,
+  which would only push a useful copy out on the server. Stopping because `main` has moved, as planned, could leave a good merge unpublished.
+- **`back` does not wait for a running update:** two locks instead of one, so it works within a minute also when GitHub hangs. A new copy's name always sorts after the last, also when the clock
+  was set back.
+- **`vite` 8.3.4 stands in the root `package.json`:** without it Astro's packages make pnpm link a second Vite, and the dashboard's type check fails.
+- **An old address also works when the landing page is open already** (`hashchange`), as in the original.
+- **The build check also fails when the changelog lacks an older version that npm has.** A newer one may wait for its page.
+- **AC-12 has both proofs:** `sudo -u` for the account's rights, `systemd-run` for the service's limits (`server/README.md`).
 - **`mcpier backup`, `restore` and `server import` were not run either:** with the guards they refuse, because they read Credential Manager. Checked like the other three.
 - **`test.sh` refuses to run as root,** where the program would change to its own user.
 - **`pages.test.mjs`** holds the tests of the changelog, the 404 page and the pages without scripts. What the plan calls `behaviour.test.mjs` is `landing.test.mjs` and `docs.test.mjs`.

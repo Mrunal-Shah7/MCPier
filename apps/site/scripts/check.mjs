@@ -77,6 +77,13 @@ for (const [url, { html, root }] of pages) {
       if (value['@context'] !== 'https://schema.org') say(`${kind} has no @context`);
       if (!FIELDS[kind]) say(`unknown structured data ${kind}`);
       for (const field of FIELDS[kind] ?? []) if (!value[field]) say(`${kind} has no ${field}`);
+      if (kind === 'BreadcrumbList') {
+        const steps = value.itemListElement ?? [];
+        const whole = steps.every(
+          (step, i) => step.position === i + 1 && step.name && pages.has(step.item?.slice(ORIGIN.length)),
+        );
+        if (steps.length < 2 || !whole || steps.at(-1).item !== ORIGIN + url) say('the path to it is wrong');
+      }
     } catch (error) {
       say(`structured data that is not JSON: ${error.message}`);
     }
@@ -162,6 +169,11 @@ if (!process.argv.includes('--offline')) {
     const onNpm = await published();
     for (const version of versions)
       if (!onNpm.includes(version)) problems.push(`npm does not have version ${version} of the changelog`);
+    // A newer one may still wait for its page: that is the pull request after each release.
+    const order = (a, b) => a.localeCompare(b, 'en', { numeric: true });
+    const newest = [...versions].sort(order).at(-1) ?? '';
+    for (const version of onNpm.filter((name) => !name.includes('-') && order(name, newest) < 0))
+      if (!versions.includes(version)) problems.push(`the changelog lacks version ${version}, which npm has`);
   } catch (error) {
     problems.push(`npm does not answer: ${error.message}`);
   }

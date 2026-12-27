@@ -38,11 +38,15 @@ Before and after each part, read the other sites: status, content and certificat
    sudo systemctl daemon-reload
    ```
 
-2. **What it may not do.** Both must be refused:
+2. **What it may not do.** All four must be refused; the last two run with the limits of the service:
 
    ```bash
    sudo -u mcpier-site touch /var/www/x
    sudo -u mcpier-site ls /etc/letsencrypt/live
+   box=$(grep -E '^(Protect|ReadWrite|Inaccessible|Private|NoNew|Capability|Restrict|Lock|SystemCall)' mcpier-site.service | sed 's/^/-p\n/')
+   mapfile -t box <<<"$box"
+   sudo systemd-run --pipe --wait --uid=mcpier-site --gid=mcpier-site "${box[@]}" touch /var/tmp/x
+   sudo systemd-run --pipe --wait --uid=mcpier-site --gid=mcpier-site "${box[@]}" ls /var/www
    ```
 
 3. **The first state,** which nobody sees yet:

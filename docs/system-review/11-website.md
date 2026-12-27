@@ -40,9 +40,11 @@ People who look for an MCP gateway find MCPier, install it, and read how it work
 - No request to another site, no cookie, no tracking [tested: `pages.test.mjs`, `scripts/check.mjs`].
 - Old addresses `/#docs/<topic>/<section>` lead to the new page; an unknown topic to `/docs/` [tested: `old-links.test.mjs`].
 - The build check (`scripts/check.mjs`) fails on: a missing or repeated title or description, not exactly one `h1`, a wrong canonical address, a dead link
-  or section, an id twice, incomplete structured data, a page missing from the sitemap or more than three clicks away, a version npm does not have [tested: tried with mistakes on purpose, 2026-12-27].
+  or section, an id twice, incomplete structured data, a page missing from the sitemap or more than three clicks away, a version npm does not have, an older
+  version that the changelog lacks [tested: tried with mistakes on purpose, 2026-12-27].
 - What is described is what npm has: features on `development` appear after their release [confirmed].
-- The server's program never works as root, writes into `/srv/mcpier-site` only, and leaves the live site as it is when anything is wrong [tested, the folder limits not yet on the server].
+- The server's program leaves the live site as it is when anything is wrong [tested: `server/test.sh`]. It never works as root and writes into `/srv/mcpier-site`
+  only [code; seen on the server: not yet].
 
 ## Problems found
 

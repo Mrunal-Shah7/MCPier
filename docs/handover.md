@@ -13,8 +13,8 @@ removed after it merges._
   to `main` (owner, 2026-12-26). 033 (TR-078) and 034 (TR-079) joined them the same day. Branches for these changes are cut from it. On it so far: 029 (TR-073,
   `feature/tool-changes`), 032 (TR-077, `chore/mcp-sdk-2.6.0`), 033 and 035
   (TR-078, TR-080, TR-081, `feature/meta-tool-texts`) and the documents of the others. Not pushed since 032.
-- `feature/server-skills` (TR-071, change 028), from `development`: built, reviewed and committed, not pushed. Left: AC-11 with the
-  owner (`/mcpier:<skill>` in Claude Code), then the merge onto `development`.
+- `feature/server-skills` (TR-071, change 028), from `development`: built, reviewed and committed, every criterion shown, not
+  pushed. Left: the merge onto `development`.
 
 Change 027 (TR-070) is merged and 2.5.0 is published (PR 41).
 
@@ -44,10 +44,10 @@ Change 007 (TR-040) is merged (PR 25); AC-7 against real GitHub is left for the 
   texts; the verifier's and the reviewer's points fixed. The plan of 028 written, reviewed with EGM, its 44 points fixed, and agreed. That
   review found TR-081, fixed as change 035. 033 and 035 are merged onto `development`; 028 is built, walked with a real Claude
   Code through `load_skill`, and reviewed.
-- **Left for the owner:** AC-11 of 028, about five minutes; the go-ahead for its merge onto `development`.
+- **Left for the owner:** the go-ahead for the merge of 028 onto `development`.
 - **Next:** the open questions of 034; 031 before 014; 030 at any time.
   TR-076, an end-to-end test that fails now and then.
-- **Still running:** a test gateway on port 47811 and a fixture on 47831, for AC-11.
+- **Still running:** nothing.
 - **Settings changed and not put back:** none.
 - **Slowed down by:**
   - The usage limit ended the session twice in the middle of the work, and stopped the Claude Code check until it reset.

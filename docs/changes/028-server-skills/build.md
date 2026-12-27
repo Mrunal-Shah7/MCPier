@@ -47,10 +47,11 @@ MCPier did not ask servers for either, and told clients only of cards.
   - **The way back:** the skill off and on, the server off and on, the firewall off and on, changes marked as seen, the server
     removed: no skills left.
   - No console errors on these pages; no error in the gateway log.
-- **AC-11,** the native way in Claude Code: not run yet. `claude -p` does not offer skills of servers, so the owner has to type
-  `/mcpier:issue-triage` in Claude Code.
+- **AC-11,** the native way in Claude Code: run by the owner in Claude Code 2.1.347 (Opus 5.5) on 2026-12-27, because `claude -p`
+  does not offer skills of servers. `/mcpier:issue-triage` loaded in 3 of 3 runs; each read the skill's second file and called
+  `tracker__create_issue` with the title the skill asks for. The call log has the nine rows, all OK.
 - **Run log:** none.
-- Test data created was removed: servers and gateways stopped and their folders deleted, but for the one kept ready for AC-11.
+- Test data created was removed: servers and gateways stopped, their folders deleted, the ports free.
 
 ## Found while building
 

@@ -37,6 +37,8 @@ export async function checkConfig(paths: DataPaths): Promise<void> {
 async function findRunningGateway(
   paths: DataPaths,
   port: number,
+  /** The service of this data directory: its port is changed in another way. */
+  service?: string,
 ): Promise<{ port: number; message: string } | undefined> {
   // A gateway from this data directory may run on another port (MCPIER_PORT changed).
   const recorded = readPidFile(paths.pidFile);
@@ -47,7 +49,9 @@ async function findRunningGateway(
     if (probe.kind === 'other') {
       if (candidate !== port) continue;
       throw new CliError(`Port ${port} is already in use by another program.`, {
-        hint: `Change "settings.port" in ${paths.config}, or set the MCPIER_PORT environment variable.`,
+        hint: service
+          ? `Close that program, or give the service another port: MCPIER_PORT=<n> mcpier autostart enable`
+          : `Change "settings.port" in ${paths.config}, or set the MCPIER_PORT environment variable.`,
       });
     }
     try {
@@ -112,17 +116,24 @@ export async function ensureGatewayRunning(
   // The service does not see this terminal's MCPIER_PORT: without a port of its own it uses the config's.
   const port = service ? (service.status.port ?? (await resolvePort(paths, {}))) : wanted;
 
-  const running = await findRunningGateway(paths, port);
-  if (running) return { port: running.port, started: false, lines: [running.message] };
+  // The port is part of the service: one asked for here is not used.
+  const otherPort =
+    service && process.env.MCPIER_PORT && wanted !== port
+      ? {
+          problem: `The service "${service.name}" uses port ${port}, not ${wanted}.`,
+          hint: `To change it: MCPIER_PORT=${wanted} mcpier autostart enable`,
+        }
+      : undefined;
+
+  const running = await findRunningGateway(paths, port, service?.name);
+  if (running) {
+    const lines = [running.message, ...(otherPort ? [`${otherPort.problem} ${otherPort.hint}`] : [])];
+    return { port: running.port, started: false, lines };
+  }
 
   if (service) {
+    if (otherPort) throw new CliError(otherPort.problem, { hint: otherPort.hint });
     const failure = gatewayFailure(paths);
-    // The port is part of the service: one asked for here would not be used.
-    if (process.env.MCPIER_PORT && wanted !== port) {
-      throw new CliError(`The service "${service.name}" uses port ${port}, not ${wanted}.`, {
-        hint: `To change it: MCPIER_PORT=${wanted} mcpier autostart enable`,
-      });
-    }
     const pid = await startService(service, paths, port, timeoutMs);
     if (pid === undefined) throw failure();
     return { port, started: true, lines: startedLines(pid, port) };
@@ -136,6 +147,7 @@ export async function startInBackground(
   paths: DataPaths,
   port: number,
   timeoutMs: number,
+  env: NodeJS.ProcessEnv = process.env,
 ): Promise<RunningGatewayInfo> {
   const { platform } = cliContext();
   const failure = gatewayFailure(paths);
@@ -147,7 +159,7 @@ export async function startInBackground(
     cwd: paths.dir,
     // The resolved folder, so a relative MCPIER_HOME is not resolved again from that new working
     // folder (BUGS B-2: it made the gateway use <home>\<home>).
-    env: process.env.MCPIER_HOME?.trim() ? { ...process.env, MCPIER_HOME: paths.dir } : process.env,
+    env: env.MCPIER_HOME?.trim() ? { ...env, MCPIER_HOME: paths.dir } : env,
   });
 
   const deadline = Date.now() + timeoutMs;

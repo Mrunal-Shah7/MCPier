@@ -17,7 +17,7 @@ import {
   type InstallInfo,
   type System,
 } from '@mcpier/shared';
-import { cliContext, resolvePort } from '../context.js';
+import { cliContext, resolvePort, runningPort } from '../context.js';
 import { CliError } from '../errors.js';
 import { isUp, startedLines, startService } from '../service.js';
 import { checkConfig, gatewayFailure, START_TIMEOUT_MS, startInBackground } from './start.js';
@@ -104,7 +104,9 @@ async function enableService(
 
   const before = await service.status(name);
   const serviceRan = before !== undefined && isUp(before);
-  const failure = gatewayFailure(paths);
+  // Not the port asked for now: the gateway that runs may have another.
+  const formerPort = await runningPort(paths);
+  let failure = gatewayFailure(paths);
   let gatewayRan = false;
   let pid: number | undefined;
   let problem: Error | undefined;
@@ -112,6 +114,8 @@ async function enableService(
     // The service first, whatever its data directory: it may hold the port this one needs.
     if (serviceRan) await service.stop(name);
     gatewayRan = (await stopGateway()).stopped;
+    // From here the log is about the service.
+    failure = gatewayFailure(paths);
     await control.enable(name, action);
     pid = await startService({ name, control: service }, paths, port, START_TIMEOUT_MS);
   } catch (error) {
@@ -122,7 +126,10 @@ async function enableService(
     // Each step on its own: what ran before runs again whatever else fails.
     await undo().catch(() => {});
     if (serviceRan) await service.start(name).catch(() => {});
-    if (gatewayRan) await startInBackground(cliEntry, paths, port, START_TIMEOUT_MS).catch(() => {});
+    if (gatewayRan) {
+      const env = { ...process.env, MCPIER_PORT: String(formerPort) };
+      await startInBackground(cliEntry, paths, formerPort, START_TIMEOUT_MS, env).catch(() => {});
+    }
     throw new CliError(
       `Autostart was not turned on: ${problem ? problem.message : 'the service did not start MCPier.'}`,
       problem instanceof CliError ? problem.options : options,
@@ -138,7 +145,9 @@ async function enableService(
   const files = platform.secretsFor(paths.dir).files;
   if (files) {
     out(
-      `Back up the data directory (${paths.dir}) and the key of its secrets (${files.key}): one alone opens nothing.`,
+      platform.isInside(files.key, paths.dir)
+        ? `Back up the data directory (${paths.dir}): it holds your secrets and their key.`
+        : `Back up the data directory (${paths.dir}) and the key of its secrets (${files.key}): one alone opens nothing.`,
     );
   }
   out('If you move this folder or Node.js, run "mcpier autostart enable" again.');

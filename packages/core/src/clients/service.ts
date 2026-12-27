@@ -6,7 +6,17 @@
 // backup back if the change did not apply. Nothing in MCPier writes a client file except a
 // confirmed plan.
 import { randomBytes } from 'node:crypto';
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  readFileSync,
+  readdirSync,
+  readlinkSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
 import { basename, dirname, extname, join } from 'node:path';
 import {
   CLIENT_IDS,
@@ -256,6 +266,12 @@ export class ClientService {
     target: ClientTarget,
   ): ClientDocument & { parsed: { ok: true; entries: Map<string, DocumentEntry> } } {
     const document = readClientDocument(target, this.env);
+    if (!document.exists && lstatSync(target.file, { throwIfNoEntry: false })?.isSymbolicLink()) {
+      throw new ClientError(
+        'unreadable',
+        `${target.file} is a link to ${readlinkSync(target.file)}, which does not exist. Create that file, or remove the link.`,
+      );
+    }
     if (!document.folderExists) {
       throw new ClientError(
         'not_installed',

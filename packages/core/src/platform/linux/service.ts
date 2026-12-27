@@ -137,7 +137,7 @@ export class SystemdService implements AutostartControl, ServiceControl {
     return { ...env, XDG_RUNTIME_DIR: runtime };
   }
 
-  private systemctl(...args: string[]): Promise<string> {
+  private async systemctl(...args: string[]): Promise<string> {
     return this.host.run('systemctl', ['--user', ...args], this.session());
   }
 

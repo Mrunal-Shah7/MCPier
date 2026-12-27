@@ -289,11 +289,11 @@ export class OAuthStore {
       tag: cipher.getAuthTag().toString('base64url'),
       data: data.toString('base64url'),
     };
-    await fs.mkdir(this.dir, { recursive: true });
+    await fs.mkdir(this.dir, { recursive: true, mode: 0o700 });
     const file = this.fileOf(server);
     const tmp = join(this.dir, `.${server}.${process.pid}.${randomBytes(4).toString('hex')}.tmp`);
     try {
-      const handle = await fs.open(tmp, 'wx');
+      const handle = await fs.open(tmp, 'wx', 0o600);
       try {
         await handle.writeFile(JSON.stringify(envelope), 'utf8');
         await handle.sync();

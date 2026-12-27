@@ -1,6 +1,7 @@
 // Secrets on Linux: one encrypted file for each data directory, and its key in a file of its own.
 // A program that runs as the same user can read both; what the key protects is a copy of the data
-// directory alone. Both files are read at every call, so a key that is put back works at once.
+// directory alone. Both files are read at every call, so a key that is put back works at once; the
+// restart in the messages is for the servers that failed meanwhile.
 import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto';
 import { promises as fs, realpathSync } from 'node:fs';
 import { dirname, join, posix } from 'node:path';
@@ -137,7 +138,7 @@ export class FileSecretStore implements SecretStore {
 
   private lost(reason: string): SecretStoreError {
     return new SecretStoreError(
-      `The secrets cannot be opened: ${reason}. Put the key file ${this.keyFile} back, or delete ${this.file} ` +
+      `The secrets cannot be opened: ${reason}. Put the key file ${this.keyFile} back and restart MCPier, or delete ${this.file} ` +
         'and set your secrets again (servers with OAuth then need signing in again).',
     );
   }
@@ -153,7 +154,7 @@ export class FileSecretStore implements SecretStore {
     const contents = parseContents(text);
     if (!contents) {
       throw new SecretStoreError(
-        `The secrets cannot be opened: ${this.file} is damaged. Put a copy of it back, or delete it and set your ` +
+        `The secrets cannot be opened: ${this.file} is damaged. Put a copy of it back and restart MCPier, or delete it and set your ` +
           'secrets again (servers with OAuth then need signing in again).',
       );
     }

@@ -253,6 +253,18 @@ describe('autostart enable with a service', () => {
     await stopGateway();
   });
 
+  it('a failed change of the port: the gateway that ran is back on its own port', async () => {
+    await ensureGatewayRunning(CLI_ENTRY);
+    const former = port;
+    port = await getFreePort();
+    vi.stubEnv('MCPIER_PORT', String(port));
+    service.broken = true;
+    await expect(enable()).rejects.toThrow('Autostart was not turned on');
+    expect([await answers(former), await answers()]).toEqual([true, false]);
+    vi.stubEnv('MCPIER_PORT', String(former));
+    await stopGateway();
+  });
+
   it('disable says when systemd does not answer', async () => {
     await service.enable(NAME, unit());
     service.unavailable = new ServiceUnavailableError('no-session', 'systemd does not answer here');
@@ -294,6 +306,13 @@ describe('start and stop with a service', () => {
     expect(error.options.hint).toBe(`To change it: MCPIER_PORT=${other} mcpier autostart enable`);
     vi.stubEnv('MCPIER_PORT', '');
     expect((await ensureGatewayRunning(CLI_ENTRY)).port).toBe(port);
+    // While it runs the answer is that it runs, and how to change the port.
+    vi.stubEnv('MCPIER_PORT', String(other));
+    const running = await ensureGatewayRunning(CLI_ENTRY);
+    expect(running).toMatchObject({ started: false, port });
+    expect(running.lines[1]).toBe(
+      `The service "${NAME}" uses port ${port}, not ${other}. To change it: MCPIER_PORT=${other} mcpier autostart enable`,
+    );
   });
 
   it('refuses another port than the config has, when the service has none of its own', async () => {

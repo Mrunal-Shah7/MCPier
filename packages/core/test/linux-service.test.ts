@@ -201,6 +201,10 @@ describe('asking systemd', () => {
     );
     there = new Set();
     await unavailable('no-systemd', 'systemd is not running here. Use mcpier start --foreground.');
+    // A unit from before can be removed all the same.
+    writeFileSync(join(root, `${NAME}.service`), buildUnit(action()));
+    expect(await service.disable(NAME)).toBe(true);
+    expect(existsSync(join(root, `${NAME}.service`))).toBe(false);
   });
 
   it('a socket with nobody behind it: said before anything is changed, and never in the way', async () => {

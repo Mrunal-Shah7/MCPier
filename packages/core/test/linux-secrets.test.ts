@@ -100,7 +100,7 @@ describe('the encrypted secret file', () => {
 
 describe('when the key and the secrets do not fit', () => {
   const lost = (reason: string) =>
-    `The secrets cannot be opened: ${reason}. Put the key file ${keyFile} back, or delete ${file} and set your ` +
+    `The secrets cannot be opened: ${reason}. Put the key file ${keyFile} back and restart MCPier, or delete ${file} and set your ` +
     'secrets again (servers with OAuth then need signing in again).';
 
   it('key missing: nothing is read or written, until it is put back', async () => {
@@ -125,7 +125,7 @@ describe('when the key and the secrets do not fit', () => {
     await store.set('token', VALUE);
     for (const text of ['', '{}', '[]', 'null', '{"format":"mcpier-secrets","version":2}']) {
       writeFileSync(file, text);
-      await refusesEverything(`${file} is damaged. Put a copy of it back, or delete it`);
+      await refusesEverything(`${file} is damaged. Put a copy of it back and restart MCPier, or delete it`);
     }
   });
 

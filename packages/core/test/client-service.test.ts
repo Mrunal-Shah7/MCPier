@@ -484,6 +484,16 @@ describe.runIf(onLinux)('on Linux (change 031)', () => {
     expect([readlinkSync(link), mode()]).toEqual(['dotfiles/claude.json', '600']);
   });
 
+  it('a link to a file that does not exist: nothing is planned, and the answer says what to do', async () => {
+    const t = setup();
+    t.clients.install('cursor');
+    symlinkSync('nowhere.json', t.clients.file('cursor'));
+    await expect(t.service.planApply('cursor')).rejects.toMatchObject({
+      code: 'unreadable',
+      message: `${t.clients.file('cursor')} is a link to nowhere.json, which does not exist. Create that file, or remove the link.`,
+    });
+  });
+
   it('a new file is private and has Linux line ends', async () => {
     const t = setup();
     t.clients.install('codex');

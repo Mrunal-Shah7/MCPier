@@ -7,7 +7,7 @@ _2026-12-10. Made from the code and README.md; SPEC.md does not describe it. Mar
 | Change | Kind | What will change | Triage | State |
 |---|---|---|---|---|
 | [025](../changes/025-debug-run-fixes/build.md) | light | The debug run's bugs | TR-059 to TR-066 | built (`fix/debug-run-59`) |
-| [033](../changes/033-meta-tool-texts/spec.md) | full | The preview names the texts for the model that restoring the settings changes | TR-078, TR-080 | built (`feature/meta-tool-texts`) |
+| [033](../changes/033-meta-tool-texts/spec.md) | full | The preview names the texts for the model that restoring the settings changes | TR-078, TR-080 | built (on `development`) |
 
 ## What it is for
 

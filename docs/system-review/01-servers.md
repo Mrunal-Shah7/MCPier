@@ -6,7 +6,7 @@ _2026-12-10. Made from the code, SPEC.md (2.0.0) and README.md. Marks: see [READ
 
 | Change | Kind | What will change | Triage | State |
 |---|---|---|---|---|
-| [035](../changes/035-tool-change-notices/build.md) | light | Changes of a server's tools are heard on 2026-07-28 too | TR-081 | built (`feature/meta-tool-texts`) |
+| [035](../changes/035-tool-change-notices/build.md) | light | Changes of a server's tools are heard on 2026-07-28 too | TR-081 | built (on `development`) |
 | [032](../changes/032-mcp-sdk-2-6/build.md) | light | MCP SDK 2.6.0: large stdio messages in linear time; a tool with an output schema may ask for input | TR-077 | built (on `development`) |
 | [029](../changes/029-tool-change-review/spec.md) | full | A Changes tab on the server's page; `notifyChanges` on a server entry; `mcpier changes` | TR-073 | built (on `development`) |
 | [025](../changes/025-debug-run-fixes/build.md) | light | The debug run's bugs | TR-059 to TR-066 | built (`fix/debug-run-59`) |

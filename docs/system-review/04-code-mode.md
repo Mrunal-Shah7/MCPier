@@ -6,7 +6,7 @@ _2026-12-10. Made from the code, SPEC.md (2.0.0, 5.3) and README.md. Marks: see 
 
 | Change | Kind | What will change | Triage | State |
 |---|---|---|---|---|
-| [033](../changes/033-meta-tool-texts/spec.md) | full | Settings shows the texts of the current Code mode; an edited one is the same in every mode | TR-078, TR-080 | built (`feature/meta-tool-texts`) |
+| [033](../changes/033-meta-tool-texts/spec.md) | full | Settings shows the texts of the current Code mode; an edited one is the same in every mode | TR-078, TR-080 | built (on `development`) |
 
 ## What it is for
 

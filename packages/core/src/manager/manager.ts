@@ -45,7 +45,8 @@ import {
 import { catalogEntries } from './catalog.js';
 import { ConnectionTests } from './connection-test.js';
 import { ConflictError, NotFoundError } from './errors.js';
-import { DEFAULT_TIMING, ServerRuntime, type ManagerTiming } from './runtime.js';
+import { DEFAULT_TIMING, ServerRuntime, type ManagerTiming, type SkillFileContent } from './runtime.js';
+import type { ListedSkill, SkillList, SkillListFile } from '../skills/entries.js';
 
 export interface ManagerEvents {
   status: [server: string, info: ServerStatusInfo];
@@ -54,6 +55,8 @@ export interface ManagerEvents {
   tools: [server: string];
   /** What is listed as changed since the owner last looked is new, or was marked as seen. */
   changes: [server: string];
+  /** What a server offers besides tools changed: its skills, their switches or findings, its instructions. */
+  skills: [server: string];
   log: [line: ServerLogLine];
   retry: [server: string, delayMs: number, attempt: number];
 }
@@ -72,6 +75,20 @@ export interface ServerManagerOptions {
   toolCache?: ToolCache;
   /** The tool versions the owner has seen (`mcpier.db`); absent without a database. */
   toolChanges?: ToolChanges;
+}
+
+/**
+ * Who keeps the skills and instructions of the servers (`SkillService`). It has scanned and stored a
+ * listing when `listed` returns, and only then does the manager say that the skills changed.
+ */
+export interface SkillKeeper {
+  /** `account`: whose connection listed them ("default" is the server's own). */
+  listed(server: string, account: string, list: SkillList): void;
+  instructed(server: string, account: string, text: string | undefined): void;
+  /** For the server's summary; undefined when it lists none. */
+  counts(server: string): { total: number; on: number } | undefined;
+  /** The server was removed. */
+  forget(server: string): void;
 }
 
 /** Fields whose change means the server has to reconnect. */
@@ -128,6 +145,7 @@ export class ServerManager extends EventEmitter<ManagerEvents> {
   private readonly timing: ManagerTiming;
   private readonly connectionTests: ConnectionTests;
   private iconInfo: ((name: string) => ServerIconInfo | undefined) | undefined;
+  private skillKeeper: SkillKeeper | undefined;
 
   constructor(private readonly options: ServerManagerOptions) {
     super();
@@ -185,7 +203,20 @@ export class ServerManager extends EventEmitter<ManagerEvents> {
       listed();
     });
     runtime.on('tools', listed);
+    this.keepSkills(runtime, server, account);
     return runtime;
+  }
+
+  /** Hands what a connection says of skills and use to the keeper, then tells everyone. */
+  private keepSkills(runtime: ServerRuntime, server: string, account: string): void {
+    runtime.on('skills', (list) => {
+      this.skillKeeper?.listed(server, account, list);
+      this.emit('skills', server);
+    });
+    runtime.on('instructions', (text) => {
+      this.skillKeeper?.instructed(server, account, text);
+      this.emit('skills', server);
+    });
   }
 
   private createRuntime(entry: ServerEntry): ServerRuntime {
@@ -220,6 +251,7 @@ export class ServerManager extends EventEmitter<ManagerEvents> {
       this.emit('tools', entry.name);
       if (changed) this.emit('changes', entry.name);
     });
+    this.keepSkills(runtime, entry.name, DEFAULT_ACCOUNT);
     runtime.on('retry', (delayMs, attempt) => this.emit('retry', entry.name, delayMs, attempt));
     return runtime;
   }
@@ -248,6 +280,7 @@ export class ServerManager extends EventEmitter<ManagerEvents> {
         this.runtimes.delete(name);
         this.options.toolCache?.remove(name);
         this.options.toolChanges?.forget(name);
+        this.skillKeeper?.forget(name);
         void runtime.dispose().then(() => {
           // Unless a server of that name was added again meanwhile.
           if (!this.runtimes.has(name)) runtime.log.deleteFiles();
@@ -517,6 +550,43 @@ export class ServerManager extends EventEmitter<ManagerEvents> {
     this.iconInfo = provider;
   }
 
+  /** Who keeps skills (the gateway's skill service). */
+  setSkills(keeper: SkillKeeper): void {
+    this.skillKeeper = keeper;
+  }
+
+  /** The keeper switched a skill or found something in one. */
+  skillsChanged(server: string): void {
+    if (this.runtimes.has(server)) this.emit('skills', server);
+  }
+
+  /** The account whose connection a server's tools, and so its skills, come from. */
+  skillAccount(server: string): string {
+    const runtime = this.runtime(server);
+    return this.standIn(runtime)?.status.state === 'ready' ? this.standInAccount(runtime)! : DEFAULT_ACCOUNT;
+  }
+
+  private skillRuntime(server: string): ServerRuntime {
+    const runtime = this.runtime(server);
+    const standIn = this.standIn(runtime);
+    return standIn?.status.state === 'ready' ? standIn : runtime;
+  }
+
+  /** Lists a server's skills again; never throws. */
+  refreshSkills(server: string): Promise<void> {
+    return this.skillRuntime(server).refreshSkills();
+  }
+
+  /** One file of a skill, checked, from the connection the skill came from. */
+  readSkill(
+    server: string,
+    skill: ListedSkill,
+    file: SkillListFile,
+    signal?: AbortSignal,
+  ): Promise<SkillFileContent> {
+    return this.skillRuntime(server).readSkill(skill, file, signal);
+  }
+
   summary(name: string): ServerSummary {
     const runtime = this.runtime(name);
     const tools = this.toolsOf(runtime);
@@ -539,6 +609,8 @@ export class ServerManager extends EventEmitter<ManagerEvents> {
     if (this.standIn(runtime)?.status.state === 'ready') summary.toolsFrom = this.standInAccount(runtime)!;
     const changes = this.changeCounts(runtime);
     if (changes) summary.changes = changes;
+    const skills = this.skillKeeper?.counts(name);
+    if (skills) summary.skills = skills;
     return summary;
   }
 

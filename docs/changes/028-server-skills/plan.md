@@ -1,8 +1,9 @@
 # Plan: Skills and instructions that come with MCP servers
 
-**Status:** Agreed (owner, 2026-12-27)
+**Status:** Building
 **Triage:** [TR-071](../../triage.md) · **Spec:** [spec.md](spec.md) · **Branch:** `feature/server-skills` from `development`, once change 033 is merged onto it
 **EGM review:** plan 2026-12-27: 1 blocker, 25 major, 18 nit; 44 fixed, 0 contested, 0 escalated, 0 declined
+**Agreed:** owner, 2026-12-27
 
 ## Detailed Implementation Plan
 

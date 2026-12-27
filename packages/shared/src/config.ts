@@ -1,3 +1,4 @@
+import { SkillSwitchesSchema } from './skills.js';
 import { z } from 'zod';
 import { CODE_MODE_EXPOSURES } from './code-mode.js';
 import { ApprovalSettingsSchema } from './approvals.js';
@@ -282,6 +283,10 @@ const serverCommon = {
   disabledTools: z.array(z.string().min(1, { error: 'must not be empty' })).default([]),
   /** False: no notice when this server's tools change (the Changes list still fills). Absent means on. */
   notifyChanges: z.boolean({ error: 'must be true or false' }).optional(),
+  /** False: none of this server's skills and instructions are offered to clients. Absent means offered. */
+  offerSkills: z.boolean({ error: 'must be true or false' }).optional(),
+  /** The skills the owner switched themselves, by name; any other is on unless the firewall found something. */
+  skillSwitches: SkillSwitchesSchema.optional(),
   /**
    * Protocol negotiation: `auto` (default) tries what works, `legacy` always uses the 2025
    * `initialize` handshake, `modern` always uses 2026-07-28.

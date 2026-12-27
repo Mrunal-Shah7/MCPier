@@ -64,8 +64,8 @@ describe('migration 8', () => {
       none: '[]',
     });
     const { db, changes } = upgraded();
-    expect(SCHEMA_VERSION).toBe(8);
-    expect(migrate(db)).toBe(8);
+    expect(SCHEMA_VERSION).toBe(9);
+    expect(migrate(db)).toBe(SCHEMA_VERSION);
     expect(db.prepare('SELECT server, name FROM seen_versions ORDER BY server, name').all()).toEqual([
       { server: 'github', name: 'a' },
       { server: 'github', name: 'b' },

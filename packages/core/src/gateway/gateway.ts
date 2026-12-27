@@ -279,7 +279,7 @@ export async function startGateway(options: GatewayOptions): Promise<RunningGate
       logger.warn({ stalePid: recorded.pid }, 'Replacing stale pid file');
     }
 
-    const secrets = options.secrets ?? options.platform.secrets;
+    const secrets = options.secrets ?? options.platform.secretsFor(paths.dir);
     // The store key is read from the internal store on first use only, so a gateway that has
     // no OAuth server never touches it.
     const oauth = new OAuthService({

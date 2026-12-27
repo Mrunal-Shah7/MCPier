@@ -6,17 +6,7 @@
 // backup back if the change did not apply. Nothing in MCPier writes a client file except a
 // confirmed plan.
 import { randomBytes } from 'node:crypto';
-import {
-  existsSync,
-  mkdirSync,
-  readdirSync,
-  readFileSync,
-  renameSync,
-  rmSync,
-  statSync,
-  unlinkSync,
-  writeFileSync,
-} from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { basename, dirname, extname, join } from 'node:path';
 import {
   CLIENT_LABELS,
@@ -101,7 +91,7 @@ export interface ClientServiceOptions {
   dataDir: string;
   /** Where client folders are (APPDATA, LOCALAPPDATA, USERPROFILE, or the test stand-in). */
   env?: NodeJS.ProcessEnv;
-  files: Pick<FileSecurity, 'restrictToCurrentUser'>;
+  files: Pick<FileSecurity, 'restrictToCurrentUser' | 'replaceFile'>;
   logger: Logger;
   now?: () => number;
   /** MCPier's entry for a client and profile (the snippet generator), or why it cannot be given. */
@@ -649,7 +639,7 @@ export class ClientService {
     // Undoing the change that created the file, with nothing else in it since: the file goes too.
     const removeFile = this.createdFile(plan.undoes) && isEmptyClientFile(target, next);
     if (removeFile) rmSync(target.file, { force: true });
-    else writeAtomic(target.file, next);
+    else this.options.files.replaceFile(target.file, next);
     this.options.faults?.afterWrite?.(target.file);
     const problem = removeFile
       ? existsSync(target.file)
@@ -658,7 +648,7 @@ export class ClientService {
       : this.readBack(plan, next);
     if (problem) {
       // Put the file back as it was.
-      if (current) writeAtomic(target.file, current);
+      if (current) this.options.files.replaceFile(target.file, current);
       else rmSync(target.file, { force: true });
       this.options.logger.warn(
         { client: target.client },
@@ -852,7 +842,7 @@ export class ClientService {
 
   private recordChange(change: ClientChange): void {
     const changes = [...this.readChanges(), change].slice(-CHANGES_KEPT);
-    writeAtomic(
+    this.options.files.replaceFile(
       this.changesFile,
       Buffer.from(`${JSON.stringify({ version: 1, changes } satisfies ChangesFile, null, 2)}\n`, 'utf8'),
     );
@@ -873,27 +863,4 @@ function isEmptyClientFile(target: ClientTarget, bytes: Buffer): boolean {
 function afterName(backup: string): string {
   const extension = extname(backup);
   return `${basename(backup, extension)}.after${extension}`;
-}
-
-/** A new temporary file in the same folder, then a rename into place (a retry or two if it is busy). */
-export function writeAtomic(file: string, bytes: Buffer): void {
-  const temp = join(dirname(file), `.${basename(file)}.mcpier-${randomBytes(4).toString('hex')}.tmp`);
-  writeFileSync(temp, bytes);
-  for (let attempt = 0; ; attempt++) {
-    try {
-      renameSync(temp, file);
-      return;
-    } catch (error) {
-      const code = (error as NodeJS.ErrnoException).code;
-      if (attempt >= 5 || (code !== 'EPERM' && code !== 'EBUSY' && code !== 'EACCES')) {
-        try {
-          unlinkSync(temp);
-        } catch {
-          // Already gone.
-        }
-        throw error;
-      }
-      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 50);
-    }
-  }
 }

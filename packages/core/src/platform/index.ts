@@ -12,6 +12,9 @@ export {
   splitWindowsArgs,
 } from './windows/task-scheduler.js';
 export { accessFromSddl } from './windows/index.js';
+export { headlessHost } from './windows/autostart-action.js';
+export { CLAUDE_STORE_PACKAGE } from './windows/client-folders.js';
+export { pathOf } from './windows/commands.js';
 export {
   checkInternalAccount,
   checkSecretName,

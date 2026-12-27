@@ -43,7 +43,7 @@ import {
 import type { ConfigService } from '../config-service.js';
 import type { Logger } from '../logger.js';
 import { InvalidRequestError } from '../manager/errors.js';
-import type { SecretStore } from '../platform/index.js';
+import { getPlatform, type SecretStore } from '../platform/index.js';
 import { withSuffix } from '../clients/import.js';
 import { BackupPassphraseError, decryptSecrets, encryptSecrets } from './crypto.js';
 
@@ -146,9 +146,7 @@ function moveEntryPaths(
 }
 
 function same(a: string, b: string): boolean {
-  return (
-    trimSlashes(a).replace(/\//g, '\\').toLowerCase() === trimSlashes(b).replace(/\//g, '\\').toLowerCase()
-  );
+  return getPlatform().samePath(trimSlashes(a), trimSlashes(b));
 }
 
 /** A profile's account rules for the servers `to` names (renamed ones under their new name). */

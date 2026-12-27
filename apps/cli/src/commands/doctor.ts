@@ -8,13 +8,7 @@ import {
 } from '@mcpier/core';
 import { readFileSync, statSync } from 'node:fs';
 import { findAllCommands } from '../doctor/find-command.js';
-import {
-  AUTOSTART_TASK_NAME,
-  CLIENT_NAME_HEADER,
-  DOCTOR_AREA_TITLES,
-  DOCTOR_AREAS,
-  type DoctorReport,
-} from '@mcpier/shared';
+import { CLIENT_NAME_HEADER, DOCTOR_AREA_TITLES, DOCTOR_AREAS, type DoctorReport } from '@mcpier/shared';
 import { cliContext } from '../context.js';
 import { runDoctor, type DoctorDeps } from '../doctor/checks.js';
 
@@ -42,8 +36,8 @@ export function doctorDeps(cliEntry?: string): DoctorDeps {
     files: platform.files,
     ...(guarded
       ? { skipped: 'skipped under the test guard' }
-      : { secrets: platform.secrets, autostart: platform.autostart }),
-    autostartTaskName: AUTOSTART_TASK_NAME,
+      : { secrets: platform.secretsFor(paths.dir), autostart: platform.autostart }),
+    autostartTaskName: platform.autostart.defaultName,
     probe: (port) => probeHealth(port),
     adminGet,
     ...(cliEntry ? { install: installInfo(cliEntry) } : {}),

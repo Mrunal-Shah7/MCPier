@@ -5,7 +5,7 @@ import {
   readAutostartStatus,
   type AutostartControl,
 } from '@mcpier/core';
-import { AUTOSTART_TASK_NAME, PACKAGE_NAME, type AutostartStatus, type InstallInfo } from '@mcpier/shared';
+import { PACKAGE_NAME, type AutostartStatus, type InstallInfo } from '@mcpier/shared';
 import { CliError } from '../errors.js';
 
 /** What the commands work with; tests pass a fake task layer and a test-only task name. */
@@ -22,7 +22,7 @@ export interface AutostartDeps {
 function defaults(): AutostartDeps {
   return {
     control: getPlatform().autostart,
-    taskName: AUTOSTART_TASK_NAME,
+    taskName: getPlatform().autostart.defaultName,
     nodePath: process.execPath,
     env: process.env,
     out: (line) => console.log(line),

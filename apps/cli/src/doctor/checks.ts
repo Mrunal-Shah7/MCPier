@@ -4,7 +4,7 @@
 // It never writes anything, never opens mcpier.db for writing, and never prints a secret
 // value, a token or anything from a client's config file except paths and entry names.
 import { existsSync, readdirSync } from 'node:fs';
-import { basename, dirname, join } from 'node:path';
+import { basename } from 'node:path';
 import {
   AdminAuthError,
   buildChildEnv,
@@ -12,7 +12,7 @@ import {
   clientLocations,
   ConfigError,
   effectivePort,
-  FORBIDDEN_HOME_ENV,
+  getPlatform,
   loadConfig,
   OAUTH_KEY_ACCOUNT,
   openDatabaseReadOnly,
@@ -23,6 +23,7 @@ import {
   splitWindowsArgs,
   updateStatus,
   type AutostartControl,
+  type ClientFolders,
   type DataPaths,
   type FileSecurity,
   type HealthProbe,
@@ -89,15 +90,6 @@ const shorten = (text: string | undefined, max = 160) => {
   const line = (text ?? '').split('\n')[0]!.trim();
   return line.length > max ? `${line.slice(0, max - 1)}…` : line;
 };
-
-/** The real user folders, from the forbidden (real) data directory the test setup names. */
-function realUserFolders(env: NodeJS.ProcessEnv): string[] {
-  const forbidden = env[FORBIDDEN_HOME_ENV]?.trim();
-  if (!forbidden) return [];
-  const localAppData = dirname(forbidden);
-  const appDataRoot = dirname(localAppData);
-  return [localAppData, join(appDataRoot, 'Roaming'), dirname(appDataRoot)].map((dir) => dir.toLowerCase());
-}
 
 export async function runDoctor(deps: DoctorDeps): Promise<DoctorReport> {
   const checks: DoctorCheck[] = [];
@@ -498,7 +490,7 @@ export async function runDoctor(deps: DoctorDeps): Promise<DoctorReport> {
         deps.install !== undefined &&
         deps.install.mode !== 'npx' &&
         taskEntry !== undefined &&
-        taskEntry.toLowerCase() !== deps.install.entry.toLowerCase();
+        !getPlatform().samePath(taskEntry, deps.install.entry);
       add(
         elsewhere
           ? {
@@ -868,14 +860,12 @@ export async function runDoctor(deps: DoctorDeps): Promise<DoctorReport> {
 
   // ---- Clients (read-only)
 
-  const real = realUserFolders(env);
+  const { samePath, realClientFolders } = getPlatform();
+  const list = (folders: ClientFolders) =>
+    [folders.appData, folders.localAppData, folders.profile].map((dir) => dir.replace(/[\\/]+$/, ''));
+  const real = realClientFolders(env).flatMap(list);
   const found = clientFolders(env);
-  const folders = found
-    ? [found.appData, found.localAppData, found.profile].map((dir) =>
-        dir.replace(/[\\/]+$/, '').toLowerCase(),
-      )
-    : [];
-  if (real.length > 0 && folders.some((dir) => real.includes(dir))) {
+  if (found && list(found).some((dir) => real.some((other) => samePath(dir, other)))) {
     add({
       area: 'clients',
       id: 'clients',

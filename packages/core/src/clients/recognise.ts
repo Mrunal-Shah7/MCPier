@@ -4,6 +4,7 @@
 // `/mcp` or `/mcp/p/<name>`, or a command that runs MCPier's CLI with `stdio` or `bridge`.
 import { existsSync } from 'node:fs';
 import { DEFAULT_PROFILE, PACKAGE_NAME, type ClientEntrySpec, type ClientEntryStatus } from '@mcpier/shared';
+import { getPlatform } from '../platform/index.js';
 
 const LOCAL_HOSTS = new Set(['127.0.0.1', 'localhost', '[::1]']);
 const PROFILE_PATH = /^\/mcp\/p\/([a-z0-9-]+)\/?$/;
@@ -100,9 +101,7 @@ export function recognise(entries: Map<string, { value: unknown }>, port?: numbe
   return out;
 }
 
-/** Paths compare as Windows does: case and slashes do not matter. */
-const samePath = (a: string, b: string) =>
-  a.replace(/\//g, '\\').toLowerCase() === b.replace(/\//g, '\\').toLowerCase();
+const samePath = (a: string, b: string) => getPlatform().samePath(a, b);
 
 function majorOf(version: string): string {
   return version.split('.')[0]!;

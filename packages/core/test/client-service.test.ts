@@ -501,5 +501,9 @@ describe.runIf(onLinux)('on Linux (change 031)', () => {
     mkdirSync(join(t.clients.root, 'home', '.cursor'), { recursive: true });
     symlinkSync(join(t.clients.root, 'home', '.cursor'), join(t.clients.root, 'cursor-link'));
     expect(() => assertClientPathAllowed(join(t.clients.root, 'cursor-link'), env)).toThrow('Refusing');
+    // Also a file that is not there yet.
+    expect(() => assertClientPathAllowed(join(t.clients.root, 'cursor-link', 'mcp.json'), env)).toThrow(
+      'Refusing',
+    );
   });
 });

@@ -507,7 +507,7 @@ describe('doctor on Linux', () => {
     await world.autostart.enable(TASK, action);
     let status: ServiceStatus = { home: world.paths.dir, state: 'active', lingering: true };
     const service: ServiceControl = {
-      prepare() {},
+      prepare: async () => ({ existed: false, undo: async () => {} }),
       status: async () => status,
       start: async () => {},
       stop: async () => {},
@@ -556,6 +556,13 @@ describe('doctor on Linux', () => {
     expect(check(await doctor(world), 'secret-key')).toMatchObject({
       status: 'fail',
       fix: `Run: chmod 600 "${files.key}"`,
+    });
+    // A damaged key with nothing stored: reading works, saving would not.
+    world.deps.secrets = Object.assign(world.secrets, { keyProblem: async () => 'The key file is damaged.' });
+    expect(check(await doctor(world), 'secret-key')).toMatchObject({
+      status: 'fail',
+      message: 'The key file is damaged.',
+      fix: `Run: rm "${files.key}"`,
     });
     // The store's own sentence names both files; it is shown whole.
     const sentence = `The secrets cannot be opened: ${'long '.repeat(60)}${files.key} … ${files.secrets}`;

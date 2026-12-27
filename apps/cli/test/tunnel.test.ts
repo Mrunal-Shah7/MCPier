@@ -1,4 +1,6 @@
 // A computer without a browser (a server reached over SSH): what to run on one's own computer.
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { getPlatform } from '@mcpier/core';
 import { noBrowserLines, tunnelCommand } from '../src/tunnel.js';
@@ -66,6 +68,18 @@ describe.runIf(process.platform === 'linux')('start and open without a browser (
       const printed = await runCli(['open', '--print-url'], env);
       expect(printed.stdout.trim().split('\n')).toHaveLength(1);
       expect(printed.stderr).toContain(`ssh -L ${port}:127.0.0.1:${port} `);
+      // A screen and xdg-open, but no browser behind it: the link is printed all the same.
+      const bin = join(home.dir, 'bin');
+      mkdirSync(bin);
+      writeFileSync(join(bin, 'xdg-open'), '#!/bin/sh\nexit 3\n', { mode: 0o755 });
+      const screen = { ...env, DISPLAY: ':9', SSH_CONNECTION: '', PATH: `${bin}:${env.PATH}` };
+      expect(getPlatform().hasBrowser(screen)).toBe(true);
+      for (const command of ['start', 'open']) {
+        const failed = await runCli([command], screen);
+        expect(failed.code, failed.stderr).toBe(0);
+        expect(failed.stdout).not.toContain('Opened the dashboard');
+        await signsIn(failed.stdout);
+      }
       const quiet = await runCli(['start', '--no-open'], env);
       expect(quiet.stdout).not.toContain('ssh -L');
     } finally {

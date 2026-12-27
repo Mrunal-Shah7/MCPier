@@ -100,6 +100,7 @@ describe('Servers page', () => {
     const dialog = await screen.findByRole('alertdialog');
     expect(dialog).toHaveTextContent('Delete files?');
     expect(deleted).toBe(false);
+    expect(dialog).toHaveTextContent('Its secrets stay in Credential Manager.');
     await user.click(within(dialog).getByRole('button', { name: 'Delete files' }));
     await waitFor(() => expect(deleted).toBe(true));
     await waitFor(() => expect(screen.queryByRole('row', { name: /files/ })).toBeNull());

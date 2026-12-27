@@ -142,11 +142,12 @@ describe('when the key and the secrets do not fit', () => {
   it('a damaged key without secrets: empty, and saving says to delete it', async () => {
     mkdirSync(join(root, 'keys'));
     writeFileSync(keyFile, 'short');
+    const damaged = `The key file ${keyFile} is damaged. Delete it: no secrets are stored.`;
     expect(await store.listNames()).toEqual([]);
-    await expect(store.set('token', 'x')).rejects.toThrow(
-      `The key file ${keyFile} is damaged. Delete it: no secrets are stored.`,
-    );
+    expect(await store.keyProblem()).toBe(damaged);
+    await expect(store.set('token', 'x')).rejects.toThrow(damaged);
     rmSync(keyFile);
+    expect(await store.keyProblem()).toBeUndefined();
     await store.set('token', 'x');
     expect(await store.get('token')).toBe('x');
   });

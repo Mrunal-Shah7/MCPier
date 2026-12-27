@@ -17,7 +17,7 @@ import {
 } from '@mcpier/core';
 import { CliError } from '../errors.js';
 import { cliContext, resolvePort, sleep } from '../context.js';
-import { HANDOFF_LINK, handoffUrl, openInBrowser, stdoutIsTerminal } from '../dashboard-link.js';
+import { HANDOFF_LINK, handoffUrl, openIfPossible, stdoutIsTerminal } from '../dashboard-link.js';
 import { ownService, servingPid, startedLines, startService } from '../service.js';
 import { noBrowserLines } from '../tunnel.js';
 
@@ -109,7 +109,8 @@ export async function ensureGatewayRunning(
   await checkConfig(paths);
   const service = await ownService(platform, paths.dir);
   const wanted = await resolvePort(paths);
-  const port = service?.status.port ?? wanted;
+  // The service does not see this terminal's MCPIER_PORT: without a port of its own it uses the config's.
+  const port = service ? (service.status.port ?? (await resolvePort(paths, {}))) : wanted;
 
   const running = await findRunningGateway(paths, port);
   if (running) return { port: running.port, started: false, lines: [running.message] };
@@ -206,13 +207,14 @@ export async function startCommand(options: StartOptions): Promise<number> {
   const info = await ensureGatewayRunning(options.cliEntry);
   const dashboard = `${gatewayUrl(info.port)}/`;
   const open = options.open !== false && !options.json && stdoutIsTerminal();
-  const browser = cliContext().platform.hasBrowser(process.env);
   let opened = false;
-  if (open && browser) {
+  let link: { url: string; port: number } | undefined;
+  if (open) {
     try {
-      await openInBrowser((await handoffUrl()).url);
-      opened = true;
+      link = await handoffUrl();
+      opened = await openIfPossible(link.url);
     } catch (error) {
+      link = undefined;
       // The gateway is up either way; say why no browser opened.
       console.error(`mcpier: could not open the dashboard: ${(error as Error).message}`);
     }
@@ -226,8 +228,8 @@ export async function startCommand(options: StartOptions): Promise<number> {
   for (const line of info.lines) console.log(line);
   if (!info.lines.some((line) => line.includes(dashboard))) console.log(`Dashboard: ${dashboard}`);
   if (opened) console.log(`Opened the dashboard, signed in: ${dashboard}`);
-  if (open && !browser) {
-    for (const line of noBrowserLines({ ...(await handoffUrl()), ...HANDOFF_LINK })) console.log(line);
+  if (link && !opened) {
+    for (const line of noBrowserLines({ ...link, ...HANDOFF_LINK })) console.log(line);
   }
   return 0;
 }

@@ -190,7 +190,7 @@ describe('asking systemd', () => {
       const error = await service.enable(NAME, action()).catch((caught: unknown) => caught);
       expect(error).toBeInstanceOf(ServiceUnavailableError);
       expect(error).toMatchObject({ why, message });
-      expect(() => service.prepare(action())).toThrow(message);
+      await expect(service.prepare(NAME, action())).rejects.toThrow(message);
       expect(existsSync(join(root, `${NAME}.service`))).toBe(false);
       expect(calls).toEqual([]);
     };
@@ -201,6 +201,49 @@ describe('asking systemd', () => {
     );
     there = new Set();
     await unavailable('no-systemd', 'systemd is not running here. Use mcpier start --foreground.');
+  });
+
+  it('a socket with nobody behind it: said before anything is changed, and never in the way', async () => {
+    answers.systemctl = new Error('Failed to connect to bus: No such file or directory');
+    const error = await service.prepare(NAME, action()).catch((caught: unknown) => caught);
+    expect(error).toBeInstanceOf(ServiceUnavailableError);
+    expect((error as Error).message).toBe(
+      'systemd does not answer here (Failed to connect to bus: No such file or directory). Sign in as ann over SSH and try again.',
+    );
+    // A unit that is there already: `start` then runs MCPier without it, and it can be removed.
+    writeFileSync(join(root, `${NAME}.service`), buildUnit(action()));
+    linked();
+    await expect(service.status(NAME)).rejects.toBeInstanceOf(ServiceUnavailableError);
+    expect(await service.disable(NAME)).toBe(true);
+    expect(existsSync(join(root, `${NAME}.service`))).toBe(false);
+    expect(existsSync(join(root, 'default.target.wants', `${NAME}.service`))).toBe(false);
+  });
+
+  it('undo puts back nothing, the unit as it was, and one that was turned off by hand', async () => {
+    const file = join(root, `${NAME}.service`);
+    const none = await service.prepare(NAME, action());
+    expect(none.existed).toBe(false);
+    await service.enable(NAME, action());
+    await none.undo();
+    expect(existsSync(file)).toBe(false);
+
+    const former = buildUnit(action({ env: { PATH: '/former' } }));
+    writeFileSync(file, former);
+    const off = await service.prepare(NAME, action());
+    expect(off.existed).toBe(true);
+    await service.enable(NAME, action());
+    calls.length = 0;
+    await off.undo();
+    expect(readFileSync(file, 'utf8')).toBe(former);
+    expect(calls.map((call) => call.split('--user ')[1])).toEqual([
+      'daemon-reload',
+      `disable --quiet ${NAME}.service`,
+    ]);
+    linked();
+    const on = await service.prepare(NAME, action());
+    calls.length = 0;
+    await on.undo();
+    expect(calls.at(-1)).toContain(`enable --quiet ${NAME}.service`);
   });
 
   it('finds its session by either socket, and takes only a runtime folder of its own', async () => {
@@ -248,7 +291,6 @@ describe('asking systemd', () => {
 function systemdAnswers(): boolean {
   if (process.platform !== 'linux') return false;
   try {
-    new SystemdService().prepare(action());
     const env = { ...process.env, XDG_RUNTIME_DIR: `/run/user/${process.getuid!()}` };
     execFileSync('systemctl', ['--user', 'show-environment'], { env, stdio: 'ignore' });
     return true;

@@ -27,6 +27,25 @@ export async function openInBrowser(url: string): Promise<void> {
   await cliContext().platform.openUrl(url);
 }
 
+/**
+ * Opens a URL and says whether that worked. False on Linux without a browser, or with one that
+ * cannot be opened: the user then gets the link to open elsewhere. On Windows a failure is an error.
+ */
+export async function openIfPossible(
+  url: string,
+  open: (url: string) => Promise<void> = openInBrowser,
+): Promise<boolean> {
+  const { platform } = cliContext();
+  if (!platform.hasBrowser(process.env)) return false;
+  try {
+    await open(url);
+    return true;
+  } catch (error) {
+    if (platform.system === 'windows') throw error;
+    return false;
+  }
+}
+
 /** Whether standard output is an interactive terminal (a start the user typed). */
 export function stdoutIsTerminal(): boolean {
   if (underTestGuard() && process.env[TEST_TTY_ENV] === '1') return true;

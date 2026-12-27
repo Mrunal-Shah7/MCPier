@@ -375,5 +375,10 @@ and put back; `autostart disable`; uninstall.
 - **`linux-try.sh`** drops the Windows folders WSL adds to `PATH`, gets pnpm through corepack, and keeps its folder with `KEEP=<name>`.
 - **`autostart status`** also says how the service is doing and whether it starts without a sign-in.
 - **Tests under root:** Ubuntu in WSL signs in as root, so the test helper takes the root warning out of the output of the CLI.
+- **`ServiceControl.prepare`** asks systemd a real question and answers with an `undo`, which puts back what was installed. A socket can be there
+  without anybody behind it, and `enable` had stopped MCPier by the time it found out (review).
+- **`enable` stops the service before the gateway,** whatever its data directory: it may hold the port.
+- **An `xdg-open` that fails** gives the link and the tunnel, as without a browser. On Windows a failure stays an error.
+- **A damaged key with nothing stored** fails in `doctor`; the plan had said the first two states pass, and this is the third.
 - **Only the installed Ubuntu 24.04 is used** (owner, 2026-12-27: "i just want you to test on the installed WSL"). No clean system is downloaded, so AC-1
   is shown on Ubuntu 24.04 only, with the package installed into a temporary folder, and the restart of AC-5 is left for the owner's VPS.

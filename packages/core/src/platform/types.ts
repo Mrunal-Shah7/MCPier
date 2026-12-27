@@ -152,6 +152,8 @@ export interface SecretStore {
   internal(): InternalSecretStore;
   /** Linux: the files that hold the secrets and their key. A copy of one without the other opens nothing. */
   readonly files?: { secrets: string; key: string };
+  /** Linux: why nothing can be saved although nothing is stored (a damaged key file). */
+  keyProblem?(): Promise<string | undefined>;
 }
 
 /**
@@ -175,11 +177,12 @@ export interface ServiceStatus extends NonNullable<AutostartStatus['service']> {
 /** MCPier as a service the system watches (systemd on Linux). Names as for `AutostartControl`. */
 export interface ServiceControl {
   /**
-   * Throws, before anything is changed, when the system cannot run this action as a service
-   * (`ServiceUnavailableError` when there is no systemd or no session of the user's own).
+   * Before anything is changed: throws when the system cannot run this action as a service
+   * (`ServiceUnavailableError` when systemd does not answer). `undo` puts back what is installed now,
+   * be it nothing, a service, or one that was turned off by hand.
    */
-  prepare(action: AutostartAction): void;
-  /** Undefined: not installed. Throws `ServiceUnavailableError` as `prepare` does. */
+  prepare(name: string, action: AutostartAction): Promise<{ existed: boolean; undo(): Promise<void> }>;
+  /** Undefined: not installed. Throws `ServiceUnavailableError` when systemd does not answer. */
   status(name: string): Promise<ServiceStatus | undefined>;
   start(name: string): Promise<void>;
   stop(name: string): Promise<void>;

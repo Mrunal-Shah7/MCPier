@@ -6,7 +6,9 @@ import {
   readAutostartStatus,
   type AutostartAction,
   type AutostartControl,
+  ServiceUnavailableError,
   type ServiceControl,
+  type ServiceStatus,
 } from '@mcpier/core';
 import {
   PACKAGE_NAME,
@@ -93,41 +95,42 @@ async function enableService(
 ): Promise<number> {
   const { control, taskName: name, out } = deps;
   // Throws before anything is changed.
-  service.prepare(action);
+  const { existed, undo } = await service.prepare(name, action);
   const { platform, paths } = cliContext();
   // systemd starts MCPier in the data directory, so that must exist.
   await ensureDataDir(paths.dir, platform);
   await checkConfig(paths);
   const port = await resolvePort(paths);
 
-  const former = await control.query(name);
-  const formerStatus = former && (await service.status(name));
+  const before = await service.status(name);
+  const serviceRan = before !== undefined && isUp(before);
   const failure = gatewayFailure(paths);
-  const ranBefore = (await stopGateway()).stopped;
-  if (formerStatus && isUp(formerStatus)) await service.stop(name);
-
+  let gatewayRan = false;
   let pid: number | undefined;
   let problem: Error | undefined;
   try {
+    // The service first, whatever its data directory: it may hold the port this one needs.
+    if (serviceRan) await service.stop(name);
+    gatewayRan = (await stopGateway()).stopped;
     await control.enable(name, action);
     pid = await startService({ name, control: service }, paths, port, START_TIMEOUT_MS);
   } catch (error) {
     problem = error as Error;
   }
   if (pid === undefined) {
-    const error = failure();
-    if (former) await control.enable(name, former);
-    else await control.disable(name);
-    if (formerStatus && isUp(formerStatus)) await service.start(name).catch(() => {});
-    else if (ranBefore) await startInBackground(cliEntry, paths, port, START_TIMEOUT_MS).catch(() => {});
+    const { options } = failure();
+    // Each step on its own: what ran before runs again whatever else fails.
+    await undo().catch(() => {});
+    if (serviceRan) await service.start(name).catch(() => {});
+    if (gatewayRan) await startInBackground(cliEntry, paths, port, START_TIMEOUT_MS).catch(() => {});
     throw new CliError(
       `Autostart was not turned on: ${problem ? problem.message : 'the service did not start MCPier.'}`,
-      error.options,
+      problem instanceof CliError ? problem.options : options,
     );
   }
 
   out(`Autostart is on: the service "${name}" runs MCPier and starts it with this machine.`);
-  if (former) out('  It replaces the service that was there.');
+  if (existed) out('  It replaces the service that was there.');
   out(`  Runs: ${action.command} ${action.arguments}`);
   if (deps.env.MCPIER_HOME?.trim()) out('  It keeps your MCPIER_HOME.');
   if (deps.env.MCPIER_PORT?.trim()) out('  It keeps your MCPIER_PORT.');
@@ -150,7 +153,14 @@ async function enableService(
 
 export async function autostartDisable(deps: AutostartDeps = defaults()): Promise<number> {
   const words = wordsOf(deps);
-  const before = deps.service && (await deps.service.status(deps.taskName));
+  let before: ServiceStatus | undefined;
+  let silent = false;
+  try {
+    before = await deps.service?.status(deps.taskName);
+  } catch (error) {
+    if (!(error instanceof ServiceUnavailableError)) throw error;
+    silent = true;
+  }
   const removed = await deps.control.disable(deps.taskName);
   deps.out(
     removed
@@ -158,6 +168,8 @@ export async function autostartDisable(deps: AutostartDeps = defaults()): Promis
       : `Autostart was already off: there is no ${words.autostart} "${deps.taskName}".`,
   );
   if (removed && before && isUp(before)) deps.out('MCPier was stopped with it. Start it with: mcpier start');
+  if (removed && silent)
+    deps.out('systemd does not answer here, so MCPier may still run. Stop it with: mcpier stop');
   if (before?.lingering) {
     deps.out('To stop keeping your services after sign-out: loginctl disable-linger');
   }

@@ -138,8 +138,8 @@ npm package.
   its session [tested: `linux-processes.test.ts`]. The guard is `sentinel-linux.js` [tested: `orphans.test.ts`].
 - **Data directory:** `~/.local/share/mcpier`, 700, restricted again at every start; when that fails MCPier does not start
   [tested: `linux-files.test.ts`].
-- **Autostart** is the systemd user service `mcpier`. `enable` stops what runs, starts the service, and puts everything back
-  when it does not come up. `start` and the bridge use the service of their data directory; `stop` asks MCPier first
+- **Autostart** is the systemd user service `mcpier`. `enable` first asks systemd whether it answers, then stops what runs and
+  starts the service; when it does not come up, what was installed and what ran are put back. `start` and the bridge use the service of their data directory; `stop` asks MCPier first
   [tested: `linux-service.test.ts`, `service-commands.test.ts`, both also with a real test service].
 - **No browser:** `start`, `open` and `auth login` print an `ssh -L` command and the link [tested: `tunnel.test.ts`].
 - **Root** is a warning at `start`, in `doctor` and in the log.

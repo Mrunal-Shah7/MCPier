@@ -163,6 +163,14 @@ export class FileSecretStore implements SecretStore {
     return { key, contents };
   }
 
+  private damagedKey(): string {
+    return `The key file ${this.keyFile} is damaged. Delete it: no secrets are stored.`;
+  }
+
+  keyProblem(): Promise<string | undefined> {
+    return this.inTurn(async () => ((await this.open()).key === 'damaged' ? this.damagedKey() : undefined));
+  }
+
   private async makeKey(): Promise<Buffer> {
     const key = randomBytes(KEY_BYTES);
     await fs.mkdir(dirname(this.keyFile), { recursive: true, mode: 0o700 });
@@ -196,11 +204,7 @@ export class FileSecretStore implements SecretStore {
   write(section: Section, name: string, value: string): Promise<void> {
     return this.inTurn(async () => {
       const found = await this.open();
-      if (found.key === 'damaged') {
-        throw new SecretStoreError(
-          `The key file ${this.keyFile} is damaged. Delete it: no secrets are stored.`,
-        );
-      }
+      if (found.key === 'damaged') throw new SecretStoreError(this.damagedKey());
       // The key first: secrets without a key could never be read.
       const key = found.key ?? (await this.makeKey());
       const contents = found.contents ?? {

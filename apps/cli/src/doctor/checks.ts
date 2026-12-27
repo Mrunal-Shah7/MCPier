@@ -700,6 +700,17 @@ export async function runDoctor(deps: DoctorDeps): Promise<DoctorReport> {
 
   /** Linux: the secrets and their key are files, so only the user may open them. */
   async function checkSecretFiles(files: { secrets: string; key: string }): Promise<void> {
+    const problem = await deps.secrets?.keyProblem?.().catch(() => undefined);
+    if (problem) {
+      add({
+        area: 'secrets',
+        id: 'secret-key',
+        status: 'fail',
+        message: problem,
+        fix: `Run: rm "${files.key}"`,
+      });
+      return;
+    }
     const there = [files.key, files.secrets].filter((file) => existsSync(file));
     const open: string[] = [];
     for (const file of there) {
@@ -719,10 +730,9 @@ export async function runDoctor(deps: DoctorDeps): Promise<DoctorReport> {
             area: 'secrets',
             id: 'secret-key',
             status: 'pass',
-            message:
-              there.length === 0
-                ? 'No secrets are stored yet.'
-                : `Back up both: the secrets (${files.secrets}) and their key (${files.key}). One alone opens nothing.`,
+            message: !existsSync(files.secrets)
+              ? 'No secrets are stored yet.'
+              : `Back up both: the secrets (${files.secrets}) and their key (${files.key}). One alone opens nothing.`,
           },
     );
   }

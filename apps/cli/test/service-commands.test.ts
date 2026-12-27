@@ -1,6 +1,6 @@
 // MCPier as a service: `autostart enable`, `start` and `stop` with a stand-in for systemd that starts a
 // real gateway, in this process, on both systems. Linux only: the same through a real test service.
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   FakeAutostart,
@@ -37,12 +37,23 @@ class FakeService extends FakeAutostart implements ServiceControl {
   /** What the service runs instead: a MCPier that never comes up. */
   broken = false;
   unavailable: Error | undefined;
+  undoFails = false;
 
   private get unit() {
     return this.tasks.get(NAME);
   }
-  prepare(): void {
+  async prepare() {
     if (this.unavailable) throw this.unavailable;
+    const former = this.unit;
+    return {
+      existed: former !== undefined,
+      undo: async () => {
+        this.events.push('undo');
+        if (this.undoFails) throw new Error('disk full');
+        if (former) this.tasks.set(NAME, former);
+        else this.tasks.delete(NAME);
+      },
+    };
   }
   override async enable(name: string, action: AutostartAction): Promise<void> {
     this.events.push('enable');
@@ -97,13 +108,17 @@ let lines: string[];
 const homes: TempHome[] = [];
 
 /** The unit Linux writes, on either system. */
-const unit = (dir = home.dir, unitPort: number | undefined = port): AutostartAction => ({
-  command: process.execPath,
-  args: [CLI_ENTRY, 'run-gateway'],
-  arguments: 'mcpier.js run-gateway',
-  env: { MCPIER_HOME: dir, ...(unitPort ? { MCPIER_PORT: String(unitPort) } : {}) },
-  workingDirectory: dir,
-});
+const unit = (...given: [dir?: string, port?: number]): AutostartAction => {
+  const [dir = home.dir] = given;
+  const unitPort = given.length > 1 ? given[1] : port;
+  return {
+    command: process.execPath,
+    args: [CLI_ENTRY, 'run-gateway'],
+    arguments: 'mcpier.js run-gateway',
+    env: { MCPIER_HOME: dir, ...(unitPort ? { MCPIER_PORT: String(unitPort) } : {}) },
+    workingDirectory: dir,
+  };
+};
 const newHome = () => {
   const made = createTempHome();
   homes.push(made);
@@ -189,18 +204,23 @@ describe('autostart enable with a service', () => {
     expect(await answers()).toBe(false);
   });
 
-  it('takes over from a service of another data directory', async () => {
-    const other = newHome();
-    const otherPort = await getFreePort();
-    vi.stubEnv('MCPIER_HOME', other.dir);
-    vi.stubEnv('MCPIER_PORT', String(otherPort));
-    await service.enable(NAME, unit(other.dir, otherPort));
-    expect((await ensureGatewayRunning(CLI_ENTRY)).started).toBe(true);
-    vi.stubEnv('MCPIER_HOME', home.dir);
-    vi.stubEnv('MCPIER_PORT', String(port));
-    expect(await enable()).toBe(0);
-    expect([await answers(otherPort), await answers()]).toEqual([false, true]);
-  });
+  it.each(['another port', 'the same port'])(
+    'takes over from a service of another data directory on %s',
+    async (which) => {
+      const other = newHome();
+      const otherPort = which === 'the same port' ? port : await getFreePort();
+      vi.stubEnv('MCPIER_HOME', other.dir);
+      vi.stubEnv('MCPIER_PORT', String(otherPort));
+      await service.enable(NAME, unit(other.dir, otherPort));
+      expect((await ensureGatewayRunning(CLI_ENTRY)).started).toBe(true);
+      vi.stubEnv('MCPIER_HOME', home.dir);
+      vi.stubEnv('MCPIER_PORT', String(port));
+      expect(await enable()).toBe(0);
+      if (otherPort !== port) expect(await answers(otherPort)).toBe(false);
+      expect((await ensureGatewayRunning(CLI_ENTRY)).started).toBe(false);
+      expect(service.events).toEqual(['enable', 'start', 'stop', 'enable', 'start']);
+    },
+  );
 
   it('puts everything back when the service does not come up', async () => {
     const before = await ensureGatewayRunning(CLI_ENTRY);
@@ -223,6 +243,25 @@ describe('autostart enable with a service', () => {
     expect(service.tasks.get(NAME)).toEqual(former);
     await vi.waitFor(async () => expect(await answers()).toBe(true), { timeout: 10_000, interval: 100 });
   }, 60_000);
+
+  it('starts the gateway that ran before again, whatever else fails', async () => {
+    await ensureGatewayRunning(CLI_ENTRY);
+    vi.spyOn(service, 'enable').mockRejectedValue(new Error('Failed to connect to bus'));
+    service.undoFails = true;
+    await expect(enable()).rejects.toThrow('Autostart was not turned on: Failed to connect to bus');
+    expect(await answers()).toBe(true);
+    await stopGateway();
+  });
+
+  it('disable says when systemd does not answer', async () => {
+    await service.enable(NAME, unit());
+    service.unavailable = new ServiceUnavailableError('no-session', 'systemd does not answer here');
+    await autostartDisable(deps());
+    expect(lines).toEqual([
+      `Autostart is off: removed the service "${NAME}".`,
+      'systemd does not answer here, so MCPier may still run. Stop it with: mcpier stop',
+    ]);
+  });
 
   it('changes nothing without systemd', async () => {
     await ensureGatewayRunning(CLI_ENTRY);
@@ -255,6 +294,23 @@ describe('start and stop with a service', () => {
     expect(error.options.hint).toBe(`To change it: MCPIER_PORT=${other} mcpier autostart enable`);
     vi.stubEnv('MCPIER_PORT', '');
     expect((await ensureGatewayRunning(CLI_ENTRY)).port).toBe(port);
+  });
+
+  it('refuses another port than the config has, when the service has none of its own', async () => {
+    const configured = await getFreePort();
+    await ensureGatewayRunning(CLI_ENTRY);
+    await stopGateway();
+    const file = home.paths.config;
+    const config = JSON.parse(readFileSync(file, 'utf8')) as { settings: object };
+    writeFileSync(file, JSON.stringify({ ...config, settings: { ...config.settings, port: configured } }));
+    await service.enable(NAME, unit(home.dir, undefined));
+    await expect(ensureGatewayRunning(CLI_ENTRY)).rejects.toThrow(
+      `The service "${NAME}" uses port ${configured}, not ${port}.`,
+    );
+    expect(service.events).toEqual(['enable']);
+    // As systemd does: the service does not see this terminal's variables.
+    vi.stubEnv('MCPIER_PORT', undefined);
+    expect(await ensureGatewayRunning(CLI_ENTRY)).toMatchObject({ started: true, port: configured });
   });
 
   it('a service that fails is stopped, and stays installed', async () => {

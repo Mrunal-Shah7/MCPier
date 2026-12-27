@@ -12,11 +12,20 @@ export interface NoBrowserLink {
   again: string;
 }
 
+/** Some containers run as a user the system has no name for. */
+function userName(): string {
+  try {
+    return userInfo().username;
+  } catch {
+    return '<user>';
+  }
+}
+
 /** `ssh -L …` to this computer: the address and port of the present SSH connection, else its name. */
 export function tunnelCommand(
   port: number,
   env: NodeJS.ProcessEnv = process.env,
-  user = userInfo().username,
+  user = userName(),
   host = hostname(),
 ): string {
   // The client's address and port, then the server's.

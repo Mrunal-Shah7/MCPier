@@ -80,7 +80,7 @@ export function ServerActionsMenu({
         title={`Delete ${server.name}?`}
         description={
           <p>
-            This removes <strong>{server.name}</strong> from MCPier and stops it. Its secrets stay in
+            This removes <strong>{server.name}</strong> from MCPier and stops it. Its secrets stay in{' '}
             {words.secrets}.
           </p>
         }

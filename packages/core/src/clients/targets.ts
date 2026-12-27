@@ -3,7 +3,7 @@
 // for it to pick a change up. One module for `doctor`, the gateway's API and the CLI. Project-level
 // files are never read or written.
 import { existsSync, realpathSync } from 'node:fs';
-import { join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import { CLIENT_IDS, CLIENT_LABELS, type ClientFileFormat, type ClientId } from '@mcpier/shared';
 import { CLAUDE_STORE_PACKAGE, getPlatform } from '../platform/index.js';
 import { CLIENT_ROOT_ENV } from '../platform/test-guard.js';
@@ -116,11 +116,13 @@ export class ClientGuardError extends Error {
   }
 }
 
-const linkedPath = (path: string) => {
+/** Where a path really is, also for a file that does not exist yet in a folder that is a link. */
+const linkedPath = (path: string): string => {
   try {
     return realpathSync(path);
   } catch {
-    return path;
+    const parent = dirname(path);
+    return parent === path ? path : join(linkedPath(parent), basename(path));
   }
 };
 

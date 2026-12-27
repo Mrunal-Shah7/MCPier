@@ -9,7 +9,7 @@
 Add your MCP servers once. Point every client at MCPier. Done.
 
 [![Version 2.5.0](https://img.shields.io/badge/version-2.5.0-10b981)](#install)
-[![Platform: Windows](https://img.shields.io/badge/platform-Windows-0078d4)](#requirements)
+[![Platform: Windows and Linux](https://img.shields.io/badge/platform-Windows%20%7C%20Linux-0078d4)](#requirements)
 [![Node.js 24](https://img.shields.io/badge/node-24-339933)](https://nodejs.org/)
 [![MCP 2026-07-28](https://img.shields.io/badge/MCP-2026--07--28%20stateless-8b5cf6)](https://modelcontextprotocol.io/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-f59e0b)](LICENSE)
@@ -42,7 +42,7 @@ Clients add MCPier once, at `http://127.0.0.1:47800/mcp` or through the stdio br
 
 ### Apply to client, Import and the MCP registry
 
-- **Apply to client and Import:** `mcpier apply <client>` (or **Apply** on the Clients page) adds MCPier to Claude Desktop, Cursor, VS Code, Codex or Claude Code after a preview and a backup, and Undo puts it back; `mcpier import-client <client>` brings a client's own servers into MCPier, secrets into Credential Manager.
+- **Apply to client and Import:** `mcpier apply <client>` (or **Apply** on the Clients page) adds MCPier to Claude Desktop, Cursor, VS Code, Codex, Claude Code, Devin, Cline or OpenCode after a preview and a backup, and Undo puts it back; `mcpier import-client <client>` brings a client's own servers into MCPier, secrets into the secret store.
 - **The MCP registry:** search the official MCP registry (or browse what was updated lately) and add a server from it (npm, PyPI or remote), pinned to its version, with a notice when a newer one is published. Results show each server's icon and which ones you already added; **More details** opens inside the row, the arrow keys move between results, and **Load more** brings the next page. The gateway fetches the icons, so the dashboard still loads nothing from other sites; a server's website favicon is fetched only when you open its details, and the icon carries over when you add it.
 
 ### Several accounts per server
@@ -69,7 +69,7 @@ Clients add MCPier once, at `http://127.0.0.1:47800/mcp` or through the stdio br
 ### 🔐 OAuth and header-based auth
 
 - **OAuth:** MCPier handles the whole sign-in: discovery, dynamic client registration or your own client ID, the browser flow, scopes, step-up and automatic token refresh. Tested with Notion, Atlassian and Canva.
-- **Headers and environment variables:** `Authorization: Bearer secret:github-token`. The `secret:` reference is resolved from Windows Credential Manager at run time, so the value never sits in a config file.
+- **Headers and environment variables:** `Authorization: Bearer secret:github-token`. The `secret:` reference is resolved from the secret store (Windows Credential Manager, or an encrypted file on Linux) at run time, so the value never sits in a config file.
 
 <p align="center"><img alt="A server's page with its Authorization card: client registration, issuer, granted scopes, token expiry and the sign-in actions" src="https://raw.githubusercontent.com/Mrunal-Shah7/mcpier/main/assets/screenshots/server-auth.png" width="85%"></p>
 
@@ -96,6 +96,7 @@ Only the tools the model searches for reach its context, whether you run 3 serve
 `execute` runs a short JavaScript or TypeScript script in a sandbox (QuickJS, in its own thread). Inside, each tool of the client's profile is a function: `await tools.github__list_issues({ … })`, plus `mcp.search`, `mcp.call`, `mcp.listServers` and `console.log`. The script returns only what it chooses; the Call log shows the script with the calls it made, and Usage shows the tokens it kept out of the model's context.
 
 - **What clients see** (Settings → Code mode, or `mcpier settings set codeMode.exposure <mode>`): `classic` (`list_servers`, `search_tools`, `call_tool`), `code` (`execute` instead of `call_tool`) or `both` (the default). Clients may need to reconnect to see a change.
+- **What these tools tell the model** (Settings → Tools & search → **Texts for the model**): read the description of each meta-tool and the instructions MCPier sends when a client connects, and put your own words in their place, up to 2,000 characters each. **Restore default** brings MCPier's own back. From the terminal: `mcpier settings set metaDescriptions.search_tools "<text>"`, and `null` to restore.
 - **Limits:** 30 seconds and 64 MB per script, 25 tool calls per script by default (`codeMode.maxToolCalls`, up to 500), 5 calls at once, 4 scripts at once. No network, files or modules inside the sandbox.
 - **Try one:** `mcpier exec script.ts`, or the Tester's **Script** mode.
 
@@ -118,6 +119,43 @@ MCPier reads every tool result before the model does. It looks for text written 
 
 Change it in Settings → Firewall, or with `mcpier settings set firewall.mode block`. Servers you trust can skip the scan (`firewall.trustedServers`). The rules are pattern-based and deliberately narrow: they catch common injections, not every possible one.
 
+### Skills and instructions that come with servers
+
+Some MCP servers bring their own skills: instructions that teach an agent to use their tools well. MCPier passes them on, and the usage instructions a server sends when it connects:
+
+- **In clients that know MCP skills**, such as Claude Code, they appear as MCPier's own: `/mcpier:issue-triage`.
+- **In every other client**, `search_tools` shows matching skills above the tools, and `load_skill` reads one. It is listed only while a server has a skill to offer.
+- **Instructions** appear in `list_servers`, at most 2,000 characters a server.
+- **Always named:** the agent is told which server wrote a skill, and that it does not come from you. A skill runs nothing by itself, and its tools go through approvals and the firewall like any other.
+
+The **Skills** tab on a server's page shows each skill, its files and its switch, and what MCPier cannot offer and why. The firewall reads a skill's description and file names when it is listed and each file when an agent first asks for it. Text that looks written to steer the model switches the skill off until you have looked and switched it on; hostile instructions are left out. These rules are patterns: they miss some, so look at a skill before you rely on it.
+
+### Your own skills
+
+A skill is a folder with a `SKILL.md`: it tells an agent how you want something done. Add yours on the **Skills** page, or in the terminal, and every connected client can find and read them:
+
+```bash
+mcpier skills add ./release-notes
+mcpier skills add https://github.com/owner/repository/tree/main/skills/release-notes
+```
+
+- **You see it first:** name, files, text, and what the firewall finds in any of them. It is saved after you confirm.
+- **For all or for some:** a skill can belong to a server, to some profiles, or to every client. `list_servers` names yours, so agents know they are there.
+- **From GitHub** it comes from public repositories and stays at the version you looked at. MCPier looks once a day for a newer one, shows what changed, and takes it only when you say so.
+- **Not an editor:** to change a skill's text, add it again. Up to 512 files and 5 MB each. Backups include them.
+
+### Know when a server changes its tools or skills
+
+A tool's description and schema are text the model trusts, and a server can change them at any time. MCPier remembers the version of each tool you last saw and tells you when a server lists another one:
+
+- **A notice** in the notifications drawer: "github changed 3 tools and added 1, 1 with a warning".
+- **The Changes tab** on the server's page: old and new side by side, with new, gone and changed-back tools named. The firewall's rules are run over the new text, and a match is shown as a warning with the passage.
+- **You decide:** nothing is held back and a changed tool keeps working. Turn it off there, or press **Mark all as seen**. A server that changes often can be silenced with **Don't notify me about this server** (`notifyChanges: false` in `config.json`).
+
+Skills and instructions are on the same list: a changed skill stays on offer, and the list names its changed files.
+
+What a server lists the first time counts as seen, and so does everything MCPier already knew before this feature. Only a server's own account is compared.
+
 ### Sign in from the chat
 
 When a server that uses OAuth needs sign-in, the model doesn't just say "fix it in MCPier". `list_servers` and `call_tool` give it a one-time sign-in link (`http://127.0.0.1:47800/auth/connect?code=…`) to hand to you. Opening it starts that server's sign-in in your browser, just like the dashboard's **Sign in** button. Each link works once and expires after 10 minutes.
@@ -134,13 +172,13 @@ If a card doesn't appear, check three things. The server's page should show a **
 
 ### Dashboard and CLI
 
-Everything works both ways. The **web dashboard** has servers with their real logos and live status, a tool catalog with per-tool toggles, a tool tester, a JSON editor for server entries, a secrets page, Apply to client and copy-paste setup, and the MCP registry. Servers show as a table or a grid with a search box, a notifications drawer gathers everything that needs you (approvals, sign-ins, servers that stopped, an update), and Settings and Clients are split into tabs. The **`mcpier` CLI** does the same from a terminal, and is scriptable with `--json`.
+Everything works both ways. The **web dashboard** has servers with their real logos and live status, a tool catalog with per-tool toggles, a tool tester, a JSON editor for server entries, a secrets page, Apply to client and copy-paste setup, and the MCP registry. Servers show as a table or a grid with a search box, a notifications drawer gathers everything that needs you (approvals, sign-ins, servers that stopped, changed tools, an update), and Settings and Clients are split into tabs. The **`mcpier` CLI** does the same from a terminal, and is scriptable with `--json`.
 
 <p align="center"><img alt="Editing a server entry as JSON, with a connection test beside it" src="https://raw.githubusercontent.com/Mrunal-Shah7/mcpier/main/assets/screenshots/server-edit.png" width="85%"></p>
 
 ### Works with all the clients
 
-Claude Code, Claude Desktop, Codex, Cursor and VS Code can be set up with one command, and any other MCP client works through the HTTP URL or the stdio command. See [Connect your clients](#connect-your-clients).
+Claude Code, Claude Desktop, Codex, Cursor, VS Code, Devin (formerly Windsurf), Cline and OpenCode can be set up with one command, and any other MCP client works through the HTTP URL or the stdio command. See [Connect your clients](#connect-your-clients).
 
 ### Usage tracking and tool-call logging
 
@@ -153,11 +191,11 @@ Claude Code, Claude Desktop, Codex, Cursor and VS Code can be set up with one co
 
 ### 📥 Import your existing config
 
-Already have servers in a client? `mcpier import-client <client>` reads them from the client's own config, and `mcpier server import` reads any `mcpServers` (or VS Code `servers`) block. Credential-looking values and OAuth client secrets move into Credential Manager on the way in. A server whose env variable, header, URL or OAuth client still holds a placeholder such as `${input:token}` is left out, and the message names the value to replace.
+Already have servers in a client? `mcpier import-client <client>` reads them from the client's own config, and `mcpier server import` reads any `mcpServers` (or VS Code `servers`) block. Credential-looking values and OAuth client secrets move into the secret store on the way in. A server whose env variable, header, URL or OAuth client still holds a placeholder such as `${input:token}` is left out, and the message names the value to replace.
 
 ## Requirements
 
-- Windows 10 or 11
+- Windows 10 or 11, or Linux with glibc and systemd. It is checked on Ubuntu 24.04 (x64); other versions of Ubuntu and Debian should work but are not checked. Alpine is not supported
 - [Node.js 24](https://nodejs.org/)
 
 ## Install
@@ -175,9 +213,25 @@ To try it without installing:
 npx mcpier-gateway start
 ```
 
-MCPier keeps its data in `%LOCALAPPDATA%\MCPier\` whichever way it runs, so moving from `npx` to a global install keeps every server, secret, sign-in and profile. Commands work in Git Bash, PowerShell and Command Prompt.
+MCPier keeps its data in `%LOCALAPPDATA%\MCPier\` (on Linux `~/.local/share/mcpier`) whichever way it runs, so moving from `npx` to a global install keeps every server, secret, sign-in and profile. Commands work in Git Bash, PowerShell and Command Prompt.
 
 **From source** (for development): clone the repository, then run `pnpm install` and `pnpm build`. The CLI is `apps/cli/dist/mcpier.js` (run it with `node`), and `pnpm package:pack` builds the npm package into `dist/`.
+
+### On Linux, or on a server you reach over SSH
+
+```bash
+npm install -g mcpier-gateway
+mcpier autostart enable
+```
+
+`autostart enable` runs MCPier as a systemd service of your own user: it starts with the machine, before anybody signs in, and again after a crash. If Ubuntu or Debian asks for it, it prints one `sudo loginctl enable-linger` command to run once. Without systemd, keep `mcpier start --foreground` running instead.
+
+- **No browser on the server:** `mcpier open` prints an `ssh -L` command for your own computer and a link to open there. The dashboard and OAuth sign-ins then work through that tunnel; MCPier itself listens on `127.0.0.1` only.
+- **Use an ordinary user, not root.** Every MCP server runs with the rights of the user MCPier runs as.
+- **Other users of the same machine** can call `/mcp`, because it needs no key.
+- **Secrets** are in `~/.local/share/mcpier/secrets.json`, encrypted; their key is in `~/.config/mcpier/secret-key`. Back up both: one alone opens nothing. A program that runs as your user can read both.
+- **Moving from Windows:** `mcpier backup` there, `mcpier restore` here. The preview names every command that is missing and every path that is still a Windows path.
+- **Clients:** Apply and Import know the same clients as on Windows, but Claude Desktop: it is not available on Linux.
 
 ## Quick start
 
@@ -215,13 +269,16 @@ mcpier import-client claude-desktop
 
 `mcpier apply <client>` adds MCPier to a client's user-level config. It shows what will change, backs the file up, writes only MCPier's entry and says how the client picks it up; `mcpier clients undo <id>` reverses it. The dashboard's **Clients** page does the same, with the history and backups.
 
-| Client         | Command                       | Connects through |
-| -------------- | ----------------------------- | ---------------- |
-| Claude Code    | `mcpier apply claude-code`    | HTTP             |
-| Claude Desktop | `mcpier apply claude-desktop` | stdio bridge     |
-| Codex          | `mcpier apply codex`          | stdio bridge     |
-| Cursor         | `mcpier apply cursor`         | HTTP             |
-| VS Code        | `mcpier apply vscode`         | HTTP             |
+| Client                    | Command                       | Connects through |
+| ------------------------- | ----------------------------- | ---------------- |
+| Claude Code               | `mcpier apply claude-code`    | HTTP             |
+| Claude Desktop            | `mcpier apply claude-desktop` | stdio bridge     |
+| Codex                     | `mcpier apply codex`          | stdio bridge     |
+| Cursor                    | `mcpier apply cursor`         | HTTP             |
+| VS Code                   | `mcpier apply vscode`         | HTTP             |
+| Devin (formerly Windsurf) | `mcpier apply devin`          | HTTP             |
+| Cline                     | `mcpier apply cline`          | HTTP             |
+| OpenCode 1                | `mcpier apply opencode`       | HTTP             |
 
 `mcpier import-client <client>` brings the servers a client already has into MCPier; each stays in the client unless you `--remove` it. To paste a snippet yourself (another client, or a project-level config), `mcpier connect <client>` prints it. Add `--profile <name>` to any of them for one profile.
 
@@ -239,7 +296,7 @@ Every command has `--help`, and most accept `--json`.
 | `mcpier stop`             | Stop the gateway                                                                  |
 | `mcpier status`           | Whether it runs, with version, port and server counts                             |
 | `mcpier open`             | Open the dashboard, signed in                                                     |
-| `mcpier autostart enable` | Start MCPier hidden when you sign in to Windows                                   |
+| `mcpier autostart enable` | Start MCPier with your computer: hidden at sign-in on Windows, a service on Linux |
 | `mcpier doctor`           | Check the whole setup and say how to fix what's wrong                             |
 | `mcpier sessions list`    | Browsers signed in to the dashboard (`sessions revoke <id>`, `--all`)             |
 
@@ -306,6 +363,16 @@ Every command has `--help`, and most accept `--json`.
 | `mcpier tools call <full-name> --args '<json>'` | Call a tool and print the result                                        |
 | `mcpier exec <file>`                            | Run a script as `execute` does (`--profile`, `--json`; `-` reads stdin) |
 | `mcpier tools disable <full-name>`              | Hide one tool from every client                                         |
+| `mcpier skills list`                            | The skills your servers publish, and which are on                       |
+| `mcpier skills show <server>:<skill>`           | A skill's text, or one of its files (`--file <path>`)                   |
+| `mcpier skills disable <server>[:<skill>]`      | Switch one skill, or everything of a server, off (`enable`: on)         |
+| `mcpier skills add <file, folder or address>`   | Add a skill of your own (`--server`, `--profile`)                       |
+| `mcpier skills set @own:<skill>`                | Change which server or profiles have it                                 |
+| `mcpier skills check`                           | Look on GitHub for newer versions (`skills update @own:<skill>`: take)  |
+| `mcpier skills remove @own:<skill>`             | Remove a skill of yours                                                 |
+| `mcpier changes list`                           | Servers whose tools or skills changed since you last looked             |
+| `mcpier changes show <server>`                  | Each change, old and new                                                |
+| `mcpier changes seen <server>`                  | Mark a server's changes as seen                                         |
 | `mcpier secret set <name>`                      | Store a secret from a hidden prompt                                     |
 | `mcpier secret list`                            | Secret names (values are never shown)                                   |
 | `mcpier auth login <server>`                    | Sign in to an OAuth server                                              |
@@ -322,12 +389,14 @@ Every command has `--help`, and most accept `--json`.
 ## Security
 
 - **Local only.** The gateway listens on `127.0.0.1` and checks the Host and Origin of every request. The CLI uses a token that never leaves your machine; each browser gets its own sign-in, stored only as a hash.
-- **Secrets in Credential Manager.** Config holds `secret:<name>` references only. Secret values are never written to config, logs or the call log.
-- **Encrypted OAuth tokens.** Sign-ins are stored encrypted (AES-256-GCM) with a key kept in Credential Manager.
+- **Secrets out of the config.** They are in Windows Credential Manager, or in an encrypted file on Linux. Config holds `secret:<name>` references only. Secret values are never written to config, logs or the call log.
+- **Encrypted OAuth tokens.** Sign-ins are stored encrypted (AES-256-GCM) with a key kept in the secret store.
 - **Strict dashboard.** A strict Content Security Policy with no inline scripts or styles.
 - **Sandboxed scripts.** Code mode scripts run in QuickJS with no network, file or environment access, and reach only their profile's tools.
 - **Approvals.** Risky tools can wait for your OK, in the chat or in the dashboard (Settings → Approvals).
 - **Firewall on tool results.** Results are scanned for prompt injection before the model sees them (Settings → Firewall).
+- **Skills are a server's words.** They are checked against the size and digest the server lists, scanned by the firewall, and never passed on when they hold one of its secrets. You can switch each one off.
+- **Notices of changed tools and skills.** You are told when a server changes, adds or removes one. This is a record, not a block: the model gets the new text at once.
 - Scripts can call any tool their profile can see; use a profile to limit what a client can reach.
 - MCPier changes a client's config only when you confirm it, after a backup.
 - Registry servers are published by their authors and not reviewed by MCPier.

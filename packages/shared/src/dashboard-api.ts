@@ -32,6 +32,8 @@ export const DASHBOARD_API_PATHS = {
   connectionTest: '/api/connection-test',
   /** `GET` / `PATCH` the `settings` part of config.json. */
   settings: '/api/settings',
+  /** `GET`: what MCPier's own tools tell the model now, as clients get it. */
+  metaTexts: '/api/meta-texts',
   /** `GET` the client setup snippets with this gateway's paths and port. */
   connect: '/api/connect',
   /** `POST`: store a plain env or header value as a secret and put the reference in config. */
@@ -120,6 +122,8 @@ export type GatewayEvent =
   | { type: 'server_tools'; data: { name: string; tools: { total: number; enabled: number } } }
   | { type: 'server_added'; data: { name: string } }
   | { type: 'server_edited'; data: { name: string } }
+  /** The owner's own skills changed, or a newer version of one was found. */
+  | { type: 'own_skills_changed'; data: { names: string[] } }
   | { type: 'server_removed'; data: { name: string } }
   | { type: 'settings_changed'; data: Record<string, never> }
   | {
@@ -156,6 +160,7 @@ export const GATEWAY_EVENT_TYPES: readonly GatewayEventType[] = [
   'server_tools',
   'server_added',
   'server_edited',
+  'own_skills_changed',
   'server_removed',
   'settings_changed',
   'config_problem',

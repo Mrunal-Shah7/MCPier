@@ -3,17 +3,24 @@
 // the structured entry that "Apply to client" writes (Sprint 10, decision 2): there is no second
 // way of building MCPier's entries.
 
+import { SYSTEM_WORDS, type System } from './system.js';
+
 export const CONNECT_CLIENTS = [
   'claude-desktop',
   'claude-code',
   'cursor',
   'vscode',
   'codex',
+  'devin',
+  'cline',
+  'opencode',
   'generic',
 ] as const;
 export type ConnectClient = (typeof CONNECT_CLIENTS)[number];
 
 export interface ConnectInputs {
+  /** The system the client runs on (default Windows): where it keeps its file. */
+  system?: System;
   /** Absolute path of node.exe (stdio clients launch it directly, never a .cmd shim). */
   nodePath: string;
   /** Absolute path of the CLI's built entry script. */
@@ -73,7 +80,7 @@ export interface ClientSnippet {
 }
 
 export interface ClientEntrySpec {
-  /** `mcpServers`, `servers` (VS Code) or `mcp_servers` (Codex's TOML tables). */
+  /** `mcpServers`, `servers` (VS Code), `mcp` (OpenCode) or `mcp_servers` (Codex's TOML tables). */
   container: string;
   key: string;
   value: Record<string, unknown>;
@@ -162,6 +169,13 @@ function entryFor(
       return { container: 'servers', key, value: { type: 'http', url } };
     case 'codex':
       return { container: 'mcp_servers', key, value: { ...stdioEntry } };
+    case 'devin':
+      return { container: 'mcpServers', key, value: { url, transport: 'http' } };
+    case 'cline':
+      // Without a type Cline takes a URL for the old SSE transport.
+      return { container: 'mcpServers', key, value: { type: 'streamableHttp', url } };
+    case 'opencode':
+      return { container: 'mcp', key, value: { type: 'remote', url } };
     case 'generic':
       return undefined;
   }
@@ -184,6 +198,7 @@ function buildSnippet(
   inputs: ConnectInputs,
   { url, stdioEntry, key }: { url: string; stdioEntry: { command: string; args: string[] }; key: string },
 ): ClientSnippet {
+  const linux = inputs.system === 'linux';
   switch (client) {
     case 'claude-desktop':
       return {
@@ -221,10 +236,9 @@ function buildSnippet(
         client,
         title: 'Cursor',
         transport: 'http',
-        configLocations: [
-          '%USERPROFILE%\\.cursor\\mcp.json (every project)',
-          '.cursor\\mcp.json in a project folder',
-        ],
+        configLocations: linux
+          ? ['~/.cursor/mcp.json (every project)', '.cursor/mcp.json in a project folder']
+          : ['%USERPROFILE%\\.cursor\\mcp.json (every project)', '.cursor\\mcp.json in a project folder'],
         format: 'json',
         snippet: json({ mcpServers: { [key]: { url } } }),
         steps: [
@@ -240,7 +254,7 @@ function buildSnippet(
         transport: 'http',
         configLocations: [
           'The user mcp.json (Command Palette: "MCP: Open User Configuration")',
-          '.vscode\\mcp.json in a workspace folder',
+          `.vscode${linux ? '/' : '\\'}mcp.json in a workspace folder`,
         ],
         format: 'json',
         snippet: json({ servers: { [key]: { type: 'http', url } } }),
@@ -254,7 +268,7 @@ function buildSnippet(
         client,
         title: 'Codex',
         transport: 'stdio',
-        configLocations: ['%USERPROFILE%\\.codex\\config.toml'],
+        configLocations: [linux ? '~/.codex/config.toml' : '%USERPROFILE%\\.codex\\config.toml'],
         format: 'toml',
         snippet: [
           `[mcp_servers.${key}]`,
@@ -265,6 +279,57 @@ function buildSnippet(
           'Add the table to config.toml.',
           'This uses the stdio bridge, which starts MCPier if it is not running.',
           `To use the HTTP endpoint instead: [mcp_servers.${key}] with url = '${url}'.`,
+        ],
+      };
+    case 'devin':
+      return {
+        client,
+        title: 'Devin (formerly Windsurf)',
+        transport: 'http',
+        configLocations: [linux ? '~/.config/devin/mcp_config.json' : '%APPDATA%\\devin\\mcp_config.json'],
+        format: 'json',
+        snippet: json({ mcpServers: { [key]: { url, transport: 'http' } } }),
+        steps: [
+          `Add the "${key}" entry under "mcpServers" (keep any entries already there).`,
+          'Start a new Devin session.',
+          'MCPier must be running (mcpier start).',
+        ],
+      };
+    case 'cline':
+      return {
+        client,
+        title: 'Cline',
+        transport: 'http',
+        configLocations: [
+          linux
+            ? '~/.cline/data/settings/cline_mcp_settings.json'
+            : '%USERPROFILE%\\.cline\\data\\settings\\cline_mcp_settings.json',
+        ],
+        format: 'json',
+        snippet: json({ mcpServers: { [key]: { type: 'streamableHttp', url } } }),
+        steps: [
+          'Open the file with MCP Servers > Configure > Configure MCP Servers in Cline, or create it.',
+          `Add the "${key}" entry under "mcpServers" (keep any entries already there).`,
+          'MCPier must be running (mcpier start).',
+        ],
+      };
+    case 'opencode':
+      return {
+        client,
+        title: 'OpenCode',
+        transport: 'http',
+        configLocations: linux
+          ? ['~/.config/opencode/opencode.json', '~/.config/opencode/opencode.jsonc (if you have that one)']
+          : [
+              '%USERPROFILE%\\.config\\opencode\\opencode.json',
+              '%USERPROFILE%\\.config\\opencode\\opencode.jsonc (if you have that one)',
+            ],
+        format: 'json',
+        snippet: json({ mcp: { [key]: { type: 'remote', url } } }),
+        steps: [
+          `Add the "${key}" entry under "mcp" (OpenCode 1; keep any entries already there).`,
+          'Restart OpenCode.',
+          'MCPier must be running (mcpier start).',
         ],
       };
     case 'generic':
@@ -280,13 +345,20 @@ function buildSnippet(
         ].join('\n'),
         steps: [
           'If the client accepts a URL, use the URL (MCPier must be running).',
-          'If it only launches commands, use the command: node.exe with the script path and "stdio" as arguments.',
+          `If it only launches commands, use the command: ${SYSTEM_WORDS[inputs.system ?? 'windows'].node} with the script path and "stdio" as arguments.`,
           'The stdio command starts MCPier if it is not running.',
         ],
       };
   }
 }
 
+/** Why a client cannot be used on this system. */
+export const clientUnavailable = (client: string, system: System | undefined): string | undefined =>
+  client === 'claude-desktop' && system === 'linux' ? 'Claude Desktop is not available on Linux.' : undefined;
+
+/** Every client that exists on this system. */
 export function connectSnippets(inputs: ConnectInputs): ClientSnippet[] {
-  return CONNECT_CLIENTS.map((client) => connectSnippet(client, inputs));
+  return CONNECT_CLIENTS.filter((client) => !clientUnavailable(client, inputs.system)).map((client) =>
+    connectSnippet(client, inputs),
+  );
 }

@@ -4,7 +4,7 @@ import { afterAll, describe, expect, it } from 'vitest';
 import { clientFolders, clientLocations } from '@mcpier/core';
 import { connectSnippet, type ClientId } from '@mcpier/shared';
 import { checkClient } from '../src/doctor/clients.js';
-import { createClientRoot } from '../../../test/helpers/clients.js';
+import { CLIENTS_HERE, createClientRoot } from '../../../test/helpers/clients.js';
 
 const PORT = 47911;
 const NODE = process.execPath;
@@ -38,6 +38,13 @@ const good: Record<ClientId, string> = {
   'claude-code': JSON.stringify({
     mcpServers: { mcpier: { type: 'http', url: `http://127.0.0.1:${PORT}/mcp` } },
   }),
+  devin: JSON.stringify({
+    mcpServers: { mcpier: { url: `http://127.0.0.1:${PORT}/mcp`, transport: 'http' } },
+  }),
+  cline: JSON.stringify({
+    mcpServers: { mcpier: { type: 'streamableHttp', url: `http://127.0.0.1:${PORT}/mcp` } },
+  }),
+  opencode: `{ // c\n "mcp": { "mcpier": { "type": "remote", "url": "http://127.0.0.1:${PORT}/mcp" }, } }`,
 };
 const outdated: Record<ClientId, string> = {
   'claude-desktop': good['claude-desktop'].replace(/mcpier-gateway/g, 'old-place'),
@@ -45,8 +52,23 @@ const outdated: Record<ClientId, string> = {
   vscode: good.vscode.replace(String(PORT), '1234'),
   codex: `[mcp_servers.mcpier]\ncommand = "npx"\nargs = ["-y", "mcpier-gateway@1", "stdio"]\n`,
   'claude-code': good['claude-code'].replace(String(PORT), '1234'),
+  devin: good.devin.replace(String(PORT), '1234'),
+  cline: good.cline.replace(String(PORT), '1234'),
+  opencode: good.opencode.replace(String(PORT), '1234'),
 };
-const CLIENTS = Object.keys(good) as ClientId[];
+const CLIENTS = CLIENTS_HERE;
+
+describe('doctor: OpenCode', () => {
+  it("version 2's layout: says where to put the entry by hand", () => {
+    const { root, run } = world();
+    root.write('opencode', '{ "mcp": { "servers": {} } }');
+    expect(run('opencode')).toMatchObject({
+      status: 'warn',
+      message: expect.stringContaining("OpenCode 2's layout is not supported yet."),
+      fix: expect.stringContaining(`"mcpier": {"type":"remote","url":"http://127.0.0.1:${PORT}/mcp"}`),
+    });
+  });
+});
 
 describe('doctor: each client state', () => {
   it.each(CLIENTS)('%s: not found, no file, set up, outdated, no entry, unreadable', (client) => {
@@ -64,7 +86,7 @@ describe('doctor: each client state', () => {
       client,
       client === 'codex'
         ? `[mcp_servers.x.env]\nT = "${SECRET}"\n`
-        : JSON.stringify({ mcpServers: { x: { env: { T: SECRET } } }, servers: {} }),
+        : JSON.stringify({ mcpServers: { x: { env: { T: SECRET } } }, servers: {}, mcp: {} }),
     );
     expect(run(client)).toMatchObject({
       status: 'warn',

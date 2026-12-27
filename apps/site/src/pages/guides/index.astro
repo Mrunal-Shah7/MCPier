@@ -1,0 +1,21 @@
+---
+import Docs from '../../layouts/Docs.astro';
+import { prepareArticle } from '../../lib/article.js';
+import { breadcrumb, GUIDES, datedPages } from '../../lib/site.js';
+
+const pages = await datedPages('guides');
+const entries = pages.map(
+  (page) => `<h2>${page.name}</h2>
+<p>${page.description} <a href="${page.url}">${page.title}</a></p>`,
+);
+const article = prepareArticle(
+  `<h1>Guides</h1>
+<p>Start with what a gateway is, or go straight to your client. Each guide ends with how to see that it worked, and what to do when it did not.</p>
+${entries.join('\n')}
+<p>Anything that is the same for every client is in <a href="/docs/clients/">Connect clients</a>.</p>`,
+  [],
+);
+const page = { ...article, ...GUIDES, group: GUIDES.name };
+---
+
+<Docs {page} {pages} list="guides" title="Guides · MCPier" data={[breadcrumb(GUIDES)]} />

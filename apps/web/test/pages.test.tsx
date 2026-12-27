@@ -100,6 +100,7 @@ describe('Servers page', () => {
     const dialog = await screen.findByRole('alertdialog');
     expect(dialog).toHaveTextContent('Delete files?');
     expect(deleted).toBe(false);
+    expect(dialog).toHaveTextContent('Its secrets stay in Credential Manager.');
     await user.click(within(dialog).getByRole('button', { name: 'Delete files' }));
     await waitFor(() => expect(deleted).toBe(true));
     await waitFor(() => expect(screen.queryByRole('row', { name: /files/ })).toBeNull());
@@ -359,6 +360,7 @@ describe('Settings page', () => {
     fakeApi({
       'GET /api/status': status(),
       'GET /api/settings': { settings },
+      'GET /api/meta-texts': { texts: [], anyEdited: false },
       'PATCH /api/settings': (call) => {
         patch = call.body as Record<string, unknown>;
         return {
@@ -425,6 +427,7 @@ describe('Settings page', () => {
     fakeApi({
       'GET /api/status': status(),
       'GET /api/settings': { settings: { ...settings, theme: 'dark' } },
+      'GET /api/meta-texts': { texts: [], anyEdited: false },
       'PATCH /api/settings': (call) => {
         patch = call.body as Record<string, unknown>;
         return { body: { settings: { ...settings, theme: 'light' }, restartRequired: false, notes: [] } };
@@ -446,6 +449,7 @@ describe('Settings page', () => {
     fakeApi({
       'GET /api/status': status(),
       'GET /api/settings': { settings },
+      'GET /api/meta-texts': { texts: [], anyEdited: false },
       'PATCH /api/settings': () => ({
         status: 409,
         body: {

@@ -1,4 +1,5 @@
 import { slugProblem } from './slug.js';
+import { SYSTEM_WORDS, type System } from './system.js';
 
 /** Prefix that marks an `env` or `headers` value as a reference to a stored secret. */
 export const SECRET_REF_PREFIX = 'secret:';
@@ -95,10 +96,10 @@ export function referencedSecretNames(entry: {
  * Checks a secret value before it is stored. Shared by every secret store, so the real store
  * and the test fake reject exactly the same values. Never includes the value in the message.
  */
-export function secretValueProblem(value: string): string | undefined {
+export function secretValueProblem(value: string, system: System = 'windows'): string | undefined {
   if (value.length === 0) return 'The secret value must not be empty.';
   if (value.length > SECRET_VALUE_MAX_LENGTH) {
-    return `The secret value is ${value.length} characters long; Windows Credential Manager stores at most ${SECRET_VALUE_MAX_LENGTH}.`;
+    return `The secret value is ${value.length} characters long; ${SYSTEM_WORDS[system].secretsLimit} stores at most ${SECRET_VALUE_MAX_LENGTH}.`;
   }
   return undefined;
 }

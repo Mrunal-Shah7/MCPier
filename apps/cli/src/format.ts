@@ -1,4 +1,4 @@
-import type { ServerSummary, UpdateStatus } from '@mcpier/shared';
+import { revealHidden, type ServerSummary, type UpdateStatus } from '@mcpier/shared';
 
 /** A plain-text table with a header row; columns padded to their widest cell. */
 export function table(headers: readonly string[], rows: readonly (readonly string[])[]): string {
@@ -28,6 +28,26 @@ export function statusLine(server: ServerSummary): string {
 /** Prints a JSON value for `--json`. */
 export function printJson(value: unknown): void {
   console.log(JSON.stringify(value, null, 2));
+}
+
+/**
+ * JSON with every invisible and control character escaped, for text that may come from someone else:
+ * JSON itself leaves some that a terminal acts on (U+007F to U+009F) or that reorder what is shown.
+ */
+export function jsonSafe(value: unknown, indent?: number): string {
+  return JSON.stringify(value, null, indent).replace(/[^\n\x20-\x7E]/gu, (char) =>
+    revealHidden(char) === char
+      ? char
+      : Array.from(
+          { length: char.length },
+          (_, i) => `\\u${char.charCodeAt(i).toString(16).padStart(4, '0')}`,
+        ).join(''),
+  );
+}
+
+/** `printJson` for text that may come from someone else (`jsonSafe`). */
+export function printJsonSafe(value: unknown): void {
+  console.log(jsonSafe(value, 2));
 }
 
 /** The update line of `mcpier status` and `mcpier doctor`, with the command for the install mode. */

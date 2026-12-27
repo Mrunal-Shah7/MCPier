@@ -55,7 +55,7 @@ import { Select } from '@/components/ui/select';
 import { ProfileFilter } from '@/components/profile-filter';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { ToolName } from '@/components/tool-name';
+import { SkillCell, ToolName } from '@/components/tool-name';
 
 export { OutcomeBadge } from '@/components/status-badge';
 
@@ -294,6 +294,7 @@ function Filters({
                   <option value={ANY}>All</option>
                   <option value="direct">Direct calls</option>
                   <option value="script">Scripts</option>
+                  <option value="skill">Skills</option>
                 </Select>
               </div>
               <div>
@@ -666,6 +667,8 @@ function CallsTab({
                             open={expanded.has(call.id)}
                             onToggle={() => toggle(call.id)}
                           />
+                        ) : call.skill !== undefined ? (
+                          <SkillCell call={call} />
                         ) : (
                           <span className="flex min-w-0 items-center gap-1.5">
                             <ToolCell call={call} />
@@ -692,7 +695,7 @@ function CallsTab({
                       </span>
                     </TableCell>
                     <TableCell>
-                      <OutcomeBadge outcome={call.outcome} />
+                      <OutcomeBadge outcome={call.outcome} skill={call.skill !== undefined} />
                     </TableCell>
                     <TableCell className="text-muted-foreground text-right text-xs tabular-nums">
                       {formatMs(call.durationMs)}

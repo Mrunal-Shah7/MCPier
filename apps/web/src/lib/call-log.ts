@@ -65,8 +65,8 @@ export interface CallFilters {
   account?: string;
   /** Search tab only. */
   followup?: SearchFollowup;
-  /** Calls tab: direct tool calls or scripts only (absent: both, with a script's calls nested). */
-  kind?: 'direct' | 'script';
+  /** Calls tab: direct tool calls, scripts or skill reads only (absent: all, with a script's calls nested). */
+  kind?: 'direct' | 'script' | 'skill';
 }
 
 /** The filter keys in the page URL (the tab and the open call are kept beside them). */
@@ -108,8 +108,8 @@ export function filtersFromParams(params: URLSearchParams): CallFilters {
     ...(followup && (SEARCH_FOLLOWUPS as readonly string[]).includes(followup)
       ? { followup: followup as SearchFollowup }
       : {}),
-    ...(params.get('kind') === 'direct' || params.get('kind') === 'script'
-      ? { kind: params.get('kind') as 'direct' | 'script' }
+    ...(['direct', 'script', 'skill'].includes(params.get('kind') ?? '')
+      ? { kind: params.get('kind') as CallFilters['kind'] }
       : {}),
   };
 }
@@ -205,7 +205,9 @@ export function matchesFilters(call: CallSummary, filters: CallFilters, now = Da
   if (filters.account && (call.account ?? 'default') !== filters.account) return false;
   // A call made inside a script is nested under it, except in a server's or a tool's list.
   if (filters.kind === 'script' && !call.script) return false;
-  if (filters.kind === 'direct' && (call.script || call.parentId !== undefined)) return false;
+  if (filters.kind === 'skill' && call.skill === undefined) return false;
+  if (filters.kind === 'direct' && (call.script || call.skill !== undefined || call.parentId !== undefined))
+    return false;
   if (call.parentId !== undefined && !filters.server && !filters.tool) return false;
   return true;
 }

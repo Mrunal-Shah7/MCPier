@@ -52,6 +52,26 @@ describe('connect snippets', () => {
     });
   });
 
+  it('devin, cline and opencode: each in its own words, on both systems', () => {
+    const of = (client: 'devin' | 'cline' | 'opencode', system: 'windows' | 'linux' = 'windows') =>
+      connectSnippet(client, { ...INPUTS, system });
+    expect(JSON.parse(of('devin').snippet)).toEqual({
+      mcpServers: { mcpier: { url: URL, transport: 'http' } },
+    });
+    expect(JSON.parse(of('cline').snippet)).toEqual({
+      mcpServers: { mcpier: { type: 'streamableHttp', url: URL } },
+    });
+    expect(JSON.parse(of('opencode').snippet)).toEqual({ mcp: { mcpier: { type: 'remote', url: URL } } });
+    for (const client of ['devin', 'cline', 'opencode'] as const) {
+      const { entry, snippet } = of(client);
+      expect(JSON.parse(snippet)).toEqual({ [entry!.container]: { [entry!.key]: entry!.value } });
+    }
+    expect(of('devin').configLocations).toEqual(['%APPDATA%\\devin\\mcp_config.json']);
+    expect(of('devin', 'linux').configLocations).toEqual(['~/.config/devin/mcp_config.json']);
+    expect(of('cline', 'linux').configLocations[0]).toBe('~/.cline/data/settings/cline_mcp_settings.json');
+    expect(of('opencode', 'linux').configLocations[0]).toBe('~/.config/opencode/opencode.json');
+  });
+
   it('codex: a TOML table with literal strings, backslashes kept', () => {
     expect(connectSnippet('codex', INPUTS).snippet).toBe(
       [

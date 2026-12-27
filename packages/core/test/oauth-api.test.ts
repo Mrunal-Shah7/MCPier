@@ -307,3 +307,66 @@ describe('the connection test for an unsaved OAuth entry', () => {
     expect(answer.body.discovery?.registrationMethod).toBe('cimd');
   });
 });
+
+describe('a sign-in while it is being finished (change 037, TR-082)', () => {
+  it('is waiting or signed in at every moment, never neither', async () => {
+    world = await startOAuthWorld();
+    const w = world;
+    const started = await w.startSignIn();
+    // The status is asked for all the time while the browser comes back and the tokens are saved.
+    let done = false;
+    const seen: string[] = [];
+    const watch = async () => {
+      while (!done) {
+        const { body } = await w.api<AuthStatusResponse>('GET', AUTH_API_PATHS.status(OAUTH_SERVER));
+        seen.push(body.status.signedIn ? 'signed in' : body.status.pending ? 'waiting' : 'neither');
+      }
+    };
+    const watchers = Array.from({ length: 8 }, watch);
+    await w.finish(started.authorizationUrl);
+    done = true;
+    await Promise.all(watchers);
+    expect(new Set(seen)).toContain('signed in');
+    expect(seen).not.toContain('neither');
+    const { body } = await w.api<AuthStatusResponse>('GET', AUTH_API_PATHS.status(OAUTH_SERVER));
+    expect(body.status.pending).toBeUndefined();
+  });
+
+  it('is not waiting any more once it was refused', async () => {
+    world = await startOAuthWorld({
+      fixture: { rejectAuthorization: { error: 'access_denied', description: 'No.' } },
+    });
+    const started = await world.startSignIn();
+    await world.finish(started.authorizationUrl);
+    const { body } = await world.api<AuthStatusResponse>('GET', AUTH_API_PATHS.status(OAUTH_SERVER));
+    expect(body.status).toMatchObject({ signedIn: false });
+    expect(body.status.pending).toBeUndefined();
+  });
+});
+
+describe('signing out while a sign-in is being finished (TR-086)', () => {
+  it('wins: no token is kept', async () => {
+    world = await startOAuthWorld();
+    const w = world;
+    const started = await w.startSignIn();
+    // The sign-out comes while the code is exchanged for tokens.
+    const service = w.t.gateway.oauth as unknown as { fetchFn: typeof fetch };
+    const real = service.fetchFn;
+    let signedOut = false;
+    service.fetchFn = async (...args) => {
+      const answer = await real(...args);
+      if (!signedOut && args[1]?.method === 'POST') {
+        signedOut = true;
+        await w.t.gateway.oauth.signOut(OAUTH_SERVER);
+      }
+      return answer;
+    };
+    const page = await w.finish(started.authorizationUrl);
+    service.fetchFn = real;
+    expect(signedOut).toBe(true);
+    expect(page.html).toContain('before the sign-in was finished');
+    const { body } = await w.api<AuthStatusResponse>('GET', AUTH_API_PATHS.status(OAUTH_SERVER));
+    expect(body.status).toMatchObject({ signedIn: false });
+    expect(body.status.pending).toBeUndefined();
+  });
+});

@@ -2,6 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { fixtureScripts } from '@mcpier/test-fixtures';
+import { SecretStoreError } from '../src/index.js';
 import { internalErrorMessage } from '../src/gateway/routes.js';
 import {
   FAST_TIMING,
@@ -421,5 +422,26 @@ describe('an unexpected failure says what went wrong and where the log is (TR-02
       'Something went wrong in MCPier. The gateway log has the details.',
     );
     expect(internalErrorMessage(new Error('x'.repeat(400)))).toMatch(/x{299}…\. The gateway log/);
+  });
+});
+
+describe('secrets that cannot be opened (change 031)', () => {
+  it('the answer is the whole sentence, which names both files, with a code of its own', async () => {
+    const own = await startTestGateway();
+    try {
+      const path = `/srv/${'a-long-folder/'.repeat(20)}`;
+      const sentence = `The secrets cannot be opened: the key file is missing. Put the key file ${path}secret-key back, or delete ${path}secrets.json.`;
+      expect(sentence.length).toBeGreaterThan(600);
+      own.secrets.set = () => Promise.reject(new SecretStoreError(sentence));
+      const response = await fetch(`${own.gateway.url}/api/secrets/token`, {
+        method: 'PUT',
+        headers: { authorization: `Bearer ${own.token}`, 'content-type': 'application/json' },
+        body: JSON.stringify({ value: SECRET }),
+      });
+      expect(response.status).toBe(500);
+      expect(await response.json()).toEqual({ error: { code: 'secret_store', message: sentence } });
+    } finally {
+      await own.cleanup();
+    }
   });
 });

@@ -15,6 +15,8 @@ import { connectApi, type Api } from '../api.js';
 import { cliContext, formatUptime } from '../context.js';
 import { CliError } from '../errors.js';
 import { printJson, table } from '../format.js';
+import { noBrowserLines } from '../tunnel.js';
+import { openIfPossible } from '../dashboard-link.js';
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -95,11 +97,26 @@ export async function authLogin(
     forAccount(AUTH_API_PATHS.login(server), account),
   );
   for (const warning of started.warnings) console.error(`Warning: ${warning}`);
+  const link = {
+    url: started.authorizationUrl,
+    port: api.port,
+    lasts: `${PENDING_SIGN_IN_TTL_SECONDS / 60} minutes`,
+    again: loginHint(server, account),
+  };
+  const { platform } = cliContext();
   if (options.printUrl) {
     console.log(started.authorizationUrl);
     console.error('This link starts your sign-in. Open it in a browser on this computer; do not share it.');
+    if (!platform.hasBrowser(process.env)) {
+      for (const line of noBrowserLines(link).slice(0, 3)) console.error(line);
+    }
+  } else if (
+    options.open
+      ? !(await options.open(started.authorizationUrl).then(() => true))
+      : !(await openIfPossible(started.authorizationUrl, (url) => platform.openUrl(url)))
+  ) {
+    for (const line of noBrowserLines(link)) console.log(line);
   } else {
-    await (options.open ?? ((url: string) => cliContext().platform.openUrl(url)))(started.authorizationUrl);
     console.log(`Opened the sign-in page for ${label(server, account)} in your browser.`);
   }
   console.log(

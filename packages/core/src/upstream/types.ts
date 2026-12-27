@@ -1,8 +1,9 @@
 import type { EventEmitter } from 'node:events';
 import type { CallToolResult, Tool } from '@modelcontextprotocol/client';
+import type { Skill, SkillFile, SkillListing } from '@modelcontextprotocol/client/ext/skills';
 import type { NeedsAuthReason } from '@mcpier/shared';
 
-export type { CallToolResult, Tool };
+export type { CallToolResult, Skill, SkillFile, SkillListing, Tool };
 import type { ResourceContents } from './client.js';
 export type { ResourceContents };
 
@@ -84,6 +85,8 @@ export function pickServerInfo(implementation: unknown): UpstreamServerInfo | un
 export interface ConnectorEvents {
   /** The server announced that its tool list changed. */
   toolsChanged: [];
+  /** The server announced that its resources changed: its skills may have (change 028). */
+  skillsChanged: [];
   /**
    * The connection ended without being asked to (process exited, transport closed).
    * The manager decides whether to reconnect.
@@ -107,6 +110,16 @@ export interface Connector extends Pick<EventEmitter<ConnectorEvents>, 'on' | 'o
   callTool(name: string, args: Record<string, unknown>, options: CallOptions): Promise<UpstreamCallResult>;
   /** One `resources/read` (a card's HTML for MCP Apps). */
   readResource(uri: string, options: { timeoutMs: number; signal?: AbortSignal }): Promise<ResourceContents>;
+  /** What the server says about its use when a client connects, once connected. */
+  readonly instructions: string | undefined;
+  /** The skills it publishes; none for a server without the Skills extension. */
+  listSkills(): Promise<SkillListing>;
+  /** One file of a skill, checked against its entry (size, digest, frontmatter). */
+  readSkill(
+    skill: Skill,
+    uri: string,
+    options: { timeoutMs: number; signal?: AbortSignal },
+  ): Promise<SkillFile>;
   /** Liveness check: `ping`, or a tool listing if the server does not implement ping. */
   check(timeoutMs: number): Promise<void>;
   /** Disconnects and releases everything (stdio: grace period, then process-tree stop). */

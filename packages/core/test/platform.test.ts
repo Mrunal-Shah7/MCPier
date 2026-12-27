@@ -1,7 +1,7 @@
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join, relative, sep } from 'node:path';
+import { dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { FakePlatform, getPlatform } from '../src/index.js';
@@ -98,19 +98,21 @@ setInterval(() => {}, 1000);
 
 describe('fake platform', () => {
   it('tracks processes in memory', async () => {
-    const platform = new FakePlatform('C:\\fake-home');
+    const home = resolve('fake-home');
+    const other = resolve('other');
+    const platform = new FakePlatform(home);
     const { pid } = await platform.processes.startDetached({ command: 'anything' });
     expect(platform.processes.isAlive(pid)).toBe(true);
     await platform.processes.stopTree(pid);
     expect(platform.processes.isAlive(pid)).toBe(false);
     expect(platform.processes.stopped).toEqual([pid]);
-    expect(platform.defaultDataDir({})).toBe('C:\\fake-home');
-    expect(platform.defaultDataDir({ MCPIER_HOME: 'C:\\other' })).toBe('C:\\other');
+    expect(platform.defaultDataDir({})).toBe(home);
+    expect(platform.defaultDataDir({ MCPIER_HOME: other })).toBe(other);
   });
 });
 
 describe('platform boundary', () => {
-  it('only code inside platform/ imports the Windows implementation', () => {
+  it('only code inside platform/ imports the implementation of a system', () => {
     const repo = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
     const roots = ['packages/core/src', 'packages/shared/src', 'apps/cli/src'].map((path) =>
       join(repo, path),
@@ -122,7 +124,8 @@ describe('platform boundary', () => {
         const path = join(folder, name);
         if (statSync(path).isDirectory()) walk(path);
         else if (/\.tsx?$/.test(name) && !path.startsWith(platformDir)) {
-          if (/platform\/windows/.test(readFileSync(path, 'utf8'))) offenders.push(relative(repo, path));
+          if (/platform\/(windows|linux)/.test(readFileSync(path, 'utf8')))
+            offenders.push(relative(repo, path));
         }
       }
     };

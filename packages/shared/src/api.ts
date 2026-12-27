@@ -29,6 +29,8 @@ export const StatusResponseSchema = z.object({
   uptimeSeconds: z.number(),
   port: z.number().int(),
   dataDir: z.string(),
+  /** The system MCPier runs on (a browser may be on another). */
+  system: z.enum(['windows', 'linux']).optional(),
   servers: z.object({
     configured: z.number().int(),
     enabled: z.number().int(),
@@ -59,6 +61,8 @@ export type ShutdownResponse = z.infer<typeof ShutdownResponseSchema>;
 
 /** Machine-readable codes used in admin API error responses. */
 export type ApiErrorCode =
+  /** The stored secrets cannot be opened (Linux: the key and the file do not fit). */
+  | 'secret_store'
   | 'forbidden_host'
   | 'forbidden_origin'
   | 'unauthorized'

@@ -9,6 +9,7 @@ import { connectApi } from '../api.js';
 import { CliError } from '../errors.js';
 import { printJson, table } from '../format.js';
 import { readHidden, readStdin } from '../prompt.js';
+import { systemWords } from '../context.js';
 
 /**
  * Stores a secret. The value never comes from a command-line argument (it would end up in
@@ -23,7 +24,7 @@ export async function secretSet(name: string): Promise<number> {
     : await readStdin();
   if (!value) throw new CliError('No value given; nothing was stored.');
   const result = await api.request<SecretSetResponse>('PUT', API_PATHS.secret(name), { value });
-  console.log(`Secret ${name} saved in Credential Manager.`);
+  console.log(`Secret ${name} saved in ${systemWords().secrets}.`);
   if (result.restarted.length > 0) console.log(`Restarted: ${result.restarted.join(', ')}`);
   return 0;
 }

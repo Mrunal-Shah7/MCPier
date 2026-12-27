@@ -138,18 +138,22 @@ describe('secret stores validate the same way', () => {
 });
 
 describe('buildChildEnv', () => {
-  it('prepends extraPath to an existing Path (any case) and applies server env last', () => {
-    const env = buildChildEnv({ Path: 'C:\\Windows', HOME: 'h', token: 'old' }, ['C:\\tools', 'D:\\bin'], {
-      TOKEN: 'new',
-      EXTRA: '1',
-    });
-    expect(env.Path).toBe(['C:\\tools', 'D:\\bin', 'C:\\Windows'].join(delimiter));
-    expect(env.PATH).toBeUndefined();
-    expect(env.TOKEN).toBe('new');
-    expect(env.token).toBeUndefined();
-    expect(env.EXTRA).toBe('1');
-    expect(env.HOME).toBe('h');
-  });
+  // Linux: `linux-files.test.ts`.
+  it.runIf(process.platform === 'win32')(
+    'prepends extraPath to an existing Path (any case) and applies server env last',
+    () => {
+      const env = buildChildEnv({ Path: 'C:\\Windows', HOME: 'h', token: 'old' }, ['C:\\tools', 'D:\\bin'], {
+        TOKEN: 'new',
+        EXTRA: '1',
+      });
+      expect(env.Path).toBe(['C:\\tools', 'D:\\bin', 'C:\\Windows'].join(delimiter));
+      expect(env.PATH).toBeUndefined();
+      expect(env.TOKEN).toBe('new');
+      expect(env.token).toBeUndefined();
+      expect(env.EXTRA).toBe('1');
+      expect(env.HOME).toBe('h');
+    },
+  );
 
   it('leaves PATH alone without extraPath', () => {
     expect(buildChildEnv({ PATH: 'p' }, [], {}).PATH).toBe('p');

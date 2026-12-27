@@ -3,7 +3,7 @@
 // refused under npx, and the doctor's new checks, passing and failing.
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import {
   autostartAction,
@@ -32,6 +32,8 @@ import { CliError } from '../src/errors.js';
 import { CLI_ENTRY } from '../../../test/helpers/cli.js';
 import { createTempHome, type TempHome } from '../../../test/helpers/temp-home.js';
 
+const onWindows = process.platform === 'win32';
+const AUTOSTART = onWindows ? 'autostart' : 'service';
 const scratch: string[] = [];
 const homes: TempHome[] = [];
 afterAll(async () => {
@@ -52,14 +54,12 @@ function probe(files: string[], links: Record<string, string> = {}): InstallProb
 
 describe('install mode detection', () => {
   it('repo: the workspace root (it has pnpm-workspace.yaml), also through a global link', () => {
-    const root = 'C:\\code\\MCPier';
-    const entry = `${root}\\apps\\cli\\dist\\mcpier.js`;
-    expect(detectInstallMode(root, entry, probe([`${root}\\pnpm-workspace.yaml`]))).toBe('repo');
-    const link =
-      'C:\\Users\\me\\AppData\\Local\\pnpm\\global\\5\\node_modules\\@mcpier\\cli\\dist\\mcpier.js';
-    expect(detectInstallMode(root, link, probe([`${root}\\pnpm-workspace.yaml`], { [link]: entry }))).toBe(
-      'repo',
-    );
+    const root = resolve('code', 'MCPier');
+    const entry = join(root, 'apps', 'cli', 'dist', 'mcpier.js');
+    const workspace = join(root, 'pnpm-workspace.yaml');
+    expect(detectInstallMode(root, entry, probe([workspace]))).toBe('repo');
+    const link = resolve('pnpm', 'global', '5', 'node_modules', '@mcpier', 'cli', 'dist', 'mcpier.js');
+    expect(detectInstallMode(root, link, probe([workspace], { [link]: entry }))).toBe('repo');
   });
 
   it('global: an installed package', () => {
@@ -150,18 +150,21 @@ function autostartDeps(mode: InstallInfo['mode']) {
 }
 
 describe('autostart per mode', () => {
-  it.each(['repo', 'global'] as const)('%s: the task runs node.exe with the entry script', async (mode) => {
-    const run = autostartDeps(mode);
-    expect(await autostartEnable({ cliEntry: 'ignored' }, run.deps)).toBe(0);
-    const task = run.control.tasks.get(run.deps.taskName)!;
-    expect(splitWindowsArgs(task.arguments)).toEqual([
-      '--headless',
-      process.execPath,
-      INSTALL(mode).entry,
-      'start',
-      '--no-open',
-    ]);
-  });
+  it.runIf(onWindows).each(['repo', 'global'] as const)(
+    '%s: the task runs node.exe with the entry script',
+    async (mode) => {
+      const run = autostartDeps(mode);
+      expect(await autostartEnable({ cliEntry: 'ignored' }, run.deps)).toBe(0);
+      const task = run.control.tasks.get(run.deps.taskName)!;
+      expect(splitWindowsArgs(task.arguments)).toEqual([
+        '--headless',
+        process.execPath,
+        INSTALL(mode).entry,
+        'start',
+        '--no-open',
+      ]);
+    },
+  );
 
   it('npx: refused, saying to install globally first; no task is created', async () => {
     const run = autostartDeps('npx');
@@ -175,7 +178,7 @@ describe('autostart per mode', () => {
   });
 });
 
-describe('finding every mcpier on PATH', () => {
+describe.runIf(process.platform === 'win32')('finding every mcpier on PATH', () => {
   it('lists each folder once, in PATH order', () => {
     const first = tempDir();
     const second = tempDir();
@@ -252,18 +255,18 @@ describe("doctor's install checks", () => {
       autostart: control,
       install: { ...INSTALL('global'), entry: 'C:\\other\\mcpier.js' },
     });
-    expect(check(elsewhere, 'autostart')).toMatchObject({
+    expect(check(elsewhere, AUTOSTART)).toMatchObject({
       status: 'warn',
       message: expect.stringContaining('starts another MCPier'),
       fix: expect.stringContaining('mcpier autostart enable'),
     });
     const here = await doctor({ autostart: control, install: { ...INSTALL('repo'), entry: CLI_ENTRY } });
-    expect(check(here, 'autostart')?.status).toBe('pass');
+    expect(check(here, AUTOSTART)?.status).toBe('pass');
     await control.enable(
       task,
       autostartAction({ nodePath: process.execPath, cliEntry: 'C:\\gone\\mcpier.js' }),
     );
-    expect(check(await doctor({ autostart: control, install: INSTALL('global') }), 'autostart')?.status).toBe(
+    expect(check(await doctor({ autostart: control, install: INSTALL('global') }), AUTOSTART)?.status).toBe(
       'fail',
     );
   });

@@ -21,3 +21,22 @@ export function commandNotFoundMessage(command: string): string {
   }
   return `Command not found: ${text}. Check that it is installed and on PATH, or give its full path (Edit server).`;
 }
+
+/** The stored secrets cannot be read or changed. The message is meant for the user, whole. */
+export class SecretStoreError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'SecretStoreError';
+  }
+}
+
+/** systemd cannot run a service for this user. The message says what to do instead. */
+export class ServiceUnavailableError extends Error {
+  constructor(
+    readonly why: 'no-systemd' | 'no-session',
+    message: string,
+  ) {
+    super(message);
+    this.name = 'ServiceUnavailableError';
+  }
+}

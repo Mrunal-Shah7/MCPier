@@ -19,8 +19,12 @@ import {
   slugProblem,
   formatConfigPath,
   isSecretRef,
+  META_TEXT_NAMES,
+  MetaDescriptionsSchema,
   type BackupExportRequest,
   type BackupFile,
+  type BackupForeignPath,
+  type System,
   type BackupPathChange,
   type BackupPreview,
   type BackupPreviewRequest,
@@ -28,6 +32,10 @@ import {
   type BackupProfile,
   type BackupRestoreRequest,
   type BackupRestoreResponse,
+  type BackupPreviewSkill,
+  type BackupSkill,
+  OwnSkillSchema,
+  type OwnSkillEntry,
   type McpierConfig,
   type ProfileAccountRule,
   type RestoreServerChoice,
@@ -41,12 +49,16 @@ import {
 import type { ConfigService } from '../config-service.js';
 import type { Logger } from '../logger.js';
 import { InvalidRequestError } from '../manager/errors.js';
-import type { SecretStore } from '../platform/index.js';
+import { getPlatform, type SecretStore } from '../platform/index.js';
 import { withSuffix } from '../clients/import.js';
+import type { OwnSkills } from '../skills/own.js';
+import { checkSkill, type CheckedSkill, type SkillFiles } from '../skills/own-files.js';
 import { BackupPassphraseError, decryptSecrets, encryptSecrets } from './crypto.js';
 
 export interface BackupServiceOptions {
   config: ConfigService;
+  /** The owner's own skills (change 034). */
+  ownSkills?: OwnSkills;
   secrets: SecretStore;
   logger: Logger;
   version: string;
@@ -58,16 +70,31 @@ export interface BackupServiceOptions {
     extraPath: readonly string[],
     env: Record<string, string>,
   ) => string | undefined;
+  /** The system this runs on (tests pass one). */
+  system?: System;
   /** This computer's user folder (tests pass one). */
   home?: () => string;
   now?: () => Date;
+}
+
+/** How a path of Windows begins: a drive, a network share, a relative path or a variable. */
+const WINDOWS_PATH = /^(?:[A-Za-z]:[\\/]|\\\\|\.\.?\\|%[^%\\/]+%[\\/])/;
+
+/** The fields that still hold a Windows path (also after `--flag=`). */
+export function windowsPaths(fields: [field: string, value: unknown][]): BackupForeignPath[] {
+  return fields.flatMap(([field, value]) => {
+    if (typeof value !== 'string') return [];
+    const path = WINDOWS_PATH.test(value) || WINDOWS_PATH.test(value.slice(value.indexOf('=') + 1));
+    return path ? [{ field, value }] : [];
+  });
 }
 
 const trimSlashes = (path: string) => path.replace(/[\\/]+$/, '');
 
 /**
  * A path under the old user folder, moved under the new one (undefined: not under it). Windows
- * paths compare without case and with either slash; the rest of the path keeps its own form. A
+ * paths compare without case and with either slash; the rest of the path keeps its own form,
+ * unless it moves to Linux. A
  * `--flag=<path>` argument moves its path part.
  */
 export function movePath(value: string, from: string, to: string): string | undefined {
@@ -80,7 +107,8 @@ export function movePath(value: string, from: string, to: string): string | unde
     if (text.length < old.length || !same(text.slice(0, old.length), old)) return undefined;
     const rest = text.slice(old.length);
     if (rest !== '' && !/^[\\/]/.test(rest)) return undefined;
-    return trimSlashes(to) + rest;
+    // From Windows to Linux, where a backslash is part of a name.
+    return trimSlashes(to) + (windows && to.startsWith('/') ? rest.replaceAll('\\', '/') : rest);
   };
   const whole = moveWhole(value);
   if (whole !== undefined) return whole;
@@ -144,9 +172,7 @@ function moveEntryPaths(
 }
 
 function same(a: string, b: string): boolean {
-  return (
-    trimSlashes(a).replace(/\//g, '\\').toLowerCase() === trimSlashes(b).replace(/\//g, '\\').toLowerCase()
-  );
+  return getPlatform().samePath(trimSlashes(a), trimSlashes(b));
 }
 
 /** A profile's account rules for the servers `to` names (renamed ones under their new name). */
@@ -159,6 +185,12 @@ function accountRules(
     return name ? [[name, structuredClone(rule)] as const] : [];
   });
   return kept.length > 0 ? { accounts: Object.fromEntries(kept) } : {};
+}
+
+interface PlannedSkill {
+  entry?: OwnSkillEntry;
+  checked?: CheckedSkill;
+  preview: BackupPreviewSkill;
 }
 
 interface Planned {
@@ -240,6 +272,7 @@ export class BackupService {
         );
       }
     }
+    const skills = this.skillsFor(chosen ? names : undefined, request.skills ?? !chosen);
     const file: BackupFile = {
       format: BACKUP_FORMAT,
       version: BACKUP_VERSION,
@@ -251,6 +284,7 @@ export class BackupService {
       ...(request.settings ? { settings: structuredClone(config.settings) as Record<string, unknown> } : {}),
       ...(Object.keys(values).length > 0 ? { secrets: await encryptSecrets(values, passphrase) } : {}),
       ...(missing.length > 0 ? { missingSecrets: missing } : {}),
+      ...(skills.length > 0 ? { skills } : {}),
     };
     this.options.logger.info(
       {
@@ -262,6 +296,61 @@ export class BackupService {
       'Backup made',
     );
     return file;
+  }
+
+  /** The owner's skills with their files: those of the chosen servers, and with `others` those of none. */
+  private skillsFor(servers: ReadonlySet<string> | undefined, others: boolean): BackupSkill[] {
+    return (this.options.config.config.skills ?? []).flatMap((entry) => {
+      if (entry.server === undefined ? !others : servers && !servers.has(entry.server)) return [];
+      const files = this.options.ownSkills?.filesOf(entry.name);
+      if (!files) return [];
+      return [
+        {
+          entry: structuredClone(entry) as Record<string, unknown>,
+          files: Object.fromEntries([...files].map(([path, data]) => [path, data.toString('base64')])),
+        },
+      ];
+    });
+  }
+
+  /** Reads the skills of a backup and checks them like ones that are added. */
+  private async planSkills(backup: BackupFile): Promise<PlannedSkill[]> {
+    const given = Array.isArray(backup.skills) ? backup.skills : [];
+    const here = new Set((this.options.config.config.skills ?? []).map(({ name }) => name));
+    const planned: PlannedSkill[] = [];
+    for (const [index, skill] of given.entries()) {
+      const parsed = OwnSkillSchema.safeParse(skill?.entry);
+      const name = parsed.success ? parsed.data.name : `skills[${index}]`;
+      const exists = here.has(name);
+      const refuse = (problem: string) =>
+        planned.push({ preview: { name, description: '', exists, same: false, problem } });
+      if (!parsed.success || !skill.files || typeof skill.files !== 'object') {
+        refuse('it is damaged');
+        continue;
+      }
+      try {
+        const files: SkillFiles = new Map(
+          Object.entries(skill.files).map(([path, data]) => [path, Buffer.from(String(data), 'base64')]),
+        );
+        const checked = await checkSkill(files);
+        if (checked.skill.name !== name) throw new Error(`its SKILL.md names it "${checked.skill.name}"`);
+        const [finding] = checked.findings;
+        planned.push({
+          entry: parsed.data,
+          checked,
+          preview: {
+            name,
+            description: checked.skill.description,
+            exists,
+            same: exists && this.options.ownSkills?.digestOf(name) === checked.digest,
+            ...(finding ? { finding } : {}),
+          },
+        });
+      } catch (error) {
+        refuse((error as Error).message);
+      }
+    }
+    return planned;
   }
 
   // ---- Preview and restore
@@ -286,6 +375,21 @@ export class BackupService {
       if (error instanceof BackupPassphraseError) throw new InvalidRequestError(error.message);
       throw error;
     }
+  }
+
+  private get onLinux(): boolean {
+    return (this.options.system ?? getPlatform().system) === 'linux';
+  }
+
+  private foreignPaths(entry: Record<string, unknown>): Pick<BackupPreviewServer, 'foreignPaths'> {
+    if (!this.onLinux || entry.transport !== 'stdio') return {};
+    const args = Array.isArray(entry.args) ? (entry.args as unknown[]) : [];
+    const foreignPaths = windowsPaths([
+      ['command', entry.command],
+      ...args.map((arg, index): [string, unknown] => [`args[${index}]`, arg]),
+      ['cwd', entry.cwd],
+    ]);
+    return foreignPaths.length > 0 ? { foreignPaths } : {};
   }
 
   private plan(backup: BackupFile, config: McpierConfig): Planned[] {
@@ -322,6 +426,7 @@ export class BackupService {
           renameTo,
           paths,
           ...(commandMissing ? { commandMissing } : {}),
+          ...this.foreignPaths(entry),
           secrets: valid ? referencedSecretNames(valid) : [],
           // Any connection that signs in with OAuth (change 022: an account may, on a header server).
           oauth: valid
@@ -344,7 +449,12 @@ export class BackupService {
     }
     const existingProfiles = new Set(this.options.config.profiles.map((profile) => profile.name));
     const home = this.home();
-    const settingsPaths = this.settingsPaths(backup, home).paths;
+    const { settings, paths: settingsPaths } = this.settingsPaths(backup, home);
+    const extraPath = Array.isArray(settings?.extraPath) ? (settings.extraPath as unknown[]) : [];
+    const skills = (await this.planSkills(backup)).map(({ preview }) => preview);
+    const foreignSettingsPaths = this.onLinux
+      ? windowsPaths(extraPath.map((path, index) => [`settings.extraPath[${index}]`, path]))
+      : [];
     return {
       createdAt: backup.createdAt,
       mcpierVersion: backup.mcpierVersion,
@@ -362,9 +472,27 @@ export class BackupService {
         exists: existingProfiles.has(profile.name),
         servers: profile.servers,
       })),
+      ...(skills.length > 0 ? { skills } : {}),
       settings: backup.settings !== undefined,
       ...(backup.home && !same(backup.home, home) ? { home: { from: backup.home, to: home } } : {}),
       settingsPaths,
+      ...(foreignSettingsPaths.length > 0 ? { foreignSettingsPaths } : {}),
+      ...this.metaTexts(backup, config.settings),
+    };
+  }
+
+  /** The texts for the model that differ here from the backup's, which replace the whole set. */
+  private metaTexts(backup: BackupFile, here: McpierConfig['settings']): Pick<BackupPreview, 'metaTexts'> {
+    if (backup.settings?.metaDescriptions === undefined) return {};
+    // Nothing has checked the settings of a backup yet; the restore refuses a value like this one.
+    const parsed = MetaDescriptionsSchema.safeParse(backup.settings.metaDescriptions);
+    if (!parsed.success) return {};
+    return {
+      metaTexts: META_TEXT_NAMES.flatMap((name) => {
+        const text = parsed.data[name];
+        if (text === here.metaDescriptions?.[name]) return [];
+        return [{ name, ...(text !== undefined ? { text } : {}) }];
+      }),
     };
   }
 
@@ -430,6 +558,23 @@ export class BackupService {
       decided.push({ item, choice, to: choice === 'rename' ? renameTo : name });
     }
     const restoring = decided.filter((entry) => entry.choice !== 'skip');
+    const skillChoices = request.skills ?? {};
+    const plannedSkills = await this.planSkills(backup);
+    for (const [name, choice] of Object.entries(skillChoices)) {
+      if (!plannedSkills.some(({ preview }) => preview.name === name))
+        throw new InvalidRequestError(`The backup has no skill named "${name}".`);
+      if (choice !== 'keep' && choice !== 'replace')
+        throw new InvalidRequestError(
+          `"${String(choice)}" is not a choice for the skill "${name}": keep or replace.`,
+        );
+    }
+    // One that is damaged is left out, as its preview said; the rest goes on.
+    const skillsKept = plannedSkills
+      .filter(({ preview }) => preview.exists && skillChoices[preview.name] !== 'replace')
+      .map(({ preview }) => preview.name);
+    const skills = plannedSkills.flatMap(({ entry, checked, preview }) =>
+      entry && checked && !skillsKept.includes(preview.name) ? [{ entry, checked }] : [],
+    );
 
     // Secrets the restored servers use: stored first, so the servers find them when they start.
     const secretChoices = request.secrets ?? {};
@@ -467,74 +612,95 @@ export class BackupService {
     const profilesCreated: string[] = [];
     const profilesUpdated: string[] = [];
     const { settings } = this.settingsPaths(backup, this.home());
-    try {
-      await this.options.config.update((draft) => {
-        for (const { item, choice, to } of restoring) {
-          const entry = { ...item.entry, name: to } as unknown as ServerEntry;
-          const index = draft.servers.findIndex((server) => server.name === to);
-          if (choice === 'replace' && index !== -1) draft.servers[index] = entry;
-          else draft.servers.push(entry);
-        }
-        const serverNames = draft.servers.map((server) => server.name);
-        const raw = Array.isArray(draft.profiles) ? [...(draft.profiles as unknown[])] : [];
-        const existing = resolveProfiles(raw, serverNames).profiles;
-        for (const profile of backup.profiles ?? []) {
-          // A name the config would refuse is left out, not stored as a broken profile (TR-015).
-          if (profileNameProblem(profile.name)) {
-            this.options.logger.warn(
-              { profile: profile.name },
-              'Backup profile with an unusable name left out',
-            );
-            continue;
+    const saveAll = async () => {
+      const undoSkills = this.options.ownSkills?.putAll(skills.map(({ checked }) => checked));
+      try {
+        await this.options.config.update((draft) => {
+          for (const { item, choice, to } of restoring) {
+            const entry = { ...item.entry, name: to } as unknown as ServerEntry;
+            const index = draft.servers.findIndex((server) => server.name === to);
+            if (choice === 'replace' && index !== -1) draft.servers[index] = entry;
+            else draft.servers.push(entry);
           }
-          // A profile lists the servers it had that are restored here (or kept under their name).
-          const servers = profile.servers
-            .map((server) => finalName(server))
-            .filter((server) => restoredNames.has(server) || serverNames.includes(server));
-          const known = existing.find((entry) => entry.name === profile.name);
-          if (known) {
-            const added = servers.filter((server) => !known.servers.includes(server));
-            if (added.length === 0) continue;
-            const index = raw.findIndex(
-              (entry) =>
-                typeof entry === 'object' &&
-                entry !== null &&
-                (entry as { name?: unknown }).name === profile.name,
-            );
-            // The servers it gains bring their account limits; the rules it has stay.
-            const gained = accountRules(profile.accounts, (server) =>
-              added.includes(finalName(server)) ? finalName(server) : undefined,
-            );
-            raw[index] = {
-              ...(raw[index] as object),
-              servers: [...known.servers, ...added],
-              ...(gained.accounts ? { accounts: { ...gained.accounts, ...known.accounts } } : {}),
+          const serverNames = draft.servers.map((server) => server.name);
+          const raw = Array.isArray(draft.profiles) ? [...(draft.profiles as unknown[])] : [];
+          const existing = resolveProfiles(raw, serverNames).profiles;
+          for (const profile of backup.profiles ?? []) {
+            // A name the config would refuse is left out, not stored as a broken profile (TR-015).
+            if (profileNameProblem(profile.name)) {
+              this.options.logger.warn(
+                { profile: profile.name },
+                'Backup profile with an unusable name left out',
+              );
+              continue;
+            }
+            // A profile lists the servers it had that are restored here (or kept under their name).
+            const servers = profile.servers
+              .map((server) => finalName(server))
+              .filter((server) => restoredNames.has(server) || serverNames.includes(server));
+            const known = existing.find((entry) => entry.name === profile.name);
+            if (known) {
+              const added = servers.filter((server) => !known.servers.includes(server));
+              if (added.length === 0) continue;
+              const index = raw.findIndex(
+                (entry) =>
+                  typeof entry === 'object' &&
+                  entry !== null &&
+                  (entry as { name?: unknown }).name === profile.name,
+              );
+              // The servers it gains bring their account limits; the rules it has stay.
+              const gained = accountRules(profile.accounts, (server) =>
+                added.includes(finalName(server)) ? finalName(server) : undefined,
+              );
+              raw[index] = {
+                ...(raw[index] as object),
+                servers: [...known.servers, ...added],
+                ...(gained.accounts ? { accounts: { ...gained.accounts, ...known.accounts } } : {}),
+              };
+              profilesUpdated.push(profile.name);
+            } else {
+              raw.push({
+                name: profile.name,
+                ...(profile.description ? { description: profile.description } : {}),
+                servers,
+                ...accountRules(profile.accounts, (server) =>
+                  servers.includes(finalName(server)) ? finalName(server) : undefined,
+                ),
+              });
+              profilesCreated.push(profile.name);
+            }
+          }
+          if (raw.length > 0 || draft.profiles !== undefined) draft.profiles = raw;
+          for (const { entry } of skills) {
+            // What the owner accepted elsewhere counts there: here they see a finding again.
+            const { accepted: _accepted, ...kept } = entry;
+            const restored: OwnSkillEntry = {
+              ...kept,
+              ...(kept.server !== undefined ? { server: finalName(kept.server) } : {}),
             };
-            profilesUpdated.push(profile.name);
-          } else {
-            raw.push({
-              name: profile.name,
-              ...(profile.description ? { description: profile.description } : {}),
-              servers,
-              ...accountRules(profile.accounts, (server) =>
-                servers.includes(finalName(server)) ? finalName(server) : undefined,
-              ),
-            });
-            profilesCreated.push(profile.name);
+            const list = (draft.skills ??= []);
+            const index = list.findIndex(({ name }) => name === entry.name);
+            if (index === -1) list.push(restored);
+            else list[index] = restored;
           }
-        }
-        if (raw.length > 0 || draft.profiles !== undefined) draft.profiles = raw;
-        if (request.settings && settings) {
-          // The port stays this computer's: changing it here would cut the dashboard off.
-          draft.settings = {
-            ...draft.settings,
-            ...settings,
-            port: draft.settings.port,
-            // A restore never weakens this computer's approvals or firewall unseen (TR-015).
-            ...keepStricter(draft.settings, settings as Partial<McpierConfig['settings']>),
-          } as McpierConfig['settings'];
-        }
-      });
+          if (request.settings && settings) {
+            // The port stays this computer's: changing it here would cut the dashboard off.
+            draft.settings = {
+              ...draft.settings,
+              ...settings,
+              port: draft.settings.port,
+              // A restore never weakens this computer's approvals or firewall unseen (TR-015).
+              ...keepStricter(draft.settings, settings as Partial<McpierConfig['settings']>),
+            } as McpierConfig['settings'];
+          }
+        });
+      } catch (error) {
+        undoSkills?.();
+        throw error;
+      }
+    };
+    try {
+      await (this.options.ownSkills ? this.options.ownSkills.exclusive(saveAll) : saveAll());
     } catch (error) {
       // The config was not saved: the secrets go back to what they were, so a failed restore
       // changes nothing.
@@ -551,6 +717,7 @@ export class BackupService {
         if (!restoredNames.has(server) && !restarted.includes(server)) restarted.push(server);
       }
     }
+    if (skills.length > 0) this.options.ownSkills?.changed();
     const result: BackupRestoreResponse = {
       added: restoring.filter((entry) => entry.choice === 'add').map((entry) => entry.to),
       replaced: restoring.filter((entry) => entry.choice === 'replace').map((entry) => entry.to),
@@ -563,6 +730,9 @@ export class BackupService {
       secretsMissing,
       profilesCreated,
       profilesUpdated,
+      ...(plannedSkills.length > 0
+        ? { skillsRestored: skills.map(({ entry }) => entry.name), skillsKept }
+        : {}),
       settings: Boolean(request.settings && settings),
       signIn: restoring.filter((entry) => entry.item.preview.oauth).map((entry) => entry.to),
       restarted,

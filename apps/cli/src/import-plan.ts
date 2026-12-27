@@ -8,6 +8,7 @@ import {
 } from '@mcpier/shared';
 import { CliError } from './errors.js';
 import type { Prompter } from './prompt.js';
+import { systemWords } from './context.js';
 
 /** A pasted value that will be stored in Credential Manager and replaced by a reference. */
 export interface SecretMove {
@@ -81,7 +82,7 @@ export async function planImport(
       const label = `${candidate.name} ${sensitive.location === 'env' ? 'env' : 'header'} ${sensitive.key}`;
       let move = mode === 'move';
       if (mode === 'ask' && prompter) {
-        move = await prompter.confirm(`Move ${label} into Credential Manager?`, true);
+        move = await prompter.confirm(`Move ${label} into ${systemWords().secrets}?`, true);
       }
       if (!move) {
         kept.push({ server: candidate.name, location: sensitive.location, key: sensitive.key });

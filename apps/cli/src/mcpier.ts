@@ -43,14 +43,29 @@ import {
 import { profileAdd, profileList, profileRemove, profileServer, profileShow } from './commands/profile.js';
 import { openCommand } from './commands/open.js';
 import { sessionsList, sessionsRevoke } from './commands/sessions.js';
+import { changesList, changesSeen, changesShow } from './commands/changes.js';
 import { execCommand } from './commands/exec.js';
 import { settingsSet, settingsShow } from './commands/settings.js';
+import { skillsList, skillsShow, skillsSwitch } from './commands/skills.js';
+import {
+  skillsAdd,
+  skillsCheck,
+  skillsRemove,
+  skillsSet,
+  skillsUpdate,
+  type AddSkillOptions,
+  type SetSkillOptions,
+} from './commands/own-skills.js';
 import { statusCommand } from './commands/status.js';
 import { stopCommand } from './commands/stop.js';
 import { reportError } from './errors.js';
+import { SYSTEM_WORDS } from '@mcpier/shared';
 
 /** This script's own path: the background gateway is started by running it again. */
 const CLI_ENTRY = fileURLToPath(import.meta.url);
+
+const onWindows = process.platform === 'win32';
+const words = SYSTEM_WORDS[onWindows ? 'windows' : 'linux'];
 
 const program = new Command('mcpier')
   .description('MCPier: one local MCP gateway in front of all your MCP servers.')
@@ -79,7 +94,7 @@ function exitWhenFlushed(): void {
 
 /** Help text listing example commands (written for Git Bash). */
 const examples = (...lines: string[]) =>
-  ['', 'Examples (Git Bash):', ...lines.map((line) => `  ${line}`)].join('\n');
+  ['', onWindows ? 'Examples (Git Bash):' : 'Examples:', ...lines.map((line) => `  ${line}`)].join('\n');
 
 program
   .command('start')
@@ -194,14 +209,14 @@ server
   .command('import <file>')
   .description('add servers from an mcpServers JSON block in a file (or "-" for standard input)')
   .option('--dry-run', 'show what would be created without saving anything')
-  .option('--move-secrets', 'store every credential-looking value in Credential Manager without asking')
+  .option('--move-secrets', `store every credential-looking value in ${words.secrets} without asking`)
   .option('--keep-secrets', 'keep credential-looking values as plain text without asking')
   .addHelpText(
     'after',
     `
 Accepts {"mcpServers": {...}}, VS Code's {"servers": {...}}, or a bare map of entries.
 In a terminal, MCPier asks for each credential-looking value whether to move it into
-Credential Manager. Without a terminal and without a flag, values stay plain (with a warning).
+${words.secrets}. Without a terminal and without a flag, values stay plain (with a warning).
 
 Examples (Git Bash):
   mcpier server import claude_desktop_config.json --dry-run
@@ -497,7 +512,7 @@ Examples (Git Bash):
 
 const secret = program
   .command('secret')
-  .description('manage secrets in Windows Credential Manager')
+  .description(`manage secrets in ${words.secretsInFull}`)
   .addHelpText(
     'after',
     examples('mcpier secret set github-token', 'mcpier secret list', 'mcpier secret delete github-token'),
@@ -603,7 +618,11 @@ auth
 
 const autostart = program
   .command('autostart')
-  .description('start MCPier hidden when you sign in to Windows (a logon task)')
+  .description(
+    onWindows
+      ? 'start MCPier hidden when you sign in to Windows (a logon task)'
+      : 'run MCPier as a service that starts with this machine (systemd)',
+  )
   .addHelpText(
     'after',
     examples('mcpier autostart enable', 'mcpier autostart status', 'mcpier autostart disable'),
@@ -611,17 +630,17 @@ const autostart = program
 
 autostart
   .command('enable')
-  .description('create (or replace) the logon task with this node.exe and this MCPier')
+  .description(`create (or replace) the ${words.autostart} with this ${words.node} and this MCPier`)
   .action(() => run(() => autostartEnable({ cliEntry: CLI_ENTRY })));
 
 autostart
   .command('disable')
-  .description('remove the logon task')
+  .description(`remove the ${words.autostart}`)
   .action(() => run(() => autostartDisable()));
 
 autostart
   .command('status')
-  .description('show whether the logon task exists and what it runs')
+  .description(`show whether the ${words.autostart} exists and what it runs`)
   .option('--json', 'print machine-readable JSON')
   .action((options: { json?: boolean }) => run(() => autostartStatus(options)));
 
@@ -635,7 +654,7 @@ program
     'after',
     `
 Checks the environment (Node.js, the commands servers use), the data directory, the gateway,
-Credential Manager and OAuth sign-ins, every server, and the MCP clients set up on this
+${words.secrets} and OAuth sign-ins, every server, and the MCP clients set up on this
 machine. Client config files are only read, never changed.${examples('mcpier doctor', 'mcpier doctor --json')}`,
   )
   .action((options: { json?: boolean }) => run(() => doctorCommand({ ...options, cliEntry: CLI_ENTRY })));
@@ -694,8 +713,151 @@ settings
   .command('set <key> <value>')
   .description('change one setting (a dotted key goes one level down, such as codeMode.exposure)')
   .option('--json', 'print the saved settings as JSON')
-  .action((key: string, value: string, options: { json?: boolean }) =>
-    run(() => settingsSet(key, value, options)),
+  .addHelpText(
+    'after',
+    examples(
+      'mcpier settings set metaDescriptions.search_tools "Finds tools. Give a few words about the task."',
+      'mcpier settings set metaDescriptions.search_tools null',
+    ),
+  )
+  // `settings` has --json too, and takes it: ask for both.
+  .action((key: string, value: string, _options: { json?: boolean }, command: Command) =>
+    run(() => settingsSet(key, value, command.optsWithGlobals())),
+  );
+
+// ---- changes
+
+const changesCommand = program
+  .command('changes')
+  .description("what changed in your servers' tools, skills and instructions since you last looked")
+  .addHelpText(
+    'after',
+    `
+A changed tool or skill keeps working: this list only tells you. To turn one off:
+  mcpier tools disable <server__tool>, or mcpier skills disable <server>:<skill>
+${examples('mcpier changes list', 'mcpier changes show github', 'mcpier changes seen github')}`,
+  );
+
+changesCommand
+  .command('list')
+  .description('the servers that changed something, with how much')
+  .option('--json', 'print machine-readable JSON')
+  .action((options: { json?: boolean }) => run(() => changesList(options)));
+
+changesCommand
+  .command('show <server>')
+  .description('each change of a server, old and new')
+  .option('--json', 'print machine-readable JSON')
+  .action((server: string, options: { json?: boolean }) => run(() => changesShow(server, options)));
+
+changesCommand
+  .command('seen <server>')
+  .description("mark a server's changes as seen, which empties its list")
+  .option('--json', 'print what was marked as JSON')
+  .action((server: string, options: { json?: boolean }) => run(() => changesSeen(server, options)));
+
+// ---- skills
+
+const skillsCommand = program
+  .command('skills')
+  .description('the skills your servers publish and your own, and which of them clients get')
+  .addHelpText(
+    'after',
+    `
+A skill tells an agent how to do something. To switch all of a server's off, with its
+instructions, name the server alone. Your own have an id that begins with @own: add them from a file, a
+folder or GitHub. MCPier shows each one before it saves it.
+${examples(
+  'mcpier skills list',
+  'mcpier skills show github:issue-triage',
+  'mcpier skills disable github:issue-triage',
+  'mcpier skills disable github',
+  'mcpier skills add ./release-notes',
+  'mcpier skills add https://github.com/owner/repository/tree/main/skills/release-notes --profile work',
+)}`,
+  );
+
+skillsCommand
+  .command('list')
+  .description('each skill: its state, its files and what it is for')
+  .option('--server <name>', 'only the skills of this server')
+  .option('--json', 'print machine-readable JSON')
+  .action((options: { server?: string; json?: boolean }) => run(() => skillsList(options)));
+
+skillsCommand
+  .command('show <skill>')
+  .description("a skill's text, or one of its other files (<server>:<skill>)")
+  .option('--file <path>', 'the file to show (default: SKILL.md)')
+  .option('--json', 'print machine-readable JSON')
+  .action((skill: string, options: { file?: string; json?: boolean }) =>
+    run(() => skillsShow(skill, options)),
+  );
+
+for (const [verb, on] of [
+  ['enable', true],
+  ['disable', false],
+] as const)
+  skillsCommand
+    .command(`${verb} <target>`)
+    .description(
+      `switch a skill (<server>:<skill>), or everything of a server (<server>), ${on ? 'on' : 'off'}`,
+    )
+    .option('--json', "print the server's skills as JSON")
+    .action((target: string, options: { json?: boolean }) => run(() => skillsSwitch(target, on, options)));
+
+for (const [verb, argument, description, action] of [
+  [
+    'add',
+    '<from>',
+    'add a skill of your own: a SKILL.md, a folder with one, or an address on GitHub',
+    skillsAdd,
+  ],
+  ['update', '<skill>', 'take the newest version of a skill of yours that came from GitHub', skillsUpdate],
+] as const) {
+  const command = skillsCommand.command(`${verb} ${argument}`).description(description);
+  if (verb === 'add')
+    command
+      .option('--server <name>', 'it belongs to this server: clients that have the server have it')
+      .option('--profile <name>', 'only this profile has it, repeatable (default: every profile)', collect);
+  command
+    .option('--accept-findings', 'save it although the firewall finds something in it')
+    .option('--dry-run', 'show it without saving anything')
+    .option('--yes', 'save it without a question (needed when not in a terminal)')
+    .option('--json', 'print machine-readable JSON')
+    .action((from: string, options: AddSkillOptions) => run(() => action(from, options)));
+}
+
+skillsCommand
+  .command('check')
+  .description('look on GitHub for newer versions of your skills')
+  .option('--json', 'print machine-readable JSON')
+  .action((options: { json?: boolean }) => run(() => skillsCheck(options)));
+
+skillsCommand
+  .command('set <skill>')
+  .description('change which server or profiles a skill of yours belongs to')
+  .option('--server <name>', 'it belongs to this server')
+  .option('--no-server', 'it belongs to no server')
+  .option('--profile <name>', 'only this profile has it, repeatable', collect)
+  .option('--all-profiles', 'every profile has it')
+  .option('--json', 'print the skill as JSON')
+  .action((skill: string, options: SetSkillOptions, command: Command) =>
+    // Commander fills in `server: true` for an option that has a `--no-` form.
+    run(() =>
+      skillsSet(
+        skill,
+        command.getOptionValueSource('server') === 'cli' ? options : { ...options, server: undefined },
+      ),
+    ),
+  );
+
+skillsCommand
+  .command('remove <skill>')
+  .description('remove a skill of yours, with its files')
+  .option('--yes', 'confirm without a question (needed when not in a terminal)')
+  .option('--json', 'print what was removed as JSON')
+  .action((skill: string, options: { yes?: boolean; json?: boolean }) =>
+    run(() => skillsRemove(skill, options)),
   );
 
 // ---- sessions
@@ -801,7 +963,7 @@ program
 program
   .command('import-client <client>')
   .description(
-    "bring a client's servers into MCPier (secrets into Credential Manager); the client keeps them unless --remove",
+    `bring a client's servers into MCPier (secrets into ${words.secrets}); the client keeps them unless --remove`,
   )
   .option('--server <name>', 'import only this server, repeatable (default: all)', collect)
   .option('--remove <name>', 'remove this server from the client after importing it, repeatable', collect)
@@ -906,6 +1068,7 @@ program
   )
   .option('--server <name>', 'back up only this server, repeatable (default: all)', collect)
   .option('--settings', 'also save the settings (the port is never restored)')
+  .option('--skills', 'with --server: also save your skills that belong to no server')
   .option('--force', 'replace the file if it exists')
   .option('--json', 'print machine-readable JSON')
   .addHelpText(
@@ -918,7 +1081,13 @@ program
   .action(
     (
       file: string | undefined,
-      options: { server?: string[]; settings?: boolean; force?: boolean; json?: boolean },
+      options: {
+        server?: string[];
+        settings?: boolean;
+        skills?: boolean;
+        force?: boolean;
+        json?: boolean;
+      },
     ) => run(() => backupCommand(file, options)),
   );
 
@@ -935,6 +1104,7 @@ program
     collect,
   )
   .option('--overwrite-secrets', "overwrite every secret already here with the backup's value")
+  .option('--replace-skill <name>', "replace this skill of yours here with the backup's, repeatable", collect)
   .option('--settings', "restore the backup's settings (all but the port)")
   .option('--dry-run', 'show the preview without changing anything')
   .option('--yes', 'confirm without a question (needed when not in a terminal)')
@@ -956,6 +1126,7 @@ program
         skip?: string[];
         overwriteSecret?: string[];
         overwriteSecrets?: boolean;
+        replaceSkill?: string[];
         settings?: boolean;
         dryRun?: boolean;
         yes?: boolean;

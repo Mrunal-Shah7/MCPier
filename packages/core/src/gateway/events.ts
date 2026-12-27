@@ -77,6 +77,7 @@ export class GatewayEventHub extends EventEmitter<{ event: [GatewayEvent] }> {
           ...(call.account !== undefined ? { account: call.account } : {}),
           ...(call.parentId !== undefined ? { parentId: call.parentId } : {}),
           ...(call.script ? { script: true } : {}),
+          ...(call.skill !== undefined ? { skill: call.skill } : {}),
           ...(call.innerCalls !== undefined ? { innerCalls: call.innerCalls } : {}),
           ...(call.keptOutTokens !== undefined ? { keptOutTokens: call.keptOutTokens } : {}),
         },
@@ -90,6 +91,12 @@ export class GatewayEventHub extends EventEmitter<{ event: [GatewayEvent] }> {
     manager.on('status', onStatus);
     manager.on('accountStatus', onAccountStatus);
     manager.on('tools', onTools);
+    // What changed since the owner looked is part of the server's summary.
+    const onChanges = (name: string) => {
+      if (manager.has(name)) this.publish({ type: 'server_edited', data: { name } });
+    };
+    manager.on('changes', onChanges);
+    manager.on('skills', onChanges);
     config.on('applied', onApplied);
     config.on('problem', onProblem);
     config.on('warnings', onWarnings);
@@ -97,10 +104,17 @@ export class GatewayEventHub extends EventEmitter<{ event: [GatewayEvent] }> {
       () => manager.off('status', onStatus),
       () => manager.off('accountStatus', onAccountStatus),
       () => manager.off('tools', onTools),
+      () => manager.off('changes', onChanges),
+      () => manager.off('skills', onChanges),
       () => config.off('applied', onApplied),
       () => config.off('problem', onProblem),
       () => config.off('warnings', onWarnings),
     );
+  }
+
+  /** The owner's own skills changed. */
+  ownSkillsChanged(names: string[]): void {
+    this.publish({ type: 'own_skills_changed', data: { names } });
   }
 
   /** Secrets were set or deleted: the current names, never values. */

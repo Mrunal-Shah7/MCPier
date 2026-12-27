@@ -1,12 +1,19 @@
 import {
   CLIENT_CAPABILITIES_META_KEY,
   Client,
+  ProtocolError,
   SdkError,
   SdkErrorCode,
   SdkHttpError,
   UnsupportedProtocolVersionError,
   type VersionNegotiationMode,
 } from '@modelcontextprotocol/client';
+import {
+  SkillsClient,
+  type Skill,
+  type SkillFile,
+  type SkillListing,
+} from '@modelcontextprotocol/client/ext/skills';
 import { MCP_APP_MIME_TYPE, MCP_APPS_EXTENSION, type ProtocolMode } from '@mcpier/shared';
 import { projectVersion } from '../version.js';
 import type { ServerLog } from './server-log.js';
@@ -23,6 +30,7 @@ export function negotiationMode(protocol: ProtocolMode): VersionNegotiationMode 
 
 export interface UpstreamClientHooks {
   onToolsChanged: () => void;
+  onSkillsChanged: () => void;
   log: ServerLog;
   /** Whether cards are on (the `apps.enabled` setting), read when the client is made. */
   cards: () => boolean;
@@ -53,12 +61,103 @@ export function createUpstreamClient(mode: VersionNegotiationMode, hooks: Upstre
     },
   );
   client.setNotificationHandler('notifications/tools/list_changed', () => hooks.onToolsChanged());
+  client.setNotificationHandler('notifications/resources/list_changed', () => hooks.onSkillsChanged());
   client.setNotificationHandler('notifications/message', (notification) => {
     const { level, logger, data } = notification.params;
     const text = typeof data === 'string' ? data : JSON.stringify(data);
     hooks.log.write('server', `${level}${logger ? ` ${logger}` : ''}: ${text}`);
   });
   return client;
+}
+
+/** How long connecting waits for the subscription, so that no change falls between it and the first listing. */
+const SUBSCRIBE_WAIT_MS = 1000;
+/** How long a server gets to answer the subscription at all. */
+const SUBSCRIBE_TIMEOUT_MS = 10_000;
+/** The wait before subscribing again; doubles each time, and starts over after a subscription that lasted. */
+const RESUBSCRIBE_BASE_MS = 1000;
+const RESUBSCRIBE_MAX_MS = 60_000;
+
+/** The server answered that it has no subscriptions, or not for MCPier: asking again cannot help. */
+function refusesSubscription(error: unknown): boolean {
+  if (error instanceof ProtocolError) return error.code === -32601 || error.code === -32602;
+  const status = httpStatus(error);
+  return isAuthFailure(error) || (status !== undefined && status >= 400 && status < 500 && status !== 429);
+}
+
+/**
+ * On 2026-07-28 a server tells only clients that subscribed when its tools or its skills change (TR-081);
+ * older ones tell every client. Subscribes when the server says it announces changes, and again when the
+ * subscription ends, until the client is closed; whatever changed meanwhile is found by one more
+ * listing. Resolves once subscribed, or after a moment. Never throws: without notices the list is still
+ * read at every connection, on Refresh and when its `ttlMs` passes.
+ */
+export async function subscribeToChanges(
+  client: Client,
+  hooks: Pick<UpstreamClientHooks, 'log' | 'onToolsChanged' | 'onSkillsChanged'>,
+): Promise<void> {
+  if (client.getNegotiatedProtocolVersion() !== MODERN_PROTOCOL_VERSION) return;
+  const announces = client.getServerCapabilities();
+  const tools = announces?.tools?.listChanged === true;
+  // Skills are resources; MCPier has no use for news of any other resource.
+  const skills = announces?.resources?.listChanged === true && new SkillsClient(client).supported;
+  if (!tools && !skills) return;
+  const pause = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms).unref());
+  const off = (why: string) =>
+    hooks.log.write('mcpier', `The server's change notices are not available: ${why}`);
+  /** Something may have changed while nothing was subscribed. */
+  let missed = false;
+
+  const watch = async (subscribed: () => void) => {
+    let wait = RESUBSCRIBE_BASE_MS;
+    let failedBefore = false;
+    while (client.transport) {
+      let openedAt: number | undefined;
+      try {
+        const subscription = await client.listen(
+          { ...(tools ? { toolsListChanged: true } : {}), ...(skills ? { resourcesListChanged: true } : {}) },
+          { timeout: SUBSCRIBE_TIMEOUT_MS },
+        );
+        const { toolsListChanged, resourcesListChanged } = subscription.honoredFilter;
+        if (!toolsListChanged && !resourcesListChanged) {
+          await subscription.close();
+          off('it offers none of those it announced');
+          return;
+        }
+        openedAt = Date.now();
+        if (failedBefore) hooks.log.write('mcpier', "The server's change notices work again");
+        failedBefore = false;
+        subscribed();
+        if (missed && tools) hooks.onToolsChanged();
+        if (missed && skills) hooks.onSkillsChanged();
+        if ((await subscription.closed) === 'local') return;
+      } catch (error) {
+        if (!client.transport) return;
+        const refused = refusesSubscription(error);
+        if (refused) return off(rootMessage(error));
+        if (!failedBefore)
+          hooks.log.write('mcpier', `No change notices for now, trying again: ${rootMessage(error)}`);
+        failedBefore = true;
+      }
+      missed = true;
+      if (openedAt !== undefined && Date.now() - openedAt >= RESUBSCRIBE_MAX_MS) wait = RESUBSCRIBE_BASE_MS;
+      await pause(wait);
+      wait = Math.min(wait * 2, RESUBSCRIBE_MAX_MS);
+    }
+  };
+
+  let settled = false;
+  await Promise.race([
+    new Promise<void>((resolve) => {
+      watch(resolve)
+        .catch((error: unknown) => off(rootMessage(error)))
+        .finally(resolve);
+    }).then(() => {
+      settled = true;
+    }),
+    pause(SUBSCRIBE_WAIT_MS),
+  ]);
+  if (!settled) missed = true;
 }
 
 export function isUnsupportedVersion(error: unknown): boolean {
@@ -208,3 +307,23 @@ export async function readUpstreamResource(
   } as never);
   return result as unknown as ResourceContents;
 }
+
+/** The skills a server publishes, with the entries that break the rules apart; none without the extension. */
+export async function listUpstreamSkills(client: Client, timeoutMs: number): Promise<SkillListing> {
+  const skills = new SkillsClient(client, { skipInvalid: true });
+  // Asked here: the SDK writes a line to the console for a server without it.
+  return skills.supported ? skills.list({}, { timeout: timeoutMs }) : { skills: [], invalid: [] };
+}
+
+/** One file of a skill, never from the SDK's cache; it throws when size, digest or frontmatter differ. */
+export const readUpstreamSkill = (
+  client: Client,
+  skill: Skill,
+  uri: string,
+  options: { timeoutMs: number; signal?: AbortSignal },
+): Promise<SkillFile> =>
+  new SkillsClient(client).read(skill, uri, {
+    timeout: options.timeoutMs,
+    cacheMode: 'bypass',
+    ...(options.signal ? { signal: options.signal } : {}),
+  });

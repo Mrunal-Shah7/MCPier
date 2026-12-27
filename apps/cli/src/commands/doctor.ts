@@ -1,6 +1,7 @@
 import {
   AdminAuthError,
   FORBIDDEN_HOME_ENV,
+  rootWarning,
   gatewayUrl,
   installInfo,
   probeHealth,
@@ -8,13 +9,7 @@ import {
 } from '@mcpier/core';
 import { readFileSync, statSync } from 'node:fs';
 import { findAllCommands } from '../doctor/find-command.js';
-import {
-  AUTOSTART_TASK_NAME,
-  CLIENT_NAME_HEADER,
-  DOCTOR_AREA_TITLES,
-  DOCTOR_AREAS,
-  type DoctorReport,
-} from '@mcpier/shared';
+import { CLIENT_NAME_HEADER, DOCTOR_AREA_TITLES, DOCTOR_AREAS, type DoctorReport } from '@mcpier/shared';
 import { cliContext } from '../context.js';
 import { runDoctor, type DoctorDeps } from '../doctor/checks.js';
 
@@ -33,6 +28,7 @@ export function doctorDeps(cliEntry?: string): DoctorDeps {
   const { platform, paths } = cliContext();
   // Under the test guard Credential Manager and the real logon task are off limits (they
   // would refuse anyway); say so instead of failing.
+  const root = rootWarning();
   const guarded = Boolean(process.env[FORBIDDEN_HOME_ENV]);
   return {
     env: process.env,
@@ -42,8 +38,13 @@ export function doctorDeps(cliEntry?: string): DoctorDeps {
     files: platform.files,
     ...(guarded
       ? { skipped: 'skipped under the test guard' }
-      : { secrets: platform.secrets, autostart: platform.autostart }),
-    autostartTaskName: AUTOSTART_TASK_NAME,
+      : {
+          secrets: platform.secretsFor(paths.dir),
+          autostart: platform.autostart,
+          ...(platform.service ? { service: platform.service } : {}),
+        }),
+    ...(root ? { rootWarning: root } : {}),
+    autostartTaskName: platform.autostart.defaultName,
     probe: (port) => probeHealth(port),
     adminGet,
     ...(cliEntry ? { install: installInfo(cliEntry) } : {}),

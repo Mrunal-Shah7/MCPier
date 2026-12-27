@@ -128,6 +128,19 @@ describe('security review: every registered route', () => {
     }
   });
 
+  it("change 029's routes are among them, so the checks below cover them", () => {
+    const all = routes().map((route) => `${route.method} ${route.path}`);
+    expect(all).toContain('GET /api/servers/:name/changes');
+    expect(all).toContain('POST /api/servers/:name/changes/seen');
+    for (const route of ['GET', 'PATCH'].map((method) => `${method} /api/servers/:name/skills`))
+      expect(all).toContain(route);
+    expect(all).toContain('GET /api/servers/:name/skills/:skill');
+  });
+
+  it("change 033's route is among them, so the checks below cover it", () => {
+    expect(routes().map((route) => `${route.method} ${route.path}`)).toContain('GET /api/meta-texts');
+  });
+
   it('a concrete profile path refuses a foreign Host and Origin, and needs no token', async () => {
     const path = '/mcp/p/anything';
     const host = await httpRequest(t.port, {

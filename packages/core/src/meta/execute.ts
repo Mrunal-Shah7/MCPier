@@ -221,13 +221,14 @@ export async function runExecute(
           ...(typeof payload.server === 'string' ? { server: payload.server } : {}),
         },
         inner(signal),
-        { parentId: callId },
+        { parentId: callId, skills: false },
       );
       return result.isError
         ? toolError('search_tools', 'invalid_arguments', firstText(result))
         : { ok: true, value: result.structuredContent };
     }
-    if (op === 'listServers') return { ok: true, value: listServers(ctx, caller).structuredContent };
+    if (op === 'listServers')
+      return { ok: true, value: listServers(ctx, caller, { instructions: false }).structuredContent };
     return toolError(op, 'not_found', `There is no host function "${op}".`);
   };
 

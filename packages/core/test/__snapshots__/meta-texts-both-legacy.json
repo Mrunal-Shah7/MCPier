@@ -1,0 +1,299 @@
+{
+  "instructions": "MCPier connects you to the MCP servers this user has set up. First call list_servers to see what is connected and whether each server is working. Then call search_tools with a few words about the task; each match has its full name (server__tool), input schema and a TypeScript signature. For a single call, or a tool that needs input from the user, use call_tool. For several calls, or calls whose results need filtering, use execute with a short script that calls the tools and returns only what you need. If a server needs sign-in or is not working, tell the user to fix it in MCPier.",
+  "list": {
+    "tools": [
+      {
+        "name": "list_servers",
+        "title": "List connected servers",
+        "description": "Lists the MCP servers connected through MCPier, with what each is for, whether it is working, and how many tools it has. Call this first.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {},
+          "$schema": "https://json-schema.org/draft/2020-12/schema"
+        },
+        "outputSchema": {
+          "type": "object",
+          "properties": {
+            "servers": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "description": {
+                    "type": "string"
+                  },
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "starting",
+                      "ready",
+                      "needs_auth",
+                      "error",
+                      "crashed",
+                      "stopped"
+                    ]
+                  },
+                  "detail": {
+                    "type": "string"
+                  },
+                  "tools": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "name",
+                  "status",
+                  "tools"
+                ],
+                "additionalProperties": {}
+              }
+            }
+          },
+          "required": [
+            "servers"
+          ],
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "additionalProperties": {}
+        },
+        "annotations": {
+          "readOnlyHint": true,
+          "openWorldHint": false
+        }
+      },
+      {
+        "name": "search_tools",
+        "title": "Search tools",
+        "description": "Finds tools across every connected server. Give a few words about what you want to do. Each match has the full tool name, its input schema for call_tool, and its TypeScript signature for execute.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "query": {
+              "default": "",
+              "description": "What you want to do, in a few words",
+              "type": "string"
+            },
+            "limit": {
+              "default": 5,
+              "description": "How many matches to return (1-20)",
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 20
+            },
+            "server": {
+              "description": "Only search this server (a name from list_servers)",
+              "type": "string"
+            }
+          },
+          "$schema": "https://json-schema.org/draft/2020-12/schema"
+        },
+        "outputSchema": {
+          "type": "object",
+          "properties": {
+            "query": {
+              "type": "string"
+            },
+            "results": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "server": {
+                    "type": "string"
+                  },
+                  "title": {
+                    "type": "string"
+                  },
+                  "description": {
+                    "type": "string"
+                  },
+                  "inputSchema": {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string"
+                    },
+                    "additionalProperties": {}
+                  },
+                  "inputSchemaOutlined": {
+                    "type": "boolean"
+                  },
+                  "signature": {
+                    "type": "string"
+                  },
+                  "readOnlyHint": {
+                    "type": "boolean"
+                  },
+                  "destructiveHint": {
+                    "type": "boolean"
+                  },
+                  "available": {
+                    "type": "boolean"
+                  },
+                  "serverStatus": {
+                    "type": "string",
+                    "enum": [
+                      "starting",
+                      "ready",
+                      "needs_auth",
+                      "error",
+                      "crashed",
+                      "stopped"
+                    ]
+                  }
+                },
+                "required": [
+                  "name",
+                  "server",
+                  "signature",
+                  "available"
+                ],
+                "additionalProperties": {}
+              }
+            }
+          },
+          "required": [
+            "query",
+            "results"
+          ],
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "additionalProperties": {}
+        },
+        "annotations": {
+          "readOnlyHint": true,
+          "openWorldHint": false
+        }
+      },
+      {
+        "name": "call_tool",
+        "title": "Call a tool",
+        "description": "Runs a tool found with search_tools. Pass its full name (server__tool) and arguments matching its input schema.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "name": {
+              "type": "string",
+              "description": "Full tool name from search_tools, like server__tool"
+            },
+            "arguments": {
+              "description": "Arguments for the tool",
+              "type": "object",
+              "propertyNames": {
+                "type": "string"
+              },
+              "additionalProperties": {}
+            }
+          },
+          "required": [
+            "name"
+          ],
+          "$schema": "https://json-schema.org/draft/2020-12/schema"
+        },
+        "annotations": {
+          "readOnlyHint": false,
+          "openWorldHint": true
+        }
+      },
+      {
+        "name": "execute",
+        "title": "Run a script",
+        "description": "Runs a short JavaScript or TypeScript script that calls tools found with search_tools, and returns only what the script returns. Write the body of an async function (await works; return gives the result), or one async () => { … } function. Inside: tools.server__tool(args) for each tool (tools[\"name\"] when the name has a hyphen), each returning its structured result, or its text parsed as JSON when it is JSON, else the text; mcp.call(name, args); mcp.search(query, { limit, server }); mcp.listServers(); console.log. For a server with several accounts, add { account } after the arguments: tools.server__tool(args, { account: \"work\" }). A failing call throws a ToolError with name, code and message, which you can catch. No network, files or modules. Limits: 30 seconds, 64 MB, and a limited number of tool calls per script. A tool that needs input from the user cannot run in a script: use call_tool for it.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "code": {
+              "type": "string",
+              "maxLength": 102400,
+              "description": "The script: the body of an async function, or one async () => { … } function"
+            }
+          },
+          "required": [
+            "code"
+          ],
+          "$schema": "https://json-schema.org/draft/2020-12/schema"
+        },
+        "outputSchema": {
+          "type": "object",
+          "properties": {
+            "result": {},
+            "logs": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "toolCalls": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "outcome": {
+                    "type": "string"
+                  },
+                  "durationMs": {
+                    "type": "number"
+                  },
+                  "callId": {
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "name",
+                  "outcome",
+                  "durationMs"
+                ],
+                "additionalProperties": {}
+              }
+            },
+            "truncated": {
+              "type": "boolean"
+            },
+            "error": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "message": {
+                  "type": "string"
+                },
+                "line": {
+                  "type": "number"
+                },
+                "column": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "name",
+                "message"
+              ],
+              "additionalProperties": {}
+            }
+          },
+          "required": [
+            "result",
+            "logs",
+            "toolCalls",
+            "truncated"
+          ],
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "additionalProperties": {}
+        },
+        "annotations": {
+          "readOnlyHint": false,
+          "openWorldHint": true
+        }
+      }
+    ]
+  }
+}

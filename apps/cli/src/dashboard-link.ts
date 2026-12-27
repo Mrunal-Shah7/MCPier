@@ -14,6 +14,9 @@ const TEST_OPEN_LOG_ENV = 'MCPIER_TEST_OPEN_LOG';
 const TEST_TTY_ENV = 'MCPIER_TEST_TTY';
 const underTestGuard = () => Boolean(process.env[FORBIDDEN_HOME_ENV]);
 
+/** How long the hand-off link works, and what makes a new one. */
+export const HANDOFF_LINK = { lasts: '60 seconds', again: 'mcpier open' };
+
 /** Opens a URL in the default browser (or, under the test guard, records it for the test). */
 export async function openInBrowser(url: string): Promise<void> {
   const log = underTestGuard() ? process.env[TEST_OPEN_LOG_ENV]?.trim() : undefined;
@@ -22,6 +25,25 @@ export async function openInBrowser(url: string): Promise<void> {
     return;
   }
   await cliContext().platform.openUrl(url);
+}
+
+/**
+ * Opens a URL and says whether that worked. False on Linux without a browser, or with one that
+ * cannot be opened: the user then gets the link to open elsewhere. On Windows a failure is an error.
+ */
+export async function openIfPossible(
+  url: string,
+  open: (url: string) => Promise<void> = openInBrowser,
+): Promise<boolean> {
+  const { platform } = cliContext();
+  if (!platform.hasBrowser(process.env)) return false;
+  try {
+    await open(url);
+    return true;
+  } catch (error) {
+    if (platform.system === 'windows') throw error;
+    return false;
+  }
 }
 
 /** Whether standard output is an interactive terminal (a start the user typed). */

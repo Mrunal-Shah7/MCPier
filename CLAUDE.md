@@ -1,10 +1,10 @@
 # MCPier
 
-A local Windows MCP gateway: every MCP client connects to one endpoint, MCPier runs the user's MCP servers behind
+A local MCP gateway for Windows and Linux: every MCP client connects to one endpoint, MCPier runs the user's MCP servers behind
 it, and the user manages them from a localhost dashboard or the `mcpier` CLI. Published as the npm package
 `mcpier-gateway`. A pnpm workspace in TypeScript:
 
-- `packages/core`: the gateway process (Hono, MCP SDK v2, better-sqlite3, QuickJS); Windows code in `src/platform/windows`.
+- `packages/core`: the gateway process (Hono, MCP SDK v2, better-sqlite3, QuickJS); code of one system in `src/platform/windows` and `src/platform/linux`.
 - `packages/shared`: zod schemas and types shared by every part.
 - `apps/cli`: the `mcpier` CLI and stdio bridge (commander).
 - `apps/web`: the dashboard (React 19, Vite, TanStack Query, Tailwind, shadcn/Radix).
@@ -28,6 +28,7 @@ Run from the repository root, in Git Bash or PowerShell. Each exits non-zero on 
 | Lint | `pnpm lint` | no output after `eslint .` |
 | Format | `pnpm format:check` | `All matched files use Prettier code style!` |
 | Unit, integration and end-to-end tests | `pnpm test` (builds first; `pnpm test:only` skips the build) | `Tests  … passed` with no failures, about 5.5 min (sometimes fail under load: TR-003, TR-016) |
+| Tests on Linux, from Windows | `NODE_DIR=<folder of node> bash scripts/linux-try.sh <WSL distribution> suite` (`smoke` for the package) | as the tests; about 7 min |
 | Run locally | `MCPIER_HOME=<temp> MCPIER_PORT=47801 node apps/cli/dist/mcpier.js start --no-open` | `MCPier started (pid …)` |
 | Package | `pnpm package:pack` | `dist/mcpier-gateway-<version>.tgz` |
 | Docs check | `node scripts/check-docs.mjs` | `docs: no findings` |
@@ -45,14 +46,17 @@ Run from the repository root, in Git Bash or PowerShell. Each exits non-zero on 
 - A dashboard page is a file in `apps/web/src/pages/` routed in `apps/web/src/App.tsx` (example:
   `apps/web/src/pages/profiles.tsx`), its test in `apps/web/test/` (example: `profiles.test.tsx`). No inline
   scripts or styles: the CSP forbids them.
-- All Windows-specific behaviour lives in `packages/core/src/platform/windows`, behind the interface in
-  `packages/core/src/platform/types.ts`; tests use `platform/fake`.
+- What differs between Windows and Linux lives in `packages/core/src/platform/windows` and `platform/linux`, behind the
+  interface in `packages/core/src/platform/types.ts`; tests use `platform/fake`. Sentences that differ take their words
+  from `packages/shared/src/system.ts`. A test of one system is skipped by name on the other.
 - Tests use a temporary `MCPIER_HOME` and a random port (`test/helpers/temp-home.ts`, `test/helpers/ports.ts`)
   and the fixtures in `packages/test-fixtures`. New SQLite columns are a new migration at the end of
   `packages/core/src/store/database.ts`, never an edit to an old one.
 - TypeScript strict; no `any` without a comment saying why.
-- Branches `feature/…`, `fix/…`, `hotfix/…`, `chore/…` from `main`; Conventional Commits with the triage ID.
-  Nothing reaches `main` without a pull request.
+- Branches `feature/…`, `fix/…`, `hotfix/…`, `chore/…` from `development`; Conventional Commits with the triage ID.
+- **`development` first, then `main`** (owner, 2026-12-28). Every change is merged into `development` and tested there,
+  together with what is already on it. Only when it looks good there does it go to `main`, by a pull request: from
+  `development`, or from that one branch. Nothing reaches `main` without both.
 - Do not commit or push unless the owner asks.
 
 ## The cycle
@@ -88,14 +92,17 @@ Run from the repository root, in Git Bash or PowerShell. Each exits non-zero on 
 - Never run a gateway, test or walk against the real data directory `%LOCALAPPDATA%\MCPier` or port 47800: the
   owner's own gateway runs there. Use `MCPIER_HOME` (a temporary folder or `.dev-home/`) and another port. Tests
   enforce this through `MCPIER_TEST_FORBIDDEN_HOME` (`test/setup.ts`).
-- Never write a real client config file (Claude Desktop, Cursor, VS Code, Codex, Claude Code) or create a logon
+- On Linux the same holds for `~/.local/share/mcpier`, the key in `~/.config/mcpier` and the service `mcpier`. A test
+  service is named `MCPierTest-…` (`MCPIER_TEST_SERVICE` for the CLI) and removed afterwards. The owner's Ubuntu (WSL) is
+  used through `scripts/linux-try.sh` only.
+- Never write a real config file of any client MCPier supports (`CLIENT_IDS`, `packages/shared/src/clients.ts`) or create a logon
   task other than `MCPierTest-…`; tests use `MCPIER_TEST_CLIENT_ROOT`.
 - Windows Credential Manager may be used in tests and walks (owner, 2026-12-10). It is shared by every data
   directory, so a dev gateway sees the owner's real secrets: create only names starting with `mcpiertest-`, delete
   them afterwards, and never replace or delete any other secret or copy its name or value into a file.
-- Real even locally: the npm update check, the official MCP registry, icon fetching, and every MCP server or
+- Real even locally: the npm update check, the official MCP registry, GitHub (skills added from an address), icon fetching, and every MCP server or
   OAuth provider added to a gateway. Walks use the fixtures in `packages/test-fixtures`; tests point the registry
-  at `MCPIER_TEST_REGISTRY_URL`.
+  at `MCPIER_TEST_REGISTRY_URL` and GitHub at `MCPIER_TEST_GITHUB_URL`.
 - Never sign in as, message or change a real person's account through a real MCP server.
 - Releases to npm need the owner's go-ahead each time, and the owner runs `npm publish`. Prepare the release
   (`pnpm package:pack`) and stop there.

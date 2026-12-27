@@ -15,6 +15,9 @@ import {
   MODERN_PROTOCOL_VERSION,
   negotiationMode,
   rootMessage,
+  subscribeToChanges,
+  listUpstreamSkills,
+  readUpstreamSkill,
 } from './client.js';
 import type { ConnectorAuth } from '../oauth/service.js';
 import type { ServerLog } from './server-log.js';
@@ -28,6 +31,9 @@ import {
   pickServerInfo,
   type UpstreamCallResult,
   type ResourceContents,
+  type Skill,
+  type SkillFile,
+  type SkillListing,
   type UpstreamServerInfo,
 } from './types.js';
 
@@ -74,6 +80,10 @@ export class HttpConnector extends EventEmitter<ConnectorEvents> implements Conn
     return pickServerInfo(this.client?.getServerVersion());
   }
 
+  get instructions(): string | undefined {
+    return this.client?.getInstructions();
+  }
+
   async connect(): Promise<void> {
     if (this.entry.auth === 'oauth' && !this.options.oauth) {
       throw new ConnectError('Sign in required', 'needs_auth');
@@ -112,11 +122,13 @@ export class HttpConnector extends EventEmitter<ConnectorEvents> implements Conn
 
   private async open(): Promise<void> {
     const mode = this.era === 'legacy' ? 'legacy' : negotiationMode(this.entry.protocol);
-    const client = createUpstreamClient(mode, {
+    const hooks = {
       log: this.options.log,
-      onToolsChanged: () => this.emit('toolsChanged'),
+      onToolsChanged: () => void this.emit('toolsChanged'),
+      onSkillsChanged: () => void this.emit('skillsChanged'),
       cards: this.options.cards,
-    });
+    };
+    const client = createUpstreamClient(mode, hooks);
     const oauth = this.options.oauth;
     const transport = new StreamableHTTPClientTransport(new URL(this.entry.url), {
       requestInit: { headers: this.options.headers },
@@ -134,6 +146,7 @@ export class HttpConnector extends EventEmitter<ConnectorEvents> implements Conn
       ...(this.era === 'legacy' ? { prior: { kind: 'legacy' as const } } : {}),
     });
     this.era = client.getNegotiatedProtocolVersion() === MODERN_PROTOCOL_VERSION ? 'modern' : 'legacy';
+    await subscribeToChanges(client, hooks);
   }
 
   /** A user-facing explanation of a connect failure, with secret values removed. */
@@ -263,6 +276,24 @@ export class HttpConnector extends EventEmitter<ConnectorEvents> implements Conn
     options: { timeoutMs: number; signal?: AbortSignal },
   ): Promise<ResourceContents> {
     return this.withSession((client) => readUpstreamResource(client, uri, options.timeoutMs, options.signal));
+  }
+
+  listSkills(): Promise<SkillListing> {
+    return this.withSession((client) => listUpstreamSkills(client, this.entry.timeoutMs));
+  }
+
+  async readSkill(
+    skill: Skill,
+    uri: string,
+    options: { timeoutMs: number; signal?: AbortSignal },
+  ): Promise<SkillFile> {
+    try {
+      return await this.withSession((client) => readUpstreamSkill(client, skill, uri, options));
+    } catch (error) {
+      if (isTimeout(error) && !options.signal?.aborted)
+        throw new CallTimeoutError(this.entry.name, uri, options.timeoutMs);
+      throw error;
+    }
   }
 
   async check(timeoutMs: number): Promise<void> {

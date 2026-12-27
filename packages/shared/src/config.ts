@@ -1,8 +1,11 @@
+import { OwnSkillsSchema } from './own-skills.js';
+import { SkillSwitchesSchema } from './skills.js';
 import { z } from 'zod';
 import { CODE_MODE_EXPOSURES } from './code-mode.js';
 import { ApprovalSettingsSchema } from './approvals.js';
 import { FirewallSettingsSchema } from './firewall.js';
 import { AppsSettingsSchema } from './apps.js';
+import { MetaDescriptionsSchema } from './meta-texts.js';
 import { parseSecretRef, type SecretRefContext } from './secrets.js';
 import { slugProblem } from './slug.js';
 
@@ -106,6 +109,11 @@ export const SettingsSchema = z.looseObject({
         .optional(),
     })
     .optional(),
+  /**
+   * The owner's own texts for MCPier's tools and instructions, by name. Optional, and only the edited
+   * ones; every other text is MCPier's own.
+   */
+  metaDescriptions: MetaDescriptionsSchema.optional(),
   /** The dashboard's colour theme. Optional; absent means it follows the system. */
   theme: z.enum(THEME_CHOICES, { error: 'must be "system", "light" or "dark"' }).optional(),
   /** The Servers page as a table or a grid of cards. Optional; absent means the table. */
@@ -274,6 +282,12 @@ const serverCommon = {
     .min(1, { error: 'must be at least 1' })
     .default(DEFAULT_TIMEOUT_MS),
   disabledTools: z.array(z.string().min(1, { error: 'must not be empty' })).default([]),
+  /** False: no notice when this server's tools change (the Changes list still fills). Absent means on. */
+  notifyChanges: z.boolean({ error: 'must be true or false' }).optional(),
+  /** False: none of this server's skills and instructions are offered to clients. Absent means offered. */
+  offerSkills: z.boolean({ error: 'must be true or false' }).optional(),
+  /** The skills the owner switched themselves, by name; any other is on unless the firewall found something. */
+  skillSwitches: SkillSwitchesSchema.optional(),
   /**
    * Protocol negotiation: `auto` (default) tries what works, `legacy` always uses the 2025
    * `initialize` handshake, `modern` always uses 2026-07-28.
@@ -425,6 +439,8 @@ export const ConfigSchema = z.looseObject({
    * name that does not exist, is reported as a config warning and ignored (decision record D-084).
    */
   profiles: z.unknown().optional(),
+  /** The owner's own skills (change 034); their files are in the data directory. */
+  skills: OwnSkillsSchema.optional(),
 });
 
 export type SearchWeights = z.output<typeof SearchWeightsSchema>;

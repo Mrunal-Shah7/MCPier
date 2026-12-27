@@ -12,6 +12,9 @@ import type { ChildGuard, Platform, SecretStore } from '../platform/index.js';
 import { createRedactor, redactDeep, type Redactor } from '../secrets/redact.js';
 import { MissingSecretError, resolveServerSecrets } from '../secrets/resolve.js';
 import { HttpConnector } from '../upstream/http-connector.js';
+import { SkillVerificationError } from '@modelcontextprotocol/client/ext/skills';
+import { SkillFileError } from '../skills/errors.js';
+import { sortSkills, type ListedSkill, type SkillList, type SkillListFile } from '../skills/entries.js';
 import type { OAuthChange, OAuthService } from '../oauth/service.js';
 import { ServerLog } from '../upstream/server-log.js';
 import { StdioConnector } from '../upstream/stdio-connector.js';
@@ -70,8 +73,33 @@ export interface RuntimeContext {
 export interface RuntimeEvents {
   status: [info: ServerStatusInfo];
   tools: [];
+  /** The server's skills were listed. */
+  skills: [list: SkillList];
+  /** The server connected: what it says about its use, free of its secret values. */
+  instructions: [text: string | undefined];
   /** A reconnect was scheduled (for tests and the dashboard). */
   retry: [delayMs: number, attempt: number];
+}
+
+/** What a skill's file holds. */
+export interface SkillFileContent {
+  /** Exactly what the server's digest covers. */
+  bytes: Buffer;
+  /** The server sent it as text, so it is passed on as text. */
+  asText: boolean;
+  mimeType?: string;
+  /** Its text; absent for a binary file. */
+  text?: string;
+}
+
+/** The text of bytes that are one (UTF-8 without a NUL). */
+export function textOf(bytes: Buffer): string | undefined {
+  if (bytes.includes(0)) return undefined;
+  try {
+    return new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes);
+  } catch {
+    return undefined;
+  }
 }
 
 /**
@@ -98,6 +126,10 @@ export class ServerRuntime extends EventEmitter<RuntimeEvents> {
   private retryTimer: NodeJS.Timeout | undefined;
   private healthTimer: NodeJS.Timeout | undefined;
   private ttlTimer: NodeJS.Timeout | undefined;
+  private skillsTimer: NodeJS.Timeout | undefined;
+  private skillsRun: Promise<void> | undefined;
+  private skillsNext: Promise<void> | undefined;
+  private skillsListedAt = 0;
   private redact: Redactor = (text) => text;
   private starting: Promise<void> | undefined;
   private disposed = false;
@@ -282,6 +314,11 @@ export class ServerRuntime extends EventEmitter<RuntimeEvents> {
     connector.on('toolsChanged', () => {
       if (generation === this.generation) void this.refreshTools().catch(() => {});
     });
+    connector.on('skillsChanged', () => {
+      if (generation === this.generation) this.skillsAnnounced();
+    });
+    const instructions = connector.instructions?.trimEnd();
+    this.emit('instructions', instructions ? this.redact(instructions) : undefined);
 
     // List the tools before announcing `ready`, so a ready server always has its catalog.
     // A failed listing is logged and the server is still usable.
@@ -291,6 +328,8 @@ export class ServerRuntime extends EventEmitter<RuntimeEvents> {
     this.readySince = Date.now();
     this.setStatus('ready');
     this.scheduleHealthCheck(generation);
+    // Not awaited: a slow list of skills holds nothing up.
+    void this.refreshSkills();
   }
 
   /**
@@ -388,6 +427,7 @@ export class ServerRuntime extends EventEmitter<RuntimeEvents> {
       if (generation !== this.generation) return;
       this.lastTools = listing.tools;
       this.emit('tools');
+      if (this.statusInfo.state === 'ready') void this.refreshSkills();
       clearTimeout(this.ttlTimer);
       // A modern server says how long its list stays fresh; refresh it when that passes.
       if (listing.ttlMs !== undefined && listing.ttlMs > 0) {
@@ -405,11 +445,106 @@ export class ServerRuntime extends EventEmitter<RuntimeEvents> {
     }
   }
 
+  /**
+   * Lists the server's skills again. One listing runs at a time; however many are asked for meanwhile,
+   * one more follows, and they all wait for that one. Never throws: the old list stays when it fails.
+   */
+  refreshSkills(): Promise<void> {
+    if (this.skillsRun) {
+      this.skillsNext ??= this.skillsRun.then(() => {
+        this.skillsNext = undefined;
+        return this.refreshSkills();
+      });
+      return this.skillsNext;
+    }
+    const run = this.listSkills().then(() => {
+      this.skillsRun = undefined;
+    });
+    this.skillsRun = run;
+    return run;
+  }
+
+  /** The server says its skills changed. One that says so at every listing is not listed without a pause. */
+  private skillsAnnounced(): void {
+    const wait = this.skillsListedAt + this.context.timing.minTtlRefreshMs - Date.now();
+    if (wait <= 0 && !this.skillsRun) return void this.refreshSkills();
+    clearTimeout(this.skillsTimer);
+    this.skillsTimer = setTimeout(
+      () => void this.refreshSkills(),
+      Math.max(wait, this.context.timing.minTtlRefreshMs),
+    );
+    this.skillsTimer.unref();
+  }
+
+  private async listSkills(): Promise<void> {
+    const { connector, generation } = this;
+    if (!connector) return;
+    this.callsInFlight++;
+    // Cleared before asking: what is announced from now on is not in this listing for sure.
+    clearTimeout(this.skillsTimer);
+    try {
+      const listing = await connector.listSkills();
+      if (generation !== this.generation) return;
+      this.emit('skills', sortSkills(listing, this.redact));
+      if (listing.ttlMs !== undefined && listing.ttlMs > 0) {
+        clearTimeout(this.skillsTimer);
+        this.skillsTimer = setTimeout(
+          () => void this.refreshSkills(),
+          Math.max(listing.ttlMs, this.context.timing.minTtlRefreshMs),
+        );
+        this.skillsTimer.unref();
+      }
+    } catch (error) {
+      if (generation !== this.generation) return;
+      this.log.write('mcpier', `Listing skills failed: ${this.redact((error as Error).message)}`);
+      if (error instanceof NeedsAuthError) this.enterNeedsAuth(error.message);
+    } finally {
+      this.skillsListedAt = Date.now();
+      this.callsInFlight--;
+    }
+  }
+
+  /**
+   * One file of a skill, as the server's list describes it. Refused when it differs from the list, or
+   * holds one of the server's secret values: it cannot be passed on changed.
+   */
+  async readSkill(skill: ListedSkill, file: SkillListFile, signal?: AbortSignal): Promise<SkillFileContent> {
+    const read = await this.inFlight((connector) =>
+      connector.readSkill(skill.entry, file.uri, {
+        timeoutMs: this.entry.timeoutMs,
+        ...(signal ? { signal } : {}),
+      }),
+    ).catch((error: unknown) => {
+      if (error instanceof SkillVerificationError) throw new SkillFileError('mismatch');
+      throw error;
+    });
+    const bytes = Buffer.from(read.bytes);
+    for (const text of [bytes.toString('latin1'), bytes.toString('utf8')])
+      if (this.redact(text) !== text) throw new SkillFileError('secret');
+    const text = read.text ?? textOf(bytes);
+    return {
+      bytes,
+      asText: read.text !== undefined,
+      ...(read.mimeType !== undefined ? { mimeType: read.mimeType } : {}),
+      ...(text !== undefined ? { text } : {}),
+    };
+  }
+
   async callTool(
     tool: string,
     args: Record<string, unknown>,
     options: Omit<CallOptions, 'timeoutMs'> = {},
   ): Promise<UpstreamCallResult> {
+    const result = await this.inFlight((connector) =>
+      connector.callTool(tool, args, { ...options, timeoutMs: this.entry.timeoutMs }),
+    );
+    // Secret values the server echoes back (an env value, a header) never leave MCPier: this
+    // covers results and, for input_required, the messages and schemas of each request.
+    return redactDeep(result, this.redact);
+  }
+
+  /** Runs one request on a ready connection; health checks wait for it, and a lost sign-in is noticed. */
+  private async inFlight<T>(request: (connector: Connector) => Promise<T>): Promise<T> {
     const connector = this.connector;
     if (!connector || this.statusInfo.state !== 'ready') {
       const detail = this.statusInfo.detail ? ` (${this.statusInfo.detail.split('\n')[0]})` : '';
@@ -418,10 +553,9 @@ export class ServerRuntime extends EventEmitter<RuntimeEvents> {
         'not_ready',
       );
     }
-    let result: UpstreamCallResult;
     this.callsInFlight++;
     try {
-      result = await connector.callTool(tool, args, { ...options, timeoutMs: this.entry.timeoutMs });
+      return await request(connector);
     } catch (error) {
       // The sign-in may have been dropped by this very call (a refused refresh), even when the
       // change event closed the connection first and the call only saw "connection closed".
@@ -433,9 +567,6 @@ export class ServerRuntime extends EventEmitter<RuntimeEvents> {
     } finally {
       this.callsInFlight--;
     }
-    // Secret values the server echoes back (an env value, a header) never leave MCPier: this
-    // covers results and, for input_required, the messages and schemas of each request.
-    return redactDeep(result, this.redact);
   }
 
   /** Reads one resource (a card's HTML), with this server's secret values removed. */
@@ -518,6 +649,8 @@ export class ServerRuntime extends EventEmitter<RuntimeEvents> {
     clearTimeout(this.retryTimer);
     clearTimeout(this.healthTimer);
     clearTimeout(this.ttlTimer);
+    clearTimeout(this.skillsTimer);
+    this.skillsTimer = undefined;
     this.retryTimer = this.healthTimer = this.ttlTimer = undefined;
   }
 

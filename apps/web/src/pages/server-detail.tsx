@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
+  changeTotal,
   DASHBOARD_API_PATHS,
   looksSensitive,
   parseSecretRef,
@@ -27,6 +28,8 @@ import { CopyButton, ErrorMessage, formatDuration, LoadingRows } from '@/compone
 import { ActivityTab } from '@/components/activity';
 import { AuthorizationSection } from '@/components/authorization';
 import { AccountsPanel } from '@/components/accounts';
+import { SkillsTab } from '@/components/server-skills';
+import { ChangesTab } from '@/components/server-changes';
 import { Sparkline } from '@/components/charts';
 import { ErrorBlock } from '@/components/error-block';
 import {
@@ -67,6 +70,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { useWords } from '@/lib/system';
 
 // ---- Overview
 
@@ -128,6 +132,7 @@ export function MoveToSecretDialog({
   target: { location: 'env' | 'header'; key: string } | undefined;
   onClose: () => void;
 }) {
+  const words = useWords();
   const [secretName, setSecretName] = useState('');
   const client = useQueryClient();
   const { notify } = useToast();
@@ -159,7 +164,7 @@ export function MoveToSecretDialog({
         <DialogHeader>
           <DialogTitle>Move {target?.key} to a secret</DialogTitle>
           <DialogDescription>
-            Stored in Windows Credential Manager; config.json gets a reference. The server restarts.
+            Stored in {words.secretsInFull}; config.json gets a reference. The server restarts.
           </DialogDescription>
         </DialogHeader>
         <div className="space-y-1.5">
@@ -618,7 +623,7 @@ function ProblemBanner({ server }: { server: ServerSummary }) {
 
 // ---- Page
 
-const TABS = ['overview', 'tools', 'activity'] as const;
+const TABS = ['overview', 'tools', 'skills', 'activity', 'changes'] as const;
 
 export function ServerDetailPage() {
   const { name = '' } = useParams();
@@ -648,6 +653,7 @@ export function ServerDetailPage() {
   if (detail.error) return <ErrorMessage error={detail.error} title={`Cannot load ${name}`} />;
   const { server } = detail.data;
   const state = server.status.state;
+  const changed = server.changes ? changeTotal(server.changes) : 0;
   const tryTool = detail.data.tools.find((tool) => tool.enabled && tool.available !== false);
 
   return (
@@ -729,7 +735,13 @@ export function ServerDetailPage() {
           <TabsTrigger value="tools">
             Tools <span className="text-faint text-[11px]">{detail.data.tools.length}</span>
           </TabsTrigger>
+          <TabsTrigger value="skills">
+            Skills {server.skills ? <span className="text-faint text-[11px]">{server.skills.on}</span> : null}
+          </TabsTrigger>
           <TabsTrigger value="activity">Activity</TabsTrigger>
+          <TabsTrigger value="changes">
+            Changes {changed > 0 ? <span className="text-faint text-[11px]">{changed}</span> : null}
+          </TabsTrigger>
         </TabsList>
         <TabsContent value="overview">
           <Overview detail={detail.data} />
@@ -741,6 +753,9 @@ export function ServerDetailPage() {
             onFocus={(tool) => setSearch({ tab: 'tools', tool }, { replace: true })}
           />
         </TabsContent>
+        <TabsContent value="skills">
+          <SkillsTab detail={detail.data} />
+        </TabsContent>
         <TabsContent value="activity">
           <ActivityTab
             server={server.name}
@@ -751,6 +766,9 @@ export function ServerDetailPage() {
               })
             }
           />
+        </TabsContent>
+        <TabsContent value="changes">
+          <ChangesTab detail={detail.data} />
         </TabsContent>
       </Tabs>
     </>

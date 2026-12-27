@@ -7,6 +7,10 @@ _2026-12-10. Made from the code, SPEC.md (2.0.0, sections 2, 4 and 5) and README
 
 | Change | Kind | What will change | Triage | State |
 |---|---|---|---|---|
+| [034](../changes/034-own-skills/spec.md) | full | The owner's own skills beside the servers'; `list_servers` names them | TR-079 | merged (PR 44) |
+| [028](../changes/028-server-skills/spec.md) | full | Skills natively and through `load_skill`; servers' instructions in `list_servers` | TR-071 | merged (PR 44) |
+| [033](../changes/033-meta-tool-texts/spec.md) | full | The owner can edit the meta-tools' descriptions and the instructions | TR-078, TR-080 | merged (PR 44) |
+| [029](../changes/029-tool-change-review/spec.md) | full | Nothing for clients: changed tools are listed for the owner only | TR-073 | merged (PR 44) |
 | [025](../changes/025-debug-run-fixes/build.md) | light | The debug run's bugs | TR-059 to TR-066 | built (`fix/debug-run-59`) |
 | [009](../changes/009-images-in-results/spec.md) | full | The Tester draws image results, proved with a real PNG | TR-043 | merged (PR 28) |
 | [007](../changes/007-cards-switch-upstream/spec.md) | full | The cards setting also decides what MCPier tells servers | TR-040 | merged (PR 25) |
@@ -88,6 +92,43 @@ model finds and calls tools across all servers with a small context. Also the da
 - MCPier's signed state names the account an approval was asked for (key `ac`), on servers with several; a retry with
   another account, or a state without one, is refused [tested: `debug-run-behaviour.test.ts`].
 
+## Since change 029
+
+- `list_servers` and `search_tools` say nothing of changed tools; a new definition reaches the model at the next listing,
+  as before [tested: `tool-changes-gateway.test.ts`].
+
+## Since change 033
+
+- Every text of the meta-tools and the instructions is in `packages/core/src/meta/meta-texts.ts`. The owner's own, in
+  `settings.metaDescriptions`, takes its place in every Code mode, for all clients and profiles; names, titles, inputs and
+  behaviour stay [tested: `meta-texts.test.ts`].
+- With nothing edited, clients get what they got before, in each Code mode and on both protocols [tested: 12 snapshots].
+- An open 2025-11-25 session gets a changed description with its next list, in the same place, also when only Code mode
+  changed (TR-080). It keeps the instructions it began with [tested: `meta-texts.test.ts`].
+- `GET /api/meta-texts` answers what `tools/list` and the instructions say now, with MCPier's own text beside each
+  [tested: `meta-texts.test.ts`].
+
+## Since change 028
+
+- While the profile has a skill on offer, `/mcp` declares the Skills extension and serves `skill://mcpier/<server>/<skill>/…`; only the
+  addresses are MCPier's. The list holds at most 100 skills and 512 KiB, a name once; every skill on offer answers by its
+  address [tested: `skills-gateway.test.ts`, `skills.test.ts`].
+- Then `load_skill` is listed too, in every Code mode; `search_tools` puts up to 3 matching skills above the tools; the
+  instructions begin with a fixed text on who wrote a skill, also before the owner's own [tested: `skills-gateway.test.ts`].
+- With nothing on offer, clients see what they saw before: tools, capabilities, search answers [tested: `skills-gateway.test.ts`, the 12
+  snapshots of `meta-texts.test.ts`].
+- `list_servers` passes on each server's instructions, marked as the server's, 2,000 characters at most, not in scripts [tested:
+  `skills-gateway.test.ts`].
+- An open session on the older protocol gets and loses `load_skill` at its next request; the native way needs a new connection
+  [tested: `skills-gateway.test.ts`].
+
+## Since change 034
+
+- The owner's skills have ids `@own:<name>` and addresses `skill://mcpier/@own/<name>/…`. They come before a server's of the same name, and the
+  header says "Added to MCPier by the user" with the GitHub address, if any [tested: `own-skills.test.ts`].
+- `list_servers` names the first 20 with their descriptions, in the text and as `ownSkills`; scripts do not get them. Without any, its answer
+  is what it was [tested: `own-skills.test.ts`; Claude Code found and followed one in 3 of 3 runs].
+
 ## Problems found
 
 | # | Problem | Status |
@@ -95,6 +136,7 @@ model finds and calls tools across all servers with a small context. Also the da
 | 1 | Try a tool runs a form that shows errors and answers with a dump of the whole schema (TR-025) [observed] | fixed, change 005 |
 | 2 | `search_tools` returns unrelated tools when nothing fits (TR-027) [observed] | fixed, change 005 |
 | 3 | MCPier told every server it can show cards, even with cards off, so GitHub's write tools answered with a form no chat app showed (TR-040) [observed] | fixed, change 007 |
+| 4 | An open session on the older protocol kept the old `search_tools` text after Code mode changed between Code and Both (TR-080) [code] | fixed, change 033 |
 
 ## Questions
 

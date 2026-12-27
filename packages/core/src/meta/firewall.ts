@@ -7,6 +7,9 @@ import {
   FIREWALL_RULE_LABELS,
   FIREWALL_RULES,
   firewallSettings,
+  revealHidden,
+  stripInvisible,
+  type ChangeWarning,
   type FirewallMode,
   type FirewallRule,
   type Settings,
@@ -160,9 +163,15 @@ const PATTERNS: [Exclude<FirewallRule, 'hidden_text'>, RegExp | ((text: string) 
 
 const EXCERPT_CHARS = 120;
 
+/** The index itself, or the one before it when it would cut a character (an emoji, a tag) in half. */
+function wholeAt(text: string, index: number): number {
+  const code = text.charCodeAt(index);
+  return index > 0 && code >= 0xdc00 && code <= 0xdfff ? index - 1 : index;
+}
+
 function excerptAround(text: string, index: number, length: number): string {
-  const start = Math.max(0, index - 20);
-  const end = Math.min(text.length, index + Math.max(length, 1) + 20);
+  const start = wholeAt(text, Math.max(0, index - 20));
+  const end = wholeAt(text, Math.min(text.length, index + Math.max(length, 1) + 20));
   const raw = text.slice(start, end).replace(/\s+/g, ' ').trim();
   const shown = raw.length > EXCERPT_CHARS ? `${raw.slice(0, EXCERPT_CHARS - 1)}…` : raw;
   return `${start > 0 ? '…' : ''}${shown}${end < text.length ? '…' : ''}`;
@@ -218,6 +227,58 @@ export function scanText(texts: readonly string[]): { rules: FirewallRule[]; exc
     rules: FIREWALL_RULES.filter((rule) => found.has(rule)),
     ...(excerpt !== undefined ? { excerpt } : {}),
   };
+}
+
+/** Every string and every property name in a value, however deep (no recursion, no budget). */
+function* textsIn(root: unknown): Generator<string> {
+  const left: unknown[] = [root];
+  while (left.length > 0) {
+    const value = left.pop();
+    if (typeof value === 'string') yield value;
+    else if (Array.isArray(value)) for (let i = value.length - 1; i >= 0; i--) left.push(value[i]);
+    else if (value && typeof value === 'object') {
+      const entries = Object.entries(value);
+      for (let i = entries.length - 1; i >= 0; i--) left.push(entries[i]![1], entries[i]![0]);
+    }
+  }
+}
+
+const HIDDEN_TEXT = new RegExp(`${TAG_CHARS.source}|${BIDI_CONTROLS.source}|${ZERO_WIDTH_RUN.source}`, 'u');
+const WARNING_PASSAGES = 3;
+
+/** The piece of text around its first hidden character, with every invisible character written out. */
+function hiddenPassage(text: string): string {
+  const at = HIDDEN_TEXT.exec(text)?.index ?? 0;
+  const start = wholeAt(text, Math.max(0, at - 20));
+  const end = wholeAt(text, Math.min(text.length, start + EXCERPT_CHARS));
+  // Written out before spaces are joined: some invisible characters count as space.
+  const shown = revealHidden(text.slice(start, end)).replace(/\s+/g, ' ').trim();
+  return `${start > 0 ? '…' : ''}${shown}${end < text.length ? '…' : ''}`;
+}
+
+/**
+ * Reads a tool's definition with the same rules as a result (change 029): the model trusts this text
+ * when it decides what to call. Undefined when nothing is found.
+ */
+export function scanDefinition(definition: unknown): ChangeWarning | undefined {
+  const rules = new Set<FirewallRule>();
+  const passages: string[] = [];
+  const quote = (passage: string | undefined) => {
+    if (passage && passages.length < WARNING_PASSAGES && !passages.includes(passage)) passages.push(passage);
+  };
+  for (const text of textsIn(definition)) {
+    const found = scanText([text]);
+    // One invisible character is no finding, but it must not split a phrase the rules know.
+    const visible = scanText([stripInvisible(text)]);
+    for (const rule of [...found.rules, ...visible.rules]) rules.add(rule);
+    if (found.rules.includes('hidden_text')) {
+      quote(hiddenPassage(text));
+      const spelled = decodeTags(text);
+      if (spelled) quote(`hidden text: "${spelled.slice(0, EXCERPT_CHARS)}"`);
+    }
+    if (visible.excerpt) quote(revealHidden(visible.excerpt));
+  }
+  return rules.size === 0 ? undefined : { rules: FIREWALL_RULES.filter((rule) => rules.has(rule)), passages };
 }
 
 /** The note in front of a flagged result in `warn` mode (several tools: a script's result). */

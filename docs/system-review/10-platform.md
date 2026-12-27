@@ -7,6 +7,12 @@ _2026-12-10. Made from the code, SPEC.md (2.0.0, sections 3, 6.4, 7.3 and 9) and
 
 | Change | Kind | What will change | Triage | State |
 |---|---|---|---|---|
+| [031](../changes/031-linux/spec.md) | full | MCPier on Linux | TR-075 | merged (PR 44) |
+| [034](../changes/034-own-skills/spec.md) | full | A Skills page; `skills` in `config.json`; files in `<data>/skills/` | TR-079 | merged (PR 44) |
+| [028](../changes/028-server-skills/spec.md) | full | A Skills tab; migration 9; three routes; the drawer's section is called Changes | TR-071 | merged (PR 44) |
+| [033](../changes/033-meta-tool-texts/spec.md) | full | Settings → Tools & search gets Texts for the model; one new route | TR-078, TR-080 | merged (PR 44) |
+| [032](../changes/032-mcp-sdk-2-6/build.md) | light | MCP SDK 2.6.0 | TR-077 | merged (PR 44) |
+| [029](../changes/029-tool-change-review/spec.md) | full | Migration 8 (`seen_lists`, `seen_versions`); a Tool changes section in the notifications drawer | TR-073 | merged (PR 44) |
 | [025](../changes/025-debug-run-fixes/build.md) | light | The debug run's bugs | TR-059 to TR-066 | built (`fix/debug-run-59`) |
 | [005](../changes/005-ui-review-fixes/spec.md) | full | 500s name the cause and log; sidebar from 1024 px; palette actions and tools | TR-024, TR-029, TR-033 | merged (PR 22) |
 | [010](../changes/010-official-logo/build.md) | light | The logo (`Logo.png`) as favicon, sidebar brand, sign-in and status pages' mark, README header | TR-042 | merged (PR 28) |
@@ -93,7 +99,7 @@ npm package.
   fixes the list of public routes (`packages/core/test/security-review.test.ts`) [tested].
 - The admin token never appears in a URL, cookie, browser storage or log [code; SPEC.md 7.3].
 - Tests refuse the real data directory (`MCPIER_TEST_FORBIDDEN_HOME`, `test/setup.ts`) [code].
-- All Windows-specific code stays in `packages/core/src/platform/windows` [code].
+- Code of one system stays in `packages/core/src/platform/windows` or `platform/linux` [tested: `platform.test.ts`].
 
 ## Since change 025
 
@@ -101,6 +107,56 @@ npm package.
   `debug-run.test.tsx`; observed with eight tabs].
 - An error while drawing a page shows a message there and leaves the sidebar [tested: `debug-run.test.tsx`].
 - The CLI finds the gateway on the port it really uses after the setting changed [tested: `port-change.test.ts`].
+
+## Since change 029
+
+- `mcpier.db` is at version 8. The migration reads the tool cache; a row it cannot read is skipped, so it does not set the
+  database aside [tested: `migration-8.test.ts`; walked from 2.5.0].
+- The notifications drawer has a section for changes (Tool changes, now Changes), one line for each server that is not silenced [tested:
+  `notifications.test.tsx`; walked].
+
+## Since change 033
+
+- Settings → Tools & search has the panel **Texts for the model** (`components/meta-texts.tsx`): each text has its own
+  Save, apart from the page's save bar; leaving with a changed one asks, once for both [tested: `meta-texts.test.tsx`].
+- `metaDescriptions` is the one setting `PATCH /api/settings` merges, text by text (`null` removes one); every other
+  setting is replaced whole [tested: `meta-texts.test.ts`].
+- `mcpier settings` and the `--json` of `settings set` and `restore` write out invisible and control characters
+  (`printJsonSafe`, `apps/cli/src/format.ts`) [tested: `exec.test.ts`, `backup-commands.test.ts`].
+
+## Since change 028
+
+- `mcpier.db` is at version 9: `calls.skill`, `seen_versions.earlier_warning`, `skill_cache`, `skill_findings` [tested:
+  `migration-9.test.ts`].
+- The server's page has the tab Skills; the drawer's section is now Changes, with one line a server for tools, skills and
+  instructions [tested: `server-skills.test.tsx`, `notifications.test.tsx`].
+
+## Since change 034
+
+- The page Skills (`/skills`) shows the owner's skills and, below, the servers'. API: `GET|POST /api/skills`, `POST /api/skills/preview`,
+  `POST /api/skills/check`, `PATCH|DELETE /api/skills/:name`, `GET …/file?file=` [tested: `own-skills.test.ts`, `skills-page.test.tsx`].
+- `config.json` has an entry for each; its files are in `<data>/skills/skill-<name>.json`. No path of a skill becomes a path on this
+  computer [tested: `own-skills.test.ts`].
+- GitHub is asked at two fixed hosts, never through a redirect to another; daily while the update check is on [tested: `own-skills.test.ts`].
+
+## Since change 031 (Linux)
+
+- What differs between the systems is behind `platform/types.ts`: processes, files, secrets, autostart, and the rules for
+  commands, paths, environment and client folders (`SystemRules`). `getPlatform` refuses any other system [tested:
+  `platform.test.ts`].
+- **Processes:** each stdio server leads a session of its own; that session and its descendants are the server. They are
+  told from another process with the same id by their start in clock ticks. A process that leads no session is ended without
+  its session [tested: `linux-processes.test.ts`]. The guard is `sentinel-linux.js` [tested: `orphans.test.ts`].
+- **Data directory:** `~/.local/share/mcpier`, 700, restricted again at every start; when that fails MCPier does not start
+  [tested: `linux-files.test.ts`].
+- **Autostart** is the systemd user service `mcpier`. `enable` first asks systemd whether it answers, then stops what runs and
+  starts the service; when it does not come up, what was installed and what ran are put back. `start` and the bridge use the service of their data directory; `stop` asks MCPier first
+  [tested: `linux-service.test.ts`, `service-commands.test.ts`, both also with a real test service].
+- **No browser:** `start`, `open` and `auth login` print an `ssh -L` command and the link [tested: `tunnel.test.ts`].
+- **Root** is a warning at `start`, in `doctor` and in the log.
+- `/api/status` has `system`; the dashboard's words follow it. The page for a browser that is not signed in names neither.
+- **doctor** on Linux has `secret-store`, `secret-key`, `service`, `service-state`, `linger`, `service-path`, `root` [tested:
+  `doctor.test.ts`].
 
 ## Problems found
 

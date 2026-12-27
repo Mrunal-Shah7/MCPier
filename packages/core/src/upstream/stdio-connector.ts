@@ -19,6 +19,9 @@ import {
   isTimeout,
   isUnsupportedVersion,
   MODERN_PROTOCOL_VERSION,
+  subscribeToChanges,
+  listUpstreamSkills,
+  readUpstreamSkill,
 } from './client.js';
 import { LineSplitter, type ServerLog } from './server-log.js';
 import {
@@ -32,6 +35,9 @@ import {
   pickServerInfo,
   type UpstreamCallResult,
   type ResourceContents,
+  type Skill,
+  type SkillFile,
+  type SkillListing,
   type UpstreamServerInfo,
 } from './types.js';
 
@@ -70,6 +76,10 @@ export class StdioConnector extends EventEmitter<ConnectorEvents> implements Con
   /** The process of a start still under way, so `close()` can end it before it is ready. */
   private pending: { child: ChildProcessWithoutNullStreams; client: Client } | undefined;
   private stopping = false;
+  /** By launcher: settles once everything it left running after it ended is gone too. */
+  private readonly cleared = new WeakMap<ChildProcessWithoutNullStreams, Promise<void>>();
+  /** The one that ended by itself last: closing waits for it. */
+  private lastCleared: Promise<void> | undefined;
   private stderrTail: string[] = [];
 
   constructor(
@@ -85,6 +95,10 @@ export class StdioConnector extends EventEmitter<ConnectorEvents> implements Con
 
   get serverInfo(): UpstreamServerInfo | undefined {
     return pickServerInfo(this.running?.client.getServerVersion());
+  }
+
+  get instructions(): string | undefined {
+    return this.running?.client.getInstructions();
   }
 
   get pid(): number | undefined {
@@ -137,7 +151,27 @@ export class StdioConnector extends EventEmitter<ConnectorEvents> implements Con
     const childPid = child.pid;
     if (guard && childPid !== undefined) {
       guard.track(childPid, startedAtMs);
-      child.once('exit', () => guard.untrack(childPid));
+    }
+    // A launcher that ended may leave its server running. It stays tracked until that is gone too, so
+    // it does not outlive MCPier when that is killed meanwhile.
+    if (childPid !== undefined) {
+      const cleared = new Promise<void>((resolve) => {
+        const clear = () => {
+          void platform.processes
+            .stopLeftovers(childPid)
+            .then(
+              () => guard?.untrack(childPid),
+              (error: Error) => log.write('mcpier', `Could not stop what the server left: ${error.message}`),
+            )
+            .finally(resolve);
+        };
+        child.once('exit', clear);
+        // For a command it does not find, cross-spawn turns the shell's exit into an error.
+        child.once('error', () => {
+          if (child.exitCode !== null) clear();
+        });
+      });
+      this.cleared.set(child, cleared);
     }
 
     const splitter = new LineSplitter();
@@ -159,11 +193,13 @@ export class StdioConnector extends EventEmitter<ConnectorEvents> implements Con
     const transport = new ChildProcessTransport(child, (error) =>
       log.write('mcpier', `Ignored a stdout line that is not JSON-RPC: ${error.message}`),
     );
-    const client = createUpstreamClient(mode, {
+    const hooks = {
       log,
-      onToolsChanged: () => this.emit('toolsChanged'),
+      onToolsChanged: () => void this.emit('toolsChanged'),
+      onSkillsChanged: () => void this.emit('skillsChanged'),
       cards: this.options.cards,
-    });
+    };
+    const client = createUpstreamClient(mode, hooks);
 
     this.pending = { child, client };
     let timer: NodeJS.Timeout | undefined;
@@ -201,8 +237,13 @@ export class StdioConnector extends EventEmitter<ConnectorEvents> implements Con
         this.running = undefined;
         void client.close().catch(() => {});
         log.write('mcpier', `Process ${how}`);
-        this.emit('lost', `The server process ${how}.${this.tailText()}`);
+        // A restart must not overlap with what is left of this one.
+        this.lastCleared = this.cleared.get(child);
+        void Promise.resolve(this.lastCleared).then(() => {
+          if (!this.stopping) this.emit('lost', `The server process ${how}.${this.tailText()}`);
+        });
       });
+      await subscribeToChanges(client, hooks);
       return;
     }
 
@@ -294,6 +335,24 @@ export class StdioConnector extends EventEmitter<ConnectorEvents> implements Con
     return readUpstreamResource(this.live().client, uri, options.timeoutMs, options.signal);
   }
 
+  listSkills(): Promise<SkillListing> {
+    return listUpstreamSkills(this.live().client, this.entry.timeoutMs);
+  }
+
+  async readSkill(
+    skill: Skill,
+    uri: string,
+    options: { timeoutMs: number; signal?: AbortSignal },
+  ): Promise<SkillFile> {
+    try {
+      return await readUpstreamSkill(this.live().client, skill, uri, options);
+    } catch (error) {
+      if (isTimeout(error) && !options.signal?.aborted)
+        throw new CallTimeoutError(this.entry.name, uri, options.timeoutMs);
+      throw error;
+    }
+  }
+
   async check(timeoutMs: number): Promise<void> {
     await checkAlive(this.live().client, timeoutMs);
   }
@@ -311,9 +370,13 @@ export class StdioConnector extends EventEmitter<ConnectorEvents> implements Con
       await this.stopProcess(running.child, running.client, STOP_GRACE_MS);
       this.options.log.write('mcpier', 'Stopped');
     }
+    await this.lastCleared;
   }
 
-  /** Closes the client (which ends stdin), waits up to `graceMs`, then stops the process tree. */
+  /**
+   * Closes the client (which ends stdin), waits up to `graceMs`, then stops the process tree. Waits
+   * for what a launcher that ended left behind as well.
+   */
   private async stopProcess(
     child: ChildProcessWithoutNullStreams,
     client: Client,
@@ -326,6 +389,11 @@ export class StdioConnector extends EventEmitter<ConnectorEvents> implements Con
     if (child.pid !== undefined && child.exitCode === null && child.signalCode === null) {
       await this.options.platform.processes.stopTree(child.pid).catch(() => {});
     }
+    if (child.pid === undefined) return;
+    if (child.exitCode === null && child.signalCode === null) {
+      await Promise.race([new Promise((resolve) => child.once('exit', resolve)), delay(500)]);
+    }
+    if (child.exitCode !== null || child.signalCode !== null) await this.cleared.get(child);
   }
 }
 

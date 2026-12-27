@@ -3,7 +3,14 @@
 // `mcpier-<profile>`) or when it points at MCPier: a URL on 127.0.0.1 or localhost whose path is
 // `/mcp` or `/mcp/p/<name>`, or a command that runs MCPier's CLI with `stdio` or `bridge`.
 import { existsSync } from 'node:fs';
-import { DEFAULT_PROFILE, PACKAGE_NAME, type ClientEntrySpec, type ClientEntryStatus } from '@mcpier/shared';
+import {
+  DEFAULT_PROFILE,
+  PACKAGE_NAME,
+  SYSTEM_WORDS,
+  type ClientEntrySpec,
+  type ClientEntryStatus,
+} from '@mcpier/shared';
+import { getPlatform } from '../platform/index.js';
 
 const LOCAL_HOSTS = new Set(['127.0.0.1', 'localhost', '[::1]']);
 const PROFILE_PATH = /^\/mcp\/p\/([a-z0-9-]+)\/?$/;
@@ -18,6 +25,13 @@ const isEntry = (value: unknown): value is Entry =>
 const strings = (value: unknown): string[] =>
   Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string') : [];
 
+/** The Cline CLI keeps an entry's address or command one level down, under `transport`. */
+export const withoutTransportLevel = (entry: Entry): Entry => {
+  if (!isEntry(entry.transport)) return entry;
+  const { transport, ...rest } = entry;
+  return { ...rest, ...transport };
+};
+
 export interface McpierTarget {
   /** How the entry reaches MCPier. */
   via: 'http' | 'bridge';
@@ -30,8 +44,9 @@ export interface McpierTarget {
  * path alone counts only on MCPier's own port (`port`; left out, any port counts). The profile path
  * and the bridge are MCPier's alone.
  */
-export function pointsAtMcpier(value: unknown, port?: number): McpierTarget | undefined {
-  if (!isEntry(value)) return undefined;
+export function pointsAtMcpier(raw: unknown, port?: number): McpierTarget | undefined {
+  if (!isEntry(raw)) return undefined;
+  const value = withoutTransportLevel(raw);
   const url =
     typeof value.url === 'string'
       ? value.url
@@ -54,9 +69,11 @@ export function pointsAtMcpier(value: unknown, port?: number): McpierTarget | un
     const profile = PROFILE_PATH.exec(parsed.pathname)?.[1];
     return profile ? { via: 'http', profile, port: at } : undefined;
   }
-  const command = typeof value.command === 'string' ? value.command : undefined;
+  // OpenCode writes the command and its arguments as one list.
+  const [first, ...rest] = strings(value.command);
+  const command = typeof value.command === 'string' ? value.command : first;
   if (command === undefined) return undefined;
-  const args = strings(value.args);
+  const args = typeof value.command === 'string' ? strings(value.args) : rest;
   const verb = args.findIndex((arg) => arg === 'stdio' || arg === 'bridge');
   if (verb === -1) return undefined;
   const runsMcpier =
@@ -100,9 +117,7 @@ export function recognise(entries: Map<string, { value: unknown }>, port?: numbe
   return out;
 }
 
-/** Paths compare as Windows does: case and slashes do not matter. */
-const samePath = (a: string, b: string) =>
-  a.replace(/\//g, '\\').toLowerCase() === b.replace(/\//g, '\\').toLowerCase();
+const samePath = (a: string, b: string) => getPlatform().samePath(a, b);
 
 function majorOf(version: string): string {
   return version.split('.')[0]!;
@@ -112,10 +127,13 @@ function majorOf(version: string): string {
  * How an entry differs from what the generator gives now, one short line each (empty: set up).
  * Paths are shown; nothing else from the entry is.
  */
-export function differences(actual: unknown, expected: ClientEntrySpec['value']): string[] {
-  if (!isEntry(actual)) return ['is not an object'];
+export function differences(raw: unknown, expected: ClientEntrySpec['value']): string[] {
+  if (!isEntry(raw)) return ['is not an object'];
+  const actual = withoutTransportLevel(raw);
   const reasons: string[] = [];
   if (typeof expected.url === 'string') {
+    if (typeof actual.url !== 'string' && typeof actual.serverUrl === 'string')
+      return ['has its address in "serverUrl"; it belongs in "url"'];
     if (typeof actual.url !== 'string')
       return ['uses the stdio bridge; MCPier now gives this client the HTTP endpoint'];
     if (actual.url !== expected.url) {
@@ -133,6 +151,10 @@ export function differences(actual: unknown, expected: ClientEntrySpec['value'])
     if (expected.type !== undefined && actual.type !== expected.type) {
       reasons.push(`needs "type": "${String(expected.type)}"`);
     }
+    // Devin's word for the type; without it an address is HTTP.
+    if (expected.transport !== undefined && ![undefined, expected.transport].includes(actual.transport)) {
+      reasons.push(`needs "transport": "${String(expected.transport)}"`);
+    }
     return reasons;
   }
   const command = typeof actual.command === 'string' ? actual.command : undefined;
@@ -149,7 +171,7 @@ export function differences(actual: unknown, expected: ClientEntrySpec['value'])
   } else if (Boolean(npxWas) !== Boolean(npxNow)) {
     reasons.push(
       npxNow
-        ? 'runs MCPier with node.exe; this MCPier runs through npx'
+        ? `runs MCPier with ${SYSTEM_WORDS[getPlatform().system].node}; this MCPier runs through npx`
         : 'runs MCPier through npx; this MCPier is installed',
     );
   } else if (!npxNow) {

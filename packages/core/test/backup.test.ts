@@ -6,7 +6,7 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import type { BackupFile, McpierConfigInput } from '@mcpier/shared';
+import type { BackupFile, McpierConfigInput, System } from '@mcpier/shared';
 import {
   BackupService,
   ConfigService,
@@ -25,7 +25,12 @@ afterEach(() => {
   for (const cleanup of cleanups.splice(0)) cleanup();
 });
 
-async function computer(home: string, config: McpierConfigInput, secrets: Record<string, string> = {}) {
+async function computer(
+  home: string,
+  config: McpierConfigInput,
+  secrets: Record<string, string> = {},
+  system: System = 'windows',
+) {
   const dir = mkdtempSync(join(tmpdir(), 'mcpier-backup-'));
   const log = createGatewayLogger({ file: join(dir, 'gateway.log') });
   await saveConfig(join(dir, 'config.json'), config as never);
@@ -38,6 +43,7 @@ async function computer(home: string, config: McpierConfigInput, secrets: Record
     secrets: store,
     logger: log.logger,
     version: '2.1.0',
+    system,
     home: () => home,
     now: () => new Date('2026-12-10T09:00:00.000Z'),
     restartReferencing: async (secret) => {
@@ -366,6 +372,9 @@ describe('moving paths', () => {
     expect(movePath('npx', OLD_HOME, NEW_HOME)).toBeUndefined();
     expect(movePath('/home/alice/x', '/home/alice', '/home/bob')).toBe('/home/bob/x');
     expect(movePath('/home/Alice/x', '/home/alice', '/home/bob')).toBeUndefined();
+    // From Windows to Linux the rest gets slashes; what does not move stays.
+    expect(movePath('--dir=C:\\Users\\alice\\a\\b.js', OLD_HOME, '/home/bob')).toBe('--dir=/home/bob/a/b.js');
+    expect(movePath('D:\\data', OLD_HOME, '/home/bob')).toBeUndefined();
   });
 });
 
@@ -424,5 +433,128 @@ describe("a profile's account limits (change 025, bug 9)", () => {
       servers: ['files', 'files-2'],
       accounts: { 'files-2': rule.files },
     });
+  });
+});
+
+describe('texts for the model (change 033)', () => {
+  const withTexts = (metaDescriptions?: Record<string, string>): McpierConfigInput => ({
+    settings: metaDescriptions ? { metaDescriptions } : {},
+    servers: [],
+  });
+  const backupOf = async (texts?: Record<string, string>) =>
+    (await computer(OLD_HOME, withTexts(texts))).backup.export({ settings: true });
+  const HERE = { search_tools: 'Same.', call_tool: 'Only here.', execute: 'Old.' };
+
+  it('the preview names each that changes, and restoring the settings changes exactly those', async () => {
+    const backup = await backupOf({ search_tools: 'Same.', execute: 'New.', instructions: 'Hello.' });
+    const next = await computer(NEW_HOME, withTexts(HERE));
+    expect((await next.backup.preview({ backup })).metaTexts).toEqual([
+      { name: 'instructions', text: 'Hello.' },
+      { name: 'call_tool' },
+      { name: 'execute', text: 'New.' },
+    ]);
+    await next.backup.restore({ backup });
+    expect(next.config.config.settings.metaDescriptions).toEqual(HERE);
+    await next.backup.restore({ backup, settings: true });
+    expect(next.config.config.settings.metaDescriptions).toEqual(backup.settings!.metaDescriptions);
+    expect((await next.backup.preview({ backup })).metaTexts).toEqual([]);
+  });
+
+  it('a backup without them changes none', async () => {
+    const backup = await backupOf();
+    const next = await computer(NEW_HOME, withTexts(HERE));
+    expect((await next.backup.preview({ backup })).metaTexts).toBeUndefined();
+    await next.backup.restore({ backup, settings: true });
+    expect(next.config.config.settings.metaDescriptions).toEqual(HERE);
+  });
+
+  it('a value that is not valid is left out of the preview, and the restore refuses it', async () => {
+    const next = await computer(NEW_HOME, withTexts(HERE));
+    for (const bad of [null, 7, { execute: 7 }]) {
+      const backup = await backupOf();
+      backup.settings = { ...backup.settings, metaDescriptions: bad };
+      expect((await next.backup.preview({ backup })).metaTexts).toBeUndefined();
+      await expect(next.backup.restore({ backup, settings: true })).rejects.toMatchObject({
+        problems: [expect.stringContaining('settings.metaDescriptions')],
+      });
+      expect(next.config.config.settings.metaDescriptions).toEqual(HERE);
+    }
+    const padded = await backupOf();
+    padded.settings = { ...padded.settings, metaDescriptions: { ...HERE, execute: '  Old. ' } };
+    expect((await next.backup.preview({ backup: padded })).metaTexts).toEqual([]);
+  });
+});
+
+describe('a Windows backup on Linux (change 031)', () => {
+  const CONFIG: McpierConfigInput = {
+    settings: { port: 47900, extraPath: ['C:\\Users\\alice\\tools', 'C:\\Program Files\\Git\\bin'] },
+    servers: [
+      OLD_CONFIG.servers![0]!,
+      {
+        name: 'left',
+        transport: 'stdio',
+        command: 'C:\\Tools\\left.exe',
+        args: [
+          '--db=D:/data/x.db',
+          '\\\\nas\\share',
+          '.\\server.js',
+          '..\\up.js',
+          '%APPDATA%\\left',
+          // Not paths of Windows.
+          '/etc/hosts',
+          './here.js',
+          'a:b',
+          '50%/x',
+          '--filter=^\\d+$',
+        ],
+        cwd: 'D:\\work',
+        env: {},
+      } as never,
+      { name: 'github', transport: 'http', url: 'https://api.github.example/mcp' },
+    ],
+  };
+
+  it('moves the user folder with forward slashes, and names what is still a Windows path', async () => {
+    const old = await computer(OLD_HOME, CONFIG, { 'files-token': 'ft-123456789' });
+    const file = await old.backup.export({ settings: true, passphrase: 'correct horse' });
+    const here = await computer('/home/bob', { servers: [] }, {}, 'linux');
+    const preview = await here.backup.preview({ backup: file, passphrase: 'correct horse' });
+    const byName = Object.fromEntries(preview.servers.map((server) => [server.name, server]));
+    expect(byName.files!.paths.map((path) => path.to)).toEqual([
+      '/home/bob/mcp/files.js',
+      '--root=/home/bob/Documents',
+      '/home/bob',
+      '/home/bob/work',
+    ]);
+    expect(byName.files!.foreignPaths).toBeUndefined();
+    expect(byName.github!.foreignPaths).toBeUndefined();
+    expect(byName.left).toMatchObject({ commandMissing: 'C:\\Tools\\left.exe', paths: [] });
+    expect(byName.left!.foreignPaths).toEqual([
+      { field: 'command', value: 'C:\\Tools\\left.exe' },
+      { field: 'args[0]', value: '--db=D:/data/x.db' },
+      { field: 'args[1]', value: '\\\\nas\\share' },
+      { field: 'args[2]', value: '.\\server.js' },
+      { field: 'args[3]', value: '..\\up.js' },
+      { field: 'args[4]', value: '%APPDATA%\\left' },
+      { field: 'cwd', value: 'D:\\work' },
+    ]);
+    expect(preview.settingsPaths.map((path) => path.to)).toEqual(['/home/bob/tools']);
+    expect(preview.foreignSettingsPaths).toEqual([
+      { field: 'settings.extraPath[1]', value: 'C:\\Program Files\\Git\\bin' },
+    ]);
+
+    // They do not stop the restore.
+    const done = await here.backup.restore({ backup: file, passphrase: 'correct horse', settings: true });
+    expect(done.added).toEqual(['files', 'left', 'github']);
+    expect(await here.store.get('files-token')).toBe('ft-123456789');
+    const files = here.config.config.servers.find((server) => server.name === 'files');
+    expect(files).toMatchObject({ args: ['/home/bob/mcp/files.js', '--root=/home/bob/Documents', 'plain'] });
+  });
+
+  it('on Windows nothing is called foreign', async () => {
+    const old = await computer(OLD_HOME, CONFIG);
+    const file = await old.backup.export({ settings: true });
+    const preview = await (await computer(NEW_HOME, { servers: [] })).backup.preview({ backup: file });
+    expect(JSON.stringify(preview)).not.toContain('foreign');
   });
 });

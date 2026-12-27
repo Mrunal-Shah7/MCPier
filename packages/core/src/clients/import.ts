@@ -23,6 +23,7 @@ import {
 import type { ConfigService } from '../config-service.js';
 import type { Logger } from '../logger.js';
 import { checkSecretValue, type SecretStore } from '../platform/index.js';
+import { withoutTransportLevel } from './recognise.js';
 import type { ClientImporter, ImportDraft } from './service.js';
 
 /** A name not in `taken`: the name itself, else `-2`, `-3`… within the slug length. */
@@ -46,6 +47,57 @@ function fromCodex(value: Record<string, unknown>): Record<string, unknown> {
     ...(enabled === false ? { disabled: true } : {}),
   };
 }
+
+const OPENCODE_PLACEHOLDER = /\{(?:env|file):[^{}]*\}/;
+
+/** The first field that holds one of OpenCode's placeholders, wherever it is in the entry. */
+function openCodePlaceholder(value: unknown, field = ''): string | undefined {
+  if (typeof value === 'string') {
+    const found = OPENCODE_PLACEHOLDER.exec(value)?.[0];
+    if (!found) return undefined;
+    const shown = found.length > 60 ? `${found.slice(0, 59)}…` : found;
+    return `${field} holds the placeholder ${shown}: put the real value in its place.`;
+  }
+  if (typeof value !== 'object' || value === null) return undefined;
+  for (const [key, item] of Object.entries(value)) {
+    // A list's items are named by the list; a map's (environment, headers) by their own key.
+    const problem = openCodePlaceholder(item, Array.isArray(value) ? field : key);
+    if (problem) return problem;
+  }
+  return undefined;
+}
+
+/** An OpenCode entry: `command` is one list, `environment` the variables, `enabled` the switch. */
+function fromOpenCode(value: Record<string, unknown>): Record<string, unknown> {
+  const { type, command, environment, enabled, ...rest } = value;
+  const parts = Array.isArray(command) ? (command as unknown[]) : undefined;
+  return {
+    ...rest,
+    ...(type === 'local' ? { type: 'stdio' } : type === 'remote' ? { type: 'http' } : {}),
+    ...(parts ? { command: parts[0], args: parts.slice(1) } : command !== undefined ? { command } : {}),
+    ...(environment !== undefined ? { env: environment } : {}),
+    ...(enabled === false ? { disabled: true } : {}),
+  };
+}
+
+/** Its CLI nests the address or command; a URL without a type is one of the old SSE transport. */
+function fromCline(value: Record<string, unknown>): Record<string, unknown> {
+  const entry = withoutTransportLevel(value);
+  return typeof entry.url === 'string' && entry.type === undefined ? { ...entry, type: 'sse' } : entry;
+}
+
+/** Devin names the type `transport`. */
+function fromDevin(value: Record<string, unknown>): Record<string, unknown> {
+  const { transport, ...rest } = value;
+  return transport === undefined ? rest : { ...rest, type: transport };
+}
+
+const CONVERT: Partial<Record<ClientId, (value: Record<string, unknown>) => Record<string, unknown>>> = {
+  codex: fromCodex,
+  opencode: fromOpenCode,
+  cline: fromCline,
+  devin: fromDevin,
+};
 
 /** A relative command or path argument depends on the folder the client starts servers in. */
 function dependsOnWorkingFolder(value: Record<string, unknown>): boolean {
@@ -101,10 +153,15 @@ export function createClientImporter(deps: ClientImportDeps): ClientImporter {
           early.set(key, `"${key}" cannot be turned into a server name.`);
           continue;
         }
+        const placeholder = client === 'opencode' ? openCodePlaceholder(value) : undefined;
+        if (placeholder) {
+          early.set(key, placeholder);
+          continue;
+        }
         const name = withSuffix(base, taken);
         taken.add(name);
         keyOf.set(name, key);
-        block[name] = isRecord(value) ? (client === 'codex' ? fromCodex(value) : value) : value;
+        block[name] = isRecord(value) ? (CONVERT[client]?.(value) ?? value) : value;
       }
       const parsed = parseImportBlock({ mcpServers: structuredClone(block) }, []);
       // The secret store is asked for names only when something will be stored in it.
@@ -146,7 +203,7 @@ export function createClientImporter(deps: ClientImportDeps): ClientImporter {
         servers.push({
           key,
           name: '',
-          transport: 'stdio',
+          transport: isRemote(entries.find((entry) => entry.key === key)?.value) ? 'http' : 'stdio',
           selected: false,
           action: removeKeys.has(key) ? 'remove' : 'keep',
           secrets: false,

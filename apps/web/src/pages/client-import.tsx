@@ -16,8 +16,10 @@ import { Chip, ToneBadge, TransportChip } from '@/components/status-badge';
 import { useToast } from '@/components/toaster';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
+import { useWords } from '@/lib/system';
 
 export function ClientImportPage() {
+  const words = useWords();
   const params = useParams();
   const id = params.client ?? '';
   const navigate = useNavigate();
@@ -72,7 +74,7 @@ export function ClientImportPage() {
           </>
         }
         title={`Import from ${label}`}
-        info="Brings the client's servers into MCPier. Plain secrets go into Credential Manager. Each server is kept in the client unless you remove it."
+        info={`Brings the client's servers into MCPier. Plain secrets go into ${words.secrets}. Each server is kept in the client unless you remove it.`}
         actions={
           <>
             <Button type="button" variant="outline" asChild>
@@ -159,7 +161,7 @@ export function ClientImportPage() {
                         {server.secrets ? (
                           <ToneBadge tone="input" dot={false}>
                             <KeyRoundIcon aria-hidden="true" className="size-3" />
-                            Secrets go to Credential Manager
+                            Secrets go to {words.secrets}
                           </ToneBadge>
                         ) : null}
                         {server.oauth ? (

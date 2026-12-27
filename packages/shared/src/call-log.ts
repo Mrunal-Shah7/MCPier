@@ -99,6 +99,11 @@ export interface CallSummary {
   parentId?: number;
   /** An `execute` call: a script, not a tool call. */
   script?: boolean;
+  /**
+   * A read of a server's skill, not a tool call: the file that was asked for. `tool` is then the skill's
+   * id (`github:issue-triage`) and `resultBytes` the size of the file.
+   */
+  skill?: string;
   /** A script: how many tool calls it made. */
   innerCalls?: number;
   /** The call showed a card in the chat (MCP Apps): the card's URI, as MCPier offered it. */
@@ -140,8 +145,8 @@ export interface CallDetail extends CallSummary, CallErrorFields {
   images?: CallImage[];
 }
 
-/** Which calls `GET /api/calls` lists: top-level rows (default), direct tool calls, or scripts. */
-export const CALL_KINDS = ['all', 'direct', 'script'] as const;
+/** Which calls `GET /api/calls` lists: top-level rows (default), direct tool calls, scripts, or skill reads. */
+export const CALL_KINDS = ['all', 'direct', 'script', 'skill'] as const;
 export type CallKind = (typeof CALL_KINDS)[number];
 
 /** One entry of the call list: the summary plus the short error text, raw and clean. */

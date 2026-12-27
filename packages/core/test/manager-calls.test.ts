@@ -3,6 +3,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   fixtureScripts,
+  startChangingServer,
   startLegacyServer,
   startStatelessServer,
   type RunningFixture,
@@ -100,6 +101,45 @@ describe('input_required', () => {
       kind: 'result',
       result: { content: [{ type: 'text', text: 'confirm_action ship: accepted (confirm=true)' }] },
     });
+  });
+
+  it('comes back too from a tool that declares an output schema (TR-077)', async () => {
+    // SDK 2.3.1 refused the question: it has no structured content.
+    const asking = await startChangingServer({
+      tools: [{ name: 'ship', outputSchema: { type: 'object', required: ['done'] } }],
+      call: (answered) =>
+        answered
+          ? { content: [{ type: 'text', text: 'shipped' }], structuredContent: { done: true } }
+          : {
+              resultType: 'input_required',
+              inputRequests: {
+                confirm: {
+                  method: 'elicitation/create',
+                  params: { message: 'Ship it?', requestedSchema: { type: 'object', properties: {} } },
+                },
+              },
+              requestState: 'state-1',
+            },
+    });
+    const g = await startTestGateway({
+      timing: FAST_TIMING,
+      config: { servers: [{ name: 'asking', transport: 'http', url: asking.url }] } as never,
+    });
+    try {
+      await waitForStatus(g.gateway, 'asking', 'ready');
+      const call = (more: object = {}) =>
+        g.gateway.manager.callTool('asking__ship', {}, { elicitation: { form: {} }, ...more });
+      const first = await call();
+      expect(first).toMatchObject({ kind: 'input_required', inputRequired: { requestState: 'state-1' } });
+      const second = await call({
+        inputResponses: { confirm: { action: 'accept', content: {} } },
+        requestState: 'state-1',
+      });
+      expect(second).toMatchObject({ kind: 'result', result: { structuredContent: { done: true } } });
+    } finally {
+      await g.cleanup();
+      await asking.close();
+    }
   });
 
   it('is refused by the upstream when the caller cannot elicit', async () => {

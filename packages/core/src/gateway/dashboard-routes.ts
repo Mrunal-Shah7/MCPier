@@ -27,20 +27,24 @@ import {
   UPDATE_PATHS,
   type UpdateStatus,
   bridgeOverrides,
+  SYSTEM_WORDS,
   withBridge,
 } from '@mcpier/shared';
 import type { Logger } from '../logger.js';
 import { ConflictError, InvalidRequestError, NotFoundError } from '../manager/errors.js';
 import { AUTOSTART_COMMANDS } from '../autostart.js';
-import { checkSecretName, checkSecretValue } from '../platform/index.js';
+import { checkSecretName, checkSecretValue, getPlatform } from '../platform/index.js';
 import type { AppServices } from './app.js';
 import { sessionOf } from './request-session.js';
 
 /** Shown instead of real paths when the CLI did not start this gateway (tests, in-process). */
-export const PLACEHOLDER_PATHS = {
-  nodePath: 'C:\\Program Files\\nodejs\\node.exe',
-  cliEntry: '<MCPier repository>\\apps\\cli\\dist\\mcpier.js',
-};
+export const PLACEHOLDER_PATHS =
+  process.platform === 'win32'
+    ? {
+        nodePath: 'C:\\Program Files\\nodejs\\node.exe',
+        cliEntry: '<MCPier repository>\\apps\\cli\\dist\\mcpier.js',
+      }
+    : { nodePath: '/usr/bin/node', cliEntry: '<MCPier repository>/apps/cli/dist/mcpier.js' };
 
 async function readJson(c: Context): Promise<unknown> {
   try {
@@ -48,6 +52,24 @@ async function readJson(c: Context): Promise<unknown> {
   } catch {
     throw new InvalidRequestError('The request body must be JSON.');
   }
+}
+
+/**
+ * The owner's texts for the model are the one setting merged text by text: one that is sent is set,
+ * `null` removes it, and one that is not sent stays, so two pages editing different texts keep both.
+ */
+function mergeTexts(settings: Record<string, unknown>, sent: unknown): void {
+  if (typeof sent !== 'object' || sent === null || Array.isArray(sent)) {
+    settings.metaDescriptions = sent; // refused by the schema
+    return;
+  }
+  const texts: Record<string, unknown> = { ...(settings.metaDescriptions as object | undefined) };
+  for (const [name, text] of Object.entries(sent)) {
+    if (text === null) delete texts[name];
+    else texts[name] = text;
+  }
+  if (Object.keys(texts).length > 0) settings.metaDescriptions = texts;
+  else delete settings.metaDescriptions;
 }
 
 export function registerDashboardRoutes(app: Hono, services: AppServices, logger: Logger): void {
@@ -197,6 +219,7 @@ export function registerDashboardRoutes(app: Hono, services: AppServices, logger
       const merged: Record<string, unknown> = { ...(draft.settings as unknown as Record<string, unknown>) };
       for (const [key, value] of Object.entries(patch as Record<string, unknown>)) {
         if (value === null) delete merged[key];
+        else if (key === 'metaDescriptions') mergeTexts(merged, value);
         else merged[key] = value;
       }
       draft.settings = merged as unknown as typeof draft.settings;
@@ -243,6 +266,7 @@ export function registerDashboardRoutes(app: Hono, services: AppServices, logger
   // ---- Connect snippets
 
   app.get(DASHBOARD_API_PATHS.connect, (c) => {
+    const { system } = getPlatform();
     const placeholder = services.launch === undefined;
     const paths = services.launch ?? PLACEHOLDER_PATHS;
     // `?profile=<name>`: every snippet points at that profile (decision 14).
@@ -257,7 +281,7 @@ export function registerDashboardRoutes(app: Hono, services: AppServices, logger
       ...(placeholder
         ? {
             note:
-              'This gateway was not started by the mcpier command, so the node.exe and script paths ' +
+              `This gateway was not started by the mcpier command, so the ${SYSTEM_WORDS[system].node} and script paths ` +
               'below are placeholders. Run "mcpier connect <client>" for the real ones.',
           }
         : {}),
@@ -269,6 +293,7 @@ export function registerDashboardRoutes(app: Hono, services: AppServices, logger
           }
         : {}),
       clients: connectSnippets({
+        system,
         nodePath: paths.nodePath,
         cliEntry: paths.cliEntry,
         port: services.port,

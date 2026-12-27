@@ -12,6 +12,11 @@ import {
   type RegisteredTool,
   type ServerContext,
 } from '@modelcontextprotocol/server';
+import {
+  SkillsExtension,
+  SKILLS_EXTENSION_ID,
+  type SkillSource,
+} from '@modelcontextprotocol/server/ext/skills';
 import { z } from 'zod';
 import {
   appsEnabled,
@@ -22,9 +27,16 @@ import {
   codeModeSettings,
   DEFAULT_PROFILE,
   exposedMetaTools,
+  isMetaTextName,
+  META_TEXT_NAMES,
   type CodeModeExposure,
+  type MetaTextName,
+  type MetaTextsResponse,
 } from '@mcpier/shared';
 import { runExecute } from './execute.js';
+import { OWN_SKILLS_FIXED_TEXT, ownText, SKILLS_FIXED_TEXT, textInUse } from './meta-texts.js';
+import { loadSkill, readNativeSkill, SkillReadError, type LoadSkillInput } from './load-skill.js';
+import { nativeEntry, NATIVE_SKILLS_BASE, parseNativeUri, SKILL_MANIFEST } from '../skills/entries.js';
 import { CardReadError, cardResources, passThroughTools, readCard, type PassThrough } from './apps.js';
 import type { Logger } from '../logger.js';
 import {
@@ -39,52 +51,10 @@ import {
   type MetaToolContext,
 } from './meta-tools.js';
 
-/** Told to the model in `server/discover` and the legacy `initialize` result. Under 600 characters. */
-export const MCP_INSTRUCTIONS =
-  'MCPier connects you to the MCP servers this user has set up, through three tools. ' +
-  'First call list_servers to see what is connected and whether each server is working. ' +
-  'Then call search_tools with a few words about the task to find a tool; each match has its full name ' +
-  '(server__tool) and input schema. Then call call_tool with that name and arguments that match the schema. ' +
-  'If a server needs sign-in or is not working, tell the user to fix it in MCPier.';
-
-/** Code mode (`code`): search, then one script. Under 800 characters. */
-export const CODE_INSTRUCTIONS =
-  'MCPier connects you to the MCP servers this user has set up. First call list_servers to see what is ' +
-  'connected and whether each server is working. Then call search_tools with a few words about the task; each ' +
-  'match has its full name (server__tool) and a TypeScript signature. Then call execute with a short script ' +
-  'that calls those tools (await tools.server__tool({ … })) and returns only what you need. ' +
-  'If a server needs sign-in or is not working, tell the user to fix it in MCPier.';
-
-/** Both (`both`): when to use which. Under 800 characters. */
-export const BOTH_INSTRUCTIONS =
-  'MCPier connects you to the MCP servers this user has set up. First call list_servers to see what is ' +
-  'connected and whether each server is working. Then call search_tools with a few words about the task; each ' +
-  'match has its full name (server__tool), input schema and a TypeScript signature. For a single call, or a ' +
-  'tool that needs input from the user, use call_tool. For several calls, or calls whose results need ' +
-  'filtering, use execute with a short script that calls the tools and returns only what you need. ' +
-  'If a server needs sign-in or is not working, tell the user to fix it in MCPier.';
-
-/** The instructions for an exposure (`classic`: 1.2.0's). */
-export const INSTRUCTIONS: Record<CodeModeExposure, string> = {
-  classic: MCP_INSTRUCTIONS,
-  code: CODE_INSTRUCTIONS,
-  both: BOTH_INSTRUCTIONS,
-};
-
-/** How `execute` is described to the model. */
-export const EXECUTE_DESCRIPTION =
-  'Runs a short JavaScript or TypeScript script that calls tools found with search_tools, and returns ' +
-  'only what the script returns. Write the body of an async function (await works; return gives the result), ' +
-  'or one async () => { … } function. Inside: tools.server__tool(args) for each tool (tools["name"] when the ' +
-  'name has a hyphen), each returning its structured result, or its text parsed as JSON when it is JSON, else ' +
-  'the text; mcp.call(name, args); mcp.search(query, { limit, server }); mcp.listServers(); console.log. For a ' +
-  'server with several accounts, add { account } after the arguments: tools.server__tool(args, { account: "work" }). A ' +
-  'failing call throws a ToolError with name, code and message, which you can catch. No network, files or ' +
-  `modules. Limits: ${CODE_MODE_LIMITS.timeoutMs / 1000} seconds, ${CODE_MODE_LIMITS.memoryBytes / 1024 / 1024} MB, ` +
-  'and a limited number of tool calls per script. A tool that needs input from the user cannot run in a ' +
-  'script: use call_tool for it.';
-
-/** `tools/list` changes only with the exposure setting, so clients may cache it for a day. */
+/**
+ * `tools/list` changes only with settings (Code mode, an edited description), so clients may cache it
+ * for a day.
+ */
 export const TOOLS_LIST_CACHE_HINT = { ttlMs: 86_400_000, cacheScope: 'public' } as const;
 
 /**
@@ -93,13 +63,19 @@ export const TOOLS_LIST_CACHE_HINT = { ttlMs: 86_400_000, cacheScope: 'public' }
  */
 export const CARD_TOOLS_LIST_TTL_MS = 60_000;
 
-/** Every meta-tool name, never taken by a passed-through tool. */
+/** The meta-tools every client may see. */
 const META_TOOL_NAMES: ReadonlySet<string> = new Set([
   'list_servers',
   'search_tools',
   'call_tool',
   'execute',
 ]);
+const WITH_LOAD_SKILL: ReadonlySet<string> = new Set([...META_TOOL_NAMES, 'load_skill']);
+/** The names no passed-through tool may take: `load_skill` is one only while it is listed. */
+const metaToolNames = (skillsOnOffer: boolean) => (skillsOnOffer ? WITH_LOAD_SKILL : META_TOOL_NAMES);
+
+/** How long a client may keep the native list of skills: they come and go with the servers. */
+const SKILLS_CACHE_HINT = { ttlMs: 60_000, cacheScope: 'private' } as const;
 
 export type McpEra = 'modern' | 'legacy';
 
@@ -238,12 +214,102 @@ const internalError = (tool: string) => ({
 const synced = new WeakMap<McpServer, () => void>();
 
 /**
- * Brings a long-lived server (a legacy session's) in line with the exposure setting, so a change
- * applies to its next request: hidden tools are removed (a call to one then answers like a tool
- * that does not exist), shown ones registered. The SDK tells a listening client the list changed.
+ * Brings a long-lived server (a legacy session's) in line with the settings, so a change applies to
+ * its next request: hidden tools are removed (a call to one then answers like a tool that does not
+ * exist), shown ones registered, and a changed description replaced. The SDK tells a listening client
+ * the list changed. The instructions were sent when the session began and stay.
  */
 export function syncExposure(server: McpServer): void {
   synced.get(server)?.();
+}
+
+/** Each server's own `tools/list` answer, without a client asking (the dashboard's panel). */
+const listers = new WeakMap<McpServer, () => Promise<Record<string, unknown>>>();
+
+/**
+ * What MCPier tells the model now, for the dashboard (change 033): the instructions, and each meta-tool
+ * as `tools/list` answers it. Asked of a server made as for a client, so the two cannot drift apart.
+ */
+export async function metaTexts(
+  meta: MetaToolContext,
+  version: string,
+  logger: Logger,
+): Promise<MetaTextsResponse> {
+  const settings = meta.settings();
+  const { exposure } = codeModeSettings(settings);
+  const accounts = meta.manager.hasAccounts();
+  const edited = (name: MetaTextName) => settings.metaDescriptions?.[name] !== undefined;
+  const skills = skillsOnOffer(meta);
+  const server = createMetaServer({ meta, era: 'modern', version, logger });
+  try {
+    const listed = (await listers.get(server)!()).tools as {
+      name: string;
+      title?: string;
+      description?: string;
+      inputSchema: Record<string, unknown>;
+    }[];
+    const tools = listed.flatMap(({ name, title, description, inputSchema }) =>
+      // Not a server's own card tool that happens to be called `instructions`.
+      isMetaTextName(name) && metaToolNames(skills).has(name)
+        ? [
+            {
+              name,
+              ...(title ? { title } : {}),
+              text: description ?? '',
+              own: ownText(name, exposure, accounts),
+              edited: edited(name),
+              inputSchema,
+            },
+          ]
+        : [],
+    );
+    return {
+      texts: [
+        {
+          name: 'instructions',
+          text: textInUse(settings, 'instructions', exposure, accounts),
+          own: ownText('instructions', exposure, accounts),
+          edited: edited('instructions'),
+        },
+        ...tools,
+      ],
+      ...(skills ? { fixed: skillsText(meta) } : {}),
+      anyEdited: META_TEXT_NAMES.some(edited),
+    };
+  } finally {
+    await server.close().catch(() => {});
+  }
+}
+
+/** Whether a client on this profile has any skill to read. */
+const skillsOnOffer = (meta: MetaToolContext, profile?: string): boolean =>
+  (meta.skills?.offered(profile).length ?? 0) > 0;
+
+/** Who wrote the skills this profile has. */
+const skillsText = (meta: MetaToolContext, profile?: string): string =>
+  meta.skills?.offered(profile).some(({ own }) => own) ? OWN_SKILLS_FIXED_TEXT : SKILLS_FIXED_TEXT;
+
+/** The native way: what the SDK's Skills extension serves, asked of the skill service at every request. */
+function skillsExtension(meta: MetaToolContext, profile: string | undefined, logger: Logger) {
+  const offered = () => meta.skills?.offered(profile) ?? [];
+  const source: SkillSource = {
+    list: async () => ({ skills: meta.skills?.native(offered()).entries ?? [] }),
+    // Also for a skill the list leaves out, as the extension demands.
+    get: async (uri) => {
+      const at = parseNativeUri(uri);
+      if (at?.path !== SKILL_MANIFEST) return undefined;
+      const found = offered().find(({ server, skill }) => server === at.server && skill.name === at.skill);
+      return found && nativeEntry(found.server, found.skill);
+    },
+    // Files are read through `resources/read` below, which records who read what.
+    read: async () => undefined,
+  };
+  return new SkillsExtension({
+    source,
+    baseUri: NATIVE_SKILLS_BASE,
+    cacheHint: SKILLS_CACHE_HINT,
+    onWarning: ({ path, message }) => logger.warn({ path }, `Skills: ${message}`),
+  });
 }
 
 /** A fresh MCP server offering the meta-tools of the exposure in force now. */
@@ -253,16 +319,20 @@ export function createMetaServer({ meta, era, version, logger, profile }: MetaSe
   // Cards (MCP Apps): read when the server is made, so a legacy session keeps what it was opened
   // with; a change applies to new sessions and every 2026 request.
   const cards = appsEnabled(meta.settings());
+  // The same for skills: a client is told of the extension when it connects.
+  const nativeSkills = skillsOnOffer(meta, named);
+  const instructions = textInUse(meta.settings(), 'instructions', exposure(), false);
   const server = new McpServer(
     // Only the title names the profile; the name, version and capabilities stay.
     { name: 'mcpier', title: named ? `MCPier · ${named}` : 'MCPier', version },
     {
-      instructions: INSTRUCTIONS[exposure()],
+      instructions: nativeSkills ? `${skillsText(meta, named)}\n\n${instructions}` : instructions,
+      ...(nativeSkills ? { extensions: [skillsExtension(meta, named, logger)] } : {}),
       capabilities: {
         tools: { listChanged: false },
+        ...(cards || nativeSkills ? { resources: { listChanged: false } } : {}),
         ...(cards
           ? {
-              resources: { listChanged: false },
               extensions: { [MCP_APPS_EXTENSION]: { mimeTypes: [MCP_APP_MIME_TYPE] } },
             }
           : {}),
@@ -275,6 +345,8 @@ export function createMetaServer({ meta, era, version, logger, profile }: MetaSe
 
   /** A server has more accounts than its own: call_tool offers `account`. */
   const withAccounts = () => meta.manager.hasAccounts();
+  /** A meta-tool's description now: the owner's, else MCPier's own. */
+  const textOf = (name: MetaTextName) => textInUse(meta.settings(), name, exposure(), withAccounts());
 
   /** A tool handler never throws: anything unexpected becomes an error result. */
   const guarded =
@@ -294,8 +366,7 @@ export function createMetaServer({ meta, era, version, logger, profile }: MetaSe
         'list_servers',
         {
           title: 'List connected servers',
-          description:
-            'Lists the MCP servers connected through MCPier, with what each is for, whether it is working, and how many tools it has. Call this first.',
+          description: textOf('list_servers'),
           inputSchema: z.object({}),
           outputSchema: listServersOutput,
           annotations: { readOnlyHint: true, openWorldHint: false },
@@ -307,12 +378,7 @@ export function createMetaServer({ meta, era, version, logger, profile }: MetaSe
         'search_tools',
         {
           title: 'Search tools',
-          description:
-            mode === 'classic'
-              ? 'Finds tools across every connected server. Give a few words about what you want to do. ' +
-                'Each match has the full tool name to pass to call_tool and its input schema.'
-              : 'Finds tools across every connected server. Give a few words about what you want to do. ' +
-                `Each match has the full tool name${mode === 'both' ? ', its input schema for call_tool,' : ''} and its TypeScript signature for execute.`,
+          description: textOf('search_tools'),
           inputSchema: z.object({
             query: z.string().default('').describe('What you want to do, in a few words'),
             limit: z
@@ -339,9 +405,7 @@ export function createMetaServer({ meta, era, version, logger, profile }: MetaSe
         withAccounts()
           ? {
               title: 'Call a tool',
-              description:
-                'Runs a tool found with search_tools. Pass its full name (server__tool) and arguments matching its input schema. ' +
-                'For a server with several accounts (list_servers shows them), pass "account" to choose one; without it the default account is used.',
+              description: textOf('call_tool'),
               inputSchema: z.object({
                 name: z.string().describe('Full tool name from search_tools, like server__tool'),
                 arguments: z.record(z.string(), z.unknown()).optional().describe('Arguments for the tool'),
@@ -356,8 +420,7 @@ export function createMetaServer({ meta, era, version, logger, profile }: MetaSe
             }
           : {
               title: 'Call a tool',
-              description:
-                'Runs a tool found with search_tools. Pass its full name (server__tool) and arguments matching its input schema.',
+              description: textOf('call_tool'),
               inputSchema: z.object({
                 name: z.string().describe('Full tool name from search_tools, like server__tool'),
                 arguments: z.record(z.string(), z.unknown()).optional().describe('Arguments for the tool'),
@@ -375,7 +438,7 @@ export function createMetaServer({ meta, era, version, logger, profile }: MetaSe
         'execute',
         {
           title: 'Run a script',
-          description: EXECUTE_DESCRIPTION,
+          description: textOf('execute'),
           inputSchema: z.object({
             code: z
               .string()
@@ -390,14 +453,38 @@ export function createMetaServer({ meta, era, version, logger, profile }: MetaSe
           return (await runExecute(meta, meta.sandbox, args, callerOf(server, ctx, era, named))).result;
         }) as never,
       ),
+    load_skill: () =>
+      server.registerTool(
+        'load_skill',
+        {
+          title: 'Read a skill',
+          description: textOf('load_skill'),
+          inputSchema: z.object({
+            skill: z.string().describe("The skill's id, like server:skill"),
+            file: z
+              .string()
+              .optional()
+              .describe("One of the skill's other files, as its text lists them; without it, SKILL.md"),
+          }),
+          annotations: { readOnlyHint: true, openWorldHint: true },
+        },
+        guarded('load_skill', (args: LoadSkillInput, ctx) =>
+          loadSkill(meta, args, callerOf(server, ctx, era, named)),
+        ) as never,
+      ),
   };
 
-  // What is registered now, for which exposure (search_tools' shape depends on it), and whether
-  // call_tool offered `account` (it does while a server has several accounts).
-  const registered = new Map<string, { tool: RegisteredTool; mode: CodeModeExposure; accounts: boolean }>();
+  // What is registered now, for which exposure (search_tools' shape depends on it), whether call_tool
+  // offered `account` (it does while a server has several accounts), and with which description.
+  const registered = new Map<
+    MetaTextName,
+    { tool: RegisteredTool; mode: CodeModeExposure; accounts: boolean; text: string }
+  >();
+  let reserved = metaToolNames(nativeSkills);
   const apply = () => {
     const mode = exposure();
-    const wanted = exposedMetaTools(mode);
+    const wanted = exposedMetaTools(mode) as MetaTextName[];
+    if (reserved.has('load_skill')) wanted.push('load_skill');
     const accounts = withAccounts();
     for (const [name, entry] of registered) {
       const stale =
@@ -407,18 +494,27 @@ export function createMetaServer({ meta, era, version, logger, profile }: MetaSe
       if (stale) {
         entry.tool.remove();
         registered.delete(name);
+        continue;
       }
+      // Only the words changed: in place, so the tool keeps its position in the list.
+      const text = textOf(name);
+      if (text !== entry.text) {
+        entry.tool.update({ description: text });
+        entry.text = text;
+      }
+      entry.mode = mode;
     }
     for (const name of wanted) {
-      if (!registered.has(name)) registered.set(name, { tool: register[name]!(mode), mode, accounts });
+      if (!registered.has(name))
+        registered.set(name, { tool: register[name]!(mode), mode, accounts, text: textOf(name) });
     }
   };
   // Passed-through tools (cards): registered so tools/call finds them, listed only to clients
   // that show cards (the tools/list handler below).
-  let passThrough: PassThrough = passThroughTools(meta, named, META_TOOL_NAMES);
+  let passThrough: PassThrough = passThroughTools(meta, named, reserved);
   const passed = new Map<string, { tool: RegisteredTool; fullName: string }>();
   const syncPassThrough = () => {
-    passThrough = cards ? passThroughTools(meta, named, META_TOOL_NAMES) : { tools: [], servers: new Set() };
+    passThrough = cards ? passThroughTools(meta, named, reserved) : { tools: [], servers: new Set() };
     const wanted = new Map(passThrough.tools.map((tool) => [tool.name, tool]));
     for (const [name, entry] of passed) {
       if (wanted.get(name)?.fullName !== entry.fullName) {
@@ -468,6 +564,13 @@ export function createMetaServer({ meta, era, version, logger, profile }: MetaSe
   };
 
   const sync = () => {
+    reserved = metaToolNames(skillsOnOffer(meta, named));
+    // First, so that a meta-tool never meets a card tool that already has its name.
+    for (const [name, entry] of passed) {
+      if (!reserved.has(name)) continue;
+      entry.tool.remove();
+      passed.delete(name);
+    }
     apply();
     syncPassThrough();
   };
@@ -478,9 +581,10 @@ export function createMetaServer({ meta, era, version, logger, profile }: MetaSe
   type Handler = (request: unknown, ctx: ServerContext) => Promise<Record<string, unknown>>;
   const protocol = server.server as unknown as { _getRequestHandler(method: string): Handler | undefined };
   const listMetaTools = protocol._getRequestHandler('tools/list')!;
+  listers.set(server, () => listMetaTools({ method: 'tools/list' }, {} as ServerContext));
   server.server.setRequestHandler('tools/list', async (request, ctx) => {
     const result = await listMetaTools(request, ctx);
-    const listed = (result.tools as { name: string }[]).filter((tool) => META_TOOL_NAMES.has(tool.name));
+    const listed = (result.tools as { name: string }[]).filter((tool) => reserved.has(tool.name));
     const shows = showsCards(ctx);
     // Says in the gateway log whether a client can show cards and how many card tools it got,
     // which is the first thing to check when a card does not appear.
@@ -496,9 +600,12 @@ export function createMetaServer({ meta, era, version, logger, profile }: MetaSe
       },
       'MCP client listed tools',
     );
-    // While accounts exist, call_tool's schema follows them: fresh for a minute, not a day.
+    // While accounts exist, call_tool's schema follows them, and load_skill comes and goes with the
+    // skills: fresh for a minute, not a day.
     const accountHint =
-      era === 'modern' && withAccounts() ? { ttlMs: CARD_TOOLS_LIST_TTL_MS, cacheScope: 'private' } : {};
+      era === 'modern' && (withAccounts() || reserved.has('load_skill'))
+        ? { ttlMs: CARD_TOOLS_LIST_TTL_MS, cacheScope: 'private' }
+        : {};
     if (passThrough.tools.length === 0 || !shows)
       return { ...result, tools: listed, ...accountHint } as never;
     return {
@@ -508,24 +615,42 @@ export function createMetaServer({ meta, era, version, logger, profile }: MetaSe
     } as never;
   });
 
-  if (cards) {
+  if (cards || nativeSkills) {
     // The card capabilities are told only to a client that shows cards, so every other client
-    // sees exactly the capabilities it always did. (The client's capabilities are known by then:
+    // sees exactly the capabilities it always did, and those of skills while there are any. (The client's capabilities are known by then:
     // from `initialize` on 2025 sessions, from the request's envelope on 2026 requests.)
     const declared = server.server.getCapabilities.bind(server.server);
     server.server.getCapabilities = () => {
       const capabilities = declared();
       if (clientShowsApps(server.server.getClientCapabilities())) return capabilities;
-      const { resources: _resources, extensions: _extensions, ...rest } = capabilities;
-      return rest;
+      const { resources, extensions, ...rest } = capabilities;
+      const skills = extensions?.[SKILLS_EXTENSION_ID];
+      return skills ? { ...rest, resources, extensions: { [SKILLS_EXTENSION_ID]: skills } } : rest;
     };
     server.server.setRequestHandler('resources/list', (_request, ctx) => ({
-      resources: showsCards(ctx) ? cardResources(passThrough) : [],
+      resources: cards && showsCards(ctx) ? cardResources(passThrough) : [],
     }));
     server.server.setRequestHandler('resources/templates/list', () => ({ resourceTemplates: [] }));
     server.server.setRequestHandler('resources/read', async (request, ctx) => {
       const uri = request.params.uri;
-      if (!showsCards(ctx)) throw new ResourceNotFoundError(uri);
+      if (nativeSkills && uri.startsWith(NATIVE_SKILLS_BASE)) {
+        try {
+          return (await readNativeSkill(meta, uri, callerOf(server, ctx, era, named))) as never;
+        } catch (error) {
+          if (error instanceof SkillReadError && error.kind === 'failed')
+            throw new ProtocolError(ProtocolErrorCode.InternalError, error.message);
+          if (error instanceof SkillReadError) throw new ResourceNotFoundError(uri);
+          logger.error(
+            { err: { message: (error as Error)?.message } },
+            'Reading a skill failed unexpectedly',
+          );
+          throw new ProtocolError(
+            ProtocolErrorCode.InternalError,
+            'MCPier hit an internal error while reading a skill.',
+          );
+        }
+      }
+      if (!cards || !showsCards(ctx)) throw new ResourceNotFoundError(uri);
       try {
         return (await readCard(meta, passThrough, uri, ctx.mcpReq.signal)) as never;
       } catch (error) {

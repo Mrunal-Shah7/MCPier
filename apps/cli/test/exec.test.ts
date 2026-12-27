@@ -3,6 +3,8 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
+import { MODERN_PROTOCOL_VERSION } from '@mcpier/core';
 import { fixtureScripts } from '@mcpier/test-fixtures';
 import { runCli } from '../../../test/helpers/cli.js';
 import { getFreePort } from '../../../test/helpers/ports.js';
@@ -111,5 +113,92 @@ describe('mcpier settings', () => {
     expect(bad.code).toBe(1);
     expect(bad.stderr).toContain('settings.codeMode.maxToolCalls: must be between 1 and 500');
     expect((await runCli(['settings', 'set', 'a.b.c', '1'], env)).code).toBe(1);
+  });
+
+  const set = (name: string, value: string, ...more: string[]) =>
+    runCli(['settings', 'set', `metaDescriptions.${name}`, value, ...more], env);
+  const listed = async () => {
+    const client = new Client(
+      { name: 'cli-texts', version: '1.0' },
+      { versionNegotiation: { mode: { pin: MODERN_PROTOCOL_VERSION } } },
+    );
+    await client.connect(
+      new StreamableHTTPClientTransport(new URL(`http://127.0.0.1:${env.MCPIER_PORT}/mcp`)),
+    );
+    const { tools } = await client.listTools();
+    await client.close();
+    return Object.fromEntries(tools.map((tool) => [tool.name, tool.description]));
+  };
+  const stored = async () =>
+    (
+      JSON.parse((await runCli(['settings', '--json'], env)).stdout) as {
+        settings: { metaDescriptions?: Record<string, string> };
+      }
+    ).settings.metaDescriptions;
+
+  it("sets a text for the model, shows it and brings back MCPier's own (AC-11 of change 033)", async () => {
+    const own = await listed();
+
+    const saved = await set('search_tools', '  Finds "tools", señor.  ');
+    expect(saved.code, saved.stderr).toBe(0);
+    expect(saved.stdout).toContain('Saved metaDescriptions.search_tools = "Finds \\"tools\\", señor.".');
+    expect(saved.stdout).toContain('may need to reconnect');
+    // Text, never JSON; and the other text stays.
+    expect((await set('list_servers', '123')).stdout).toContain(
+      'Saved metaDescriptions.list_servers = "123".',
+    );
+    expect(await listed()).toEqual({ ...own, search_tools: 'Finds "tools", señor.', list_servers: '123' });
+    expect(await stored()).toEqual({ search_tools: 'Finds "tools", señor.', list_servers: '123' });
+
+    const back = await set('search_tools', 'null');
+    expect(back.stdout).toContain('Saved metaDescriptions.search_tools = null.');
+    expect(back.stdout).toContain('may need to reconnect');
+    expect(await stored()).toEqual({ list_servers: '123' });
+    const json = await set('list_servers', 'null', '--json');
+    expect(JSON.parse(json.stdout)).toMatchObject({ settings: {}, notes: [] });
+    expect(await stored()).toBeUndefined();
+    expect(await listed()).toEqual(own);
+  });
+
+  it('refuses a bad text, names an unknown one and writes out what is hidden (AC-5 of change 033)', async () => {
+    for (const [value, reason] of [
+      ['', 'must not be empty'],
+      ['   ', 'must not be empty'],
+      ['x'.repeat(2001), 'must be at most 2,000 characters'],
+    ] as const) {
+      const bad = await set('search_tools', value);
+      expect(bad.code).toBe(1);
+      expect(bad.stderr).toContain(`settings.metaDescriptions.search_tools: ${reason}`);
+    }
+    expect((await set('search_tools', 'y'.repeat(2000))).code).toBe(0);
+    expect(await stored()).toEqual({ search_tools: 'y'.repeat(2000) });
+    await set('search_tools', 'null');
+
+    // What is hidden is written out, on the line and in the JSON.
+    const hidden = await set('list_servers', 'a\u202Eb');
+    expect(hidden.stdout).toContain('"a\\u202eb"');
+    const shown = await runCli(['settings'], env);
+    expect(shown.stdout).toContain('"a\\u202eb"');
+    expect(shown.stdout + hidden.stdout).not.toContain('\u202E');
+
+    const unknown = await set('later_tool', 'Later.');
+    expect(unknown.stdout).toContain('MCPier has no text called later_tool; it is kept and not used.');
+    expect(unknown.stdout).not.toContain('reconnect');
+    expect((await set('later_tool', 'null')).stdout).toBe('Saved metaDescriptions.later_tool = null.\n');
+    expect((await set('constructor', 'null')).stdout).toBe('Saved metaDescriptions.constructor = null.\n');
+    expect((await set('list_servers', 'null')).code).toBe(0);
+    expect(await stored()).toBeUndefined();
+  });
+
+  it('sets and removes all the texts at once (change 033)', async () => {
+    await set('search_tools', 'Mine.');
+    // The whole setting: the answer's texts are shown, and null brings them all back.
+    const whole = await runCli(['settings', 'set', 'metaDescriptions', '{"call_tool":" x "}'], env);
+    expect(whole.stdout).toContain('"call_tool":"x"');
+    expect(whole.stdout).toContain('"search_tools":"Mine."');
+    const none = await runCli(['settings', 'set', 'metaDescriptions', 'null'], env);
+    expect(none.stdout).toContain('Saved metaDescriptions = null.');
+    expect(none.stdout).toContain('may need to reconnect');
+    expect(await stored()).toBeUndefined();
   });
 });

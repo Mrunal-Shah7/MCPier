@@ -7,6 +7,7 @@ import {
   containerEntries,
   containerIsNotObject,
   detectEol,
+  dropEmptyContainer,
   editJson,
   member,
   parseJsonDocument,
@@ -14,6 +15,7 @@ import {
 } from './json-edit.js';
 import { assertClientPathAllowed, type ClientTarget } from './targets.js';
 import { editToml, parseTomlDocument, tomlEntries, tomlEntryEditable, tomlEntryRaw } from './toml-edit.js';
+import { getPlatform } from '../platform/index.js';
 
 export interface DocumentEntry {
   value: unknown;
@@ -24,7 +26,23 @@ export interface DocumentEntry {
 }
 
 export type ParsedEntries =
-  { ok: true; entries: Map<string, DocumentEntry> } | { ok: false; line: number; column: number };
+  | {
+      ok: true;
+      entries: Map<string, DocumentEntry>;
+      /** The file parses, but keeps its servers in a way MCPier does not know (why); it is never written. */
+      unsupported?: string;
+    }
+  | { ok: false; line: number; column: number };
+
+export const OPENCODE_2 = "OpenCode 2's layout is not supported yet.";
+
+/** OpenCode 2 keeps its servers under `mcp.servers`; in version 1 that would be a server named "servers". */
+function isOpenCode2(entries: Map<string, DocumentEntry>): boolean {
+  const servers = entries.get('servers')?.value;
+  if (typeof servers !== 'object' || servers === null || Array.isArray(servers)) return false;
+  const type = (servers as Record<string, unknown>).type;
+  return type !== 'local' && type !== 'remote';
+}
 
 export interface ClientDocument {
   target: ClientTarget;
@@ -77,6 +95,8 @@ export function parseEntries(target: ClientTarget, text: string): ParsedEntries 
   for (const [name, entry] of containerEntries(text, parsed.root, target.container)) {
     entries.set(name, { value: entry.value, raw: entry.raw, editable: true });
   }
+  if (target.client === 'opencode' && isOpenCode2(entries))
+    return { ok: true, entries: new Map(), unsupported: OPENCODE_2 };
   return { ok: true, entries };
 }
 
@@ -96,7 +116,7 @@ export function documentFromBytes(
     hash: hashBytes(bytes),
     bom,
     text,
-    eol: bytes ? detectEol(text) : '\r\n',
+    eol: bytes ? detectEol(text) : getPlatform().system === 'windows' ? '\r\n' : '\n',
     parsed: parseEntries(target, text),
   };
 }
@@ -112,11 +132,24 @@ export function readClientDocument(
   return documentFromBytes(target, bytes, exists || existsSync(target.folder));
 }
 
-/** The file's new text after the edits, with its byte-order mark and line endings kept. */
-export function renderEdits(document: ClientDocument, edits: EntryEdit[]): string {
-  const text =
-    document.target.format === 'toml'
-      ? editToml(document.text, edits, document.eol)
-      : editJson(document.text, document.target.format === 'jsonc', document.target.container, edits);
+/** Whether a JSON file has the member that holds servers (always true for TOML, which has only tables). */
+export function hasContainer(document: ClientDocument): boolean {
+  if (document.target.format === 'toml') return true;
+  const parsed = parseJsonDocument(document.text, document.target.format === 'jsonc');
+  return parsed.ok && member(parsed.root, document.target.container) !== undefined;
+}
+
+/**
+ * The file's new text after the edits, with its byte-order mark and line endings kept.
+ * `dropContainer`: the member that holds servers goes too when the edits leave it empty.
+ */
+export function renderEdits(document: ClientDocument, edits: EntryEdit[], dropContainer = false): string {
+  const { format, container } = document.target;
+  let text: string;
+  if (format === 'toml') text = editToml(document.text, edits, document.eol);
+  else {
+    text = editJson(document.text, format === 'jsonc', container, edits);
+    if (dropContainer) text = dropEmptyContainer(text, format === 'jsonc', container);
+  }
   return (document.bom ? BOM : '') + text;
 }

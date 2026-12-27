@@ -6,7 +6,8 @@
 // directory, Credential Manager or logon task, and removes everything it created.
 //
 // Usage: node scripts/smoke-install.mjs [path to the .tgz] [--steps 1,2,3]
-// Needs the network (npm fetches the dependencies) and Microsoft Edge (step 4).
+// Needs the network (npm fetches the dependencies) and, on Windows, Microsoft Edge (step 4, which
+// Linux skips). On Linux one step more (7.5): MCPier is killed, and none of its servers is left.
 import { execFileSync, spawn } from 'node:child_process';
 import {
   existsSync,
@@ -14,6 +15,7 @@ import {
   mkdtempSync,
   readdirSync,
   readFileSync,
+  realpathSync,
   rmSync,
   writeFileSync,
 } from 'node:fs';
@@ -48,8 +50,14 @@ const temp = mkdtempSync(join(tmpdir(), 'mcpier-smoke-'));
 const prefix = join(temp, 'prefix');
 const cache = join(temp, 'npm-cache');
 const home = join(temp, 'home');
-const realHome = join(process.env.LOCALAPPDATA ?? join(homedir(), 'AppData', 'Local'), 'MCPier');
-const installed = join(prefix, 'node_modules', manifest.name);
+const onWindows = process.platform === 'win32';
+const realHome = onWindows
+  ? join(process.env.LOCALAPPDATA ?? join(homedir(), 'AppData', 'Local'), 'MCPier')
+  : join(homedir(), '.local', 'share', 'mcpier');
+/** Where npm puts a global install under its prefix. */
+const modules = onWindows ? join(prefix, 'node_modules') : join(prefix, 'lib', 'node_modules');
+const bin = onWindows ? join(prefix, 'mcpier.cmd') : join(prefix, 'bin', 'mcpier');
+const installed = join(modules, manifest.name);
 const entry = join(installed, 'lib', 'mcpier.js');
 const fixture = join(root, 'packages', 'test-fixtures', 'dist', 'stdio-server.js');
 const results = [];
@@ -128,8 +136,11 @@ async function step(number, title, run) {
     results.push({ number, title, ok: true, detail, ms: Date.now() - started });
     console.log(`ok   ${number}. ${title}\n${indent(detail)}`);
   } catch (error) {
-    results.push({ number, title, ok: false, detail: error.message, ms: Date.now() - started });
-    console.log(`FAIL ${number}. ${title}\n${indent(error.message)}`);
+    const causes = [];
+    for (let cause = error; cause; cause = cause.cause) causes.push(cause.code ?? cause.message);
+    const detail = [error.message, ...causes.slice(1)].join(' < ');
+    results.push({ number, title, ok: false, detail, ms: Date.now() - started });
+    console.log(`FAIL ${number}. ${title}\n${indent(detail)}`);
   }
 }
 const indent = (text) =>
@@ -180,22 +191,29 @@ try {
       },
     );
     must(existsSync(entry), `${entry} is missing`);
-    must(existsSync(join(prefix, 'mcpier.cmd')), 'the mcpier.cmd shim is missing');
-    const shim = readFileSync(join(prefix, 'mcpier.cmd'), 'utf8');
-    must(
-      shim.toLowerCase().includes(`node_modules\\${manifest.name}\\lib\\mcpier.js`),
-      'the shim does not run lib\\mcpier.js',
-    );
+    must(existsSync(bin), `${bin} is missing`);
+    // Windows: a script that names MCPier's. Linux: a link to it, which must be allowed to run.
+    if (onWindows) {
+      const shim = readFileSync(bin, 'utf8').toLowerCase();
+      must(
+        shim.includes(`node_modules\\${manifest.name}\\lib\\mcpier.js`),
+        'the shim does not run lib\\mcpier.js',
+      );
+    } else {
+      must(realpathSync(bin) === realpathSync(entry), `${bin} does not lead to ${entry}`);
+      const out = execFileSync(bin, ['--version'], { encoding: 'utf8', env });
+      must(out.trim() === manifest.version, `${bin} --version printed ${out}`);
+    }
     const natives = ['better-sqlite3', '@napi-rs/keyring'].map(
       (name) =>
-        `${name}: ${existsSync(join(installed, 'node_modules', name)) ? 'nested' : existsSync(join(prefix, 'node_modules', name)) ? 'hoisted' : 'missing'}`,
+        `${name}: ${existsSync(join(installed, 'node_modules', name)) ? 'nested' : existsSync(join(modules, name)) ? 'hoisted' : 'missing'}`,
     );
     return `${tarball}\n${
       log
         .split('\n')
         .filter((line) => /added \d+ packages/.test(line))
         .join('\n') || '(npm printed no summary)'
-    }\nshim: ${join(prefix, 'mcpier.cmd')}\n${natives.join(', ')}\nno compiler involved: ${!/gyp/i.test(log)}`;
+    }\ncommand: ${bin}\n${natives.join(', ')}\nno compiler involved: ${!/gyp/i.test(log)}`;
   });
 
   await step(2, 'The installed mcpier prints its version, and the mode is global', () => {
@@ -245,50 +263,52 @@ ${first.out}`,
     return `${started.out.trim()}\nmodern (${modern.negotiated}) /mcp: ${modern.servers.join(', ')}\nlegacy (${legacy.negotiated}) /mcp: ${legacy.servers.join(', ')}\nmodern /mcp/p/work: ${profile.servers.join(', ')}`;
   });
 
-  await step(
-    4,
-    'The dashboard loads in Edge from the installed package, with no CSP violation or console error',
-    async () => {
-      const { chromium } = await import('playwright-core');
-      const browser = await chromium.launch({ channel: 'msedge', headless: true });
-      const problems = [];
-      try {
-        const context = await browser.newContext();
-        await context.addInitScript(() =>
-          document.addEventListener('securitypolicyviolation', (event) =>
-            console.error(`CSP violation: ${event.violatedDirective} ${event.blockedURI}`),
-          ),
-        );
-        const page = await context.newPage();
-        page.on('console', (message) => message.type() === 'error' && problems.push(message.text()));
-        page.on('pageerror', (error) => problems.push(error.message));
-        const token = readFileSync(join(home, 'admin-token'), 'utf8').trim();
-        const code = await (
-          await fetch(`${base}/api/session/code`, {
-            method: 'POST',
-            headers: { authorization: `Bearer ${token}` },
-          })
-        ).json();
-        await page.goto(`${base}${code.path}`);
-        await page.waitForURL(`${base}/servers`);
-        await page.getByRole('link', { name: 'files', exact: true }).waitFor();
-        const csp = (await page.request.get(`${base}/`)).headers()['content-security-policy'];
-        for (const path of ['/profiles', '/connect', '/settings', '/usage']) {
-          await page.goto(`${base}${path}`);
-          await page.getByRole('heading', { level: 1 }).waitFor();
-          await page.waitForTimeout(400);
+  if (!onWindows) console.log('skip 4. The dashboard in Edge: checked on Windows only');
+  else
+    await step(
+      4,
+      'The dashboard loads in Edge from the installed package, with no CSP violation or console error',
+      async () => {
+        const { chromium } = await import('playwright-core');
+        const browser = await chromium.launch({ channel: 'msedge', headless: true });
+        const problems = [];
+        try {
+          const context = await browser.newContext();
+          await context.addInitScript(() =>
+            document.addEventListener('securitypolicyviolation', (event) =>
+              console.error(`CSP violation: ${event.violatedDirective} ${event.blockedURI}`),
+            ),
+          );
+          const page = await context.newPage();
+          page.on('console', (message) => message.type() === 'error' && problems.push(message.text()));
+          page.on('pageerror', (error) => problems.push(error.message));
+          const token = readFileSync(join(home, 'admin-token'), 'utf8').trim();
+          const code = await (
+            await fetch(`${base}/api/session/code`, {
+              method: 'POST',
+              headers: { authorization: `Bearer ${token}` },
+            })
+          ).json();
+          await page.goto(`${base}${code.path}`);
+          await page.waitForURL(`${base}/servers`);
+          await page.getByRole('link', { name: 'files', exact: true }).waitFor();
+          const csp = (await page.request.get(`${base}/`)).headers()['content-security-policy'];
+          for (const path of ['/profiles', '/connect', '/settings', '/usage']) {
+            await page.goto(`${base}${path}`);
+            await page.getByRole('heading', { level: 1 }).waitFor();
+            await page.waitForTimeout(400);
+          }
+          const about = await page
+            .getByRole('region', { name: 'About' })
+            .textContent()
+            .catch(() => '');
+          must(problems.length === 0, `problems: ${problems.join(' | ')}`);
+          return `served from ${join(installed, 'web')}\nCSP: ${csp}\nvisited /servers, /profiles, /connect, /settings, /usage: no console error, no CSP violation\n${about ? `About: ${about.replace(/\s+/g, ' ').slice(0, 200)}` : ''}`;
+        } finally {
+          await browser.close();
         }
-        const about = await page
-          .getByRole('region', { name: 'About' })
-          .textContent()
-          .catch(() => '');
-        must(problems.length === 0, `problems: ${problems.join(' | ')}`);
-        return `served from ${join(installed, 'web')}\nCSP: ${csp}\nvisited /servers, /profiles, /connect, /settings, /usage: no console error, no CSP violation\n${about ? `About: ${about.replace(/\s+/g, ' ').slice(0, 200)}` : ''}`;
-      } finally {
-        await browser.close();
-      }
-    },
-  );
+      },
+    );
 
   await step(5, 'mcpier bridge from the installed package relays to the gateway', async () => {
     const child = spawn(process.execPath, [entry, 'bridge'], { env, windowsHide: true });
@@ -402,6 +422,9 @@ ${first.out}`,
     });
     must(exec.code === 0 && exec.out.includes('Result:\n"SMOKE"'), `mcpier exec:\n${exec.out}`);
     // 2. execute from a modern client on /mcp.
+    // The commands above ran while this process stood still: let it see that the gateway has closed
+    // the connections it left idle, or it would use one again.
+    await new Promise((resolve) => setTimeout(resolve, 200));
     const client = new Client(
       { name: 'smoke-code', version: '1.0' },
       { versionNegotiation: { mode: { pin: '2026-07-28' } } },
@@ -509,9 +532,9 @@ ${first.out}`,
     const out = exec([`--package=${tarball}`, '--', 'mcpier', 'status']);
     must(/Install:\s+npx/.test(out), `status through npx does not say npx:\n${out}`);
     const where = /Install:\s+npx[^:]*:\s+(.*)/.exec(out)?.[1] ?? '';
-    must(/\\_npx\\/i.test(where), `not in the npx cache: ${where}`);
+    must(/[\\/]_npx[\\/]/i.test(where), `not in the npx cache: ${where}`);
     must(
-      where.toLowerCase().includes(`node_modules\\${manifest.name}`),
+      where.toLowerCase().replaceAll('\\', '/').includes(`node_modules/${manifest.name}`),
       `not the ${manifest.name} package: ${where}`,
     );
     // The same gateway, asked by the global install, says global.
@@ -519,6 +542,34 @@ ${first.out}`,
     must(/Install:\s+global/.test(global), `status of the global install does not say global:\n${global}`);
     return `npm's bin picker for "npx ${manifest.name}": ${picked}\nnpx --package=<tarball> -- mcpier status:\n${out}\n(the global install's status: ${/Install:.*/.exec(global)?.[0]})`;
   });
+
+  if (!onWindows) {
+    await step(7.5, 'MCPier is killed: none of its servers is left (the packaged child guard)', async () => {
+      const { pid } = JSON.parse(mcpier(['status', '--json']).out);
+      // Every process whose command line names the fixture server or the guard.
+      const own = () =>
+        readdirSync('/proc')
+          .filter((name) => /^\d+$/.test(name))
+          .filter((name) => {
+            try {
+              const command = readFileSync(`/proc/${name}/cmdline`, 'utf8');
+              return (
+                command.includes(fixture) || command.includes(join(installed, 'lib', 'sentinel-linux.js'))
+              );
+            } catch {
+              return false;
+            }
+          });
+      const before = own();
+      must(before.length === 3, `expected two servers and the guard, found ${before.length}`);
+      process.kill(pid, 'SIGKILL');
+      for (let tries = 0; tries < 100 && own().length > 0; tries++) {
+        await new Promise((resolve) => setTimeout(resolve, 50));
+      }
+      must(own().length === 0, `still running: ${own().join(', ')}`);
+      return `killed ${pid}; its ${before.length} processes ended`;
+    });
+  }
 } finally {
   // Step 8: remove everything, the gateway first.
   if (existsSync(entry)) mcpier(['stop']);

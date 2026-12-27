@@ -8,18 +8,20 @@
 import { randomBytes } from 'node:crypto';
 import {
   existsSync,
+  lstatSync,
   mkdirSync,
-  readdirSync,
   readFileSync,
-  renameSync,
+  readdirSync,
+  readlinkSync,
   rmSync,
   statSync,
-  unlinkSync,
   writeFileSync,
 } from 'node:fs';
 import { basename, dirname, extname, join } from 'node:path';
 import {
+  CLIENT_IDS,
   CLIENT_LABELS,
+  clientUnavailable,
   DEFAULT_PROFILE,
   DUPLICATE_NOTE,
   isClientId,
@@ -38,6 +40,7 @@ import type { Logger } from '../logger.js';
 import type { FileSecurity } from '../platform/index.js';
 import {
   documentFromBytes,
+  hasContainer,
   hashBytes,
   readClientDocument,
   renderEdits,
@@ -53,6 +56,7 @@ import {
   isForbiddenClientPath,
   type ClientTarget,
 } from './targets.js';
+import { getPlatform } from '../platform/index.js';
 
 export const PLAN_TTL_MS = 10 * 60_000;
 export const BACKUPS_KEPT = 20;
@@ -101,7 +105,7 @@ export interface ClientServiceOptions {
   dataDir: string;
   /** Where client folders are (APPDATA, LOCALAPPDATA, USERPROFILE, or the test stand-in). */
   env?: NodeJS.ProcessEnv;
-  files: Pick<FileSecurity, 'restrictToCurrentUser'>;
+  files: Pick<FileSecurity, 'restrictToCurrentUser' | 'replaceFile'>;
   logger: Logger;
   now?: () => number;
   /** MCPier's entry for a client and profile (the snippet generator), or why it cannot be given. */
@@ -123,6 +127,10 @@ interface Plan {
   /** A Restore: the whole file is replaced by these bytes. */
   restore?: { bytes: Buffer; name: string };
   undoes?: string;
+  /** An Undo of a file that is still as the change left it: these bytes, from before the change. */
+  original?: Buffer;
+  /** An Undo: the change also added the member that holds servers, so it goes when it is left empty. */
+  dropContainer?: boolean;
   import?: ImportDraft;
   expires: number;
   /** The same request again, on the file as it is now (a fresh preview after a refusal). */
@@ -176,6 +184,8 @@ export class ClientService {
   target(client: string): ClientTarget {
     if (!isClientId(client))
       throw new ClientError('not_found', `MCPier does not know a client named "${client}".`);
+    const unavailable = clientUnavailable(client, getPlatform().system);
+    if (unavailable) throw new ClientError('not_found', unavailable);
     const target = this.targets().find((candidate) => candidate.client === client);
     if (!target)
       throw new ClientError(
@@ -195,7 +205,14 @@ export class ClientService {
 
   list(): ClientStatus[] {
     const history = this.readChanges();
-    return this.targets().map((target) => this.statusOf(target, history));
+    const targets = this.targets();
+    if (targets.length === 0) return [];
+    return CLIENT_IDS.flatMap((client): ClientStatus[] => {
+      const target = targets.find((candidate) => candidate.client === client);
+      if (target) return [this.statusOf(target, history)];
+      const unavailable = clientUnavailable(client, getPlatform().system);
+      return unavailable ? [notHere(client, unavailable)] : [];
+    });
   }
 
   status(client: string): ClientStatus {
@@ -234,6 +251,8 @@ export class ClientService {
         servers: [],
       };
     }
+    if (document.parsed.unsupported)
+      return { ...common, state: 'ok', blocked: document.parsed.unsupported, entries: [], servers: [] };
     const recognised = recognise(document.parsed.entries, this.options.port);
     const ours = new Set(recognised.map((entry) => entry.name));
     return {
@@ -254,6 +273,12 @@ export class ClientService {
     target: ClientTarget,
   ): ClientDocument & { parsed: { ok: true; entries: Map<string, DocumentEntry> } } {
     const document = readClientDocument(target, this.env);
+    if (!document.exists && lstatSync(target.file, { throwIfNoEntry: false })?.isSymbolicLink()) {
+      throw new ClientError(
+        'unreadable',
+        `${target.file} is a link to ${readlinkSync(target.file)}, which does not exist. Create that file, or remove the link.`,
+      );
+    }
     if (!document.folderExists) {
       throw new ClientError(
         'not_installed',
@@ -266,7 +291,22 @@ export class ClientService {
         `${target.file} does not parse (line ${document.parsed.line}, column ${document.parsed.column}), so MCPier will not change it. Fix the file first; ${target.label} cannot read it either.`,
       );
     }
+    this.refuseUnsupported(document);
     return document as ClientDocument & { parsed: { ok: true; entries: Map<string, DocumentEntry> } };
+  }
+
+  private refuseUnsupported({ parsed, target }: ClientDocument): void {
+    if (parsed.ok && parsed.unsupported)
+      throw new ClientError('blocked', `${parsed.unsupported} MCPier did not change ${target.file}.`);
+  }
+
+  /** OpenCode may have moved on to its other file since: that one is not what the change was about. */
+  private refuseOtherFile(target: ClientTarget, change: ClientChange | undefined, what: string): void {
+    if (target.client !== 'opencode' || !change || getPlatform().samePath(change.file, target.file)) return;
+    throw new ClientError(
+      'invalid',
+      `${what} ${change.file}, but ${target.label} now uses ${target.file}, so nothing was changed.`,
+    );
   }
 
   private expectedOrThrow(client: ClientId, profile: string): ClientEntrySpec {
@@ -356,6 +396,8 @@ export class ClientService {
       replaced?: string[];
       restore?: { bytes: Buffer; name: string };
       undoes?: string;
+      original?: Buffer;
+      dropContainer?: boolean;
       import?: ImportDraft;
       names?: { added: string[]; changed: string[]; removed: string[] };
       acknowledge?: boolean;
@@ -404,6 +446,8 @@ export class ClientService {
       edits: parts.edits,
       ...(parts.restore ? { restore: parts.restore } : {}),
       ...(parts.undoes ? { undoes: parts.undoes } : {}),
+      ...(parts.original ? { original: parts.original } : {}),
+      ...(parts.dropContainer ? { dropContainer: true } : {}),
       ...(parts.import ? { import: parts.import } : {}),
       expires,
       replan,
@@ -492,6 +536,7 @@ export class ClientService {
     const change = this.readChanges().find((entry) => entry.id === changeId);
     if (!change) throw new ClientError('not_found', `No client change with id "${changeId}".`);
     const target = this.target(change.client);
+    this.refuseOtherFile(target, change, 'That change was made to');
     const before = this.backupEntries(target, change.backup, 'before');
     const after = this.backupEntries(target, change.backup ? afterName(change.backup) : change.id, 'after');
     const document = this.readFor(target);
@@ -533,9 +578,31 @@ export class ClientService {
       notes.push(
         `Changed since: ${replaced.join(', ')}. Undo replaces ${replaced.length === 1 ? 'it' : 'them'}.`,
       );
-    return this.newPlan('undo', target, document, { edits, ours, notes, replaced, undoes: change.id }, () =>
-      this.buildUndo(changeId),
+    const was = change.backup ? this.copyBytes(target, change.backup) : undefined;
+    const left = change.backup ? this.copyBytes(target, afterName(change.backup)) : undefined;
+    return this.newPlan(
+      'undo',
+      target,
+      document,
+      {
+        edits,
+        ours,
+        notes,
+        replaced,
+        undoes: change.id,
+        ...(was && left && document.bytes?.equals(left) ? { original: was } : {}),
+        ...(this.addedContainer(target, change, was) ? { dropContainer: true } : {}),
+      },
+      () => this.buildUndo(changeId),
     );
+  }
+
+  /** Whether the member that holds servers came with this change. A file that was unreadable does not say. */
+  private addedContainer(target: ClientTarget, change: ClientChange, was: Buffer | undefined): boolean {
+    if (change.backup === null) return change.kind === 'apply' || change.kind === 'import';
+    if (!was) return false;
+    const before = documentFromBytes(target, was, true);
+    return before.parsed.ok && !hasContainer(before);
   }
 
   async planRestore(client: string, backup: string): Promise<ClientPlanPreview> {
@@ -547,11 +614,17 @@ export class ClientService {
     if (!this.listBackups(target).some((entry) => entry.name === backup)) {
       throw new ClientError('not_found', `${target.label} has no backup named "${backup}".`);
     }
+    this.refuseOtherFile(
+      target,
+      this.readChanges().find((change) => change.backup === backup && change.client === target.client),
+      'That backup is of',
+    );
     const bytes = readFileSync(join(this.backupDir(target), backup));
     const restored = documentFromBytes(target, bytes, true);
     const document = readClientDocument(target, this.env);
     if (!document.folderExists)
       throw new ClientError('not_installed', `${target.label} was not found here (no ${target.folder}).`);
+    this.refuseUnsupported(document);
     const was = document.parsed.ok ? document.parsed.entries : new Map<string, DocumentEntry>();
     const will = restored.parsed.ok ? restored.parsed.entries : new Map<string, DocumentEntry>();
     const names = {
@@ -601,6 +674,16 @@ export class ClientService {
     }
     const { target } = plan;
     assertClientPathAllowed(target.file, this.env);
+    if (
+      target.client === 'opencode' &&
+      !getPlatform().samePath(this.target(target.client).file, target.file)
+    ) {
+      this.plans.delete(planId);
+      throw new ClientError(
+        'file_changed',
+        `${target.label} uses ${this.target(target.client).file} by now, so nothing was written. Preview the change again.`,
+      );
+    }
     const current = existsSync(target.file) ? readFileSync(target.file) : undefined;
     if (hashBytes(current) !== plan.hash) {
       this.plans.delete(planId);
@@ -644,12 +727,15 @@ export class ClientService {
   private write(plan: Plan, current: Buffer | undefined, servers: string[] | undefined): ClientChange {
     const { target } = plan;
     const document = documentFromBytes(target, current, true);
-    const next = plan.restore ? plan.restore.bytes : Buffer.from(renderEdits(document, plan.edits), 'utf8');
+    const next =
+      plan.restore?.bytes ??
+      plan.original ??
+      Buffer.from(renderEdits(document, plan.edits, plan.dropContainer), 'utf8');
     const backup = current ? this.saveBackup(target, current) : null;
     // Undoing the change that created the file, with nothing else in it since: the file goes too.
     const removeFile = this.createdFile(plan.undoes) && isEmptyClientFile(target, next);
     if (removeFile) rmSync(target.file, { force: true });
-    else writeAtomic(target.file, next);
+    else this.options.files.replaceFile(target.file, next);
     this.options.faults?.afterWrite?.(target.file);
     const problem = removeFile
       ? existsSync(target.file)
@@ -658,7 +744,7 @@ export class ClientService {
       : this.readBack(plan, next);
     if (problem) {
       // Put the file back as it was.
-      if (current) writeAtomic(target.file, current);
+      if (current) this.options.files.replaceFile(target.file, current);
       else rmSync(target.file, { force: true });
       this.options.logger.warn(
         { client: target.client },
@@ -722,7 +808,8 @@ export class ClientService {
     } catch {
       return 'it could not be read back';
     }
-    if (plan.restore) return bytes.equals(written) ? undefined : 'the file on disk is not the backup';
+    if (plan.restore || plan.original)
+      return bytes.equals(written) ? undefined : 'the file on disk is not the backup';
     const document = documentFromBytes(plan.target, bytes, true);
     if (!document.parsed.ok)
       return `it does not parse (line ${document.parsed.line}, column ${document.parsed.column})`;
@@ -773,6 +860,12 @@ export class ClientService {
 
   private saveCopy(target: ClientTarget, name: string, bytes: Buffer): void {
     writeFileSync(join(this.ensureBackupDir(target), name), bytes);
+  }
+
+  /** A copy in the client's backups folder, or undefined when it is gone. */
+  private copyBytes(target: ClientTarget, name: string): Buffer | undefined {
+    const file = join(this.backupDir(target), name);
+    return existsSync(file) ? readFileSync(file) : undefined;
   }
 
   private backupEntries(
@@ -852,12 +945,28 @@ export class ClientService {
 
   private recordChange(change: ClientChange): void {
     const changes = [...this.readChanges(), change].slice(-CHANGES_KEPT);
-    writeAtomic(
+    this.options.files.replaceFile(
       this.changesFile,
       Buffer.from(`${JSON.stringify({ version: 1, changes } satisfies ChangesFile, null, 2)}\n`, 'utf8'),
     );
   }
 }
+
+/** The status of a client that does not exist on this system. */
+const notHere = (client: ClientId, unavailable: string): ClientStatus => ({
+  client,
+  label: CLIENT_LABELS[client],
+  found: false,
+  file: '',
+  otherFiles: [],
+  fileExists: false,
+  format: 'json',
+  state: 'not_found',
+  entries: [],
+  servers: [],
+  unavailable,
+  restart: '',
+});
 
 /** Whether a client file holds nothing but what MCPier's own Apply writes around its entry. */
 function isEmptyClientFile(target: ClientTarget, bytes: Buffer): boolean {
@@ -873,27 +982,4 @@ function isEmptyClientFile(target: ClientTarget, bytes: Buffer): boolean {
 function afterName(backup: string): string {
   const extension = extname(backup);
   return `${basename(backup, extension)}.after${extension}`;
-}
-
-/** A new temporary file in the same folder, then a rename into place (a retry or two if it is busy). */
-export function writeAtomic(file: string, bytes: Buffer): void {
-  const temp = join(dirname(file), `.${basename(file)}.mcpier-${randomBytes(4).toString('hex')}.tmp`);
-  writeFileSync(temp, bytes);
-  for (let attempt = 0; ; attempt++) {
-    try {
-      renameSync(temp, file);
-      return;
-    } catch (error) {
-      const code = (error as NodeJS.ErrnoException).code;
-      if (attempt >= 5 || (code !== 'EPERM' && code !== 'EBUSY' && code !== 'EACCES')) {
-        try {
-          unlinkSync(temp);
-        } catch {
-          // Already gone.
-        }
-        throw error;
-      }
-      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 50);
-    }
-  }
 }

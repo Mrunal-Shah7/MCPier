@@ -5,11 +5,13 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   CLIENT_API_PATHS,
+  CLIENT_IDS,
+  type ClientId,
   type ClientPlanPreview,
   type ClientsResponse,
   type ConfirmPlanResponse,
 } from '@mcpier/shared';
-import { createClientRoot, type ClientRoot } from '../../../test/helpers/clients.js';
+import { JSON_CLIENT, createClientRoot, type ClientRoot } from '../../../test/helpers/clients.js';
 import { startTestGateway, type TestGateway } from '../../../test/helpers/gateway.js';
 import { openSse, type SseReader } from '../../../test/helpers/sse.js';
 
@@ -52,59 +54,57 @@ afterAll(async () => {
 describe('client routes', () => {
   it('lists every client with its state; nothing from the files', async () => {
     root.write(
-      'claude-desktop',
+      JSON_CLIENT,
       JSON.stringify({ mcpServers: { github: { command: 'npx', env: { TOKEN: SECRET } } } }),
     );
     root.install('cursor');
     const { status, json } = await call<ClientsResponse>('GET', CLIENT_API_PATHS.list);
     expect(status).toBe(200);
     expect(json.profiles).toEqual(['work']);
-    expect(json.clients.map((client) => client.client)).toEqual([
-      'claude-desktop',
-      'cursor',
-      'vscode',
-      'codex',
-      'claude-code',
-    ]);
-    expect(json.clients[0]).toMatchObject({
+    expect(json.clients.map((client) => client.client)).toEqual([...CLIENT_IDS]);
+    const byId = (id: ClientId) => json.clients.find((client) => client.client === id);
+    expect(byId(JSON_CLIENT)).toMatchObject({
       found: true,
       state: 'ok',
       servers: ['github'],
       entries: [{ name: 'mcpier', state: 'missing' }],
     });
-    expect(json.clients[1]).toMatchObject({ found: true, fileExists: false });
-    expect(json.clients[2]).toMatchObject({ found: false, state: 'not_found' });
+    expect(byId('cursor')).toMatchObject({ found: true, fileExists: false });
+    expect(byId('vscode')).toMatchObject({ found: false, state: 'not_found' });
   });
 
   it('plans an Apply and confirms it; the event carries names and ids only', async () => {
-    const plan = await call<ClientPlanPreview>('POST', CLIENT_API_PATHS.applyPlan('claude-desktop'), {
+    const plan = await call<ClientPlanPreview>('POST', CLIENT_API_PATHS.applyPlan(JSON_CLIENT), {
       profiles: ['default', 'work'],
     });
     expect(plan.status).toBe(200);
     expect(plan.json).toMatchObject({
       added: ['mcpier', 'mcpier-work'],
-      ours: { mcpier: { command: process.execPath, args: [CLI, 'stdio'] } },
+      ours: {
+        mcpier:
+          JSON_CLIENT === 'claude-desktop'
+            ? { command: process.execPath, args: [CLI, 'stdio'] }
+            : { type: 'http', url: `http://127.0.0.1:${t.port}/mcp` },
+      },
     });
     const done = await call<ConfirmPlanResponse>('POST', CLIENT_API_PATHS.confirm(plan.json.planId), {});
     expect(done.status).toBe(200);
-    expect(done.json.restart).toContain('Quit Claude Desktop');
+    expect(done.json.restart).toMatch(/Quit Claude Desktop|Close every Claude Code session/);
     const event = (await events.waitFor((entry) => entry.event === 'clients_changed')) as {
       clients: string[];
       changes: string[];
     };
-    expect(event).toEqual({ clients: ['claude-desktop'], changes: [done.json.change.id] });
+    expect(event).toEqual({ clients: [JSON_CLIENT], changes: [done.json.change.id] });
     const list = await call<ClientsResponse>('GET', CLIENT_API_PATHS.list);
-    expect(list.json.clients[0]!.entries.map((entry) => entry.state)).toEqual(['set_up', 'set_up']);
-    expect(list.json.clients[0]!.lastChange?.id).toBe(done.json.change.id);
+    const client = list.json.clients.find((entry) => entry.client === JSON_CLIENT)!;
+    expect(client.entries.map((entry) => entry.state)).toEqual(['set_up', 'set_up']);
+    expect(client.lastChange?.id).toBe(done.json.change.id);
     const history = await call<{ changes: { id: string }[] }>(
       'GET',
-      `${CLIENT_API_PATHS.history}?client=claude-desktop`,
+      `${CLIENT_API_PATHS.history}?client=${JSON_CLIENT}`,
     );
     expect(history.json.changes[0]!.id).toBe(done.json.change.id);
-    const backups = await call<{ backups: { name: string }[] }>(
-      'GET',
-      CLIENT_API_PATHS.backups('claude-desktop'),
-    );
+    const backups = await call<{ backups: { name: string }[] }>('GET', CLIENT_API_PATHS.backups(JSON_CLIENT));
     expect(backups.json.backups).toHaveLength(1);
   });
 
@@ -168,7 +168,7 @@ describe('client routes', () => {
   });
 
   it('plans an Import; unknown clients and bad bodies are refused', async () => {
-    const plan = await call<ClientPlanPreview>('POST', CLIENT_API_PATHS.importPlan('claude-desktop'), {
+    const plan = await call<ClientPlanPreview>('POST', CLIENT_API_PATHS.importPlan(JSON_CLIENT), {
       remove: ['github'],
     });
     expect(plan.json.servers).toEqual([

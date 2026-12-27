@@ -33,6 +33,9 @@ import { ConfigError } from '../config-store.js';
 import { ensureDataDir } from '../data-dir.js';
 import { createGatewayLogger, type GatewayLogger, type Logger } from '../logger.js';
 import { ServerManager } from '../manager/manager.js';
+import { GitHubSkills, type GitHubOptions } from '../skills/github.js';
+import { OwnSkills } from '../skills/own.js';
+import { SkillService } from '../skills/service.js';
 import { createMetaService, type MetaService } from '../meta/service.js';
 import type { ManagerTiming } from '../manager/runtime.js';
 import { OAuthService } from '../oauth/service.js';
@@ -62,12 +65,16 @@ import { McpEndpoint, type SessionLimits } from './mcp-endpoint.js';
 
 /** Test-only: the fixture registry a gateway under the test guard reads (manual runs in .dev-home). */
 export const REGISTRY_URL_ENV = 'MCPIER_TEST_REGISTRY_URL';
+/** Test-only: the stand-in for GitHub (`<url>/api` and `<url>/raw`) of a gateway under the test guard. */
+export const GITHUB_URL_ENV = 'MCPIER_TEST_GITHUB_URL';
 
 /** The only address the gateway ever binds to. */
 export const BIND_ADDRESS = '127.0.0.1';
 
 export interface GatewayOptions {
   dataDir: string;
+  /** Tests point the skills from GitHub at a stand-in. */
+  github?: Partial<GitHubOptions>;
   platform: Platform;
   /** Source of `MCPIER_PORT`. Defaults to `process.env`. */
   env?: NodeJS.ProcessEnv;
@@ -142,6 +149,8 @@ export interface RunningGateway {
   readonly secrets: SecretStore;
   /** The meta-tools' index, validator, signer and recorder. */
   readonly meta: MetaService;
+  /** Skills and instructions of the servers. */
+  readonly skills: SkillService;
   /** The client endpoint (/mcp). */
   readonly mcp: McpEndpoint;
   /** The dashboard's live events. */
@@ -276,7 +285,7 @@ export async function startGateway(options: GatewayOptions): Promise<RunningGate
       logger.warn({ stalePid: recorded.pid }, 'Replacing stale pid file');
     }
 
-    const secrets = options.secrets ?? options.platform.secrets;
+    const secrets = options.secrets ?? options.platform.secretsFor(paths.dir);
     // The store key is read from the internal store on first use only, so a gateway that has
     // no OAuth server never touches it.
     const oauth = new OAuthService({
@@ -316,7 +325,33 @@ export async function startGateway(options: GatewayOptions): Promise<RunningGate
       guard,
       oauth,
       ...(store.toolCache ? { toolCache: store.toolCache } : {}),
+      ...(store.toolChanges ? { toolChanges: store.toolChanges } : {}),
     });
+
+    // Skills from GitHub: under the test guard only from the stand-in, and without one from nowhere.
+    const standIn = process.env[GITHUB_URL_ENV]?.trim() || 'http://127.0.0.1:9';
+    const ownSkills = await OwnSkills.load({
+      config: configService,
+      dir: paths.skillsDir,
+      stateFile: paths.skillsCheckFile,
+      security: options.platform.files,
+      github: new GitHubSkills({
+        version,
+        logger,
+        ...(process.env[FORBIDDEN_HOME_ENV] ? { apiUrl: `${standIn}/api`, rawUrl: `${standIn}/raw` } : {}),
+        ...options.github,
+      }),
+      logger,
+      ...(options.now ? { now: options.now } : {}),
+    });
+    const skills = new SkillService({
+      manager,
+      own: ownSkills,
+      config: () => configService.config,
+      profiles: (name) => configService.profile(name),
+      ...(store.skillStore ? { store: store.skillStore } : {}),
+    });
+    manager.setSkills(skills);
 
     // In-chat sign-in: links the model hands to the user, for connections that use OAuth only.
     const signInLinks = new SignInLinks(options.now);
@@ -331,6 +366,7 @@ export async function startGateway(options: GatewayOptions): Promise<RunningGate
       return `http://127.0.0.1:${port}${AUTH_PATHS.connect}?${new URLSearchParams({ code })}`;
     };
     const meta = createMetaService({
+      skills,
       signInLink,
       port,
       manager,
@@ -349,6 +385,7 @@ export async function startGateway(options: GatewayOptions): Promise<RunningGate
       profileExists: (name) => configService.profile(name) !== undefined,
     });
     const events = new GatewayEventHub(manager, configService, oauth, store.callLog);
+    ownSkills.onChange = () => events.ownSkillsChanged(ownSkills.info().skills.map(({ name }) => name));
     meta.approvals?.on('changed', (pending) => events.approvalsChanged(pending));
     const handoff = new HandoffCodes(options.now);
     // Browser sessions survive restarts; expired ones are dropped here and once a day.
@@ -475,6 +512,7 @@ export async function startGateway(options: GatewayOptions): Promise<RunningGate
     registry.on('changed', (names) => events.registryUpdates(names));
 
     const backup = new BackupService({
+      ownSkills,
       config: configService,
       secrets,
       logger,
@@ -502,6 +540,7 @@ export async function startGateway(options: GatewayOptions): Promise<RunningGate
         uptimeSeconds: Math.round((Date.now() - startedAt.getTime()) / 1000),
         port,
         dataDir: paths.dir,
+        system: options.platform.system,
         servers: {
           configured: config.servers.length,
           enabled: config.servers.filter((server) => server.enabled).length,
@@ -543,9 +582,10 @@ export async function startGateway(options: GatewayOptions): Promise<RunningGate
         clients,
         registry,
         backup,
+        ownSkills,
         ...(store.callLog ? { callLog: store.callLog } : {}),
         heartbeatMs: options.eventHeartbeatMs ?? EVENT_HEARTBEAT_MS,
-        autostart: () => readAutostartStatus(options.platform.autostart),
+        autostart: () => readAutostartStatus(options.platform.autostart, undefined, options.platform.service),
         port,
         status,
         ...(options.cliEntry ? { launch: { nodePath: process.execPath, cliEntry: install.entry } } : {}),
@@ -608,9 +648,13 @@ export async function startGateway(options: GatewayOptions): Promise<RunningGate
           logger.warn({ err: { message: (error as Error).message } }, 'Could not tidy the OAuth records'),
         );
       manager.applyConfig(config);
+      skills.settingsApplied();
+      void ownSkills.settingsApplied();
       // Descriptions, disabled tools and search weights change without a tools event.
       meta.search.invalidate();
     });
+    // Servers taken out of config.json while MCPier was off: one added again later starts afresh.
+    store.toolChanges?.keepOnly(configService.config.servers.map((entry) => entry.name));
     manager.applyConfig(configService.config);
     configService.watch();
     store.callLog?.startSweeps();
@@ -618,6 +662,7 @@ export async function startGateway(options: GatewayOptions): Promise<RunningGate
     updates.start();
     // Always scheduled: each check does nothing while `updateCheck` is off, so turning it on later counts.
     registry.start();
+    ownSkills.start(options.updates !== undefined && options.updates !== false);
 
     const gateway: RunningGateway = {
       port,
@@ -631,6 +676,7 @@ export async function startGateway(options: GatewayOptions): Promise<RunningGate
       config: configService,
       secrets,
       meta,
+      skills,
       mcp,
       events,
       handoff,
@@ -656,6 +702,7 @@ export async function startGateway(options: GatewayOptions): Promise<RunningGate
           icons.close();
           updates.close();
           registry.close();
+          ownSkills.stop();
           await sessions.close();
           const grace = setTimeout(() => server.closeAllConnections(), options.shutdownGraceMs ?? 5000);
           configService.close();

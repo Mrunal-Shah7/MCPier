@@ -1,6 +1,7 @@
 import { splitScopes } from './oauth.js';
 import { isSecretRef } from './secrets.js';
 import { SLUG_MAX_LENGTH, slugProblem } from './slug.js';
+import { SYSTEM_WORDS, type System } from './system.js';
 
 /** A plain env value or header that looks like a credential. */
 export interface SensitiveValue {
@@ -377,8 +378,8 @@ export interface ClientSecretMove {
   value: string;
 }
 
-export const KEEP_CLIENT_SECRET_MESSAGE =
-  'has a plain client secret, and a client secret is always stored in Credential Manager (it cannot be kept as plain text). Import it without --keep-secrets.';
+export const keepClientSecretMessage = (system: System) =>
+  `has a plain client secret, and a client secret is always stored in ${SYSTEM_WORDS[system].secrets} (it cannot be kept as plain text). Import it without --keep-secrets.`;
 
 /**
  * Moves every plain OAuth client secret of a parsed block into a secret, in place: the entry
@@ -390,7 +391,7 @@ export const KEEP_CLIENT_SECRET_MESSAGE =
 export function planClientSecrets(
   parsed: ImportParseResult,
   existingSecretNames: readonly string[],
-  options: { keepSecrets?: boolean } = {},
+  options: { keepSecrets?: boolean; system?: System } = {},
 ): { moves: ClientSecretMove[] } {
   const taken = new Set(existingSecretNames);
   const moves: ClientSecretMove[] = [];
@@ -402,7 +403,10 @@ export function planClientSecrets(
       continue;
     }
     if (options.keepSecrets) {
-      parsed.errors.push({ key: candidate.key, message: KEEP_CLIENT_SECRET_MESSAGE });
+      parsed.errors.push({
+        key: candidate.key,
+        message: keepClientSecretMessage(options.system ?? 'windows'),
+      });
       continue;
     }
     const base = proposedSecretName(candidate.name, 'client-secret');

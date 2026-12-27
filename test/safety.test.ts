@@ -1,5 +1,6 @@
 // The test harness must never touch the user's real data directory.
 import { existsSync } from 'node:fs';
+import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { ensureDataDir, FORBIDDEN_HOME_ENV, getPlatform, resolveDataDir, startGateway } from '@mcpier/core';
@@ -8,11 +9,17 @@ import { getFreePort } from './helpers/ports.js';
 import { createTempHome } from './helpers/temp-home.js';
 
 const realHome = process.env[FORBIDDEN_HOME_ENV]!;
+const onWindows = process.platform === 'win32';
 
 describe('real data directory safety check', () => {
   it('is armed by the test setup', () => {
     expect(realHome).toBeTruthy();
-    expect(realHome.toLowerCase()).toBe(join(process.env.LOCALAPPDATA ?? '', 'MCPier').toLowerCase());
+    expect(realHome.toLowerCase()).toBe(
+      (onWindows
+        ? join(process.env.LOCALAPPDATA ?? '', 'MCPier')
+        : join(homedir(), '.local', 'share', 'mcpier')
+      ).toLowerCase(),
+    );
     expect(process.env.MCPIER_HOME).toBeUndefined();
   });
 
@@ -20,7 +27,8 @@ describe('real data directory safety check', () => {
 
   it('fails a helper asked to use the real data directory', () => {
     expect(() => createTempHome({ dir: realHome })).toThrow(/Refusing to use the real MCPier data directory/);
-    expect(() => createTempHome({ dir: realHome.toUpperCase() })).toThrow(/Refusing/);
+    // Windows does not tell upper from lower case.
+    if (onWindows) expect(() => createTempHome({ dir: realHome.toUpperCase() })).toThrow(/Refusing/);
     expect(() => createTempHome({ dir: join(realHome, 'logs') })).toThrow(/Refusing/);
   });
 

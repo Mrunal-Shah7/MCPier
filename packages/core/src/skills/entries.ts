@@ -117,20 +117,25 @@ export function sortSkills(listing: Pick<SkillListing, 'skills' | 'invalid'>, re
 
 /** The file of a skill with this path, spelled either way. */
 export const skillFile = (skill: ListedSkill, path: string): SkillListFile | undefined =>
-  skill.files.find((file) => file.path === path || file.path === decodedPath(path));
+  // As it is first: `a b` and `a%20b` may both be names of files.
+  skill.files.find((file) => file.path === path) ??
+  skill.files.find((file) => file.path === decodedPath(path));
 
 const nativeUri = (server: string, skill: string, spelled: string) =>
   `${NATIVE_SKILLS_BASE}${server}/${skill}/${spelled}`;
 
-/** The entry MCPier serves: only the addresses are its own. */
+/**
+ * The entry MCPier serves, at its own addresses. Only what the extension defines: any other field a server
+ * adds (`_meta`, a note on a file) is text that is neither scanned nor compared.
+ */
 export function nativeEntry(server: string, skill: ListedSkill): Skill {
-  const spelled = new Map(skill.files.map((file) => [file.uri, file.spelled]));
   return {
-    ...skill.entry,
     uri: nativeUri(server, skill.name, SKILL_MANIFEST),
-    resources: (skill.entry.resources as Exclude<Skill['resources'], 'dynamic'>).map((file) => ({
-      ...file,
-      uri: nativeUri(server, skill.name, spelled.get(file.uri)!),
+    frontmatter: skill.entry.frontmatter,
+    resources: skill.files.map(({ spelled, digest, size }) => ({
+      uri: nativeUri(server, skill.name, spelled),
+      digest,
+      size,
     })),
   };
 }

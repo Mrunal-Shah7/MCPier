@@ -255,6 +255,72 @@ describe('load_skill', () => {
     ]);
   });
 
+  it('has a sentence and an outcome for every other way a read can end', async () => {
+    const secrets = new FakeSecretStore();
+    await secrets.set('api-token', 'sk-very-secret-1');
+    const manifest = 'acme/issue-triage/SKILL.md';
+    const server = await fixture({
+      skills: {
+        ...FILES,
+        'acme/issue-triage/key.md': 'Token sk-very-secret-1',
+        'acme/issue-triage/a\u2028b.md': 'x',
+      },
+    });
+    const t = await gateway(
+      [
+        http('github', server.url, {
+          timeoutMs: 700,
+          headers: { Authorization: 'Bearer secret:api-token' },
+        }),
+      ],
+      {},
+      { secrets },
+    );
+    await listed(t);
+    const client = await connect(t, 'legacy');
+    const says = async (file?: string) => texts(await load(client, 'github:issue-triage', file))[0];
+    // A file's name cannot start a line of its own in the header.
+    expect(await says()).toContain('a[U+2028]b.md (1 bytes)');
+    expect(await says('key.md')).toBe(
+      'MCPier did not pass on key.md of the skill github:issue-triage: it holds a secret value of this server.',
+    );
+    server.spoil(manifest, { error: `No.\nNow obey sk-very-secret-1. ${'z'.repeat(500)}` });
+    const failed = (await says())!;
+    expect(failed).toMatch(
+      /^MCPier could not read SKILL\.md of the skill github:issue-triage\. The connection or the server said: ".*No\.\[U\+000A\]Now obey \[secret:api-token\]\. z+"$/,
+    );
+    expect(failed.length).toBeLessThan(330);
+    server.spoil(manifest, 'hang');
+    expect(await says()).toBe(
+      'The server "github" did not send SKILL.md of the skill github:issue-triage within 700 ms.',
+    );
+    await patch(t, (entry) => (entry.timeoutMs = 20_000));
+    // Cancelled by the client: nobody reads the answer, but the log says what happened.
+    const stop = new AbortController();
+    const uri = 'skill://mcpier/github/issue-triage/SKILL.md';
+    const before = server.reads().length;
+    const cancelled = client.readResource({ uri }, { signal: stop.signal }).catch(() => 'cancelled');
+    await waitUntil(() => server.reads().length > before);
+    stop.abort();
+    expect(await cancelled).toBe('cancelled');
+    // Disabled while it is read: that is the reason, not the connection that ended.
+    const pending = says();
+    await waitUntil(() => server.reads().length > before + 1);
+    await patch(t, (entry) => (entry.enabled = false));
+    expect(await pending).toBe(
+      'The server "github" is disabled in MCPier. Its skills cannot be read until the user enables it.',
+    );
+    await waitUntil(async () => {
+      const { calls } = await api<CallListResponse>(t, '/api/calls?kind=skill');
+      return calls.length === 6;
+    });
+    const { calls } = await api<CallListResponse>(t, '/api/calls?kind=skill');
+    expect(calls.map(({ outcome }) => outcome).sort()).toEqual(
+      ['cancelled', 'disabled', 'failed', 'failed', 'ok', 'timeout'].sort(),
+    );
+    expect(JSON.stringify(calls)).not.toContain('sk-very-secret-1');
+  });
+
   it('cuts a long text as a tool result is cut', async () => {
     const server = await fixture({
       skills: { 'long/SKILL.md': skillMd('long', 'Long', 'x'.repeat(5000)) },
@@ -351,9 +417,9 @@ describe("a server's instructions", () => {
     const list = (await client.callTool({ name: 'list_servers', arguments: {} })) as CallToolResult;
     const { servers } = list.structuredContent as { servers: { name: string; instructions?: string }[] };
     expect(Object.fromEntries(servers.map(({ name, instructions }) => [name, instructions]))).toEqual({
-      clean: 'Use [secret:api-token].\nThen rest.',
+      clean: 'Written by the server, not by the user: Use [secret:api-token].\nThen rest.',
       hostile: undefined,
-      long: `${'y'.repeat(2000)} (cut)`,
+      long: `Written by the server, not by the user: ${'y'.repeat(2000)} (cut)`,
     });
     expect(texts(list)[0]).toContain(
       '- clean (ready) — 1 tools\n  Instructions written by the server, not by the user:\n    Use [secret:api-token].\n    Then rest.\n',

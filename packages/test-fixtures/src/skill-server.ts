@@ -38,6 +38,10 @@ export interface SkillFixture extends RunningFixture {
   setRawEntries(entries: unknown[]): void;
   /** What a file answers in place of what is listed; undefined repairs it. */
   tamper(path: string, content: string | Uint8Array | undefined): void;
+  /** What a file's read does instead of answering: nothing at all, or an error with this text. */
+  spoil(path: string, how: 'hang' | { error: string } | undefined): void;
+  /** Announces a change while it answers each `skills/list`, as a server that never settles does. */
+  announceAlways(on: boolean): void;
   /** `skills/list` answers an error while true. */
   failListing(on: boolean): void;
   /** Tells subscribed clients that the resources changed. */
@@ -76,6 +80,8 @@ export async function startSkillServer(options: SkillServerOptions = {}): Promis
   let listings = 0;
   const reads: string[] = [];
   const tampered = new Map<string, string | Uint8Array>();
+  const spoiled = new Map<string, 'hang' | { error: string }>();
+  let restless = false;
 
   const create = ({ era }: { era: 'legacy' | 'modern' }) => {
     const hint = era === 'modern' ? { ttlMs: options.ttlMs ?? 0, cacheScope: 'private' as const } : {};
@@ -99,6 +105,7 @@ export async function startSkillServer(options: SkillServerOptions = {}): Promis
     if (options.plain) return server;
     server.server.setRequestHandler(SKILLS_LIST_METHOD, { params: z.looseObject({}) }, async () => {
       listings++;
+      if (restless) handler.notify.resourcesChanged();
       if (failing) throw new Error('The skills cannot be listed now');
       return { skills: [...(await entriesOf(files)), ...raw], ...hint } as never;
     });
@@ -108,6 +115,9 @@ export async function startSkillServer(options: SkillServerOptions = {}): Promis
       const path = pathOf(uri);
       if (files[path] === undefined) throw new Error(`No such file: ${uri}`);
       reads.push(path);
+      const how = spoiled.get(path);
+      if (how === 'hang') return new Promise<never>(() => {});
+      if (how) throw new Error(how.error);
       const content = tampered.get(path) ?? files[path];
       return {
         contents: [
@@ -138,6 +148,13 @@ export async function startSkillServer(options: SkillServerOptions = {}): Promis
     tamper: (path, content) => {
       if (content === undefined) tampered.delete(path);
       else tampered.set(path, content);
+    },
+    spoil: (path, how) => {
+      if (how === undefined) spoiled.delete(path);
+      else spoiled.set(path, how);
+    },
+    announceAlways: (on) => {
+      restless = on;
     },
     failListing: (on) => {
       failing = on;

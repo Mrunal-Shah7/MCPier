@@ -117,7 +117,8 @@ export function refusalText(
     case 'cancelled':
       return `Reading the skill ${id} was cancelled.`;
     case 'failed':
-      return `MCPier could not read ${shown} of the skill ${id}: ${refusal.message}`;
+      // The server's own words may be in it: one line, marked, and short.
+      return `MCPier could not read ${shown} of the skill ${id}. The connection or the server said: "${revealName(refusal.message).slice(0, 200)}"`;
   }
 }
 

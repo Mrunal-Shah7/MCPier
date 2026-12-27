@@ -13,6 +13,7 @@ import {
   type ServerSummary,
   type Settings,
   type ToolSearchMatch,
+  revealName,
   SKILL_SEARCH_LIMIT,
 } from '@mcpier/shared';
 import { randomUUID } from 'node:crypto';
@@ -255,6 +256,9 @@ export function accountsFor(
   return { names, default: chosen.account };
 }
 
+/** Before a server's instructions, wherever a model reads them. */
+const SERVER_WROTE = 'Written by the server, not by the user:';
+
 export function listServers(
   ctx: MetaToolContext,
   caller?: Pick<Caller, 'profile'>,
@@ -277,7 +281,8 @@ export function listServers(
       ...(detail ? { detail } : {}),
       tools: server.tools.enabled,
       ...(signInUrl ? { signInUrl } : {}),
-      ...(instructions !== undefined ? { instructions } : {}),
+      // A client may give the model this form alone, so the mark is part of the value.
+      ...(instructions !== undefined ? { instructions: `${SERVER_WROTE} ${instructions}` } : {}),
       ...(accounts
         ? {
             accounts: accounts.names,
@@ -309,7 +314,7 @@ export function listServers(
         ? `; accounts: ${server.accounts.map((name) => (server.accountSignIn ? `${name} (${server.accountSignIn[name]})` : name)).join(', ')} (default: ${server.defaultAccount}; ${codeOnly ? 'pass { account } as the second argument in a script' : 'pass "account" to call_tool'} to choose)`
         : '') +
       (server.instructions !== undefined
-        ? `\n  Instructions written by the server, not by the user:\n${server.instructions.replace(/^/gm, '    ')}`
+        ? `\n  Instructions ${SERVER_WROTE.toLowerCase()}\n${server.instructions.slice(SERVER_WROTE.length + 1).replace(/^/gm, '    ')}`
         : ''),
   );
   const output: ListServersOutput = { servers };
@@ -480,7 +485,7 @@ export function searchTools(
         skills
           .map(
             ({ id, description }) =>
-              `${id}\n  ${shorten(description, 300)}\n  Read it with load_skill before using this server's tools.`,
+              `${id}\n  ${revealName(shorten(description, 300))}\n  Read it with load_skill before using this server's tools.`,
           )
           .join('\n\n') +
         '\n\n';

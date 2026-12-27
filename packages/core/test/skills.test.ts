@@ -128,15 +128,20 @@ describe('what a server lists', () => {
     ]);
   });
 
-  it('changes nothing but the addresses, and finds a file spelled either way', () => {
+  it('passes on what the extension defines, at its own addresses, and finds a file spelled either way', () => {
     const spelled = entry({
       resources: [
         { uri: 'skill://acme/triage/SKILL.md', digest: 'd', size: 3 },
         { uri: 'skill://acme/triage/ref/Q%26A%20%C3%A9.md', digest: 'e', size: 4 },
       ],
-      _meta: { a: 1 },
     });
-    const [skill] = sort([spelled]).skills;
+    // Fields of a server's own are read by nobody here, so no client gets them.
+    const noted = {
+      ...spelled,
+      _meta: { note: HOSTILE },
+      resources: spelled.resources.map((file) => ({ ...file, description: HOSTILE })),
+    };
+    const [skill] = sort([noted]).skills;
     expect(nativeEntry('git-hub', skill!)).toEqual({
       ...spelled,
       uri: 'skill://mcpier/git-hub/triage/SKILL.md',
@@ -148,6 +153,17 @@ describe('what a server lists', () => {
     for (const path of ['ref/Q&A é.md', 'ref/Q%26A%20%C3%A9.md'])
       expect(skillFile(skill!, path)?.path, path).toBe('ref/Q&A é.md');
     expect(skillFile(skill!, '../other')).toBeUndefined();
+    // Two files whose names differ only in how one would be written in an address.
+    const both = entry({
+      resources: ['SKILL.md', 'a%20b', 'a%2520b'].map((path) => ({
+        uri: `skill://acme/triage/${path}`,
+        digest: path,
+        size: 1,
+      })),
+    });
+    const [twins] = sort([both]).skills;
+    expect(skillFile(twins!, 'a%20b')?.digest).toBe('a%2520b');
+    expect(skillFile(twins!, 'a b')?.digest).toBe('a%20b');
     expect(parseNativeUri('skill://mcpier/git-hub/triage/ref/Q&A%20%C3%A9.md')).toEqual({
       server: 'git-hub',
       skill: 'triage',
@@ -344,6 +360,20 @@ describe('skills on a gateway', () => {
       await listed(t, 's', 2);
     },
   );
+
+  it('a server that announces a change at every listing is listed with pauses, and a read still ends', async () => {
+    const server = await fixture({ skills: TRIAGE });
+    const t = await gateway([http('s', server.url, { timeoutMs: 2000 })]);
+    await listed(t);
+    server.announceAlways(true);
+    server.announce();
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+    // The pause is 100 ms here.
+    expect(server.listings()).toBeGreaterThan(2);
+    expect(server.listings()).toBeLessThan(15);
+    server.tamper('acme/issue-triage/SKILL.md', 'other');
+    expect(why(await t.gateway.skills.read('s', 'issue-triage'))).toBe('mismatch');
+  });
 
   it('a list that fails keeps the old one and touches nothing else', async () => {
     const server = await fixture({ skills: TRIAGE });

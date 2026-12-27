@@ -17,10 +17,10 @@ export const useServerSkills = (server: string) =>
   });
 
 /** One file, read from the server when it is opened. */
-export const useSkillFile = (server: string, skill: string, file: string) => {
+export const useSkillFile = (server: string, skill: string, file: string, digest: string) => {
   const client = useQueryClient();
   return useQuery({
-    queryKey: queryKeys.skillFile(server, skill, file),
+    queryKey: queryKeys.skillFile(server, skill, file, digest),
     queryFn: async () => {
       const read = await api.get<SkillFileResponse>(SKILLS_API_PATHS.file(server, skill, file));
       // Reading it may have switched the skill off.

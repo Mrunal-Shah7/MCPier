@@ -40,7 +40,7 @@ export interface SkillInfo {
   /** Also while the owner has the skill On. Absent while the firewall does not read this server. */
   finding?: SkillFinding;
   /** SKILL.md first, then by path. */
-  files: { path: string; size: number }[];
+  files: { path: string; size: number; digest: string }[];
   /** Why the default profile's native list leaves it out (load_skill reaches it); absent when it is there. */
   notNative?: { reason: 'name_taken'; by: string } | { reason: 'list_full' };
 }

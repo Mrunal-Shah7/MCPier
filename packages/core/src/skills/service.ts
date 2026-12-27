@@ -164,8 +164,8 @@ export class SkillService implements SkillKeeper {
   instructed(server: string, account: string, text: string | undefined): void {
     const kept = this.keptOf(server, account);
     delete kept.instructionsWarning;
-    if (text === undefined || text.trim() === '') delete kept.instructions;
-    else kept.instructions = text.trimEnd();
+    if (text === undefined) delete kept.instructions;
+    else kept.instructions = text;
     this.scanInstructions(server, account, kept);
   }
 
@@ -322,7 +322,7 @@ export class SkillService implements SkillKeeper {
           description,
           state: this.state(server, name),
           ...(finding ? { finding } : {}),
-          files: files.map(({ path, size }) => ({ path, size })),
+          files: files.map(({ path, size, digest }) => ({ path, size, digest })),
           ...(notNative ? { notNative } : {}),
         };
       }),
@@ -370,7 +370,10 @@ export class SkillService implements SkillKeeper {
     const read = await this.readFile(server, skill, path, options.signal, () =>
       this.refusal(server, skill, options.profile),
     );
-    if ('why' in read) return read;
+    if ('why' in read) {
+      // Switched off, disabled or removed meanwhile: that is the reason, not how the connection ended.
+      return (read.why === 'failed' ? this.refusal(server, skill, options.profile) : undefined) ?? read;
+    }
     // The owner may have switched it off meanwhile, or this very read found something.
     const after = this.refusal(server, skill, options.profile);
     if (!after) return read;
@@ -416,7 +419,8 @@ export class SkillService implements SkillKeeper {
         if (error instanceof SkillFileError) {
           if (error.problem === 'secret' || again) return { why: error.problem, ...at };
           // The server may have changed the file without a word: its list says so.
-          await manager.refreshSkills(server);
+          await withLimit(manager.refreshSkills(server), manager.entry(server).timeoutMs, signal);
+          if (signal?.aborted) return { why: 'cancelled', ...at };
           const refused = stillRefused();
           if (refused) return refused;
           continue;
@@ -443,6 +447,19 @@ export class SkillService implements SkillKeeper {
     if (manager.skillAccount(server) === DEFAULT_ACCOUNT) manager.warnAboutSkill(server, skill, warning);
     return warning;
   }
+}
+
+/** Waits for something that does not end with the client's request or on time by itself. */
+function withLimit(work: Promise<void>, ms: number, signal: AbortSignal | undefined): Promise<void> {
+  return new Promise((resolve) => {
+    const timer = setTimeout(resolve, ms);
+    timer.unref();
+    signal?.addEventListener('abort', () => resolve(), { once: true });
+    void work.finally(() => {
+      clearTimeout(timer);
+      resolve();
+    });
+  });
 }
 
 const hasSkills = ({ list }: Kept): boolean => list.skills.length > 0;

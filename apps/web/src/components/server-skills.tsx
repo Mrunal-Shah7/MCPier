@@ -41,8 +41,16 @@ function ServerText({ label, children }: { label: string; children: string }) {
   );
 }
 
-function FileText({ server, skill, file }: { server: string; skill: string; file: string }) {
-  const read = useSkillFile(server, skill, file);
+function FileText({
+  server,
+  skill,
+  file: { path: file, digest },
+}: {
+  server: string;
+  skill: string;
+  file: SkillInfo['files'][number];
+}) {
+  const read = useSkillFile(server, skill, file, digest);
   if (read.isPending) return <LoadingRows rows={2} label={`Reading ${revealName(file)}`} />;
   if (read.error) return <ErrorMessage error={read.error} title={`Cannot read ${revealName(file)}`} />;
   return read.data.text === undefined ? (
@@ -55,7 +63,7 @@ function FileText({ server, skill, file }: { server: string; skill: string; file
 function Files({ server, skill }: { server: string; skill: SkillInfo }) {
   const [chosen, setChosen] = useState(skill.files[0]?.path ?? '');
   // A new listing may have taken the chosen file away.
-  const file = skill.files.some(({ path }) => path === chosen) ? chosen : (skill.files[0]?.path ?? '');
+  const file = skill.files.find(({ path }) => path === chosen) ?? skill.files[0]!;
   return (
     <div className="space-y-3 pt-2">
       <div role="group" aria-label={`Files of ${skill.name}`} className="flex flex-wrap gap-1.5">
@@ -63,9 +71,9 @@ function Files({ server, skill }: { server: string; skill: SkillInfo }) {
           <Button
             key={path}
             type="button"
-            variant={path === file ? 'secondary' : 'ghost'}
+            variant={path === file.path ? 'secondary' : 'ghost'}
             size="sm"
-            aria-pressed={path === file}
+            aria-pressed={path === file.path}
             className="h-auto min-h-7 max-w-full py-1 text-left"
             onClick={() => setChosen(path)}
           >
@@ -74,7 +82,7 @@ function Files({ server, skill }: { server: string; skill: SkillInfo }) {
           </Button>
         ))}
       </div>
-      <FileText key={file} server={server} skill={skill.name} file={file} />
+      <FileText key={file.path} server={server} skill={skill.name} file={file} />
     </div>
   );
 }
@@ -93,8 +101,9 @@ function Skill({ server, skill, offer }: { server: string; skill: SkillInfo; off
         <Switch
           aria-label={`Offer ${name}`}
           checked={skill.state === 'on'}
-          disabled={change.isPending}
-          onCheckedChange={(on) => change.mutate({ skill: name, on })}
+          // Not disabled while it saves: that would take the keyboard's focus away.
+          aria-busy={change.isPending}
+          onCheckedChange={(on) => !change.isPending && change.mutate({ skill: name, on })}
         />
       </div>
       <PanelBody className="space-y-3">
@@ -148,8 +157,8 @@ export function SkillsTab({ detail }: { detail: ServerDetailResponse }) {
           <Switch
             id="offer-skills"
             checked={offer}
-            disabled={change.isPending}
-            onCheckedChange={(on) => change.mutate({ offer: on })}
+            aria-busy={change.isPending}
+            onCheckedChange={(on) => !change.isPending && change.mutate({ offer: on })}
           />
           <Label htmlFor="offer-skills">Offer skills and instructions</Label>
         </div>

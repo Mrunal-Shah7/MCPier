@@ -22,9 +22,9 @@ const skill = (name: string, extra: Partial<SkillInfo> = {}): SkillInfo => ({
   description: `Does ${name}\u202E.`,
   state: 'on',
   files: [
-    { path: 'SKILL.md', size: 100 },
-    { path: 'ref/é.md', size: 2048 },
-    { path: 'logo.png', size: 9 },
+    { path: 'SKILL.md', size: 100, digest: 'a' },
+    { path: 'ref/é.md', size: 2048, digest: 'b' },
+    { path: 'logo.png', size: 9, digest: 'c' },
   ],
   ...extra,
 });

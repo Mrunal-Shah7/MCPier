@@ -128,7 +128,8 @@ export class ServerRuntime extends EventEmitter<RuntimeEvents> {
   private ttlTimer: NodeJS.Timeout | undefined;
   private skillsTimer: NodeJS.Timeout | undefined;
   private skillsRun: Promise<void> | undefined;
-  private skillsAgain = false;
+  private skillsNext: Promise<void> | undefined;
+  private skillsListedAt = 0;
   private redact: Redactor = (text) => text;
   private starting: Promise<void> | undefined;
   private disposed = false;
@@ -314,10 +315,10 @@ export class ServerRuntime extends EventEmitter<RuntimeEvents> {
       if (generation === this.generation) void this.refreshTools().catch(() => {});
     });
     connector.on('skillsChanged', () => {
-      if (generation === this.generation) void this.refreshSkills();
+      if (generation === this.generation) this.skillsAnnounced();
     });
-    const { instructions } = connector;
-    this.emit('instructions', instructions === undefined ? undefined : this.redact(instructions));
+    const instructions = connector.instructions?.trimEnd();
+    this.emit('instructions', instructions ? this.redact(instructions) : undefined);
 
     // List the tools before announcing `ready`, so a ready server always has its catalog.
     // A failed listing is logged and the server is still usable.
@@ -446,34 +447,47 @@ export class ServerRuntime extends EventEmitter<RuntimeEvents> {
 
   /**
    * Lists the server's skills again. One listing runs at a time; however many are asked for meanwhile,
-   * one more follows, and everyone waits for that one. Never throws: the old list stays when it fails.
+   * one more follows, and they all wait for that one. Never throws: the old list stays when it fails.
    */
   refreshSkills(): Promise<void> {
     if (this.skillsRun) {
-      this.skillsAgain = true;
-      return this.skillsRun;
+      this.skillsNext ??= this.skillsRun.then(() => {
+        this.skillsNext = undefined;
+        return this.refreshSkills();
+      });
+      return this.skillsNext;
     }
-    this.skillsRun = (async () => {
-      do {
-        this.skillsAgain = false;
-        await this.listSkills();
-      } while (this.skillsAgain);
-    })().finally(() => {
+    const run = this.listSkills().then(() => {
       this.skillsRun = undefined;
     });
-    return this.skillsRun;
+    this.skillsRun = run;
+    return run;
+  }
+
+  /** The server says its skills changed. One that says so at every listing is not listed without a pause. */
+  private skillsAnnounced(): void {
+    const wait = this.skillsListedAt + this.context.timing.minTtlRefreshMs - Date.now();
+    if (wait <= 0 && !this.skillsRun) return void this.refreshSkills();
+    clearTimeout(this.skillsTimer);
+    this.skillsTimer = setTimeout(
+      () => void this.refreshSkills(),
+      Math.max(wait, this.context.timing.minTtlRefreshMs),
+    );
+    this.skillsTimer.unref();
   }
 
   private async listSkills(): Promise<void> {
     const { connector, generation } = this;
     if (!connector) return;
     this.callsInFlight++;
+    // Cleared before asking: what is announced from now on is not in this listing for sure.
+    clearTimeout(this.skillsTimer);
     try {
       const listing = await connector.listSkills();
       if (generation !== this.generation) return;
       this.emit('skills', sortSkills(listing, this.redact));
-      clearTimeout(this.skillsTimer);
       if (listing.ttlMs !== undefined && listing.ttlMs > 0) {
+        clearTimeout(this.skillsTimer);
         this.skillsTimer = setTimeout(
           () => void this.refreshSkills(),
           Math.max(listing.ttlMs, this.context.timing.minTtlRefreshMs),
@@ -485,6 +499,7 @@ export class ServerRuntime extends EventEmitter<RuntimeEvents> {
       this.log.write('mcpier', `Listing skills failed: ${this.redact((error as Error).message)}`);
       if (error instanceof NeedsAuthError) this.enterNeedsAuth(error.message);
     } finally {
+      this.skillsListedAt = Date.now();
       this.callsInFlight--;
     }
   }

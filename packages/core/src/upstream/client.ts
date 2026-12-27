@@ -309,8 +309,11 @@ export async function readUpstreamResource(
 }
 
 /** The skills a server publishes, with the entries that break the rules apart; none without the extension. */
-export const listUpstreamSkills = (client: Client, timeoutMs: number): Promise<SkillListing> =>
-  new SkillsClient(client, { skipInvalid: true }).list({}, { timeout: timeoutMs });
+export async function listUpstreamSkills(client: Client, timeoutMs: number): Promise<SkillListing> {
+  const skills = new SkillsClient(client, { skipInvalid: true });
+  // Asked here: the SDK writes a line to the console for a server without it.
+  return skills.supported ? skills.list({}, { timeout: timeoutMs }) : { skills: [], invalid: [] };
+}
 
 /** One file of a skill, never from the SDK's cache; it throws when size, digest or frontmatter differ. */
 export const readUpstreamSkill = (

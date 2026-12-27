@@ -1,6 +1,6 @@
 # Plan: MCPier on Linux
 
-**Status:** Agreed (owner, 2026-12-27)
+**Status:** Building (agreed: owner, 2026-12-27)
 **Triage:** [TR-075](../../triage.md) · **Spec:** [spec.md](spec.md) · **Branch:** `feature/linux` from `development`
 **EGM review:** plan 2026-12-27: 2 blocker, 34 major, 17 nit; 53 fixed, 0 contested, 0 escalated, 0 declined
 

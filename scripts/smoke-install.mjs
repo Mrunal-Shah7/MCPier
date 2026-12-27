@@ -136,8 +136,11 @@ async function step(number, title, run) {
     results.push({ number, title, ok: true, detail, ms: Date.now() - started });
     console.log(`ok   ${number}. ${title}\n${indent(detail)}`);
   } catch (error) {
-    results.push({ number, title, ok: false, detail: error.message, ms: Date.now() - started });
-    console.log(`FAIL ${number}. ${title}\n${indent(error.message)}`);
+    const causes = [];
+    for (let cause = error; cause; cause = cause.cause) causes.push(cause.code ?? cause.message);
+    const detail = [error.message, ...causes.slice(1)].join(' < ');
+    results.push({ number, title, ok: false, detail, ms: Date.now() - started });
+    console.log(`FAIL ${number}. ${title}\n${indent(detail)}`);
   }
 }
 const indent = (text) =>
@@ -419,6 +422,9 @@ ${first.out}`,
     });
     must(exec.code === 0 && exec.out.includes('Result:\n"SMOKE"'), `mcpier exec:\n${exec.out}`);
     // 2. execute from a modern client on /mcp.
+    // The commands above ran while this process stood still: let it see that the gateway has closed
+    // the connections it left idle, or it would use one again.
+    await new Promise((resolve) => setTimeout(resolve, 200));
     const client = new Client(
       { name: 'smoke-code', version: '1.0' },
       { versionNegotiation: { mode: { pin: '2026-07-28' } } },

@@ -44,14 +44,15 @@ Not a bug: the page was made as one file, with the documentation behind `#docs/`
 
 | Page | Speed | Accessibility | SEO | Largest content | CLS |
 |---|---|---|---|---|---|
-| Original | 35 | 100 | 100 | 5.35 s | 0.000 |
-| Landing page | 60 | 100 | 100 | 1.95 s | 0.000 |
-| Documentation (Servers) | 89 | 100 | 100 | 0.80 s | see below |
-| Version 2.5.0 | 94 | 100 | 100 | 0.78 s | 0.000 |
-| Changelog | 94 | 100 | 100 | 0.76 s | 0.002 |
+| Original | 41 | 100 | 100 | 4.91 s | 0.001 |
+| Landing page | 61 | 100 | 100 | 2.03 s | 0.000 |
+| Documentation (Servers) | 96 | 100 | 100 | 0.75 s | 0.000 |
+| Documentation (CLI reference) | 89 | 100 | 100 | 0.76 s | 0.000 |
+| Version 2.5.0 | 98 | 100 | 100 | 0.75 s | 0.008 |
+| Changelog | 100 | 100 | 100 | 0.75 s | 0.000 |
 
-After these runs the fallback fonts were added. The layout shift was then measured in a script on a slow connection, four times each on 16 pages: at most 0.041. The animation keeps the
-landing page's speed at 60; the original's is lower, with the same animation.
+On a slow connection, four times each on 16 pages, the layout shift was at most 0.041 (Servers). The harbour animation keeps the landing page at 61: Lighthouse counts it as blocked time,
+9.0 s on the new page and 3.4 s on the original, on a machine without a graphics card for the browser. The code of the animation is the same.
 
 **Commands (AC-16),** with 2.5.0 from npm, behind the four guards, in a test folder: the documentation's commands for the gateway, servers, tools, scripts, profiles, accounts, settings,
 sessions, clients (`apply`, `import-client --dry-run`, `history`, `undo`, for all five clients' files), `doctor` and `registry search` and `show` ran as described, or led to a correction. Not run to the end:

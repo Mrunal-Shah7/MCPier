@@ -7,7 +7,7 @@ _2026-12-10. Made from the code, SPEC.md (2.0.0, sections 3, 6.4, 7.3 and 9) and
 
 | Change | Kind | What will change | Triage | State |
 |---|---|---|---|---|
-| [028](../changes/028-server-skills/spec.md) | full | A Skills tab; migration 9; three routes; the drawer's section is called Changes | TR-071 | built (`feature/server-skills`) |
+| [028](../changes/028-server-skills/spec.md) | full | A Skills tab; migration 9; three routes; the drawer's section is called Changes | TR-071 | built (on `development`) |
 | [033](../changes/033-meta-tool-texts/spec.md) | full | Settings → Tools & search gets Texts for the model; one new route | TR-078, TR-080 | built (on `development`) |
 | [032](../changes/032-mcp-sdk-2-6/build.md) | light | MCP SDK 2.6.0 | TR-077 | built (on `development`) |
 | [029](../changes/029-tool-change-review/spec.md) | full | Migration 8 (`seen_lists`, `seen_versions`); a Tool changes section in the notifications drawer | TR-073 | built (on `development`) |

@@ -6,7 +6,7 @@ _2026-12-10. Made from the code and README.md; SPEC.md does not describe it. Mar
 
 | Change | Kind | What will change | Triage | State |
 |---|---|---|---|---|
-| [028](../changes/028-server-skills/spec.md) | full | A server's skill switches travel with it; `load_skill`'s text like the others | TR-071 | built (`feature/server-skills`) |
+| [028](../changes/028-server-skills/spec.md) | full | A server's skill switches travel with it; `load_skill`'s text like the others | TR-071 | built (on `development`) |
 | [025](../changes/025-debug-run-fixes/build.md) | light | The debug run's bugs | TR-059 to TR-066 | built (`fix/debug-run-59`) |
 | [033](../changes/033-meta-tool-texts/spec.md) | full | The preview names the texts for the model that restoring the settings changes | TR-078, TR-080 | built (on `development`) |
 

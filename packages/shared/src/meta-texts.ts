@@ -20,7 +20,8 @@ export const META_TEXT_MAX = 2000;
 
 const metaText = z
   .string({ error: 'must be text' })
-  .trim()
+  // A text from a Windows file has \r\n: kept as \n, as the dashboard's text box does.
+  .overwrite((text) => text.replace(/\r\n?/g, '\n').trim())
   .min(1, { error: "must not be empty (remove it to use MCPier's own text)" })
   .max(META_TEXT_MAX, { error: 'must be at most 2,000 characters' })
   .optional();

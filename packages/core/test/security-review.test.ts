@@ -134,6 +134,10 @@ describe('security review: every registered route', () => {
     expect(all).toContain('POST /api/servers/:name/changes/seen');
   });
 
+  it("change 033's route is among them, so the checks below cover it", () => {
+    expect(routes().map((route) => `${route.method} ${route.path}`)).toContain('GET /api/meta-texts');
+  });
+
   it('a concrete profile path refuses a foreign Host and Origin, and needs no token', async () => {
     const path = '/mcp/p/anything';
     const host = await httpRequest(t.port, {

@@ -24,7 +24,7 @@ export interface CardFixture extends RunningFixture {
 
 const text = (value: string) => ({ content: [{ type: 'text' as const, text: value }] });
 
-function createCardServer(name: string, seen: unknown[]): McpServer {
+function createCardServer(name: string, seen: unknown[], extraTool?: string): McpServer {
   const server = new McpServer(
     { name, version: '1.0.0' },
     { capabilities: { tools: { listChanged: false }, resources: { listChanged: false } } },
@@ -99,6 +99,13 @@ function createCardServer(name: string, seen: unknown[]): McpServer {
       return text(JSON.stringify({ status: form ? 'awaiting_user_submission' : 'done' }));
     },
   );
+  if (extraTool) {
+    server.registerTool(
+      extraTool,
+      { description: "A tool with a name of the test's choosing.", inputSchema: z.object({}) },
+      async () => text(extraTool),
+    );
+  }
   server.registerResource(
     'board',
     CARD_URI,
@@ -121,11 +128,16 @@ function createCardServer(name: string, seen: unknown[]): McpServer {
 }
 
 /** Starts the card fixture (2026-07-28 only). */
-export async function startCardServer(options: { name?: string; port?: number } = {}): Promise<CardFixture> {
+export async function startCardServer(
+  options: { name?: string; port?: number; extraTool?: string } = {},
+): Promise<CardFixture> {
   const seen: unknown[] = [];
-  const handler = createMcpHandler(() => createCardServer(options.name ?? 'fake-cards', seen), {
-    legacy: 'reject',
-  });
+  const handler = createMcpHandler(
+    () => createCardServer(options.name ?? 'fake-cards', seen, options.extraTool),
+    {
+      legacy: 'reject',
+    },
+  );
   const fixture = await listenFixture(
     (request) => (new URL(request.url).pathname === '/mcp' ? handler.fetch(request) : notFound()),
     options.port,

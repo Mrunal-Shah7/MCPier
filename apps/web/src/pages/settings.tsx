@@ -36,6 +36,7 @@ import { Highlight, HighlightItem } from '@animate-ui/react/primitives/effects/h
 import { useSaveTheme, useThemeChoice, type ThemeChoice } from '@/lib/theme';
 import { SignedInBrowsers } from '@/components/signed-in-browsers';
 import { BackupPanel } from '@/components/backup';
+import { MetaTextsPanel } from '@/components/meta-texts';
 import { useToast } from '@/components/toaster';
 import { Button } from '@/components/ui/button';
 import {
@@ -673,6 +674,8 @@ export function SettingsPage() {
   const { notify } = useToast();
   const [form, setForm] = useState<SettingsForm | undefined>();
   const [showCimd, setShowCimd] = useState(false);
+  /** A text for the model is being edited and differs: it has its own Save, but the same question on leaving. */
+  const [textChanged, setTextChanged] = useState(false);
   const [search, setSearch] = useSearchParams();
   const tab = SETTINGS_TABS.find(([value]) => value === search.get('tab'))?.[0] ?? 'general';
   /** What was saved when the form was last brought up to date. */
@@ -687,9 +690,10 @@ export function SettingsPage() {
     setForm((current) => (current && was ? rebaseForm(current, was, now) : now));
   }, [settings.data]);
   useUnsavedGuard(
-    form !== undefined &&
-      settings.data !== undefined &&
-      changedFields(toForm(settings.data.settings), form).length > 0,
+    textChanged ||
+      (form !== undefined &&
+        settings.data !== undefined &&
+        changedFields(toForm(settings.data.settings), form).length > 0),
   );
   const save = useMutation({
     mutationFn: (patch: Record<string, unknown>) =>
@@ -897,6 +901,7 @@ export function SettingsPage() {
             className="flex w-full max-w-[880px] min-w-0 flex-col gap-4 data-[state=inactive]:hidden"
           >
             <CodeModePanel form={form} set={set} problem={problems.get('codeMode.maxToolCalls')} />
+            <MetaTextsPanel onDirty={setTextChanged} />
             <Panel aria-label="Search weights">
               <PanelHeader
                 title="Search weights"

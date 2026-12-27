@@ -194,4 +194,33 @@ describe('Settings: Backup & restore', () => {
     );
     expect(await screen.findByText('Restored 2 servers')).toBeInTheDocument();
   });
+
+  it('Restore names the texts for the model that restoring the settings changes (AC-8 of change 033)', async () => {
+    fakeApi({
+      ...routes([]),
+      'POST /api/backup/preview': {
+        ...PREVIEW,
+        metaTexts: [{ name: 'call_tool' }, { name: 'execute', text: 'New \u202Etext.' }],
+      },
+    });
+    const user = userEvent.setup();
+    renderApp('/settings?tab=backups');
+    const panel = await screen.findByRole('region', { name: 'Backup and restore' });
+    await user.click(within(panel).getByRole('button', { name: 'Restore…' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Restore a backup' });
+    const { secrets: _secrets, ...plain } = BACKUP;
+    const file = new File([JSON.stringify(plain)], 'b.json', { type: 'application/json' });
+    fireEvent.change(within(dialog).getByLabelText('Backup file'), { target: { files: [file] } });
+    await waitFor(() => expect(within(dialog).getByRole('button', { name: 'Preview' })).toBeEnabled());
+    await user.click(within(dialog).getByRole('button', { name: 'Preview' }));
+    const settings = await within(dialog).findByRole('checkbox', { name: 'Restore settings' });
+    expect(within(dialog).queryByRole('region', { name: 'Texts for the model' })).toBeNull();
+    await user.click(settings);
+    const texts = within(dialog).getByRole('region', { name: 'Texts for the model' });
+    expect(
+      within(texts)
+        .getAllByRole('listitem')
+        .map((item) => item.textContent),
+    ).toEqual(["call_toolback to MCPier's own", 'executeNew [U+202E]text.']);
+  });
 });

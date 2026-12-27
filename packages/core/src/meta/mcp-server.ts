@@ -235,7 +235,8 @@ export async function metaTexts(
       inputSchema: Record<string, unknown>;
     }[];
     const tools = listed.flatMap(({ name, title, description, inputSchema }) =>
-      isMetaTextName(name)
+      // Not a server's own card tool that happens to be called `instructions`.
+      isMetaTextName(name) && META_TOOL_NAMES.has(name)
         ? [
             {
               name,

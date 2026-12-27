@@ -7,6 +7,7 @@ _2026-12-10. Made from the code, SPEC.md (2.0.0, sections 3, 6.4, 7.3 and 9) and
 
 | Change | Kind | What will change | Triage | State |
 |---|---|---|---|---|
+| [033](../changes/033-meta-tool-texts/spec.md) | full | Settings → Tools & search gets Texts for the model; one new route | TR-078, TR-080 | built (`feature/meta-tool-texts`) |
 | [032](../changes/032-mcp-sdk-2-6/build.md) | light | MCP SDK 2.6.0 | TR-077 | built (on `development`) |
 | [029](../changes/029-tool-change-review/spec.md) | full | Migration 8 (`seen_lists`, `seen_versions`); a Tool changes section in the notifications drawer | TR-073 | built (on `development`) |
 | [025](../changes/025-debug-run-fixes/build.md) | light | The debug run's bugs | TR-059 to TR-066 | built (`fix/debug-run-59`) |
@@ -108,6 +109,15 @@ npm package.
   database aside [tested: `migration-8.test.ts`; walked from 2.5.0].
 - The notifications drawer has a Tool changes section, one line for each server that is not silenced [tested:
   `notifications.test.tsx`; walked].
+
+## Since change 033
+
+- Settings → Tools & search has the panel **Texts for the model** (`components/meta-texts.tsx`): each text has its own
+  Save, apart from the page's save bar; leaving with a changed one asks, once for both [tested: `meta-texts.test.tsx`].
+- `metaDescriptions` is the one setting `PATCH /api/settings` merges, text by text (`null` removes one); every other
+  setting is replaced whole [tested: `meta-texts.test.ts`].
+- `mcpier settings` and the `--json` of `settings set` and `restore` write out invisible and control characters
+  (`printJsonSafe`, `apps/cli/src/format.ts`) [tested: `exec.test.ts`, `backup-commands.test.ts`].
 
 ## Problems found
 

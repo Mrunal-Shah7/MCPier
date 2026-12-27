@@ -17,25 +17,9 @@ import {
 } from '@mcpier/shared';
 import { connectApi, type Api } from '../api.js';
 import { CliError } from '../errors.js';
-import { table } from '../format.js';
+import { printJsonSafe, table } from '../format.js';
 
 const NOTHING = 'No tool changes since you last looked.';
-
-/**
- * JSON with every invisible and control character escaped: JSON itself leaves some that a terminal
- * acts on (U+007F to U+009F) or that reorder what is shown.
- */
-const print = (value: unknown) =>
-  console.log(
-    JSON.stringify(value, null, 2).replace(/[^\n\x20-\x7E]/gu, (char) =>
-      revealHidden(char) === char
-        ? char
-        : Array.from(
-            { length: char.length },
-            (_, i) => `\\u${char.charCodeAt(i).toString(16).padStart(4, '0')}`,
-          ).join(''),
-    ),
-  );
 
 const when = (iso: string) => new Date(iso).toLocaleString();
 
@@ -46,7 +30,7 @@ export async function changesList(options: { json?: boolean }): Promise<number> 
   const { servers } = await api.request<ServerListResponse>('GET', API_PATHS.servers);
   const changed = servers.flatMap(({ name, changes }) => (changes ? [{ name, changes }] : []));
   if (options.json) {
-    print({ servers: changed });
+    printJsonSafe({ servers: changed });
     return 0;
   }
   if (changed.length === 0) {
@@ -90,7 +74,7 @@ function printValue(mark: '-' | '+', value: string | undefined): void {
 export async function changesShow(server: string, options: { json?: boolean }): Promise<number> {
   const list = await read(await connectApi(), server);
   if (options.json) {
-    print(list);
+    printJsonSafe(list);
     return 0;
   }
   if (list.entries.length === 0) {
@@ -125,7 +109,7 @@ export async function changesSeen(server: string, options: { json?: boolean }): 
   const { revision } = await read(api, server);
   const answer = await api.request<MarkSeenResponse>('POST', CHANGES_API_PATHS.seen(server), { revision });
   if (options.json) {
-    print(answer);
+    printJsonSafe(answer);
     return 0;
   }
   if (answer.marked.length === 0) {

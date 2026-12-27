@@ -359,6 +359,7 @@ describe('Settings page', () => {
     fakeApi({
       'GET /api/status': status(),
       'GET /api/settings': { settings },
+      'GET /api/meta-texts': { texts: [], anyEdited: false },
       'PATCH /api/settings': (call) => {
         patch = call.body as Record<string, unknown>;
         return {
@@ -425,6 +426,7 @@ describe('Settings page', () => {
     fakeApi({
       'GET /api/status': status(),
       'GET /api/settings': { settings: { ...settings, theme: 'dark' } },
+      'GET /api/meta-texts': { texts: [], anyEdited: false },
       'PATCH /api/settings': (call) => {
         patch = call.body as Record<string, unknown>;
         return { body: { settings: { ...settings, theme: 'light' }, restartRequired: false, notes: [] } };
@@ -446,6 +448,7 @@ describe('Settings page', () => {
     fakeApi({
       'GET /api/status': status(),
       'GET /api/settings': { settings },
+      'GET /api/meta-texts': { texts: [], anyEdited: false },
       'PATCH /api/settings': () => ({
         status: 409,
         body: {

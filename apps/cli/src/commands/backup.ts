@@ -9,6 +9,7 @@ import {
   BACKUP_PASSPHRASE_MIN_LENGTH,
   backupFileName,
   backupFileProblem,
+  revealHidden,
   type BackupFile,
   type BackupPreview,
   type BackupRestoreResponse,
@@ -19,7 +20,7 @@ import {
 } from '@mcpier/shared';
 import { connectApi } from '../api.js';
 import { CliError } from '../errors.js';
-import { printJson, table } from '../format.js';
+import { printJson, printJsonSafe, table } from '../format.js';
 import { isInteractive, readHidden, readStdin, terminalPrompter, type Prompter } from '../prompt.js';
 
 export interface PassphraseReader {
@@ -216,6 +217,14 @@ function printPreview(
         : 'Settings: in the backup; add --settings to restore them.',
     );
   }
+  if (preview.metaTexts?.length) {
+    console.log(settings ? 'Texts for the model:' : 'Texts for the model that --settings would change:');
+    // Every line indented, so that no text can look like a line of this preview.
+    for (const { name, text } of preview.metaTexts) {
+      console.log(`  ${name}${text === undefined ? ": back to MCPier's own" : ''}`);
+      if (text !== undefined) for (const line of revealHidden(text).split('\n')) console.log(`    ${line}`);
+    }
+  }
 }
 
 export async function restoreCommand(
@@ -246,7 +255,7 @@ export async function restoreCommand(
   });
   const choices = restoreChoices(preview, options);
   if (options.json && options.dryRun) {
-    printJson({ preview, choices });
+    printJsonSafe({ preview, choices });
     return 0;
   }
   if (!options.json) printPreview(preview, choices, options.settings === true);
@@ -282,7 +291,7 @@ export async function restoreCommand(
     settings: options.settings === true,
   });
   if (options.json) {
-    printJson(result);
+    printJsonSafe(result);
     return 0;
   }
   const lines = [

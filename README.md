@@ -96,6 +96,7 @@ Only the tools the model searches for reach its context, whether you run 3 serve
 `execute` runs a short JavaScript or TypeScript script in a sandbox (QuickJS, in its own thread). Inside, each tool of the client's profile is a function: `await tools.github__list_issues({ … })`, plus `mcp.search`, `mcp.call`, `mcp.listServers` and `console.log`. The script returns only what it chooses; the Call log shows the script with the calls it made, and Usage shows the tokens it kept out of the model's context.
 
 - **What clients see** (Settings → Code mode, or `mcpier settings set codeMode.exposure <mode>`): `classic` (`list_servers`, `search_tools`, `call_tool`), `code` (`execute` instead of `call_tool`) or `both` (the default). Clients may need to reconnect to see a change.
+- **What these tools tell the model** (Settings → Tools & search → **Texts for the model**): read the description of each meta-tool and the instructions MCPier sends when a client connects, and put your own words in their place, up to 2,000 characters each. **Restore default** brings MCPier's own back. From the terminal: `mcpier settings set metaDescriptions.search_tools "<text>"`, and `null` to restore.
 - **Limits:** 30 seconds and 64 MB per script, 25 tool calls per script by default (`codeMode.maxToolCalls`, up to 500), 5 calls at once, 4 scripts at once. No network, files or modules inside the sandbox.
 - **Try one:** `mcpier exec script.ts`, or the Tester's **Script** mode.
 

@@ -12,6 +12,7 @@ import {
   BACKUP_PASSPHRASE_MIN_LENGTH,
   backupFileName,
   backupFileProblem,
+  revealHidden,
   type BackupFile,
   type BackupPreview,
   type BackupRestoreResponse,
@@ -308,6 +309,7 @@ function RestoreDialog({ onClose }: { onClose: () => void }) {
         queryKeys.secrets,
         queryKeys.profiles,
         queryKeys.settings,
+        queryKeys.metaTexts,
         queryKeys.tools,
       ]) {
         void client.invalidateQueries({ queryKey: key });
@@ -513,6 +515,21 @@ function RestoreDialog({ onClose }: { onClose: () => void }) {
                     : ''}
                 </span>
               </label>
+            ) : null}
+            {settings && preview.metaTexts?.length ? (
+              <section aria-label="Texts for the model" className="space-y-2">
+                <h3 className="m-0 text-sm font-semibold">Changes these texts for the model:</h3>
+                <ul className="m-0 list-none divide-y rounded-lg border p-0">
+                  {preview.metaTexts.map(({ name, text }) => (
+                    <li key={name} className="space-y-1 px-3 py-2">
+                      <span className="font-mono font-semibold">{name}</span>
+                      <p className="text-muted-foreground wrap-anywhere m-0 text-xs whitespace-pre-wrap">
+                        {text === undefined ? "back to MCPier's own" : revealHidden(text)}
+                      </p>
+                    </li>
+                  ))}
+                </ul>
+              </section>
             ) : null}
             {preview.profiles.length > 0 ? (
               <p className="text-muted-foreground m-0 text-xs">

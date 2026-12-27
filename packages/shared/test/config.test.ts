@@ -385,3 +385,35 @@ describe('slug rule', () => {
     for (const name of ['github', 'fs', 'my-server-2', 'a1b2']) expect(slugProblem(name)).toBeUndefined();
   });
 });
+
+describe("the owner's texts for the model (change 033)", () => {
+  const parse = (metaDescriptions: unknown) => validateConfig({ settings: { metaDescriptions } });
+  const kept = (metaDescriptions: unknown) => {
+    const result = parse(metaDescriptions);
+    if (!result.ok) throw new Error(result.problems.join('; '));
+    return result.config.settings.metaDescriptions;
+  };
+
+  it('are kept trimmed, from 1 to 2,000 characters, with unknown names', () => {
+    expect(kept({ execute: '  x\n' })).toEqual({ execute: 'x' });
+    expect(kept({ execute: ` ${'y'.repeat(2000)} ` })).toEqual({ execute: 'y'.repeat(2000) });
+    // Windows line ends count and are kept as one character.
+    expect(kept({ execute: `${'y\r\n'.repeat(999)}yy\r\n` })).toEqual({ execute: `${'y\n'.repeat(999)}yy` });
+    expect(kept({ later_tool: 'kept' })).toEqual({ later_tool: 'kept' });
+    expect(kept(undefined)).toBeUndefined();
+  });
+
+  it.each([
+    ['', 'must not be empty'],
+    [' \n ', 'must not be empty'],
+    ['x'.repeat(2001), 'must be at most 2,000 characters'],
+    [5, 'must be text'],
+  ])('refuse %j', (text, reason) => {
+    const result = parse({ search_tools: text });
+    expect(result.ok).toBe(false);
+    if (!result.ok)
+      expect(result.problems.join()).toMatch(
+        new RegExp(`settings\\.metaDescriptions\\.search_tools: ${reason}`),
+      );
+  });
+});

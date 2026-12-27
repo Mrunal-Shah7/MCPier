@@ -426,3 +426,52 @@ describe("a profile's account limits (change 025, bug 9)", () => {
     });
   });
 });
+
+describe('texts for the model (change 033)', () => {
+  const withTexts = (metaDescriptions?: Record<string, string>): McpierConfigInput => ({
+    settings: metaDescriptions ? { metaDescriptions } : {},
+    servers: [],
+  });
+  const backupOf = async (texts?: Record<string, string>) =>
+    (await computer(OLD_HOME, withTexts(texts))).backup.export({ settings: true });
+  const HERE = { search_tools: 'Same.', call_tool: 'Only here.', execute: 'Old.' };
+
+  it('the preview names each that changes, and restoring the settings changes exactly those', async () => {
+    const backup = await backupOf({ search_tools: 'Same.', execute: 'New.', instructions: 'Hello.' });
+    const next = await computer(NEW_HOME, withTexts(HERE));
+    expect((await next.backup.preview({ backup })).metaTexts).toEqual([
+      { name: 'instructions', text: 'Hello.' },
+      { name: 'call_tool' },
+      { name: 'execute', text: 'New.' },
+    ]);
+    await next.backup.restore({ backup });
+    expect(next.config.config.settings.metaDescriptions).toEqual(HERE);
+    await next.backup.restore({ backup, settings: true });
+    expect(next.config.config.settings.metaDescriptions).toEqual(backup.settings!.metaDescriptions);
+    expect((await next.backup.preview({ backup })).metaTexts).toEqual([]);
+  });
+
+  it('a backup without them changes none', async () => {
+    const backup = await backupOf();
+    const next = await computer(NEW_HOME, withTexts(HERE));
+    expect((await next.backup.preview({ backup })).metaTexts).toBeUndefined();
+    await next.backup.restore({ backup, settings: true });
+    expect(next.config.config.settings.metaDescriptions).toEqual(HERE);
+  });
+
+  it('a value that is not valid is left out of the preview, and the restore refuses it', async () => {
+    const next = await computer(NEW_HOME, withTexts(HERE));
+    for (const bad of [null, 7, { execute: 7 }]) {
+      const backup = await backupOf();
+      backup.settings = { ...backup.settings, metaDescriptions: bad };
+      expect((await next.backup.preview({ backup })).metaTexts).toBeUndefined();
+      await expect(next.backup.restore({ backup, settings: true })).rejects.toMatchObject({
+        problems: [expect.stringContaining('settings.metaDescriptions')],
+      });
+      expect(next.config.config.settings.metaDescriptions).toEqual(HERE);
+    }
+    const padded = await backupOf();
+    padded.settings = { ...padded.settings, metaDescriptions: { ...HERE, execute: '  Old. ' } };
+    expect((await next.backup.preview({ backup: padded })).metaTexts).toEqual([]);
+  });
+});

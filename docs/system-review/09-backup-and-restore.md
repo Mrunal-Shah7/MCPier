@@ -7,7 +7,7 @@ _2026-12-10. Made from the code and README.md; SPEC.md does not describe it. Mar
 | Change | Kind | What will change | Triage | State |
 |---|---|---|---|---|
 | [025](../changes/025-debug-run-fixes/build.md) | light | The debug run's bugs | TR-059 to TR-066 | built (`fix/debug-run-59`) |
-| — | | None yet | | |
+| [033](../changes/033-meta-tool-texts/spec.md) | full | The preview names the texts for the model that restoring the settings changes | TR-078, TR-080 | built (`feature/meta-tool-texts`) |
 
 ## What it is for
 
@@ -33,6 +33,10 @@ another computer in one file.
 - **Restore** previews first: servers that clash (skip, replace, or keep both under a new name; `add` for new
   names), secrets that exist (keep or overwrite), paths that move from the old user folder to this one, and
   commands not found here. Then it stores the secrets first and saves the config once [code].
+- Restored settings replace the owner's texts for the model as a whole; the preview, in the dashboard and the CLI, names
+  each that changes, with its new text and hidden characters written out. A backup without texts changes none, and one with
+  a bad text is refused with the setting's name (change 033) [tested: `backup.test.ts`, `backup-commands.test.ts`,
+  `backup.test.tsx`].
 - Profiles with the same name are merged; the port stays this computer's [code; README.md].
 - **API:** `POST /api/backup/export`, `POST /api/backup/preview`, `POST /api/backup/restore` [code].
 

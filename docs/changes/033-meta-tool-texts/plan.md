@@ -1,6 +1,6 @@
 # Plan: See and edit what MCPier's own tools tell the model
 
-**Status:** Building
+**Status:** Built
 **Triage:** [TR-078](../../triage.md), with [TR-080](../../triage.md) · **Spec:** [spec.md](spec.md) · **Branch:** `feature/meta-tool-texts` from `development`
 **EGM review:** plan 2026-12-26: 0 blocker, 15 major, 18 nit; 33 fixed, 0 contested, 0 escalated, 0 declined
 **Agreed:** owner, 2026-12-26
@@ -196,4 +196,8 @@ open the restore of that backup, read the preview, restore.
 
 ## Decided while building
 
-None.
+- A text's Windows line ends are stored as `\n`, by the schema: a text box in a browser does the same, and the panel would
+  otherwise write each out as `[U+000D]`.
+- Leaving asks only when the owner changed the text, not when only another page did. **Save** follows the text in use, as
+  planned.
+- The card server fixture takes `extraTool`, for a server tool with the name of one of MCPier's texts.

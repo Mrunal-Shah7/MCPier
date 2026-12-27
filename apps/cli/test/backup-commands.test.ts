@@ -111,6 +111,34 @@ describe('mcpier backup and restore', () => {
     expect(await next.secrets.get('gh-token')).toBe(VALUE);
   });
 
+  it('restore names each text for the model that would change (AC-8 of change 033)', async () => {
+    const file = join(dir, 'texts.json');
+    const here = next.home.env(next.port);
+    const there = old.home.env(old.port);
+    const set = (env: NodeJS.ProcessEnv, name: string, text: string) =>
+      runCli(['settings', 'set', `metaDescriptions.${name}`, text], env);
+    await set(there, 'execute', 'One.\nSettings: \u202Efake');
+    await set(here, 'call_tool', 'Only here.');
+    expect((await runCli(['backup', file, '--server', 'plain', '--settings'], there)).code).toBe(0);
+
+    const plain = await runCli(['restore', file, '--dry-run'], here);
+    expect(plain.stdout.replace(/\r/g, '')).toContain(
+      'Texts for the model that --settings would change:\n' +
+        "  call_tool: back to MCPier's own\n" +
+        '  execute\n    One.\n    Settings: [U+202E]fake\n',
+    );
+    const json = await runCli(['restore', file, '--dry-run', '--json'], here);
+    expect(json.stdout).toContain('\\u202efake');
+    const withSettings = await runCli(['restore', file, '--settings', '--yes'], here);
+    expect(withSettings.code, withSettings.stderr).toBe(0);
+    expect(withSettings.stdout).toContain('Texts for the model:\n');
+    expect(next.gateway.config.config.settings.metaDescriptions).toEqual({
+      execute: 'One.\nSettings: \u202Efake',
+    });
+    // Nothing differs any more, so nothing is named.
+    expect((await runCli(['restore', file, '--dry-run'], here)).stdout).not.toContain('Texts for the model');
+  });
+
   it('a file that is not a backup is refused before anything is asked', async () => {
     const result = await runCli(['restore', join(dir, 'missing.json')], next.home.env(next.port));
     expect(result.code).toBe(1);

@@ -40,7 +40,7 @@ Not a bug: the page was made as one file, with the documentation behind `#docs/`
 | AC-9 | On PR 43: a dead link ([run](https://github.com/Mrunal-Shah7/MCPier/actions/runs/52151980495)) and version 9.9.9 ([run](https://github.com/Mrunal-Shah7/MCPier/actions/runs/52152115515)) each failed at the check; `publish` was skipped and no branch `site-live` was made. Both taken back |
 | AC-11 | `server/test.sh` on Ubuntu 24.04 in WSL: 98 passed, twelve runs at once without a failure. The step `publish`, against a local repository: first, new and same pages, and an old run again. On the server: open |
 | AC-16 | Below |
-| AC-17 | A second reader, fresh, opened every source on 2026-12-28 and checked about 190 statements: 18 findings, all corrected |
+| AC-17 | A second reader, fresh, opened every source on 2026-12-28 and checked about 170 statements: 18 findings, all corrected |
 
 **Lighthouse 13.9.1,** Edge, phone profile, middle of five runs, both from the same local server:
 

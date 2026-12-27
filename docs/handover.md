@@ -9,10 +9,8 @@ entry before anything else. This file keeps the latest five entries; older ones 
 _One line per open branch: `` `branch` `` (TR-nnn, change NNN): what is left. Added when the branch is cut,
 removed after it merges._
 
-- `development`, from `main`: changes 028 to 031 are merged onto it and tested there together. Only then does it go
-  to `main` (owner, 2026-12-26). 033 (TR-078) and 034 (TR-079) joined them the same day. Branches for these changes are cut from it. On it so far: 029 (TR-073,
-  `feature/tool-changes`), 032 (TR-077, `chore/mcp-sdk-2.6.0`), 033 and 035
-  (TR-078, TR-080, TR-081, `feature/meta-tool-texts`), 028 (TR-071, `feature/server-skills`), 031 (TR-075, TR-076, `feature/linux`), the website (036, TR-085, PR 43) and the documents of the others.
+None. `development` and `main` are level: changes 028 to 037 came to `main` together on 2026-12-28, Linux included. They are not on npm yet
+(newest there: 2.5.0).
 
 Change 027 (TR-070) is merged and 2.5.0 is published (PR 41).
 
@@ -35,6 +33,22 @@ Changes 009 (TR-043) and 010 (TR-042) are merged (PR 28) and released in 2.2.0. 
 Change 007 (TR-040) is merged (PR 25); AC-7 against real GitHub is left for the owner after the release.
 
 2.1.1 is published (PR 24).
+
+## 2026-12-28 - More clients, your own skills, the website's second part, everything on `main` (changes 030, 034, 036, 037)
+
+- **Done, by Claude alone while the owner slept** (owner: work on autopilot, take the suggested answers, merge to `main`): TR-082 and TR-083 and, found on the way,
+  TR-086 (change 037); Apply and Import for Devin (once Windsurf), Cline and OpenCode (change 030); your own skills (change 034); guides, comparisons and new pictures
+  for the website (change 036, second part). Each reviewed by a fresh reader, whose findings are fixed. Merged onto `development`, tested there together, then to `main`.
+- **Left for the owner:** look at what was decided: "Decided for the owner" in [034's spec](changes/034-own-skills/spec.md), "Second part" in [036's build note](changes/036-website/build.md);
+  TR-087 (which name to show for Cursor, now Grok Build); the go-ahead for the next version on npm.
+- **Next:** the website's server, each step agreed first; the owner's steps at Cloudflare, Search Console, Bing and GitHub; TR-088 (VS Code and Copilot's new file, before
+  February 2027). After the next `npm publish`: the website's changelog page and documentation, Linux included.
+- **Still running:** nothing. The test gateways are stopped.
+- **Settings changed and not put back:** none.
+- **Slowed down by:**
+  - Prettier started in `apps/site` does not read the root's ignore list and reformatted the original page and the documentation. Start it from the root.
+  - Under the test guard a gateway reaches neither GitHub nor the Credential Manager, so a backup and a skill from the real GitHub cannot be walked.
+  - `gh` is not installed; pull requests go through the GitHub server in the owner's MCPier.
 
 ## 2026-12-27 - The website built, first part (TR-085, change 036)
 
@@ -98,31 +112,3 @@ Change 007 (TR-040) is merged (PR 25); AC-7 against real GitHub is left for the 
 - **Slowed down by:**
   - A session ended in the middle of the EGM reviews of 014 and 031, with no handover entry.
   - `scripts/egm-root.mjs` does not find EGM from a worktree; the main checkout's copy of the script does.
-
-## 2026-12-25 - The debug run finished, 2.5.0 published (TR-067 to TR-070, changes 025 to 027)
-
-- **Done:** the spec and plan of change 026 reviewed with EGM and accepted by the owner; built, tested and walked. Tests added
-  for the seven fixes of change 025 that had none. Two more bugs found and fixed (TR-068, TR-069). Merged (PR 40).
-  2.5.0 merged (PR 41) and published by the owner; the owner's gateway answers as 2.5.0.
-- **Left for the owner:** nothing.
-- **Next:** nothing open. Three script tests give their fixture server only 300 ms and fail on a busy machine (TR-016).
-- **Still running:** nothing. The test gateway is stopped and its folder removed.
-- **Settings changed and not put back:** none.
-- **Slowed down by:**
-  - The full test run takes 7 to 9 minutes, and a few tests time out in it when the machine is busy.
-  - Another session's checkout under `.claude/worktrees` broke lint until ESLint was told to skip it.
-
-<!--
-Entry format. Copy it above the newest entry at the end of every session.
-
-## YYYY-MM-DD - what the session was about (TR-nnn, PR n)
-
-- **Done:** what changed and where it is written (change folder, pull request).
-- **Left for the owner:** decisions, approvals, things only the owner can run.
-- **Next:** the first thing the next session should do.
-- **Still running:** servers, watchers, background jobs, or "nothing".
-- **Settings changed and not put back:** or "none".
-- **Slowed down by:**
-  - what cost time (a missing tool, a wrong assumption, a step that had to be rediscovered), and where the rule
-    that prevents it now lives (CLAUDE.md section, docs/testing.md), or "not likely to repeat".
--->

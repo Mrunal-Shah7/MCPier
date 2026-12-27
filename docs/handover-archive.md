@@ -2,6 +2,34 @@
 
 _Entries moved from [handover.md](handover.md) once it holds more than five, newest first, unchanged._
 
+## 2026-12-25 - The debug run finished, 2.5.0 published (TR-067 to TR-070, changes 025 to 027)
+
+- **Done:** the spec and plan of change 026 reviewed with EGM and accepted by the owner; built, tested and walked. Tests added
+  for the seven fixes of change 025 that had none. Two more bugs found and fixed (TR-068, TR-069). Merged (PR 40).
+  2.5.0 merged (PR 41) and published by the owner; the owner's gateway answers as 2.5.0.
+- **Left for the owner:** nothing.
+- **Next:** nothing open. Three script tests give their fixture server only 300 ms and fail on a busy machine (TR-016).
+- **Still running:** nothing. The test gateway is stopped and its folder removed.
+- **Settings changed and not put back:** none.
+- **Slowed down by:**
+  - The full test run takes 7 to 9 minutes, and a few tests time out in it when the machine is busy.
+  - Another session's checkout under `.claude/worktrees` broke lint until ESLint was told to skip it.
+
+<!--
+Entry format. Copy it above the newest entry at the end of every session.
+
+## YYYY-MM-DD - what the session was about (TR-nnn, PR n)
+
+- **Done:** what changed and where it is written (change folder, pull request).
+- **Left for the owner:** decisions, approvals, things only the owner can run.
+- **Next:** the first thing the next session should do.
+- **Still running:** servers, watchers, background jobs, or "nothing".
+- **Settings changed and not put back:** or "none".
+- **Slowed down by:**
+  - what cost time (a missing tool, a wrong assumption, a step that had to be rediscovered), and where the rule
+    that prevents it now lives (CLAUDE.md section, docs/testing.md), or "not likely to repeat".
+-->
+
 ## 2026-12-24 - The debug run and its fixes (TR-059 to TR-067, changes 025 and 026)
 
 - **Done:** 59 bugs found; 55 fixed on `fix/debug-run-59` with tests (change 025). The other four change behaviour: intent

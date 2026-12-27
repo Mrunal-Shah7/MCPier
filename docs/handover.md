@@ -113,3 +113,18 @@ Change 007 (TR-040) is merged (PR 25); AC-7 against real GitHub is left for the 
   - `pnpm test` was first run only after the logo change was called built, so the package test's refusal of the
     new files was found a change later.
   - The full suite's timing failures (TR-016) needed a rerun of each file alone to tell them apart.
+
+<!--
+Entry format. Copy it above the newest entry at the end of every session.
+
+## YYYY-MM-DD - what the session was about (TR-nnn, PR n)
+
+- **Done:** what changed and where it is written (change folder, pull request).
+- **Left for the owner:** decisions, approvals, things only the owner can run.
+- **Next:** the first thing the next session should do.
+- **Still running:** servers, watchers, background jobs, or "nothing".
+- **Settings changed and not put back:** or "none".
+- **Slowed down by:**
+  - what cost time (a missing tool, a wrong assumption, a step that had to be rediscovered), and where the rule
+    that prevents it now lives (CLAUDE.md section, docs/testing.md), or "not likely to repeat".
+-->

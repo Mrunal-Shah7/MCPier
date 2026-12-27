@@ -18,21 +18,6 @@ _Entries moved from [handover.md](handover.md) once it holds more than five, new
   - `pnpm test` was not run after the version bump in PR 21, so two version tests sat broken on `main`.
   - The Chrome tab was lost mid-walk (a new sign-in was needed).
 
-<!--
-Entry format. Copy it above the newest entry at the end of every session.
-
-## YYYY-MM-DD - what the session was about (TR-nnn, PR n)
-
-- **Done:** what changed and where it is written (change folder, pull request).
-- **Left for the owner:** decisions, approvals, things only the owner can run.
-- **Next:** the first thing the next session should do.
-- **Still running:** servers, watchers, background jobs, or "nothing".
-- **Settings changed and not put back:** or "none".
-- **Slowed down by:**
-  - what cost time (a missing tool, a wrong assumption, a step that had to be rediscovered), and where the rule
-    that prevents it now lives (CLAUDE.md section, docs/testing.md), or "not likely to repeat".
--->
-
 ## 2026-12-10 - Setting up the development cycle (TR-001)
 
 - **Done:** filled in `CLAUDE.md`, `docs/system-map.md`, ten system reviews (`docs/system-review/01` to `10`),

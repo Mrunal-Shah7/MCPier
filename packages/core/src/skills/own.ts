@@ -1,7 +1,7 @@
 // The owner's own skills (change 034): added after a look, kept with their files in the data directory, and
 // offered beside the servers' under `@own`. What stands in config.json is where a skill belongs and
 // whether it is on; everything it says was written by whoever wrote it, so it is checked like a server's.
-import { randomBytes } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import {
   DEFAULT_PROFILE,
@@ -59,11 +59,20 @@ interface Pending {
   expires: number;
 }
 
+const digestOfBytes = (data: Buffer | string): string =>
+  `sha256:${createHash('sha256').update(data).digest('hex')}`;
+
 interface CheckState {
   checkedAt?: string;
   /** By skill: the newer commit that was found. */
   newer: Record<string, string>;
 }
+
+/** What the owner accepts: these findings in these files. Another text or another rule needs a new yes. */
+const acceptance = ({ digest, findings }: Pick<Known, 'digest' | 'findings'>): string =>
+  digestOfBytes(
+    JSON.stringify([digest, findings.map(({ file, warning }) => [file, [...warning.rules].sort()])]),
+  );
 
 export interface OwnSkillsOptions {
   config: ConfigService;
@@ -84,6 +93,8 @@ export class OwnSkills {
   private readonly now: () => number;
   private state: CheckState;
   private timer: NodeJS.Timeout | undefined;
+  /** Changes one after the other: a skill's files and its entry are two writes that belong together. */
+  private turn: Promise<unknown> = Promise.resolve();
   /** Something the dashboard shows changed. */
   onChange: () => void = () => {};
 
@@ -103,6 +114,13 @@ export class OwnSkills {
     const own = new OwnSkills(options);
     for (const { name } of own.entries()) await own.readIn(name);
     return own;
+  }
+
+  /** Runs `change` when every one before it is through. */
+  exclusive<T>(change: () => Promise<T>): Promise<T> {
+    const mine = this.turn.then(change);
+    this.turn = mine.catch(() => {});
+    return mine;
   }
 
   private entries(): readonly OwnSkillEntry[] {
@@ -140,7 +158,7 @@ export class OwnSkills {
 
   private stateOf(entry: OwnSkillEntry, known: Known | undefined): SkillState {
     if (entry.on === false) return 'off_by_owner';
-    return known && known.findings.length > 0 && entry.accepted !== known.digest && this.reads()
+    return known && known.findings.length > 0 && entry.accepted !== acceptance(known) && this.reads()
       ? 'off_by_firewall'
       : 'on';
   }
@@ -209,6 +227,10 @@ export class OwnSkills {
     const file = skill && skillFile(skill, path);
     const bytes = file && this.store.load(name)?.get(file.path);
     if (!skill || !file || !bytes) return undefined;
+    if (digestOfBytes(bytes) !== file.digest) {
+      this.options.logger.warn({ skill: name, file: path }, 'A file of an own skill is not the one checked');
+      return undefined;
+    }
     const text = textOf(bytes);
     return {
       skill,
@@ -364,7 +386,11 @@ export class OwnSkills {
     }
   }
 
-  async save(request: SkillSaveRequest): Promise<OwnSkillInfo> {
+  save(request: SkillSaveRequest): Promise<OwnSkillInfo> {
+    return this.exclusive(() => this.saveNow(request));
+  }
+
+  private async saveNow(request: SkillSaveRequest): Promise<OwnSkillInfo> {
     this.sweep();
     const pending = this.previews.get(request.previewId);
     if (!pending)
@@ -389,7 +415,7 @@ export class OwnSkills {
         this.place(entry, request, draft);
         if (source) entry.source = source;
         else delete entry.source;
-        if (checked.findings.length > 0) entry.accepted = checked.digest;
+        if (checked.findings.length > 0) entry.accepted = acceptance(checked);
         else delete entry.accepted;
         entry.addedAt = new Date(this.now()).toISOString();
         if (!old) skills.push(entry);
@@ -410,27 +436,36 @@ export class OwnSkills {
     return this.one(name);
   }
 
-  async change(name: string, request: SkillChangeRequest): Promise<OwnSkillInfo> {
+  change(name: string, request: SkillChangeRequest): Promise<OwnSkillInfo> {
+    return this.exclusive(() => this.changeNow(name, request));
+  }
+
+  private async changeNow(name: string, request: SkillChangeRequest): Promise<OwnSkillInfo> {
     this.entry(name);
     const known = this.known.get(name);
     await this.options.config.update((draft) => {
-      const entry = draft.skills!.find((each) => each.name === name)!;
+      const entry = draft.skills?.find((each) => each.name === name);
+      if (!entry) throw new NotFoundError(`You have no skill named "${name}".`);
       this.place(entry, request, draft);
       if (request.on === false) entry.on = false;
       else if (request.on) {
         delete entry.on;
         // The owner has seen what was found in it.
-        if (known && known.findings.length > 0) entry.accepted = known.digest;
+        if (known && known.findings.length > 0) entry.accepted = acceptance(known);
       }
     });
     this.onChange();
     return this.one(name);
   }
 
-  async remove(name: string): Promise<void> {
+  remove(name: string): Promise<void> {
+    return this.exclusive(() => this.removeNow(name));
+  }
+
+  private async removeNow(name: string): Promise<void> {
     this.entry(name);
     await this.options.config.update((draft) => {
-      draft.skills = draft.skills!.filter((entry) => entry.name !== name);
+      draft.skills = (draft.skills ?? []).filter((entry) => entry.name !== name);
       if (draft.skills.length === 0) delete draft.skills;
     });
     this.known.delete(name);
@@ -471,23 +506,41 @@ export class OwnSkills {
     return this.known.get(name)?.digest;
   }
 
-  /** Writes the files of a restore, before its entries are in the config. The answer puts back what was. */
+  /**
+   * Writes the files of a restore, before its entries are in the config; the answer puts back what was. When
+   * a write fails, the ones before it are put back at once. Call it, and save the entries, in `exclusive`.
+   */
   putAll(all: readonly CheckedSkill[]): () => void {
     const before = all.map(
       ({ skill: { name } }) => [name, this.store.load(name), this.known.get(name)] as const,
     );
-    for (const { skill, files, digest, findings } of all) {
-      this.store.save(skill.name, files);
-      this.known.set(skill.name, { skill, digest, findings });
-    }
-    return () => {
-      for (const [name, files, known] of before) {
-        if (files) this.store.save(name, files);
-        else this.store.remove(name);
+    const written: typeof before = [];
+    const undo = () => {
+      for (const [name, files, known] of written) {
         if (known) this.known.set(name, known);
         else this.known.delete(name);
+        try {
+          if (files) this.store.save(name, files);
+          else this.store.remove(name);
+        } catch (error) {
+          this.options.logger.error(
+            { skill: name, reason: (error as Error).message },
+            'The files of an own skill could not be put back',
+          );
+        }
       }
     };
+    try {
+      for (const [index, { skill, files, digest, findings }] of all.entries()) {
+        this.store.save(skill.name, files);
+        written.push(before[index]!);
+        this.known.set(skill.name, { skill, digest, findings });
+      }
+    } catch (error) {
+      undo();
+      throw error;
+    }
+    return undo;
   }
 
   changed(): void {
@@ -524,10 +577,14 @@ export class OwnSkills {
   /** Looks on GitHub whether the folder of any skill has a newer commit. A skill of a fixed commit has none. */
   async check(): Promise<SkillCheckResponse> {
     const problems: SkillCheckResponse['problems'] = [];
+    let asked = 0;
+    let answered = 0;
     for (const { name, source } of this.entries()) {
       if (!source || /^[0-9a-f]{40}$/.test(source.ref ?? '')) continue;
+      asked++;
       try {
         const newest = await this.options.github.newest(source);
+        answered++;
         if (newest === undefined)
           problems.push({ name, reason: 'It is no longer at the address it came from.' });
         else if (newest === source.commit) delete this.state.newer[name];
@@ -538,7 +595,8 @@ export class OwnSkills {
     }
     const names = new Set(this.entries().map(({ name }) => name));
     for (const name of Object.keys(this.state.newer)) if (!names.has(name)) delete this.state.newer[name];
-    this.state.checkedAt = new Date(this.now()).toISOString();
+    // Nothing answered (offline): that was no look, and the next one comes within the hour.
+    if (answered > 0 || asked === 0) this.state.checkedAt = new Date(this.now()).toISOString();
     this.saveState();
     this.onChange();
     return { ...this.info(), problems };

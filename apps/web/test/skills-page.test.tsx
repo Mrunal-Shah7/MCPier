@@ -80,7 +80,7 @@ describe('the list', () => {
     expect(within(notes).getByRole('link')).toHaveAttribute('href', SOURCE.url);
     expect(notes).toHaveTextContent('GitHub has a newer version.');
     expect(screen.getByRole('region', { name: 'away' })).toHaveTextContent(
-      'No client has it: its server is not in mcpier any more.',
+      'No client has it: its server is not in MCPier any more.',
     );
     const risky = screen.getByRole('region', { name: 'risky' });
     expect(risky).toHaveTextContent('Off: firewall');
@@ -94,7 +94,21 @@ describe('the list', () => {
     expect(theirs).toHaveTextContent('Off: server');
   });
 
-  it('none yet: says what to do; a server’s tab names the owner’s for it', async () => {
+  it('one that no profile is left for can be given to all, also without named profiles', async () => {
+    const { calls, user } = open([own('notes', { profiles: [], hidden: 'no_profile' })], {
+      'GET /api/profiles': { profiles: [{ name: 'default', builtIn: true, servers: [] }] },
+      'PATCH /api/skills/notes': own('notes'),
+    });
+    await user.click(await screen.findByRole('button', { name: 'Move notes' }));
+    const dialog = await screen.findByRole('dialog');
+    await user.click(within(dialog).getByRole('checkbox', { name: 'Every profile has it' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Save' }));
+    await waitFor(() =>
+      expect(bodyOf(calls, 'PATCH', '/api/skills/notes')).toEqual({ server: null, profiles: null }),
+    );
+  });
+
+  it('none yet: says what to do', async () => {
     open([]);
     expect(await screen.findByText('No skills of your own yet')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Look for newer' })).not.toBeInTheDocument();

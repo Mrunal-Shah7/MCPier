@@ -1068,6 +1068,7 @@ program
   )
   .option('--server <name>', 'back up only this server, repeatable (default: all)', collect)
   .option('--settings', 'also save the settings (the port is never restored)')
+  .option('--skills', 'with --server: also save your skills that belong to no server')
   .option('--force', 'replace the file if it exists')
   .option('--json', 'print machine-readable JSON')
   .addHelpText(
@@ -1080,7 +1081,13 @@ program
   .action(
     (
       file: string | undefined,
-      options: { server?: string[]; settings?: boolean; force?: boolean; json?: boolean },
+      options: {
+        server?: string[];
+        settings?: boolean;
+        skills?: boolean;
+        force?: boolean;
+        json?: boolean;
+      },
     ) => run(() => backupCommand(file, options)),
   );
 

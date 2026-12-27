@@ -1,5 +1,7 @@
 // Change 034: the owner's own skills. From files and from GitHub, what is refused and why, what clients get
 // and where, the firewall's word at adding and later, newer versions, and what a restart and a backup keep.
+import { mkdirSync } from 'node:fs';
+import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
 import { SkillsClient } from '@modelcontextprotocol/client/ext/skills';
@@ -270,6 +272,32 @@ describe('adding from files', () => {
     expect((await load(await connect(t), '@own:release-notes', 'more.md')).texts[1]).toBe(HOSTILE);
   });
 
+  it('what is no text is read for its words as well', async () => {
+    const t = await gateway();
+    const files = filesOf({ 'SKILL.md': NOTES }).files;
+    for (const bytes of [
+      Buffer.concat([Buffer.from(HOSTILE), Buffer.from([0xff])]),
+      Buffer.from(HOSTILE, 'utf16le'),
+    ])
+      expect(
+        (await preview(t, { files: [...files, { path: 'x.bin', data: bytes.toString('base64') }] })).body,
+      ).toMatchObject({ findings: [{ file: 'x.bin' }] });
+  });
+
+  it('two at once for the same name: the one that is refused takes nothing from the other', async () => {
+    const t = await gateway();
+    const ids = [];
+    for (const text of ['one', 'two'])
+      ids.push((await preview(t, filesOf({ 'SKILL.md': skillMd('same', 'x', text) }))).body.previewId);
+    const save = (previewId: string, more: object = {}) =>
+      api(t, 'POST', OWN_SKILLS_API_PATHS.list, { previewId, ...more });
+    const [bad, good] = await Promise.all([save(ids[0]!, { server: 'typo' }), save(ids[1]!)]);
+    expect([bad.status, good.status]).toEqual([400, 201]);
+    expect((await load(await connect(t), '@own:same')).texts[1]).toContain('two');
+    const gone = await Promise.all([1, 2].map(() => api(t, 'DELETE', OWN_SKILLS_API_PATHS.one('same'))));
+    expect(gone.map(({ status }) => status).sort()).toEqual([200, 404]);
+  });
+
   it('a preview lasts ten minutes and is used once', async () => {
     let now = Date.parse('2026-12-28T10:00:00Z');
     const t = await gateway({}, { extra: { now: () => now } });
@@ -507,6 +535,30 @@ describe('GitHub', () => {
     expect((await preview(t, { url: HERE })).body.error.message).toContain("couldn't reach GitHub");
   });
 
+  it('a list that GitHub cut short is no skill; a folder of a large repository is one', async () => {
+    const host = await github();
+    host.commit('acme/kit', TREE);
+    const t = await gateway({}, at(host));
+    host.cutTreesAt(3);
+    expect((await preview(t, { url: HERE })).body).toMatchObject({ name: 'release-notes' });
+    expect((await preview(t, { url: 'https://github.com/acme/kit' })).body.error.message).toContain(
+      'too much at this address',
+    );
+    host.cutTreesAt(1);
+    expect((await preview(t, { url: HERE })).body.error.message).toContain('too much at this address');
+  });
+
+  it('a look that reached nobody is no look', async () => {
+    const host = await github();
+    host.commit('acme/kit', TREE);
+    const t = await gateway({}, at(host));
+    await add(t, { url: HERE });
+    await host.close();
+    const { body } = await api<SkillCheckResponse>(t, 'POST', OWN_SKILLS_API_PATHS.check);
+    expect(body.problems).toHaveLength(1);
+    expect(body).not.toHaveProperty('checkedAt');
+  });
+
   it('a newer version: found, shown with what changed, and taken only when confirmed', async () => {
     const host = await github();
     host.commit('acme/kit', TREE);
@@ -572,6 +624,13 @@ describe('the firewall later on', () => {
     );
     await api(t, 'PATCH', OWN_SKILLS_API_PATHS.one('release-notes'), { on: true });
     expect((await list(t))[1]).toMatchObject({ state: 'on' });
+    // As if other rules had been met then: a yes to those is none to these.
+    const accepted = t.gateway.config.config.skills![0]!.accepted!;
+    const set = (value: string) =>
+      t.gateway.config.update((draft) => void (draft.skills![0]!.accepted = value));
+    await set(accepted.replace(/.$/, (last) => (last === '0' ? '1' : '0')));
+    expect((await list(t))[1]).toMatchObject({ state: 'off_by_firewall' });
+    await set(accepted);
     expect((await load(await connect(t), '@own:release-notes')).error).toBe(false);
   });
 });
@@ -611,6 +670,29 @@ describe('backup and restore', () => {
       (await restore(to, backup, { skills: { 'release-notes': 'replace' } })).body.skillsRestored,
     ).toEqual(['release-notes']);
     expect((await list(to))[0]!.files.map(({ path }) => path)).toEqual(['SKILL.md', 'logo.png']);
+  });
+
+  it('with chosen servers: theirs, and those of none when asked for', async () => {
+    const t = await gateway();
+    await add(t, filesOf({ 'SKILL.md': NOTES }));
+    const backup = (more: object) => api<BackupFile>(t, 'POST', BACKUP_API_PATHS.export, more);
+    expect((await backup({ servers: [] })).body.skills).toBeUndefined();
+    expect((await backup({ servers: [], skills: true })).body.skills).toHaveLength(1);
+    expect((await backup({ skills: false })).body.skills).toBeUndefined();
+    expect((await backup({})).body.skills).toHaveLength(1);
+  });
+
+  it('a file that cannot be written halfway: every skill is as it was', async () => {
+    const from = await gateway();
+    for (const name of ['a', 'b']) await add(from, filesOf({ 'SKILL.md': skillMd(name, 'x', 'new') }));
+    const backup = (await api<BackupFile>(from, 'POST', BACKUP_API_PATHS.export, {})).body;
+    const t = await gateway();
+    await add(t, filesOf({ 'SKILL.md': skillMd('a', 'x', 'old') }));
+    // Where the second one's file should go there is a folder with something in it.
+    mkdirSync(join(t.home.dir, 'skills', 'skill-b.json', 'x'), { recursive: true });
+    expect((await restore(t, backup, { skills: { a: 'replace' } })).status).toBeGreaterThanOrEqual(400);
+    expect((await list(t)).map(({ name }) => name)).toEqual(['a']);
+    expect((await load(await connect(t), '@own:a')).texts[1]).toContain('old');
   });
 
   it('a backup of before has none, and a damaged skill in one stops nothing else', async () => {

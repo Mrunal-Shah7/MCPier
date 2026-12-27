@@ -98,8 +98,8 @@ prompt injection before the model sees it (firewall).
 
 ## Since change 034
 
-- Every text file of a skill the owner adds is read before it is saved, in any mode of the firewall. With a finding, saving needs a second yes, which
-  holds for exactly these files; other rules or another text switch it off again [tested: `own-skills.test.ts`, `skills-page.test.tsx`].
+- Every file of a skill the owner adds is read before it is saved, in any mode of the firewall. With a finding, saving needs a second yes, which
+  holds for exactly these findings in these files; other rules or another text switch it off again [tested: `own-skills.test.ts`, `skills-page.test.tsx`].
 
 ## Problems found
 

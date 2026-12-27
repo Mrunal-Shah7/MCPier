@@ -39,6 +39,8 @@ import { Switch } from '@/components/ui/switch';
 const PAGE_INFO =
   'A skill tells an agent how to do something. Yours reach every connected client as skills of MCPier, marked as added by you. To change the text of one, add it again.';
 
+const lowerFirst = (text: string) => text.charAt(0).toLowerCase() + text.slice(1);
+
 function PlaceDialog({ skill, onClose }: { skill: OwnSkillInfo; onClose: () => void }) {
   const [place, setPlace] = useState(placeOf(skill));
   const change = useChangeSkill(skill.name);
@@ -115,7 +117,7 @@ export function OwnSkill({ skill, onServer = false }: { skill: OwnSkillInfo; onS
       <PanelBody className="space-y-3">
         {skill.hidden ? (
           <p role="note" className="text-tone-warn-text m-0 text-sm">
-            No client has it: {OWN_SKILL_HIDDEN_LABELS[skill.hidden].toLowerCase()}.
+            No client has it: {lowerFirst(OWN_SKILL_HIDDEN_LABELS[skill.hidden])}.
           </p>
         ) : null}
         {skill.newer ? (

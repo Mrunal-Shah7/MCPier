@@ -24,6 +24,8 @@ export interface GitHubHost extends RunningFixture {
   commit(repo: string, files: GitHubRepo, branch?: string): string;
   /** From now on there are no requests left. */
   exhaust(resetInSeconds: number): void;
+  /** A tree of more files is cut short, as GitHub does with large ones. */
+  cutTreesAt(entries: number): void;
   /** Answers every request with a redirect. */
   redirectTo(url: string | undefined): void;
   requests: { path: string; headers: Record<string, string> }[];
@@ -35,6 +37,7 @@ export async function startGitHubHost(): Promise<GitHubHost> {
   let count = 0;
   let resetAt: number | undefined;
   let redirect: string | undefined;
+  let limit = Infinity;
 
   const running = await listenFixture((request) => {
     const url = new URL(request.url);
@@ -73,15 +76,19 @@ export async function startGitHubHost(): Promise<GitHubHost> {
         .filter(([key]) => key.startsWith(`${repo}#`))
         .flatMap(([, all]) => all)
         .find((each) => each.sha === sha);
-    const tree = /^\/api\/repos\/([^/]+\/[^/]+)\/git\/trees\/([0-9a-f]+)$/.exec(url.pathname);
+    const tree = /^\/api\/repos\/([^/]+\/[^/]+)\/git\/trees\/([0-9a-f]+)(?::(.*))?$/.exec(url.pathname);
     if (tree) {
       const commit = find(tree[1]!, tree[2]!);
       if (!commit) return json(404, { message: 'Not Found' });
+      // `<commit>:<path>` is the tree of that folder, with paths inside it.
+      const root = tree[3] ? `${decodeURIComponent(tree[3])}/` : '';
+      const all = [...commit.files].filter(([path]) => path.startsWith(root));
+      if (all.length === 0) return json(404, { message: 'Not Found' });
       return json(200, {
         sha: commit.sha,
-        truncated: false,
-        tree: [...commit.files].map(([path, { mode, data }]) => ({
-          path,
+        truncated: all.length > limit,
+        tree: all.slice(0, limit).map(([path, { mode, data }]) => ({
+          path: path.slice(root.length),
           mode,
           type: mode === '160000' ? 'commit' : 'blob',
           ...(mode === '160000' ? {} : { size: data.length }),
@@ -113,6 +120,9 @@ export async function startGitHubHost(): Promise<GitHubHost> {
     },
     exhaust(resetInSeconds) {
       resetAt = Math.floor(Date.now() / 1000) + resetInSeconds;
+    },
+    cutTreesAt(entries) {
+      limit = entries;
     },
     redirectTo(to) {
       redirect = to;

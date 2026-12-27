@@ -20,6 +20,8 @@ MCPier passed on only the skills that servers publish. See [spec.md](spec.md).
   the second file that skill points to, in 3 of 3 runs.
 - **Hands-on:** added from a folder in the CLI, listed, removed; its file was gone. In the dashboard: the page, its text and files, a file with an injection (the warning, Save
   held until confirmed), at 1280 and 390 px; nothing wider than the window, no error in the console.
+- **The real GitHub** (public, read only, the fetching code alone): a repository with 20 skills gave the choice, two of its skills came with all files, an unknown address its message.
+- **Reviewer:** 7 important findings and 5 nits, all fixed with tests: a failed restore or two changes at once could lose a skill's files, lists that GitHub cuts, a skill left without a profile, skills missing from a partial backup, an acceptance that covered later findings, a look that reached nobody, files that are no text.
 - **Commands:** type check, lint, format and docs check clean; the full suite runs on `development` with everything on it ([handover](../../handover.md)).
 
 ## Found while building
@@ -28,7 +30,7 @@ MCPier passed on only the skills that servers publish. See [spec.md](spec.md).
 
 ## Not checked
 
-- **The real GitHub:** tests use a stand-in for it.
+- **GitHub's cut lists** of very large repositories: only with the stand-in.
 - **Backup by hand:** the walk's gateway is kept from the real Credential Manager, which a backup needs. Tests cover it.
 - **The folder picker in a real browser** by hand; the test gives it files as a browser does.
 

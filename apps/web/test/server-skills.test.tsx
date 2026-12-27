@@ -94,6 +94,14 @@ describe('the Skills tab', () => {
     expect(await block.findByText(/it holds a secret value/)).toBeInTheDocument();
   });
 
+  it('names the owner’s own for this server beside its skills (change 034)', async () => {
+    const own = (name: string, server?: string) => ({ ...skill(name), id: `@own:${name}`, server });
+    open({}, 'skills', { 'GET /api/skills': { skills: [own('mine', 'files'), own('other')] } });
+    expect(await screen.findByRole('region', { name: 'mine' })).toHaveTextContent('Yours');
+    expect(await screen.findByRole('region', { name: 'triage' })).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'other' })).toBeNull();
+  });
+
   it('switches a skill, and the whole server (AC-4)', async () => {
     const { user, patches } = open();
     await user.click(await screen.findByRole('switch', { name: 'Offer triage' }));

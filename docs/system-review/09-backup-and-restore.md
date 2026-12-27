@@ -42,7 +42,8 @@ another computer in one file.
   `backup.test.tsx`].
 - `offerSkills` and `skillSwitches` are part of the server's entry and travel with it; what the firewall found does not, and is found
   again when the skill is listed or read (change 028) [code].
-- The owner's skills are in every backup, files included. A restore adds the ones not here and keeps those that are, unless told to replace;
+- The owner's skills are in a backup of everything, files included. With chosen servers go theirs; those of no server only with
+  `skills: true` (a box in the dashboard, ticked; `--skills` in the CLI, which says what it left out). A restore adds the ones not here and keeps those that are, unless told to replace;
   one with a finding comes switched off (change 034) [tested: `own-skills.test.ts`, `backup.test.tsx`].
 - Profiles with the same name are merged; the port stays this computer's [code; README.md].
 - **API:** `POST /api/backup/export`, `POST /api/backup/preview`, `POST /api/backup/restore` [code].

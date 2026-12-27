@@ -16,6 +16,8 @@ import { isLeftOut, TOO_LARGE, type SkillFiles } from './own-files.js';
 export const GITHUB_API_URL = 'https://api.github.com';
 export const GITHUB_RAW_URL = 'https://raw.githubusercontent.com';
 const TIMEOUT_MS = 15_000;
+/** For all files of one skill. */
+const FETCH_MS = 2 * 60_000;
 /** The list of a large repository's files is several megabytes. */
 const MAX_LIST_BYTES = 20 * 1024 * 1024;
 const AT_ONCE = 6;
@@ -240,18 +242,18 @@ export class GitHubSkills {
   ): Promise<{ files: SkillFiles; source: OwnSkillSource } | SkillChoices> {
     const { repo, path, commit } = source;
     const tree = await this.json<{ tree?: TreeItem[]; truncated?: boolean }>(
-      `/repos/${repo}/git/trees/${commit}?recursive=1`,
+      // The folder's own tree: the whole one of a large repository is cut short.
+      `/repos/${repo}/git/trees/${commit}${path ? `:${encoded(path)}` : ''}?recursive=1`,
     );
+    if (tree?.truncated)
+      throw new InvalidRequestError(
+        "There is too much at this address to look through. Give the address of the skill's own folder.",
+      );
     const root = path ? `${path}/` : '';
     const below = (Array.isArray(tree?.tree) ? tree.tree : [])
-      .filter((item) => item.path.startsWith(root) && item.type !== 'tree')
-      .map((item) => ({ ...item, path: item.path.slice(root.length) }))
+      .filter((item) => item.type !== 'tree')
       .filter((item) => !isLeftOut(item.path));
     if (!below.some((item) => item.path === SKILL_MANIFEST)) {
-      if (tree?.truncated)
-        throw new InvalidRequestError(
-          'This repository is too large to look through. Give the address of the skill’s own folder.',
-        );
       const at = below
         .filter((item) => item.path.endsWith(`/${SKILL_MANIFEST}`))
         .map((item) => root + item.path.slice(0, -SKILL_MANIFEST.length - 1))
@@ -276,7 +278,8 @@ export class GitHubSkills {
       );
 
     const files: SkillFiles = new Map(below.map((item) => [item.path, Buffer.alloc(0)]));
-    const queue = [...below];
+    let queue = [...below];
+    const until = Date.now() + FETCH_MS;
     const worker = async () => {
       for (let item = queue.shift(); item; item = queue.shift()) {
         const answer = await this.get(
@@ -288,10 +291,17 @@ export class GitHubSkills {
           throw new InvalidRequestError(
             `MCPier could not fetch "${item.path}" from GitHub. Try again in a moment.`,
           );
+        if (Date.now() > until)
+          throw new InvalidRequestError('GitHub took too long to answer. Try again in a moment.');
         files.set(item.path, answer.body);
       }
     };
-    await Promise.all(Array.from({ length: AT_ONCE }, worker));
+    try {
+      await Promise.all(Array.from({ length: AT_ONCE }, worker));
+    } finally {
+      // After a failure the others take nothing more.
+      queue = [];
+    }
     return { files, source };
   }
 }

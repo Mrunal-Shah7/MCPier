@@ -91,6 +91,8 @@ export interface BackupExportRequest {
   servers?: string[];
   /** Include settings (the port is never restored). */
   settings?: boolean;
+  /** Include the owner's skills of no server (default: only when every server goes). A server's go with it. */
+  skills?: boolean;
   /** Needed when the servers use stored secrets. */
   passphrase?: string;
 }

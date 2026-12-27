@@ -272,7 +272,7 @@ export class BackupService {
         );
       }
     }
-    const skills = this.skillsFor(chosen ? names : undefined);
+    const skills = this.skillsFor(chosen ? names : undefined, request.skills ?? !chosen);
     const file: BackupFile = {
       format: BACKUP_FORMAT,
       version: BACKUP_VERSION,
@@ -298,10 +298,10 @@ export class BackupService {
     return file;
   }
 
-  /** The owner's skills with their files: all, or those of the chosen servers. */
-  private skillsFor(servers: ReadonlySet<string> | undefined): BackupSkill[] {
+  /** The owner's skills with their files: those of the chosen servers, and with `others` those of none. */
+  private skillsFor(servers: ReadonlySet<string> | undefined, others: boolean): BackupSkill[] {
     return (this.options.config.config.skills ?? []).flatMap((entry) => {
-      if (servers && !(entry.server !== undefined && servers.has(entry.server))) return [];
+      if (entry.server === undefined ? !others : servers && !servers.has(entry.server)) return [];
       const files = this.options.ownSkills?.filesOf(entry.name);
       if (!files) return [];
       return [
@@ -612,89 +612,96 @@ export class BackupService {
     const profilesCreated: string[] = [];
     const profilesUpdated: string[] = [];
     const { settings } = this.settingsPaths(backup, this.home());
-    const undoSkills = this.options.ownSkills?.putAll(skills.map(({ checked }) => checked));
-    try {
-      await this.options.config.update((draft) => {
-        for (const { item, choice, to } of restoring) {
-          const entry = { ...item.entry, name: to } as unknown as ServerEntry;
-          const index = draft.servers.findIndex((server) => server.name === to);
-          if (choice === 'replace' && index !== -1) draft.servers[index] = entry;
-          else draft.servers.push(entry);
-        }
-        const serverNames = draft.servers.map((server) => server.name);
-        const raw = Array.isArray(draft.profiles) ? [...(draft.profiles as unknown[])] : [];
-        const existing = resolveProfiles(raw, serverNames).profiles;
-        for (const profile of backup.profiles ?? []) {
-          // A name the config would refuse is left out, not stored as a broken profile (TR-015).
-          if (profileNameProblem(profile.name)) {
-            this.options.logger.warn(
-              { profile: profile.name },
-              'Backup profile with an unusable name left out',
-            );
-            continue;
+    const saveAll = async () => {
+      const undoSkills = this.options.ownSkills?.putAll(skills.map(({ checked }) => checked));
+      try {
+        await this.options.config.update((draft) => {
+          for (const { item, choice, to } of restoring) {
+            const entry = { ...item.entry, name: to } as unknown as ServerEntry;
+            const index = draft.servers.findIndex((server) => server.name === to);
+            if (choice === 'replace' && index !== -1) draft.servers[index] = entry;
+            else draft.servers.push(entry);
           }
-          // A profile lists the servers it had that are restored here (or kept under their name).
-          const servers = profile.servers
-            .map((server) => finalName(server))
-            .filter((server) => restoredNames.has(server) || serverNames.includes(server));
-          const known = existing.find((entry) => entry.name === profile.name);
-          if (known) {
-            const added = servers.filter((server) => !known.servers.includes(server));
-            if (added.length === 0) continue;
-            const index = raw.findIndex(
-              (entry) =>
-                typeof entry === 'object' &&
-                entry !== null &&
-                (entry as { name?: unknown }).name === profile.name,
-            );
-            // The servers it gains bring their account limits; the rules it has stay.
-            const gained = accountRules(profile.accounts, (server) =>
-              added.includes(finalName(server)) ? finalName(server) : undefined,
-            );
-            raw[index] = {
-              ...(raw[index] as object),
-              servers: [...known.servers, ...added],
-              ...(gained.accounts ? { accounts: { ...gained.accounts, ...known.accounts } } : {}),
+          const serverNames = draft.servers.map((server) => server.name);
+          const raw = Array.isArray(draft.profiles) ? [...(draft.profiles as unknown[])] : [];
+          const existing = resolveProfiles(raw, serverNames).profiles;
+          for (const profile of backup.profiles ?? []) {
+            // A name the config would refuse is left out, not stored as a broken profile (TR-015).
+            if (profileNameProblem(profile.name)) {
+              this.options.logger.warn(
+                { profile: profile.name },
+                'Backup profile with an unusable name left out',
+              );
+              continue;
+            }
+            // A profile lists the servers it had that are restored here (or kept under their name).
+            const servers = profile.servers
+              .map((server) => finalName(server))
+              .filter((server) => restoredNames.has(server) || serverNames.includes(server));
+            const known = existing.find((entry) => entry.name === profile.name);
+            if (known) {
+              const added = servers.filter((server) => !known.servers.includes(server));
+              if (added.length === 0) continue;
+              const index = raw.findIndex(
+                (entry) =>
+                  typeof entry === 'object' &&
+                  entry !== null &&
+                  (entry as { name?: unknown }).name === profile.name,
+              );
+              // The servers it gains bring their account limits; the rules it has stay.
+              const gained = accountRules(profile.accounts, (server) =>
+                added.includes(finalName(server)) ? finalName(server) : undefined,
+              );
+              raw[index] = {
+                ...(raw[index] as object),
+                servers: [...known.servers, ...added],
+                ...(gained.accounts ? { accounts: { ...gained.accounts, ...known.accounts } } : {}),
+              };
+              profilesUpdated.push(profile.name);
+            } else {
+              raw.push({
+                name: profile.name,
+                ...(profile.description ? { description: profile.description } : {}),
+                servers,
+                ...accountRules(profile.accounts, (server) =>
+                  servers.includes(finalName(server)) ? finalName(server) : undefined,
+                ),
+              });
+              profilesCreated.push(profile.name);
+            }
+          }
+          if (raw.length > 0 || draft.profiles !== undefined) draft.profiles = raw;
+          for (const { entry } of skills) {
+            // What the owner accepted elsewhere counts there: here they see a finding again.
+            const { accepted: _accepted, ...kept } = entry;
+            const restored: OwnSkillEntry = {
+              ...kept,
+              ...(kept.server !== undefined ? { server: finalName(kept.server) } : {}),
             };
-            profilesUpdated.push(profile.name);
-          } else {
-            raw.push({
-              name: profile.name,
-              ...(profile.description ? { description: profile.description } : {}),
-              servers,
-              ...accountRules(profile.accounts, (server) =>
-                servers.includes(finalName(server)) ? finalName(server) : undefined,
-              ),
-            });
-            profilesCreated.push(profile.name);
+            const list = (draft.skills ??= []);
+            const index = list.findIndex(({ name }) => name === entry.name);
+            if (index === -1) list.push(restored);
+            else list[index] = restored;
           }
-        }
-        if (raw.length > 0 || draft.profiles !== undefined) draft.profiles = raw;
-        for (const { entry } of skills) {
-          // What the owner accepted elsewhere counts there: here they see a finding again.
-          const { accepted: _accepted, ...kept } = entry;
-          const restored: OwnSkillEntry = {
-            ...kept,
-            ...(kept.server !== undefined ? { server: finalName(kept.server) } : {}),
-          };
-          const list = (draft.skills ??= []);
-          const index = list.findIndex(({ name }) => name === entry.name);
-          if (index === -1) list.push(restored);
-          else list[index] = restored;
-        }
-        if (request.settings && settings) {
-          // The port stays this computer's: changing it here would cut the dashboard off.
-          draft.settings = {
-            ...draft.settings,
-            ...settings,
-            port: draft.settings.port,
-            // A restore never weakens this computer's approvals or firewall unseen (TR-015).
-            ...keepStricter(draft.settings, settings as Partial<McpierConfig['settings']>),
-          } as McpierConfig['settings'];
-        }
-      });
+          if (request.settings && settings) {
+            // The port stays this computer's: changing it here would cut the dashboard off.
+            draft.settings = {
+              ...draft.settings,
+              ...settings,
+              port: draft.settings.port,
+              // A restore never weakens this computer's approvals or firewall unseen (TR-015).
+              ...keepStricter(draft.settings, settings as Partial<McpierConfig['settings']>),
+            } as McpierConfig['settings'];
+          }
+        });
+      } catch (error) {
+        undoSkills?.();
+        throw error;
+      }
+    };
+    try {
+      await (this.options.ownSkills ? this.options.ownSkills.exclusive(saveAll) : saveAll());
     } catch (error) {
-      undoSkills?.();
       // The config was not saved: the secrets go back to what they were, so a failed restore
       // changes nothing.
       for (const [name, value] of before) {

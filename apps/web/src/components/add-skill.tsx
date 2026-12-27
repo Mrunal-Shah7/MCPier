@@ -84,7 +84,7 @@ export function PlaceFields({
           </p>
         ) : null}
       </div>
-      {!value.server && named.length > 0 ? (
+      {!value.server && (named.length > 0 || value.profiles !== undefined) ? (
         <div className="space-y-2">
           <label className="flex items-center gap-2 text-sm">
             <Checkbox
@@ -195,8 +195,8 @@ export function AddSkillDialog({
     // Only when it opens.
   }, []);
 
-  const pick = async (list: FileList | null) => {
-    const files = [...(list ?? [])].filter(
+  const pick = async (list: File[]) => {
+    const files = list.filter(
       ({ webkitRelativePath }) => !/(^|\/)(\.git|node_modules)\//.test(webkitRelativePath),
     );
     if (files.length === 0) return;
@@ -284,7 +284,11 @@ export function AddSkillDialog({
                     ? { webkitdirectory: '', multiple: true }
                     : { accept: '.md,.markdown' })}
                   onChange={(event) => {
-                    void pick(event.target.files);
+                    void pick([...(event.target.files ?? [])]);
+                  }}
+                  // Emptied first, so that the same file can be chosen again after it was changed.
+                  onClick={(event) => {
+                    event.currentTarget.value = '';
                   }}
                 />
               </div>

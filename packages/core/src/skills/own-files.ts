@@ -75,10 +75,17 @@ export function contentDigest(skill: ListedSkill): string {
 /** What the firewall's rules find, file by file; the frontmatter and the file names count to SKILL.md. */
 export function findingsIn(skill: ListedSkill, files: SkillFiles): SkillFinding[] {
   return skill.files.flatMap(({ path }) => {
-    const text = textOf(files.get(path)!);
+    const bytes = files.get(path)!;
+    // One that is no text is read for its words all the same: a client may show it to the model.
+    const text =
+      textOf(bytes) ??
+      bytes
+        .toString('latin1')
+        .replaceAll('\0', '')
+        .replace(/[^\t\n\r -~]+/g, ' ');
     const parts =
       path === SKILL_MANIFEST ? [skill.entry.frontmatter, skill.files.map((file) => file.path)] : [];
-    const warning = scanDefinition([...parts, ...(text === undefined ? [] : [text])]);
+    const warning = scanDefinition([...parts, text]);
     return warning ? [{ file: path, warning }] : [];
   });
 }

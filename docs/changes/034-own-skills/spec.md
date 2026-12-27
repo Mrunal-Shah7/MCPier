@@ -29,7 +29,7 @@ their own: from a file, a folder, or a GitHub address. Agents find and read them
 - **Dashboard:** a page **Skills** with the owner's and, below, the servers' (each leads to its server's tab). A server's tab also names the owner's for it.
 - **CLI:** `mcpier skills add <file, folder or address> [--server <name>] [--profile <name>…] [--accept-findings] [--yes]`, `skills update <name>`, `skills check`, `skills set <name>`, `skills remove <name>`;
   `skills list`, `show`, `enable` and `disable` take `@own:<name>` too.
-- **Backup:** the owner's skills go along, with their files. A restore adds those that are not here and keeps the ones that are, unless told to replace them.
+- **Backup:** the owner's skills go along, with their files. When only some servers are backed up, theirs go, and the others when asked for. A restore adds those that are not here and keeps the ones that are, unless told to replace them.
 
 ## What will not change
 

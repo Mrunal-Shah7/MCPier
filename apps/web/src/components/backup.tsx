@@ -21,6 +21,7 @@ import {
   type RestoreServerChoice,
 } from '@mcpier/shared';
 import { api } from '@/lib/api';
+import { useOwnSkills } from '@/lib/own-skills';
 import { queryKeys, useSecrets, useServers } from '@/lib/queries';
 import { registryKeys } from '@/lib/registry';
 import { ErrorMessage } from '@/components/common';
@@ -66,6 +67,9 @@ function BackupDialog({ onClose }: { onClose: () => void }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>();
   const chosen = names.filter((name) => !unticked.has(name));
+  const own = (useOwnSkills().data?.skills ?? []).filter((skill) => skill.server === undefined);
+  const [withSkills, setWithSkills] = useState(true);
+  const skillsGo = withSkills && own.length > 0;
   // A passphrase is needed when a chosen server uses a stored secret.
   const usedSecrets = (secrets.data?.secrets ?? []).filter((secret) =>
     secret.usedBy.some((server) => chosen.includes(server)),
@@ -85,12 +89,13 @@ function BackupDialog({ onClose }: { onClose: () => void }) {
       const file = await api.post<BackupFile>(BACKUP_API_PATHS.export, {
         ...(unticked.size > 0 ? { servers: chosen } : {}),
         settings,
+        ...(own.length > 0 ? { skills: withSkills } : {}),
         ...(needsPassphrase ? { passphrase } : {}),
       });
       download(backupFileName(), `${JSON.stringify(file, null, 2)}\n`);
       notify(
         'success',
-        `Backup saved: ${chosen.length} ${chosen.length === 1 ? 'server' : 'servers'}`,
+        `Backup saved: ${chosen.length} ${chosen.length === 1 ? 'server' : 'servers'}${file.skills ? `, ${file.skills.length} of your skills` : ''}`,
         needsPassphrase ? 'Keep the passphrase: restoring needs it.' : undefined,
       );
       onClose();
@@ -153,6 +158,12 @@ function BackupDialog({ onClose }: { onClose: () => void }) {
           />
           <span>Include settings (the port stays each computer's own)</span>
         </label>
+        {own.length > 0 ? (
+          <label className="flex items-center gap-2 text-[13px]">
+            <Checkbox checked={withSkills} onCheckedChange={(on) => setWithSkills(on === true)} />
+            <span>Include your skills that belong to no server ({own.length})</span>
+          </label>
+        ) : null}
         {needsPassphrase ? (
           <div className="space-y-2">
             <p className="text-muted-foreground m-0 text-xs">
@@ -206,7 +217,7 @@ function BackupDialog({ onClose }: { onClose: () => void }) {
           </Button>
           <Button
             type="button"
-            disabled={busy || chosen.length === 0 || problem !== undefined}
+            disabled={busy || (chosen.length === 0 && !skillsGo) || problem !== undefined}
             onClick={() => void save()}
           >
             <DownloadIcon aria-hidden="true" />

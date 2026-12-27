@@ -25,13 +25,13 @@ const slug = z.string().superRefine((value, ctx) => {
 export const SkillSourceSchema = z.looseObject({
   type: z.literal('github'),
   /** `owner/name` */
-  repo: z.string(),
+  repo: z.string().regex(/^[\w.-]+\/[\w.-]+$/, { error: 'must be owner/name' }),
   /** The skill's folder in it; empty for the repository's own. */
   path: z.string(),
   /** The branch or tag; absent for the default branch. */
   ref: z.string().optional(),
   /** The newest commit of that folder when it was taken. */
-  commit: z.string(),
+  commit: z.string().regex(/^[0-9a-f]{40}$/, { error: 'must be a commit' }),
 });
 export type OwnSkillSource = z.infer<typeof SkillSourceSchema>;
 

@@ -9,10 +9,12 @@ import {
   BACKUP_PASSPHRASE_MIN_LENGTH,
   backupFileName,
   backupFileProblem,
+  OWN_SKILLS_API_PATHS,
   revealHidden,
   type BackupFile,
   type BackupPreview,
   type BackupRestoreResponse,
+  type OwnSkillsResponse,
   type RestoreSecretChoice,
   type RestoreSkillChoice,
   type RestoreServerChoice,
@@ -38,6 +40,7 @@ const defaultReader = (): PassphraseReader => ({
 export interface BackupOptions {
   server?: string[];
   settings?: boolean;
+  skills?: boolean;
   force?: boolean;
   json?: boolean;
 }
@@ -82,6 +85,7 @@ export async function backupCommand(
   const backup = await api.request<BackupFile>('POST', BACKUP_API_PATHS.export, {
     ...(options.server?.length ? { servers: options.server } : {}),
     settings: options.settings === true,
+    ...(options.skills ? { skills: true } : {}),
     ...(passphrase ? { passphrase } : {}),
   });
   writeFileSync(target, `${JSON.stringify(backup, null, 2)}\n`);
@@ -98,6 +102,14 @@ export async function backupCommand(
   );
   if (backup.missingSecrets?.length) {
     console.log(`Not stored here, so not in the backup: ${backup.missingSecrets.join(', ')}.`);
+  }
+  if (options.server?.length && !options.skills) {
+    const own = await api.request<OwnSkillsResponse>('GET', OWN_SKILLS_API_PATHS.list);
+    const left = own.skills.filter((skill) => skill.server === undefined).length;
+    if (left > 0)
+      console.log(
+        `Left out: ${left} of your skills ${left === 1 ? 'that belongs' : 'that belong'} to no server (add --skills to include ${left === 1 ? 'it' : 'them'}).`,
+      );
   }
   console.log('Sign-ins are not included: OAuth servers sign in again after a restore.');
   return 0;

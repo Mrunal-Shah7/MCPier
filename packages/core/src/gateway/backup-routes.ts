@@ -52,6 +52,7 @@ export function registerBackupRoutes(app: Hono, services: { backup: BackupServic
     const exportRequest: BackupExportRequest = {
       ...(request.servers ? { servers: request.servers as string[] } : {}),
       settings: request.settings === true,
+      ...(typeof request.skills === 'boolean' ? { skills: request.skills } : {}),
       ...(passphrase ? { passphrase } : {}),
     };
     c.header('cache-control', 'no-store');
@@ -69,6 +70,9 @@ export function registerBackupRoutes(app: Hono, services: { backup: BackupServic
         : {}),
       ...(stringMap(request.secrets, 'secrets')
         ? { secrets: request.secrets as BackupRestoreRequest['secrets'] }
+        : {}),
+      ...(stringMap(request.skills, 'skills')
+        ? { skills: request.skills as BackupRestoreRequest['skills'] }
         : {}),
       settings: request.settings === true,
     };

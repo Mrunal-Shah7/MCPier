@@ -436,6 +436,62 @@ describe('the test guard', () => {
   });
 });
 
+describe('Undo after the review of change 037', () => {
+  it('a Restore over a file that did not parse can be undone, byte for byte', async () => {
+    const t = setup();
+    const good = JSON.stringify({ mcpServers: { github: other } });
+    const file = t.clients.write('cursor', good);
+    await t.service.confirm((await t.service.planApply('cursor')).planId);
+    const broken = '{ "mcpServers": ';
+    writeFileSync(file, broken);
+    const plan = await t.service.planRestore('cursor', t.service.backups('cursor')[0]!.name);
+    const { change } = await t.service.confirm(plan.planId, { acknowledge: true });
+    expect(readFileSync(file, 'utf8')).toBe(good);
+    const undo = await t.service.planUndo(change.id);
+    await t.service.confirm(undo.planId, { acknowledge: true });
+    expect(readFileSync(file, 'utf8')).toBe(broken);
+  });
+
+  it('a file that Apply made and the client then added to: no empty container is left', async () => {
+    const t = setup();
+    t.clients.install('opencode');
+    const { change } = await t.service.confirm((await t.service.planApply('opencode')).planId);
+    const file = t.clients.file('opencode');
+    const now = JSON.parse(readFileSync(file, 'utf8')) as object;
+    writeFileSync(file, JSON.stringify({ $schema: 'https://opencode.ai/config.json', ...now }, null, 2));
+    await t.service.confirm((await t.service.planUndo(change.id)).planId);
+    expect(JSON.parse(readFileSync(file, 'utf8'))).toEqual({ $schema: 'https://opencode.ai/config.json' });
+  });
+
+  it('a comment beside the container is the user’s: both stay', async () => {
+    const t = setup();
+    const file = t.clients.write('vscode', '{\n  "inputs": []\n}\n');
+    const { change } = await t.service.confirm((await t.service.planApply('vscode')).planId);
+    writeFileSync(file, readFileSync(file, 'utf8').replace(/\n {2}\}\n\}/, '\n  } // my servers\n}'));
+    await t.service.confirm((await t.service.planUndo(change.id)).planId);
+    expect(readFileSync(file, 'utf8')).toContain('"servers": {} // my servers');
+  });
+});
+
+describe('Devin (change 030)', () => {
+  it.each([
+    [{ url: url(), transport: 'sse' }, 'needs "transport": "http"'],
+    [{ serverUrl: url() }, 'has its address in "serverUrl"; it belongs in "url"'],
+  ])('%j is outdated, and Apply repairs it', async (entry, reason) => {
+    const t = setup();
+    t.clients.write('devin', JSON.stringify({ mcpServers: { mcpier: entry } }));
+    expect(t.service.status('devin').entries[0]).toMatchObject({ state: 'outdated', reasons: [reason] });
+    await t.service.confirm((await t.service.planApply('devin')).planId);
+    expect(t.service.status('devin').entries[0]).toMatchObject({ state: 'set_up' });
+  });
+
+  it('without a transport it is set up: HTTP is what Devin takes then', () => {
+    const t = setup();
+    t.clients.write('devin', JSON.stringify({ mcpServers: { mcpier: { url: url() } } }));
+    expect(t.service.status('devin').entries[0]).toMatchObject({ state: 'set_up' });
+  });
+});
+
 describe('Cline (change 030)', () => {
   it("MCPier's entry as the Cline CLI writes it is set up, whatever its name", () => {
     const t = setup();
@@ -500,6 +556,16 @@ describe('OpenCode (change 030)', () => {
     await expect(t.service.planRestore('opencode', change.backup!)).rejects.toThrow(message);
     expect(readFileSync(json, 'utf8')).toBe(applied);
     expect(readFileSync(jsonc, 'utf8')).toBe('{}');
+  });
+
+  it('a preview is refused when the other file appears before it is confirmed', async () => {
+    const t = setup();
+    const { json, jsonc } = both(t);
+    t.clients.write('opencode', '{}');
+    const { planId } = await t.service.planApply('opencode');
+    writeFileSync(jsonc, '{}');
+    await expect(t.service.confirm(planId)).rejects.toMatchObject({ code: 'file_changed' });
+    expect(readFileSync(json, 'utf8')).toBe('{}');
   });
 
   it("version 2's layout is shown as not supported and never written", async () => {

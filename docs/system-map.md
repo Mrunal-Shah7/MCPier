@@ -38,7 +38,7 @@ pnpm workspace (`pnpm-workspace.yaml`: `packages/*`, `apps/*`), TypeScript 6 str
 | CLI | `apps/cli` | `mcpier` command (commander): starts the gateway (the CLI build is also the gateway entry), the stdio bridge, and thin admin-API commands; `doctor`. |
 | Dashboard | `apps/web` | React 19 + Vite 8 + React Router + TanStack Query + Tailwind 4 + shadcn/Radix + Motion. Built into `apps/web/dist` and served by the gateway under a strict CSP. |
 | Website | `apps/site` | The landing page, documentation and changelog: Astro 7, built into plain HTML files, no server code. Separate from the gateway and the npm package. |
-| Test fixtures | `packages/test-fixtures` | Fake MCP servers (stdio, stateless HTTP, legacy HTTP, OAuth, cards, skills), a fake MCP registry and icon host. |
+| Test fixtures | `packages/test-fixtures` | Fake MCP servers (stdio, stateless HTTP, legacy HTTP, OAuth, cards, skills), a fake MCP registry, icon host and GitHub. |
 | Root tests | `test/` | Shared helpers (temp home, ports, gateway, CLI), package and safety tests, the Edge end-to-end test. |
 | Packaging | `scripts/` | `build-package.mjs` (rolldown bundle into `dist/package`), `pack-package.mjs` (`npm pack` into `dist/`), `smoke-install.mjs`, `clean.mjs`. |
 
@@ -64,6 +64,7 @@ pnpm workspace (`pnpm-workspace.yaml`: `packages/*`, `apps/*`), TypeScript 6 str
 |---|---|---|---|
 | npm registry (`https://registry.npmjs.org/mcpier-gateway`) | Daily update check (`packages/core/src/update.ts`) | Yes, from a real gateway; never under the test guard | A plain GET with `user-agent: MCPier/<version>` |
 | Official MCP registry (`https://registry.modelcontextprotocol.io/v0.1`) | Search, details, prefill, daily version check of registry servers (`packages/core/src/registry/client.ts`) | Yes; tests use `MCPIER_TEST_REGISTRY_URL` (a fixture) | Search text, server names |
+| GitHub (`https://api.github.com`, `https://raw.githubusercontent.com`) | Skills the owner adds from an address, and the daily look for newer versions of them (`packages/core/src/skills/github.ts`) | Yes; tests use `MCPIER_TEST_GITHUB_URL` (a fixture) | The repository's name and path; no account |
 | Server websites / icon hosts | Server logos (`packages/core/src/icons/`) | Yes | Plain GETs without credentials |
 | The user's MCP servers (stdio processes, remote HTTP, OAuth authorization servers) | What the gateway exists for | Yes: any server added is real | Tool calls and their arguments; OAuth flows |
 | Windows Credential Manager | Secrets and the OAuth store key | Yes; the owner allows it in tests (2026-12-10) | Secret values |

@@ -7,6 +7,7 @@ _2026-12-10. Made from the code and README.md; SPEC.md does not describe either.
 
 | Change | Kind | What will change | Triage | State |
 |---|---|---|---|---|
+| [034](../changes/034-own-skills/spec.md) | full | Skills of the owner's own are read before they are saved | TR-079 | built (`feature/own-skills`) |
 | [028](../changes/028-server-skills/spec.md) | full | The firewall also reads skills and instructions of servers | TR-071 | built (on `development`) |
 | [029](../changes/029-tool-change-review/spec.md) | full | The firewall's rules also read changed and new tool definitions, for the owner | TR-073 | built (on `development`) |
 | [025](../changes/025-debug-run-fixes/build.md) | light | The debug run's bugs | TR-059 to TR-066 | built (`fix/debug-run-59`) |
@@ -94,6 +95,11 @@ prompt injection before the model sees it (firewall).
   [tested: `skills.test.ts`].
 - The files of a skill are read one by one: a finding in the second comes after the first was delivered [code].
 - Loading a skill grants nothing: its tools go through approvals and the firewall like any other [code].
+
+## Since change 034
+
+- Every file of a skill the owner adds is read before it is saved, in any mode of the firewall. With a finding, saving needs a second yes, which
+  holds for exactly these findings in these files; other rules or another text switch it off again [tested: `own-skills.test.ts`, `skills-page.test.tsx`].
 
 ## Problems found
 

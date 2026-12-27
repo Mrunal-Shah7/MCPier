@@ -47,6 +47,15 @@ import { changesList, changesSeen, changesShow } from './commands/changes.js';
 import { execCommand } from './commands/exec.js';
 import { settingsSet, settingsShow } from './commands/settings.js';
 import { skillsList, skillsShow, skillsSwitch } from './commands/skills.js';
+import {
+  skillsAdd,
+  skillsCheck,
+  skillsRemove,
+  skillsSet,
+  skillsUpdate,
+  type AddSkillOptions,
+  type SetSkillOptions,
+} from './commands/own-skills.js';
 import { statusCommand } from './commands/status.js';
 import { stopCommand } from './commands/stop.js';
 import { reportError } from './errors.js';
@@ -751,17 +760,20 @@ changesCommand
 
 const skillsCommand = program
   .command('skills')
-  .description('the skills your servers publish, and which of them clients get')
+  .description('the skills your servers publish and your own, and which of them clients get')
   .addHelpText(
     'after',
     `
-A skill is a server's own instructions for using its tools. To switch all of a server's off, with its
-instructions, name the server alone.
+A skill tells an agent how to do something. To switch all of a server's off, with its
+instructions, name the server alone. Your own have an id that begins with @own: add them from a file, a
+folder or GitHub. MCPier shows each one before it saves it.
 ${examples(
   'mcpier skills list',
   'mcpier skills show github:issue-triage',
   'mcpier skills disable github:issue-triage',
   'mcpier skills disable github',
+  'mcpier skills add ./release-notes',
+  'mcpier skills add https://github.com/owner/repository/tree/main/skills/release-notes --profile work',
 )}`,
   );
 
@@ -792,6 +804,61 @@ for (const [verb, on] of [
     )
     .option('--json', "print the server's skills as JSON")
     .action((target: string, options: { json?: boolean }) => run(() => skillsSwitch(target, on, options)));
+
+for (const [verb, argument, description, action] of [
+  [
+    'add',
+    '<from>',
+    'add a skill of your own: a SKILL.md, a folder with one, or an address on GitHub',
+    skillsAdd,
+  ],
+  ['update', '<skill>', 'take the newest version of a skill of yours that came from GitHub', skillsUpdate],
+] as const) {
+  const command = skillsCommand.command(`${verb} ${argument}`).description(description);
+  if (verb === 'add')
+    command
+      .option('--server <name>', 'it belongs to this server: clients that have the server have it')
+      .option('--profile <name>', 'only this profile has it, repeatable (default: every profile)', collect);
+  command
+    .option('--accept-findings', 'save it although the firewall finds something in it')
+    .option('--dry-run', 'show it without saving anything')
+    .option('--yes', 'save it without a question (needed when not in a terminal)')
+    .option('--json', 'print machine-readable JSON')
+    .action((from: string, options: AddSkillOptions) => run(() => action(from, options)));
+}
+
+skillsCommand
+  .command('check')
+  .description('look on GitHub for newer versions of your skills')
+  .option('--json', 'print machine-readable JSON')
+  .action((options: { json?: boolean }) => run(() => skillsCheck(options)));
+
+skillsCommand
+  .command('set <skill>')
+  .description('change which server or profiles a skill of yours belongs to')
+  .option('--server <name>', 'it belongs to this server')
+  .option('--no-server', 'it belongs to no server')
+  .option('--profile <name>', 'only this profile has it, repeatable', collect)
+  .option('--all-profiles', 'every profile has it')
+  .option('--json', 'print the skill as JSON')
+  .action((skill: string, options: SetSkillOptions, command: Command) =>
+    // Commander fills in `server: true` for an option that has a `--no-` form.
+    run(() =>
+      skillsSet(
+        skill,
+        command.getOptionValueSource('server') === 'cli' ? options : { ...options, server: undefined },
+      ),
+    ),
+  );
+
+skillsCommand
+  .command('remove <skill>')
+  .description('remove a skill of yours, with its files')
+  .option('--yes', 'confirm without a question (needed when not in a terminal)')
+  .option('--json', 'print what was removed as JSON')
+  .action((skill: string, options: { yes?: boolean; json?: boolean }) =>
+    run(() => skillsRemove(skill, options)),
+  );
 
 // ---- sessions
 
@@ -1001,6 +1068,7 @@ program
   )
   .option('--server <name>', 'back up only this server, repeatable (default: all)', collect)
   .option('--settings', 'also save the settings (the port is never restored)')
+  .option('--skills', 'with --server: also save your skills that belong to no server')
   .option('--force', 'replace the file if it exists')
   .option('--json', 'print machine-readable JSON')
   .addHelpText(
@@ -1013,7 +1081,13 @@ program
   .action(
     (
       file: string | undefined,
-      options: { server?: string[]; settings?: boolean; force?: boolean; json?: boolean },
+      options: {
+        server?: string[];
+        settings?: boolean;
+        skills?: boolean;
+        force?: boolean;
+        json?: boolean;
+      },
     ) => run(() => backupCommand(file, options)),
   );
 
@@ -1030,6 +1104,7 @@ program
     collect,
   )
   .option('--overwrite-secrets', "overwrite every secret already here with the backup's value")
+  .option('--replace-skill <name>', "replace this skill of yours here with the backup's, repeatable", collect)
   .option('--settings', "restore the backup's settings (all but the port)")
   .option('--dry-run', 'show the preview without changing anything')
   .option('--yes', 'confirm without a question (needed when not in a terminal)')
@@ -1051,6 +1126,7 @@ program
         skip?: string[];
         overwriteSecret?: string[];
         overwriteSecrets?: boolean;
+        replaceSkill?: string[];
         settings?: boolean;
         dryRun?: boolean;
         yes?: boolean;

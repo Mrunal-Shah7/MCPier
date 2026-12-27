@@ -132,6 +132,8 @@ export function differences(raw: unknown, expected: ClientEntrySpec['value']): s
   const actual = withoutTransportLevel(raw);
   const reasons: string[] = [];
   if (typeof expected.url === 'string') {
+    if (typeof actual.url !== 'string' && typeof actual.serverUrl === 'string')
+      return ['has its address in "serverUrl"; it belongs in "url"'];
     if (typeof actual.url !== 'string')
       return ['uses the stdio bridge; MCPier now gives this client the HTTP endpoint'];
     if (actual.url !== expected.url) {
@@ -148,6 +150,10 @@ export function differences(raw: unknown, expected: ClientEntrySpec['value']): s
     }
     if (expected.type !== undefined && actual.type !== expected.type) {
       reasons.push(`needs "type": "${String(expected.type)}"`);
+    }
+    // Devin's word for the type; without it an address is HTTP.
+    if (expected.transport !== undefined && ![undefined, expected.transport].includes(actual.transport)) {
+      reasons.push(`needs "transport": "${String(expected.transport)}"`);
     }
     return reasons;
   }

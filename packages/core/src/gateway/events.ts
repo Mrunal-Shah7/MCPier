@@ -112,6 +112,11 @@ export class GatewayEventHub extends EventEmitter<{ event: [GatewayEvent] }> {
     );
   }
 
+  /** The owner's own skills changed. */
+  ownSkillsChanged(names: string[]): void {
+    this.publish({ type: 'own_skills_changed', data: { names } });
+  }
+
   /** Secrets were set or deleted: the current names, never values. */
   secretsChanged(names: string[]): void {
     this.publish({ type: 'secrets_changed', data: { names: [...names].sort() } });

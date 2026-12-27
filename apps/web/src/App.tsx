@@ -23,6 +23,7 @@ import { NotSignedIn } from '@/pages/not-signed-in';
 import { ServersPage } from '@/pages/servers';
 import { ServerDetailPage } from '@/pages/server-detail';
 import { AddServerPage, EditServerPage } from '@/pages/add-server';
+import { SkillsPage } from '@/pages/skills';
 import { ToolsPage } from '@/pages/tools';
 import { SecretsPage } from '@/pages/secrets';
 import { ClientsPage, ConnectRedirect } from '@/pages/clients';
@@ -82,6 +83,7 @@ function SignedIn({ onSignedOut }: { onSignedOut: () => void }) {
             <Route path="/profiles/new" element={<ProfileEditPage />} />
             <Route path="/profiles/:name/edit" element={<ProfileEditPage />} />
             <Route path="/tools" element={<ToolsPage />} />
+            <Route path="/skills" element={<SkillsPage />} />
             <Route path="/calls" element={<CallLogPage />} />
             <Route path="/usage" element={<UsagePage />} />
             <Route path="/tester" element={<TesterRedirect />} />

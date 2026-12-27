@@ -54,7 +54,9 @@ const OPENCODE_PLACEHOLDER = /\{(?:env|file):[^{}]*\}/;
 function openCodePlaceholder(value: unknown, field = ''): string | undefined {
   if (typeof value === 'string') {
     const found = OPENCODE_PLACEHOLDER.exec(value)?.[0];
-    return found && `${field} holds the placeholder ${found}: put the real value in its place.`;
+    if (!found) return undefined;
+    const shown = found.length > 60 ? `${found.slice(0, 59)}…` : found;
+    return `${field} holds the placeholder ${shown}: put the real value in its place.`;
   }
   if (typeof value !== 'object' || value === null) return undefined;
   for (const [key, item] of Object.entries(value)) {

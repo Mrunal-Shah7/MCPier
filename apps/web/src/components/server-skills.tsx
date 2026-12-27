@@ -4,6 +4,7 @@
 import { useState } from 'react';
 import { ChevronDownIcon } from 'lucide-react';
 import {
+  OWN_SKILLS,
   revealHidden,
   revealName,
   SKILL_STATE_LABELS,
@@ -11,26 +12,29 @@ import {
   type SkillInfo,
   type SkillState,
 } from '@mcpier/shared';
+import { useOwnSkills } from '@/lib/own-skills';
 import { useServerSkills, useSkillFile, useSkillSwitch } from '@/lib/skills';
 import { cn } from '@/lib/utils';
 import { ErrorMessage, LoadingRows } from '@/components/common';
 import { EmptyLine, Panel, PanelBody, PanelHeader, Stack } from '@/components/kit';
 import { Warning } from '@/components/server-changes';
 import { ToneBadge } from '@/components/status-badge';
+import { OwnSkill } from '@/pages/skills';
 import { Button } from '@/components/ui/button';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 
-const STATE_TONES: Record<SkillState, 'ok' | 'off' | 'warn'> = {
+export const STATE_TONES: Record<SkillState, 'ok' | 'off' | 'warn'> = {
   on: 'ok',
   off_by_owner: 'off',
   off_by_firewall: 'warn',
 };
 
-const sizeOf = (bytes: number) => (bytes < 1024 ? `${bytes} bytes` : `${(bytes / 1024).toFixed(1)} KB`);
+export const sizeOf = (bytes: number) =>
+  bytes < 1024 ? `${bytes} bytes` : `${(bytes / 1024).toFixed(1)} KB`;
 
-function ServerText({ label, children }: { label: string; children: string }) {
+export function ServerText({ label, children }: { label: string; children: string }) {
   return (
     <pre
       aria-label={label}
@@ -60,7 +64,8 @@ function FileText({
   );
 }
 
-function Files({ server, skill }: { server: string; skill: SkillInfo }) {
+/** The files of a skill, one shown at a time. `server` is `@own` for the owner's. */
+export function SkillFiles({ server, skill }: { server: string; skill: Pick<SkillInfo, 'name' | 'files'> }) {
   const [chosen, setChosen] = useState(skill.files[0]?.path ?? '');
   // A new listing may have taken the chosen file away.
   const file = skill.files.find(({ path }) => path === chosen) ?? skill.files[0]!;
@@ -114,7 +119,7 @@ function Skill({ server, skill, offer }: { server: string; skill: SkillInfo; off
         {notNative ? (
           <p className="text-muted-foreground m-0 text-xs">
             {notNative.reason === 'name_taken'
-              ? `Offered only through load_skill: ${notNative.by} has a skill of the same name.`
+              ? `Offered only through load_skill: ${notNative.by === OWN_SKILLS ? 'you have' : `${notNative.by} has`} a skill of the same name.`
               : 'Offered only through load_skill: the native list is full.'}
           </p>
         ) : null}
@@ -131,7 +136,9 @@ function Skill({ server, skill, offer }: { server: string; skill: SkillInfo; off
               Text and files <span className="text-faint text-[11px]">{skill.files.length}</span>
             </Button>
           </CollapsibleTrigger>
-          <CollapsibleContent>{open ? <Files server={server} skill={skill} /> : null}</CollapsibleContent>
+          <CollapsibleContent>
+            {open ? <SkillFiles server={server} skill={skill} /> : null}
+          </CollapsibleContent>
         </Collapsible>
       </PanelBody>
     </Panel>
@@ -142,6 +149,7 @@ export function SkillsTab({ detail }: { detail: ServerDetailResponse }) {
   const server = detail.server.name;
   const list = useServerSkills(server);
   const change = useSkillSwitch(server);
+  const mine = (useOwnSkills().data?.skills ?? []).filter((skill) => skill.server === server);
   if (list.isPending) return <LoadingRows label="Loading the skills" />;
   if (list.error) return <ErrorMessage error={list.error} title="Cannot load the skills" />;
   const { skills, unsupported, instructions, offer } = list.data;
@@ -163,6 +171,9 @@ export function SkillsTab({ detail }: { detail: ServerDetailResponse }) {
           <Label htmlFor="offer-skills">Offer skills and instructions</Label>
         </div>
       </div>
+      {mine.map((skill) => (
+        <OwnSkill key={skill.name} skill={skill} onServer />
+      ))}
       {nothing ? (
         <Panel>
           <EmptyLine>This server sends no skills or instructions.</EmptyLine>

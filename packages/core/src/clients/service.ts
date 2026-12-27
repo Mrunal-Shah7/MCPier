@@ -591,10 +591,18 @@ export class ClientService {
         replaced,
         undoes: change.id,
         ...(was && left && document.bytes?.equals(left) ? { original: was } : {}),
-        ...(was && !hasContainer(documentFromBytes(target, was, true)) ? { dropContainer: true } : {}),
+        ...(this.addedContainer(target, change, was) ? { dropContainer: true } : {}),
       },
       () => this.buildUndo(changeId),
     );
+  }
+
+  /** Whether the member that holds servers came with this change. A file that was unreadable does not say. */
+  private addedContainer(target: ClientTarget, change: ClientChange, was: Buffer | undefined): boolean {
+    if (change.backup === null) return change.kind === 'apply' || change.kind === 'import';
+    if (!was) return false;
+    const before = documentFromBytes(target, was, true);
+    return before.parsed.ok && !hasContainer(before);
   }
 
   async planRestore(client: string, backup: string): Promise<ClientPlanPreview> {
@@ -666,6 +674,16 @@ export class ClientService {
     }
     const { target } = plan;
     assertClientPathAllowed(target.file, this.env);
+    if (
+      target.client === 'opencode' &&
+      !getPlatform().samePath(this.target(target.client).file, target.file)
+    ) {
+      this.plans.delete(planId);
+      throw new ClientError(
+        'file_changed',
+        `${target.label} uses ${this.target(target.client).file} by now, so nothing was written. Preview the change again.`,
+      );
+    }
     const current = existsSync(target.file) ? readFileSync(target.file) : undefined;
     if (hashBytes(current) !== plan.hash) {
       this.plans.delete(planId);
@@ -790,7 +808,8 @@ export class ClientService {
     } catch {
       return 'it could not be read back';
     }
-    if (plan.restore) return bytes.equals(written) ? undefined : 'the file on disk is not the backup';
+    if (plan.restore || plan.original)
+      return bytes.equals(written) ? undefined : 'the file on disk is not the backup';
     const document = documentFromBytes(plan.target, bytes, true);
     if (!document.parsed.ok)
       return `it does not parse (line ${document.parsed.line}, column ${document.parsed.column})`;

@@ -35,6 +35,7 @@ const ACTIONS: { label: string; to: string }[] = [
   { label: 'Search tools as a model would', to: '/tools' },
   { label: 'Connect a client', to: '/clients' },
   { label: 'New profile', to: '/profiles/new' },
+  { label: 'Add a skill', to: '/skills' },
   { label: 'Add a secret', to: '/secrets' },
 ];
 

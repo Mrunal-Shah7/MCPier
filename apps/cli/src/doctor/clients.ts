@@ -56,11 +56,12 @@ export function checkClient(location: ClientLocation, inputs: ClientCheckInputs)
     };
   }
   if (document.parsed.unsupported) {
+    const own = inputs.expected(location.client, 'default');
     return {
       ...base,
       status: 'warn',
       message: `${location.label}: ${target.file}: ${document.parsed.unsupported}`,
-      fix: `Add MCPier's address yourself; "${connect}" shows it. MCPier does not write this file.`,
+      fix: `MCPier does not write this file. Add it yourself under "mcp", "servers": "mcpier": ${JSON.stringify(own && typeof own !== 'string' ? own.value : {})}.`,
     };
   }
   const recognised = recognise(document.parsed.entries);

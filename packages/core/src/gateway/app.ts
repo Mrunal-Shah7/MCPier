@@ -45,6 +45,8 @@ import { registerOAuthRoutes } from './oauth-routes.js';
 import { registerProfileRoutes } from './profile-routes.js';
 import { registerApprovalRoutes } from './approval-routes.js';
 import { registerChangeRoutes } from './change-routes.js';
+import type { OwnSkills } from '../skills/own.js';
+import { registerOwnSkillRoutes } from './own-skill-routes.js';
 import { registerSkillRoutes } from './skill-routes.js';
 import { registerMetaTextRoutes } from './meta-text-routes.js';
 import { serveWeb } from './web.js';
@@ -109,6 +111,8 @@ export interface AppServices {
   registry: RegistryService;
   /** Backup and restore of servers, profiles, settings and their secrets. */
   backup: BackupService;
+  /** The owner's own skills. */
+  ownSkills?: OwnSkills;
   /** Heartbeat interval on the event stream (tests shorten it). */
   heartbeatMs: number;
   /** The port the gateway listens on (for the connect snippets). */
@@ -300,6 +304,7 @@ export function createApp(options: AppOptions): Hono {
   registerAccountRoutes(app, options.services);
   registerChangeRoutes(app, options.services);
   if (options.services.meta.skills) registerSkillRoutes(app, options.services, options.services.meta.skills);
+  if (options.services.ownSkills) registerOwnSkillRoutes(app, options.services.ownSkills);
   registerMetaTextRoutes(app, options.services, options.logger);
 
   // ---- OAuth callback (public, outside /api; the Host/Origin checks still apply). A browser

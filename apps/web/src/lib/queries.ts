@@ -38,6 +38,8 @@ export const queryKeys = {
   /** What changed in a server's tools (change 029). */
   changes: (name: string) => ['changes', name] as const,
   skills: (server: string) => ['skills', server] as const,
+  /** The owner's own (change 034). */
+  ownSkills: ['own-skills'] as const,
   /** With the file's digest: a changed file is another one, and is read again. */
   skillFile: (server: string, skill: string, file: string, digest: string) =>
     ['skill-file', server, skill, file, digest] as const,
@@ -180,6 +182,8 @@ export function applyEvent(client: Client, event: GatewayEvent): void {
       void client.invalidateQueries({ queryKey: queryKeys.server(event.data.name) });
       void client.invalidateQueries({ queryKey: queryKeys.changes(event.data.name) });
       void client.invalidateQueries({ queryKey: queryKeys.skills(event.data.name) });
+      // Whether clients have one of the owner's follows its server.
+      void client.invalidateQueries({ queryKey: queryKeys.ownSkills });
       void client.invalidateQueries({ queryKey: queryKeys.tools });
       void client.invalidateQueries({ queryKey: queryKeys.secrets });
       void client.invalidateQueries({ queryKey: queryKeys.status });
@@ -198,6 +202,13 @@ export function applyEvent(client: Client, event: GatewayEvent): void {
       void client.invalidateQueries({ queryKey: ['server'] });
       void client.invalidateQueries({ queryKey: ['changes'] });
       void client.invalidateQueries({ queryKey: ['skills'] });
+      void client.invalidateQueries({ queryKey: queryKeys.ownSkills });
+      return;
+    }
+    case 'own_skills_changed': {
+      void client.invalidateQueries({ queryKey: queryKeys.ownSkills });
+      void client.invalidateQueries({ queryKey: ['skills'] });
+      void client.invalidateQueries({ queryKey: queryKeys.metaTexts });
       return;
     }
     case 'config_problem': {
@@ -224,6 +235,7 @@ export function applyEvent(client: Client, event: GatewayEvent): void {
       void client.invalidateQueries({ queryKey: queryKeys.servers });
       void client.invalidateQueries({ queryKey: ['server'] });
       void client.invalidateQueries({ queryKey: queryKeys.connect });
+      void client.invalidateQueries({ queryKey: queryKeys.ownSkills });
       return;
     }
     case 'update_status': {

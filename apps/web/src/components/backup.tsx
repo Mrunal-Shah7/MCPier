@@ -17,9 +17,11 @@ import {
   type BackupPreview,
   type BackupRestoreResponse,
   type RestoreSecretChoice,
+  type RestoreSkillChoice,
   type RestoreServerChoice,
 } from '@mcpier/shared';
 import { api } from '@/lib/api';
+import { useOwnSkills } from '@/lib/own-skills';
 import { queryKeys, useSecrets, useServers } from '@/lib/queries';
 import { registryKeys } from '@/lib/registry';
 import { ErrorMessage } from '@/components/common';
@@ -65,6 +67,9 @@ function BackupDialog({ onClose }: { onClose: () => void }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>();
   const chosen = names.filter((name) => !unticked.has(name));
+  const own = (useOwnSkills().data?.skills ?? []).filter((skill) => skill.server === undefined);
+  const [withSkills, setWithSkills] = useState(true);
+  const skillsGo = withSkills && own.length > 0;
   // A passphrase is needed when a chosen server uses a stored secret.
   const usedSecrets = (secrets.data?.secrets ?? []).filter((secret) =>
     secret.usedBy.some((server) => chosen.includes(server)),
@@ -84,12 +89,13 @@ function BackupDialog({ onClose }: { onClose: () => void }) {
       const file = await api.post<BackupFile>(BACKUP_API_PATHS.export, {
         ...(unticked.size > 0 ? { servers: chosen } : {}),
         settings,
+        ...(own.length > 0 ? { skills: withSkills } : {}),
         ...(needsPassphrase ? { passphrase } : {}),
       });
       download(backupFileName(), `${JSON.stringify(file, null, 2)}\n`);
       notify(
         'success',
-        `Backup saved: ${chosen.length} ${chosen.length === 1 ? 'server' : 'servers'}`,
+        `Backup saved: ${chosen.length} ${chosen.length === 1 ? 'server' : 'servers'}${file.skills ? `, ${file.skills.length} of your skills` : ''}`,
         needsPassphrase ? 'Keep the passphrase: restoring needs it.' : undefined,
       );
       onClose();
@@ -105,8 +111,8 @@ function BackupDialog({ onClose }: { onClose: () => void }) {
         <DialogHeader>
           <DialogTitle>Back up</DialogTitle>
           <DialogDescription>
-            Saves the servers, the profiles that list them and their secrets in one file to restore on another
-            computer. Sign-ins are not included.
+            Saves the servers, the profiles that list them, their secrets and your own skills in one file to
+            restore on another computer. Sign-ins are not included.
           </DialogDescription>
         </DialogHeader>
         <fieldset className="m-0 min-w-0 space-y-1.5 border-0 p-0">
@@ -152,6 +158,12 @@ function BackupDialog({ onClose }: { onClose: () => void }) {
           />
           <span>Include settings (the port stays each computer's own)</span>
         </label>
+        {own.length > 0 ? (
+          <label className="flex items-center gap-2 text-[13px]">
+            <Checkbox checked={withSkills} onCheckedChange={(on) => setWithSkills(on === true)} />
+            <span>Include your skills that belong to no server ({own.length})</span>
+          </label>
+        ) : null}
         {needsPassphrase ? (
           <div className="space-y-2">
             <p className="text-muted-foreground m-0 text-xs">
@@ -205,7 +217,7 @@ function BackupDialog({ onClose }: { onClose: () => void }) {
           </Button>
           <Button
             type="button"
-            disabled={busy || chosen.length === 0 || problem !== undefined}
+            disabled={busy || (chosen.length === 0 && !skillsGo) || problem !== undefined}
             onClick={() => void save()}
           >
             <DownloadIcon aria-hidden="true" />
@@ -239,6 +251,7 @@ function RestoreDialog({ onClose }: { onClose: () => void }) {
   const [preview, setPreview] = useState<BackupPreview | undefined>();
   const [servers, setServers] = useState<Record<string, RestoreServerChoice>>({});
   const [secrets, setSecrets] = useState<Record<string, RestoreSecretChoice>>({});
+  const [skills, setSkills] = useState<Record<string, RestoreSkillChoice>>({});
   const [settings, setSettings] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>();
@@ -302,6 +315,7 @@ function RestoreDialog({ onClose }: { onClose: () => void }) {
         ...(passphrase ? { passphrase } : {}),
         servers,
         secrets,
+        ...(Object.keys(skills).length > 0 ? { skills } : {}),
         settings,
       });
       for (const key of [
@@ -310,6 +324,7 @@ function RestoreDialog({ onClose }: { onClose: () => void }) {
         queryKeys.profiles,
         queryKeys.settings,
         queryKeys.metaTexts,
+        queryKeys.ownSkills,
         queryKeys.tools,
       ]) {
         void client.invalidateQueries({ queryKey: key });
@@ -317,6 +332,7 @@ function RestoreDialog({ onClose }: { onClose: () => void }) {
       void client.invalidateQueries({ queryKey: registryKeys.updates });
       const count = result.added.length + result.replaced.length + result.renamed.length;
       const notes = [
+        result.skillsRestored?.length ? `Your skills: ${result.skillsRestored.join(', ')}.` : '',
         result.signIn.length > 0 ? `Sign in again: ${result.signIn.join(', ')}.` : '',
         result.secretsMissing.length > 0 ? `Still missing secrets: ${result.secretsMissing.join(', ')}.` : '',
       ].filter(Boolean);
@@ -339,6 +355,9 @@ function RestoreDialog({ onClose }: { onClose: () => void }) {
       (secret) => neededSecrets.has(secret.name) && !secret.included && !secret.exists,
     ) ?? [];
   const signIn = restoring.filter((server) => server.oauth);
+  const restoredSkills = (preview?.skills ?? []).filter(
+    ({ name, exists, problem }) => !problem && (!exists || skills[name] === 'replace'),
+  ).length;
   return (
     <Dialog open onOpenChange={(isOpen) => !isOpen && onClose()}>
       <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto">
@@ -506,6 +525,41 @@ function RestoreDialog({ onClose }: { onClose: () => void }) {
                 </ul>
               </section>
             ) : null}
+            {preview.skills?.length ? (
+              <section aria-label="Your skills" className="space-y-2">
+                <h3 className="m-0 text-sm font-semibold">Your skills</h3>
+                <ul className="m-0 list-none divide-y rounded-lg border p-0">
+                  {preview.skills.map(({ name, exists, same, finding, problem }) => (
+                    <li key={name} className="flex flex-wrap items-center gap-2 px-3 py-2">
+                      <span className="font-mono">{name}</span>
+                      <span className="text-muted-foreground text-xs">
+                        {problem
+                          ? `Cannot be restored: ${problem}`
+                          : same
+                            ? 'Here already, the same'
+                            : finding
+                              ? 'Off until you switch it on: the firewall finds something in it'
+                              : ''}
+                      </span>
+                      {exists && !same && !problem ? (
+                        <Select
+                          aria-label={`What to do with the skill ${name}`}
+                          className="ml-auto"
+                          controlSize="sm"
+                          value={skills[name] ?? 'keep'}
+                          onChange={(event) =>
+                            setSkills({ ...skills, [name]: event.target.value as RestoreSkillChoice })
+                          }
+                        >
+                          <option value="keep">Keep the one here</option>
+                          <option value="replace">Replace with the backup's</option>
+                        </Select>
+                      ) : null}
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            ) : null}
             {preview.settings ? (
               <label className="flex items-start gap-2">
                 <Checkbox
@@ -574,14 +628,16 @@ function RestoreDialog({ onClose }: { onClose: () => void }) {
           {preview ? (
             <Button
               type="button"
-              disabled={busy || (restoring.length === 0 && !settings)}
+              disabled={busy || (restoring.length === 0 && !settings && restoredSkills === 0)}
               onClick={() => void restore()}
             >
               <ArchiveRestoreIcon aria-hidden="true" />
               {busy
                 ? 'Restoring…'
                 : restoring.length === 0
-                  ? 'Restore settings'
+                  ? restoredSkills > 0
+                    ? 'Restore skills'
+                    : 'Restore settings'
                   : `Restore ${restoring.length} ${restoring.length === 1 ? 'server' : 'servers'}`}
             </Button>
           ) : (

@@ -343,3 +343,30 @@ describe('a sign-in while it is being finished (change 037, TR-082)', () => {
     expect(body.status.pending).toBeUndefined();
   });
 });
+
+describe('signing out while a sign-in is being finished (TR-086)', () => {
+  it('wins: no token is kept', async () => {
+    world = await startOAuthWorld();
+    const w = world;
+    const started = await w.startSignIn();
+    // The sign-out comes while the code is exchanged for tokens.
+    const service = w.t.gateway.oauth as unknown as { fetchFn: typeof fetch };
+    const real = service.fetchFn;
+    let signedOut = false;
+    service.fetchFn = async (...args) => {
+      const answer = await real(...args);
+      if (!signedOut && args[1]?.method === 'POST') {
+        signedOut = true;
+        await w.t.gateway.oauth.signOut(OAUTH_SERVER);
+      }
+      return answer;
+    };
+    const page = await w.finish(started.authorizationUrl);
+    service.fetchFn = real;
+    expect(signedOut).toBe(true);
+    expect(page.html).toContain('before the sign-in was finished');
+    const { body } = await w.api<AuthStatusResponse>('GET', AUTH_API_PATHS.status(OAUTH_SERVER));
+    expect(body.status).toMatchObject({ signedIn: false });
+    expect(body.status.pending).toBeUndefined();
+  });
+});

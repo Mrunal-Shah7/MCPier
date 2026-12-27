@@ -8,6 +8,7 @@ _2026-12-10. Made from the code, SPEC.md (2.0.0, sections 3, 6.4, 7.3 and 9) and
 | Change | Kind | What will change | Triage | State |
 |---|---|---|---|---|
 | [031](../changes/031-linux/spec.md) | full | MCPier on Linux | TR-075 | built (on `development`) |
+| [034](../changes/034-own-skills/spec.md) | full | A Skills page; `skills` in `config.json`; files in `<data>/skills/` | TR-079 | built (`feature/own-skills`) |
 | [028](../changes/028-server-skills/spec.md) | full | A Skills tab; migration 9; three routes; the drawer's section is called Changes | TR-071 | built (on `development`) |
 | [033](../changes/033-meta-tool-texts/spec.md) | full | Settings → Tools & search gets Texts for the model; one new route | TR-078, TR-080 | built (on `development`) |
 | [032](../changes/032-mcp-sdk-2-6/build.md) | light | MCP SDK 2.6.0 | TR-077 | built (on `development`) |
@@ -129,6 +130,14 @@ npm package.
   `migration-9.test.ts`].
 - The server's page has the tab Skills; the drawer's section is now Changes, with one line a server for tools, skills and
   instructions [tested: `server-skills.test.tsx`, `notifications.test.tsx`].
+
+## Since change 034
+
+- The page Skills (`/skills`) shows the owner's skills and, below, the servers'. API: `GET|POST /api/skills`, `POST /api/skills/preview`,
+  `POST /api/skills/check`, `PATCH|DELETE /api/skills/:name`, `GET …/file?file=` [tested: `own-skills.test.ts`, `skills-page.test.tsx`].
+- `config.json` has an entry for each; its files are in `<data>/skills/skill-<name>.json`. No path of a skill becomes a path on this
+  computer [tested: `own-skills.test.ts`].
+- GitHub is asked at two fixed hosts, never through a redirect to another; daily while the update check is on [tested: `own-skills.test.ts`].
 
 ## Since change 031 (Linux)
 

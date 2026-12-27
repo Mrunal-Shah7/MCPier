@@ -6,7 +6,7 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { defaultConfig, type BackupFile, type BackupPreview } from '@mcpier/shared';
-import { fakeApi, renderApp, server, status, type FakeCall } from './helpers';
+import { fakeApi, renderApp, selectOption, server, status, type FakeCall } from './helpers';
 
 const BACKUP: BackupFile = {
   format: 'mcpier-backup',
@@ -222,6 +222,58 @@ describe('Settings: Backup & restore', () => {
         .getAllByRole('listitem')
         .map((item) => item.textContent),
     ).toEqual(["call_toolback to MCPier's own", 'executeNew [U+202E]text.']);
+  });
+
+  it('Restore: your skills, one that is here kept unless it is to be replaced (change 034)', async () => {
+    const { calls } = fakeApi({
+      ...routes([]),
+      'POST /api/backup/preview': {
+        ...PREVIEW,
+        servers: PREVIEW.servers.map((entry) => ({ ...entry, exists: true })),
+        skills: [
+          { name: 'notes', description: 'x', exists: true, same: false },
+          { name: 'same', description: 'x', exists: true, same: true },
+          { name: 'bad', description: '', exists: false, same: false, problem: 'it is damaged' },
+        ],
+      },
+      'POST /api/backup/restore': {
+        added: [],
+        replaced: [],
+        renamed: [],
+        skipped: [],
+        secretsStored: [],
+        secretsKept: [],
+        secretsMissing: [],
+        profilesCreated: [],
+        profilesUpdated: [],
+        settings: false,
+        signIn: [],
+        restarted: [],
+        skillsRestored: ['notes'],
+        skillsKept: ['same'],
+      },
+    });
+    const user = userEvent.setup();
+    renderApp('/settings?tab=backups');
+    const panel = await screen.findByRole('region', { name: 'Backup and restore' });
+    await user.click(within(panel).getByRole('button', { name: 'Restore…' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Restore a backup' });
+    const { secrets: _secrets, ...plain } = BACKUP;
+    const file = new File([JSON.stringify(plain)], 'b.json', { type: 'application/json' });
+    fireEvent.change(within(dialog).getByLabelText('Backup file'), { target: { files: [file] } });
+    await waitFor(() => expect(within(dialog).getByRole('button', { name: 'Preview' })).toBeEnabled());
+    await user.click(within(dialog).getByRole('button', { name: 'Preview' }));
+    const skills = await within(dialog).findByRole('region', { name: 'Your skills' });
+    expect(skills).toHaveTextContent('Here already, the same');
+    expect(skills).toHaveTextContent('Cannot be restored: it is damaged');
+    expect(within(dialog).getByRole('button', { name: 'Restore settings' })).toBeDisabled();
+    await selectOption(user, within(skills).getByLabelText('What to do with the skill notes'), 'replace');
+    await user.click(within(dialog).getByRole('button', { name: 'Restore skills' }));
+    await waitFor(() =>
+      expect(calls.find(({ path }) => path === '/api/backup/restore')?.body).toMatchObject({
+        skills: { notes: 'replace' },
+      }),
+    );
   });
 
   it('Restore names what is still a Windows path (change 031)', async () => {

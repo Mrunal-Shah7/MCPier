@@ -1,4 +1,4 @@
-# Build note: Undo leaves nothing behind, and a finished sign-in is not called unfinished (TR-082, TR-083)
+# Build note: Undo leaves nothing behind, and a finished sign-in is not called unfinished (TR-082, TR-083, TR-086)
 
 Branch `fix/undo-and-sign-in`, from `development` at `cda8198`. Built 2026-12-28.
 
@@ -28,9 +28,13 @@ Branch `fix/undo-and-sign-in`, from `development` at `cda8198`. Built 2026-12-28
 - **Test changed on purpose:** "an entry edited since is flagged" expected the empty `mcpServers` in a file that was `{}` before, which is the bug itself.
 - **Commands:** in the note of the merge to `main` ([handover](../../handover.md)): the full suite runs on `development` with everything on it.
 
+- **Reviewer** (with change 030): 3 important findings, 5 nits, all fixed with tests. Undo of a Restore over an unreadable file always failed (a regression of this change); a file that Apply had made and the client
+  had added to kept the empty container; and in change 030, Devin's `transport` was not compared.
+
 ## Found while building
 
-Nothing.
+- TR-086, older than this change: a sign-out during the moment in which a sign-in is finished did not stop it, and its tokens were saved. Fixed here too: it is cancelled, and the browser's page says so. The provider keeps the token it
+  gave out until it expires.
 
 ## Not checked
 

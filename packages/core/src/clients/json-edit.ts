@@ -283,6 +283,12 @@ export function dropEmptyContainer(text: string, comments: boolean, container: s
   if (!property || value?.type !== 'object' || (value.children?.length ?? 0) > 0) return text;
   // A comment inside it is the user's.
   if (text.slice(value.offset + 1, value.offset + value.length - 1).trim() !== '') return text;
+  // So is one beside it, which would go with the line.
+  const end = property.offset + property.length;
+  const beside =
+    text.slice(lineStart(text, property.offset), property.offset) +
+    text.slice(end, afterMember(text, end).lineEnd);
+  if (/\/[/*]/.test(beside)) return text;
   return removeMember(text, parsed.root, property);
 }
 

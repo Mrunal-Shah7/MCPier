@@ -1,3 +1,4 @@
+import { OwnSkillsSchema } from './own-skills.js';
 import { SkillSwitchesSchema } from './skills.js';
 import { z } from 'zod';
 import { CODE_MODE_EXPOSURES } from './code-mode.js';
@@ -438,6 +439,8 @@ export const ConfigSchema = z.looseObject({
    * name that does not exist, is reported as a config warning and ignored (decision record D-084).
    */
   profiles: z.unknown().optional(),
+  /** The owner's own skills (change 034); their files are in the data directory. */
+  skills: OwnSkillsSchema.optional(),
 });
 
 export type SearchWeights = z.output<typeof SearchWeightsSchema>;

@@ -9,11 +9,14 @@ import {
   BACKUP_PASSPHRASE_MIN_LENGTH,
   backupFileName,
   backupFileProblem,
+  OWN_SKILLS_API_PATHS,
   revealHidden,
   type BackupFile,
   type BackupPreview,
   type BackupRestoreResponse,
+  type OwnSkillsResponse,
   type RestoreSecretChoice,
+  type RestoreSkillChoice,
   type RestoreServerChoice,
   type SecretListResponse,
   type ServerListResponse,
@@ -37,6 +40,7 @@ const defaultReader = (): PassphraseReader => ({
 export interface BackupOptions {
   server?: string[];
   settings?: boolean;
+  skills?: boolean;
   force?: boolean;
   json?: boolean;
 }
@@ -81,6 +85,7 @@ export async function backupCommand(
   const backup = await api.request<BackupFile>('POST', BACKUP_API_PATHS.export, {
     ...(options.server?.length ? { servers: options.server } : {}),
     settings: options.settings === true,
+    ...(options.skills ? { skills: true } : {}),
     ...(passphrase ? { passphrase } : {}),
   });
   writeFileSync(target, `${JSON.stringify(backup, null, 2)}\n`);
@@ -92,10 +97,19 @@ export async function backupCommand(
     `Backup saved to ${target}: ${backup.servers.length} ${backup.servers.length === 1 ? 'server' : 'servers'}` +
       `${backup.profiles.length > 0 ? `, ${backup.profiles.length} ${backup.profiles.length === 1 ? 'profile' : 'profiles'}` : ''}` +
       `${backup.settings ? ', settings' : ''}` +
+      `${backup.skills ? `, ${backup.skills.length} of your skills` : ''}` +
       `${backup.secrets ? `, ${backup.secrets.names.length} encrypted ${backup.secrets.names.length === 1 ? 'secret' : 'secrets'}` : ''}.`,
   );
   if (backup.missingSecrets?.length) {
     console.log(`Not stored here, so not in the backup: ${backup.missingSecrets.join(', ')}.`);
+  }
+  if (options.server?.length && !options.skills) {
+    const own = await api.request<OwnSkillsResponse>('GET', OWN_SKILLS_API_PATHS.list);
+    const left = own.skills.filter((skill) => skill.server === undefined).length;
+    if (left > 0)
+      console.log(
+        `Left out: ${left} of your skills ${left === 1 ? 'that belongs' : 'that belong'} to no server (add --skills to include ${left === 1 ? 'it' : 'them'}).`,
+      );
   }
   console.log('Sign-ins are not included: OAuth servers sign in again after a restore.');
   return 0;
@@ -109,6 +123,7 @@ export interface RestoreOptions {
   onConflict?: string;
   overwriteSecret?: string[];
   overwriteSecrets?: boolean;
+  replaceSkill?: string[];
   settings?: boolean;
   dryRun?: boolean;
   yes?: boolean;
@@ -125,7 +140,11 @@ const CONFLICT_CHOICES: Record<string, RestoreServerChoice> = {
 export function restoreChoices(
   preview: BackupPreview,
   options: RestoreOptions,
-): { servers: Record<string, RestoreServerChoice>; secrets: Record<string, RestoreSecretChoice> } {
+): {
+  servers: Record<string, RestoreServerChoice>;
+  secrets: Record<string, RestoreSecretChoice>;
+  skills: Record<string, RestoreSkillChoice>;
+} {
   const conflict = options.onConflict ?? 'skip';
   if (!(conflict in CONFLICT_CHOICES)) {
     throw new CliError(`--on-conflict must be skip, replace or keep-both (got "${conflict}").`);
@@ -155,7 +174,13 @@ export function restoreChoices(
       secrets[secret.name] = options.overwriteSecrets || overwrite.has(secret.name) ? 'overwrite' : 'keep';
     }
   }
-  return { servers, secrets };
+  const skills: Record<string, RestoreSkillChoice> = {};
+  for (const name of options.replaceSkill ?? []) {
+    if (!preview.skills?.some((skill) => skill.name === name))
+      throw new CliError(`The backup has no skill named "${name}".`);
+    skills[name] = 'replace';
+  }
+  return { servers, secrets, skills };
 }
 
 const CHOICE_LABELS: Record<RestoreServerChoice, string> = {
@@ -214,6 +239,20 @@ function printPreview(
       `Profiles: ${preview.profiles.map((profile) => `${profile.name}${profile.exists ? ' (merged)' : ''}`).join(', ')}`,
     );
   }
+  for (const { name, exists, same, finding, problem } of preview.skills ?? []) {
+    const doing = problem
+      ? `cannot be restored: ${problem}`
+      : !exists
+        ? 'restore'
+        : same
+          ? 'here already, the same'
+          : choices.skills[name] === 'replace'
+            ? 'replace'
+            : `keep the one here (--replace-skill ${name} to replace it)`;
+    console.log(
+      `Your skill ${name}: ${doing}${finding ? '; off until you switch it on: the firewall finds something in it' : ''}`,
+    );
+  }
   if (preview.settings) {
     console.log(
       settings
@@ -268,7 +307,10 @@ export async function restoreCommand(
     return 0;
   }
   const count = Object.values(choices.servers).filter((choice) => choice !== 'skip').length;
-  if (count === 0 && !options.settings) {
+  const skillCount = (preview.skills ?? []).filter(
+    ({ name, exists, problem }) => !problem && (!exists || choices.skills[name] === 'replace'),
+  ).length;
+  if (count === 0 && skillCount === 0 && !options.settings) {
     console.log('Nothing to restore: every server is skipped.');
     return 0;
   }
@@ -279,7 +321,7 @@ export async function restoreCommand(
       });
     }
     const go = await (prompter ?? terminalPrompter()).confirm(
-      `Restore ${count} ${count === 1 ? 'server' : 'servers'}?`,
+      `Restore ${count} ${count === 1 ? 'server' : 'servers'}${skillCount > 0 ? ` and ${skillCount} ${skillCount === 1 ? 'skill' : 'skills'}` : ''}?`,
       false,
     );
     if (!go) {
@@ -292,6 +334,7 @@ export async function restoreCommand(
     ...(passphrase ? { passphrase } : {}),
     servers: choices.servers,
     secrets: choices.secrets,
+    ...(Object.keys(choices.skills).length > 0 ? { skills: choices.skills } : {}),
     settings: options.settings === true,
   });
   if (options.json) {
@@ -312,6 +355,8 @@ export async function restoreCommand(
       : '',
     result.profilesCreated.length ? `Profiles added: ${result.profilesCreated.join(', ')}` : '',
     result.profilesUpdated.length ? `Profiles updated: ${result.profilesUpdated.join(', ')}` : '',
+    result.skillsRestored?.length ? `Your skills: ${result.skillsRestored.join(', ')}` : '',
+    result.skillsKept?.length ? `Your skills kept as they were: ${result.skillsKept.join(', ')}` : '',
     result.settings ? 'Settings restored (the port stays as it is).' : '',
     result.signIn.length
       ? `Sign in again: ${result.signIn.map((name) => `mcpier auth login ${name}`).join(', ')}`

@@ -5,6 +5,8 @@ import {
   DEFAULT_ACCOUNT,
   DEFAULT_PROFILE,
   FIREWALL_RULE_LABELS,
+  OWN_SKILLS,
+  skillSourceUrl,
   formatImageSize,
   fullToolName,
   revealName,
@@ -24,10 +26,11 @@ const size = (bytes: number) => (bytes < 1024 ? `${bytes} bytes` : formatImageSi
 
 /** Skills as the tools' ranker takes them, so that a query matches both by one rule. */
 export const skillCandidates = (offered: readonly OfferedSkill[]): SearchCandidate[] =>
-  offered.map(({ server, serverDescription, serverStatus, skill }) => ({
+  offered.map(({ server, own, serverDescription, serverStatus, skill }) => ({
     tool: {
       fullName: skillId(server, skill.name),
-      server,
+      // One of the owner's for a server is found with that server's tools.
+      server: own?.server ?? server,
       name: skill.name,
       description: skill.description,
       inputSchema: {},
@@ -140,6 +143,9 @@ async function readFor(
         })
       : { why: 'unknown' };
   const refused = 'why' in answer ? answer : undefined;
+  // In the log the owner's skill stands with the server it is for, if any.
+  const server =
+    answer.server !== OWN_SKILLS ? answer.server : 'own' in answer ? answer.own?.server : undefined;
   const text = refused && refusalText(ctx, id, refused, caller.profile);
   const read = refused ? undefined : (answer as SkillRead);
   ctx.recorder.toolCalled({
@@ -147,7 +153,7 @@ async function readFor(
     client: caller.client,
     era: caller.era,
     tool: id.slice(0, 200),
-    ...(answer.server ? { server: answer.server } : {}),
+    ...(server ? { server } : {}),
     skill: (read?.file.path ?? refused?.file ?? path).slice(0, 1000),
     durationMs: Math.round(performance.now() - started),
     outcome: !refused ? 'ok' : refused.why === 'firewall' && refused.now ? 'blocked' : OUTCOMES[refused.why],
@@ -173,7 +179,7 @@ export async function loadSkill(
 ): Promise<CallToolResult> {
   const answer = await readFor(ctx, input.skill, input.file ?? SKILL_MANIFEST, caller);
   if ('refusal' in answer) return { content: [{ type: 'text', text: answer.text }], isError: true };
-  const { server, skill, file, content } = answer.read;
+  const { server, own, skill, file, content } = answer.read;
   if (content.text === undefined) {
     const kind = [content.mimeType && revealName(content.mimeType), size(content.bytes.length)]
       .filter(Boolean)
@@ -182,9 +188,16 @@ export async function loadSkill(
     return { content: [{ type: 'text', text }] };
   }
   const others = skill.files.filter((each) => each !== file);
+  const about = own ? own.server : server;
   const header = [
-    `Skill ${skillId(server, skill.name)}, file ${revealName(file.path)}. Written by the server "${server}", not by the user.`,
-    `Where it names one of this server's tools, the full name here is ${fullToolName(server, '<tool>')}.`,
+    `Skill ${skillId(server, skill.name)}, file ${revealName(file.path)}. ${
+      own
+        ? `Added to MCPier by the user${own.source ? `, taken from ${skillSourceUrl(own.source)}` : ''}.`
+        : `Written by the server "${server}", not by the user.`
+    }`,
+    about === undefined
+      ? 'Where it names a tool, find its full name here with search_tools.'
+      : `Where it names one of ${own ? `the server "${about}"'s` : "this server's"} tools, the full name here is ${fullToolName(about, '<tool>')}.`,
     ...(others.length > 0
       ? [
           `Other files (read one with load_skill and "file"): ${others.map((each) => `${revealName(each.path)} (${size(each.size)})`).join(', ')}`,

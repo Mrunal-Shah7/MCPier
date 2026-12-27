@@ -1,6 +1,6 @@
 # Build note: Undo leaves nothing behind, and a finished sign-in is not called unfinished (TR-082, TR-083, TR-086)
 
-Branch `fix/undo-and-sign-in`, from `development` at `cda8198`. Built 2026-12-28.
+Branch `fix/undo-and-sign-in`, from `development` at `cda8198`. Built 2026-12-28. Merged into `main` as PR 44.
 
 ## Problem
 

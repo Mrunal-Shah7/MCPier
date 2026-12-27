@@ -41,16 +41,16 @@ review says what is true. They are the owner's: changed only on the owner's word
 _One line per change folder, newest first: number, title, triage IDs, path, status. Added when the folder is
 created._
 
-- 037, Undo leaves nothing behind; a finished sign-in is not called unfinished, TR-082, TR-083, TR-086, light, [changes/037-undo-and-sign-in](changes/037-undo-and-sign-in/build.md): built (on `development`).
-- 036, A website people and AI searches can find, TR-085, full, [changes/036-website](changes/036-website/build.md): first part merged (PR 43), second part built (on `development`).
-- 035, Hear that a server's tools changed on the newer protocol, TR-081, light, [changes/035-tool-change-notices](changes/035-tool-change-notices/build.md): built (on `development`).
-- 034, Add your own skills, TR-079, full, [changes/034-own-skills](changes/034-own-skills/build.md): built (on `development`).
-- 033, See and edit what MCPier's own tools tell the model, TR-078, full, [changes/033-meta-tool-texts](changes/033-meta-tool-texts/build.md): built (on `development`).
-- 032, MCP SDK 2.6.0, TR-077, light, [changes/032-mcp-sdk-2-6](changes/032-mcp-sdk-2-6/build.md): built (on `development`).
-- 031, MCPier on Linux, TR-075, full, [changes/031-linux](changes/031-linux/build.md): built (on `development`).
-- 030, Apply and Import for more clients, TR-074, full, [changes/030-more-clients](changes/030-more-clients/build.md): built (on `development`).
-- 029, Tell the owner when a server's tools change, TR-073, full, [changes/029-tool-change-review](changes/029-tool-change-review/build.md): built (on `development`).
-- 028, Skills and instructions that come with MCP servers, TR-071, full, [changes/028-server-skills](changes/028-server-skills/build.md): built (on `development`).
+- 037, Undo leaves nothing behind; a finished sign-in is not called unfinished, TR-082, TR-083, TR-086, light, [changes/037-undo-and-sign-in](changes/037-undo-and-sign-in/build.md): merged (PR 44).
+- 036, A website people and AI searches can find, TR-085, full, [changes/036-website](changes/036-website/build.md): merged (PR 43, PR 44).
+- 035, Hear that a server's tools changed on the newer protocol, TR-081, light, [changes/035-tool-change-notices](changes/035-tool-change-notices/build.md): merged (PR 44).
+- 034, Add your own skills, TR-079, full, [changes/034-own-skills](changes/034-own-skills/build.md): merged (PR 44).
+- 033, See and edit what MCPier's own tools tell the model, TR-078, full, [changes/033-meta-tool-texts](changes/033-meta-tool-texts/build.md): merged (PR 44).
+- 032, MCP SDK 2.6.0, TR-077, light, [changes/032-mcp-sdk-2-6](changes/032-mcp-sdk-2-6/build.md): merged (PR 44).
+- 031, MCPier on Linux, TR-075, full, [changes/031-linux](changes/031-linux/build.md): merged (PR 44).
+- 030, Apply and Import for more clients, TR-074, full, [changes/030-more-clients](changes/030-more-clients/build.md): merged (PR 44).
+- 029, Tell the owner when a server's tools change, TR-073, full, [changes/029-tool-change-review](changes/029-tool-change-review/build.md): merged (PR 44).
+- 028, Skills and instructions that come with MCP servers, TR-071, full, [changes/028-server-skills](changes/028-server-skills/build.md): merged (PR 44).
 - 027, Release 2.5.0, TR-070, light, [changes/027-release-2-5-0](changes/027-release-2-5-0/build.md): merged (PR 41).
 - 026, Four debug-run bugs that change behaviour, TR-067, full, [changes/026-debug-run-behaviour](changes/026-debug-run-behaviour/build.md): merged (PR 40).
 - 025, The bugs of the debug run, TR-059 to TR-066, TR-068, TR-069, light, [changes/025-debug-run-fixes](changes/025-debug-run-fixes/build.md): merged (PR 40).

@@ -1,6 +1,6 @@
 # Build note: Apply and Import for more clients (TR-074)
 
-Branch `feature/more-clients`, from `development` at `5aebf2e`. Built 2026-12-28.
+Branch `feature/more-clients`, from `development` at `5aebf2e`. Built 2026-12-28. Merged into `main` as PR 44.
 
 ## Problem
 

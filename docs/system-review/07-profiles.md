@@ -6,8 +6,8 @@ _2026-12-10. Made from the code, SPEC.md (2.0.0, 4.5) and README.md. Marks: see 
 
 | Change | Kind | What will change | Triage | State |
 |---|---|---|---|---|
-| [034](../changes/034-own-skills/spec.md) | full | A skill of the owner's can be limited to profiles | TR-079 | built (on `development`) |
-| [028](../changes/028-server-skills/spec.md) | full | A profile limits skills and instructions as it limits tools | TR-071 | built (on `development`) |
+| [034](../changes/034-own-skills/spec.md) | full | A skill of the owner's can be limited to profiles | TR-079 | merged (PR 44) |
+| [028](../changes/028-server-skills/spec.md) | full | A profile limits skills and instructions as it limits tools | TR-071 | merged (PR 44) |
 | [025](../changes/025-debug-run-fixes/build.md) | light | The debug run's bugs | TR-059 to TR-066 | built (`fix/debug-run-59`) |
 | — | | None yet | | |
 

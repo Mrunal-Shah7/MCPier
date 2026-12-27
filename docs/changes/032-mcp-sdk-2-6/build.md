@@ -1,6 +1,6 @@
 # Build note: MCP SDK 2.6.0 (TR-077)
 
-Branch `chore/mcp-sdk-2.6.0`, from `development` at `3ae723b`. Built 2026-12-26.
+Branch `chore/mcp-sdk-2.6.0`, from `development` at `3ae723b`. Built 2026-12-26. Merged into `main` as PR 44.
 
 ## Problem
 

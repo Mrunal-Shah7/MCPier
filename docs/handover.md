@@ -9,7 +9,7 @@ entry before anything else. This file keeps the latest five entries; older ones 
 _One line per open branch: `` `branch` `` (TR-nnn, change NNN): what is left. Added when the branch is cut,
 removed after it merges._
 
-None. `development` and `main` are level: changes 028 to 037 came to `main` together on 2026-12-28, Linux included. They are not on npm yet
+None. `development` and `main` are level: changes 028 to 037 came to `main` together on 2026-12-28 (PR 44), Linux included. They are not on npm yet
 (newest there: 2.5.0).
 
 Change 027 (TR-070) is merged and 2.5.0 is published (PR 41).

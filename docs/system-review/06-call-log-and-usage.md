@@ -6,7 +6,7 @@ _2026-12-10. Made from the code, SPEC.md (2.0.0, 3.3 and 8) and README.md. Marks
 
 | Change | Kind | What will change | Triage | State |
 |---|---|---|---|---|
-| [028](../changes/028-server-skills/spec.md) | full | Reads of skills are rows of their own kind; migration 9 | TR-071 | built (on `development`) |
+| [028](../changes/028-server-skills/spec.md) | full | Reads of skills are rows of their own kind; migration 9 | TR-071 | merged (PR 44) |
 | [025](../changes/025-debug-run-fixes/build.md) | light | The debug run's bugs | TR-059 to TR-066 | built (`fix/debug-run-59`) |
 | [009](../changes/009-images-in-results/spec.md) | full | Images in results kept apart (2 MB per call) and drawn in a call's detail; `GET /api/calls/:id/images/:index`; migration 7 | TR-043 | merged (PR 28) |
 | [005](../changes/005-ui-review-fixes/spec.md) | full | Calls stats leave the script row out, as Usage does | TR-008, TR-026 | merged (PR 22) |

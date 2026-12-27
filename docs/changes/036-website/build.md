@@ -67,7 +67,7 @@ Their form was read in `--help`.
 
 ## Second part: guides, comparisons, new pictures
 
-Branch `feature/website-guides`, from `development`. Built 2026-12-28, while the owner slept; decided by Claude on the owner's word of that night.
+Branch `feature/website-guides`, from `development`. Built 2026-12-28, while the owner slept; decided by Claude on the owner's word of that night. Merged as PR 44.
 
 - **Pages:** `/guides/` and six guides, `/compare/` and three comparisons: 36 pages in all. The footer leads to both. "Connect clients" links the guides.
 - **The four screenshots,** here and in the README, are new: 2.5.0 from npm, with made-up servers, clients and calls spread over two weeks.

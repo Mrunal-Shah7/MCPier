@@ -1,6 +1,6 @@
 # Plan: Add your own skills
 
-**Status:** Built
+**Status:** Merged (PR 44)
 **Triage:** [TR-079](../../triage.md) · **Spec:** [spec.md](spec.md) · **Branch:** `feature/own-skills` from `development`
 **EGM review:** skipped (Claude for the owner, 2026-12-28): the owner is away, and the finished branch gets the reviewer
 

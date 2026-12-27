@@ -1,6 +1,6 @@
 # Build note: Tell the owner when a server's tools change (TR-073)
 
-Branch `feature/tool-changes`, from `main` at `0bc0ede`. Built 2026-12-26.
+Branch `feature/tool-changes`, from `main` at `0bc0ede`. Built 2026-12-26. Merged into `main` as PR 44.
 
 ## Problem
 

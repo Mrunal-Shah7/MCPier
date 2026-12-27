@@ -45,7 +45,7 @@ People who look for an MCP gateway find MCPier, install it, and read how it work
 - The build check (`scripts/check.mjs`) fails on: a missing or repeated title or description, not exactly one `h1`, a wrong canonical address, a dead link
   or section, an id twice, incomplete structured data, a page missing from the sitemap or more than three clicks away, a version npm does not have, an older
   version that the changelog lacks [tested: tried with mistakes on purpose, 2026-12-27].
-- What is described is what npm has: features on `development` appear after their release [confirmed].
+- What is described is what npm has: features not yet released stay out until they are [confirmed].
 - The server's program leaves the live site as it is when anything is wrong [tested: `server/test.sh`]. It never works as root and writes into `/srv/mcpier-site`
   only [code; seen on the server: not yet].
 

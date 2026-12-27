@@ -7,10 +7,10 @@ _2026-12-10. Made from the code, SPEC.md (2.0.0, sections 2, 4 and 5) and README
 
 | Change | Kind | What will change | Triage | State |
 |---|---|---|---|---|
-| [034](../changes/034-own-skills/spec.md) | full | The owner's own skills beside the servers'; `list_servers` names them | TR-079 | built (on `development`) |
-| [028](../changes/028-server-skills/spec.md) | full | Skills natively and through `load_skill`; servers' instructions in `list_servers` | TR-071 | built (on `development`) |
-| [033](../changes/033-meta-tool-texts/spec.md) | full | The owner can edit the meta-tools' descriptions and the instructions | TR-078, TR-080 | built (on `development`) |
-| [029](../changes/029-tool-change-review/spec.md) | full | Nothing for clients: changed tools are listed for the owner only | TR-073 | built (on `development`) |
+| [034](../changes/034-own-skills/spec.md) | full | The owner's own skills beside the servers'; `list_servers` names them | TR-079 | merged (PR 44) |
+| [028](../changes/028-server-skills/spec.md) | full | Skills natively and through `load_skill`; servers' instructions in `list_servers` | TR-071 | merged (PR 44) |
+| [033](../changes/033-meta-tool-texts/spec.md) | full | The owner can edit the meta-tools' descriptions and the instructions | TR-078, TR-080 | merged (PR 44) |
+| [029](../changes/029-tool-change-review/spec.md) | full | Nothing for clients: changed tools are listed for the owner only | TR-073 | merged (PR 44) |
 | [025](../changes/025-debug-run-fixes/build.md) | light | The debug run's bugs | TR-059 to TR-066 | built (`fix/debug-run-59`) |
 | [009](../changes/009-images-in-results/spec.md) | full | The Tester draws image results, proved with a real PNG | TR-043 | merged (PR 28) |
 | [007](../changes/007-cards-switch-upstream/spec.md) | full | The cards setting also decides what MCPier tells servers | TR-040 | merged (PR 25) |

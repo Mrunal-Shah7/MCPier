@@ -1,7 +1,7 @@
 # Build note: Hear that a server's tools changed on the newer protocol (TR-081)
 
 Built 2026-12-27 on `feature/meta-tool-texts`, beside change 033, at the owner's word ("Do this task here"). The two touch
-different code.
+different code. Merged into `main` as PR 44.
 
 ## Problem
 

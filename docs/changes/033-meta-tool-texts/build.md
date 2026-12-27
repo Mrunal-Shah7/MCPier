@@ -1,6 +1,6 @@
 # Build note: See and edit what MCPier's own tools tell the model (TR-078, TR-080)
 
-Branch `feature/meta-tool-texts`, from `development` at `437a291`. Built 2026-12-27.
+Branch `feature/meta-tool-texts`, from `development` at `437a291`. Built 2026-12-27. Merged into `main` as PR 44.
 
 ## Problem
 

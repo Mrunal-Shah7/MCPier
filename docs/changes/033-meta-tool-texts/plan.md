@@ -1,6 +1,6 @@
 # Plan: See and edit what MCPier's own tools tell the model
 
-**Status:** Built
+**Status:** Merged (PR 44)
 **Triage:** [TR-078](../../triage.md), with [TR-080](../../triage.md) · **Spec:** [spec.md](spec.md) · **Branch:** `feature/meta-tool-texts` from `development`
 **EGM review:** plan 2026-12-26: 0 blocker, 15 major, 18 nit; 33 fixed, 0 contested, 0 escalated, 0 declined
 **Agreed:** owner, 2026-12-26

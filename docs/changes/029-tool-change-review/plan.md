@@ -1,6 +1,6 @@
 # Plan: Tell the owner when a server's tools change
 
-**Status:** Built
+**Status:** Merged (PR 44)
 **Triage:** [TR-073](../../triage.md) · **Spec:** [spec.md](spec.md) · **Branch:** `feature/tool-changes` from `main`
 **EGM review:** plan 2026-12-26: 1 blocker, 18 major, 21 nit; 39 fixed, 0 contested, 1 escalated, 0 declined
 **Agreed:** owner, 2026-12-26

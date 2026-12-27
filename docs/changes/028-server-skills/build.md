@@ -1,7 +1,7 @@
 # Build note: Skills and instructions that come with MCP servers (TR-071)
 
 Branch `feature/server-skills`, from `development` at `12692d9`. Built 2026-12-27. Merged onto `development` the
-same day.
+same day. Merged into `main` as PR 44.
 
 ## Problem
 

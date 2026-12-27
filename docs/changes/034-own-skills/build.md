@@ -1,6 +1,6 @@
 # Build note: Add your own skills (TR-079)
 
-Branch `feature/own-skills`, from `development` at `56be31f`. Built 2026-12-28.
+Branch `feature/own-skills`, from `development` at `56be31f`. Built 2026-12-28. Merged into `main` as PR 44.
 
 ## Problem
 

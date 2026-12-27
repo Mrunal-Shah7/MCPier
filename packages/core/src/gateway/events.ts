@@ -77,6 +77,7 @@ export class GatewayEventHub extends EventEmitter<{ event: [GatewayEvent] }> {
           ...(call.account !== undefined ? { account: call.account } : {}),
           ...(call.parentId !== undefined ? { parentId: call.parentId } : {}),
           ...(call.script ? { script: true } : {}),
+          ...(call.skill !== undefined ? { skill: call.skill } : {}),
           ...(call.innerCalls !== undefined ? { innerCalls: call.innerCalls } : {}),
           ...(call.keptOutTokens !== undefined ? { keptOutTokens: call.keptOutTokens } : {}),
         },

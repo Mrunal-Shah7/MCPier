@@ -9,6 +9,7 @@ export const META_TEXT_NAMES = [
   'search_tools',
   'call_tool',
   'execute',
+  'load_skill',
 ] as const;
 export type MetaTextName = (typeof META_TEXT_NAMES)[number];
 
@@ -33,6 +34,7 @@ export const MetaDescriptionsSchema = z.looseObject({
   search_tools: metaText,
   call_tool: metaText,
   execute: metaText,
+  load_skill: metaText,
 });
 export type MetaDescriptions = z.infer<typeof MetaDescriptionsSchema>;
 
@@ -54,6 +56,11 @@ export interface MetaText {
 export interface MetaTextsResponse {
   /** The instructions first, then the meta-tools clients see. */
   texts: MetaText[];
+  /**
+   * What MCPier says before the instructions, whoever wrote them, while skills are on offer (change 028);
+   * absent otherwise.
+   */
+  fixed?: string;
   /** Some text is edited, whether the Code mode shows its tool or not. */
   anyEdited: boolean;
 }

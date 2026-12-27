@@ -13,6 +13,7 @@ import {
   type ServerSummary,
   type Settings,
   type ToolSearchMatch,
+  SKILL_SEARCH_LIMIT,
 } from '@mcpier/shared';
 import { randomUUID } from 'node:crypto';
 import { redactDeep } from '../secrets/redact.js';
@@ -39,6 +40,8 @@ import { toolSignature } from './signature.js';
 import type { CodeSandbox } from '../code/sandbox.js';
 import { argumentsHash, type ApprovalService } from '../approvals/service.js';
 import { applyFirewall, type FirewallReport } from './firewall.js';
+import type { SkillService } from '../skills/service.js';
+import { matchSkills } from './load-skill.js';
 
 /** The caller's profile, for the call log (only a named one is carried; absent means default). */
 const profileField = (caller: Caller) =>
@@ -56,6 +59,8 @@ export interface MetaToolContext {
   settings: () => Settings;
   /** Named profiles in the config in use; without it, only the default profile exists. */
   profiles?: ProfileLookup;
+  /** Skills and instructions of the servers; without it, none are offered. */
+  skills?: SkillService;
   /** The code-mode sandbox (`execute`); without it, `execute` answers an internal error. */
   sandbox?: CodeSandbox;
   /** Approvals given in the dashboard; without it, no call waits for approval. */
@@ -159,7 +164,7 @@ export function signInLinkMessage(
 }
 
 /** For a call to a server that is not ready: the state and what the user should do. */
-function notReadyMessage(
+export function notReadyMessage(
   server: string,
   state: ServerStatus,
   detail?: string,
@@ -205,6 +210,8 @@ export interface ListServersOutput {
     defaultAccount?: string;
     /** How each of those accounts of a remote server signs in (change 022): "headers" or "oauth". */
     accountSignIn?: Record<string, 'headers' | 'oauth'>;
+    /** What the server says of its use, cut at 2,000 characters. Written by the server, not by the user. */
+    instructions?: string;
   }[];
 }
 
@@ -224,7 +231,7 @@ function accountShape(server: ServerSummary): {
 }
 
 /** One account's status: the server's own for "default". */
-function statusOf(ctx: MetaToolContext, server: string, account: string) {
+export function statusOf(ctx: MetaToolContext, server: string, account: string) {
   return account === DEFAULT_ACCOUNT
     ? ctx.manager.status(server)
     : ctx.manager.accountStatus(server, account);
@@ -248,7 +255,12 @@ export function accountsFor(
   return { names, default: chosen.account };
 }
 
-export function listServers(ctx: MetaToolContext, caller?: Pick<Caller, 'profile'>): CallToolResult {
+export function listServers(
+  ctx: MetaToolContext,
+  caller?: Pick<Caller, 'profile'>,
+  /** `instructions: false` leaves the servers' own instructions out (a script). */
+  options: { instructions?: boolean } = {},
+): CallToolResult {
   const profile = caller?.profile !== DEFAULT_PROFILE ? caller?.profile : undefined;
   const servers = profileView(ctx.manager, ctx.profiles, profile).servers.map((server: ServerSummary) => {
     const accounts = accountsFor(ctx, server, profile);
@@ -257,6 +269,7 @@ export function listServers(ctx: MetaToolContext, caller?: Pick<Caller, 'profile
     const state = works ? ('ready' as const) : server.status.state;
     const detail = works ? undefined : statusHint(state, server.status.detail);
     const signInUrl = state === 'needs_auth' ? ctx.signInLink?.(server.name) : undefined;
+    const instructions = options.instructions === false ? undefined : ctx.skills?.instructions(server.name);
     return {
       name: server.name,
       ...(server.description ? { description: server.description } : {}),
@@ -264,6 +277,7 @@ export function listServers(ctx: MetaToolContext, caller?: Pick<Caller, 'profile
       ...(detail ? { detail } : {}),
       tools: server.tools.enabled,
       ...(signInUrl ? { signInUrl } : {}),
+      ...(instructions !== undefined ? { instructions } : {}),
       ...(accounts
         ? {
             accounts: accounts.names,
@@ -293,6 +307,9 @@ export function listServers(ctx: MetaToolContext, caller?: Pick<Caller, 'profile
       `${server.description ? `: ${server.description}` : ''} — ${server.tools} tools` +
       (server.accounts
         ? `; accounts: ${server.accounts.map((name) => (server.accountSignIn ? `${name} (${server.accountSignIn[name]})` : name)).join(', ')} (default: ${server.defaultAccount}; ${codeOnly ? 'pass { account } as the second argument in a script' : 'pass "account" to call_tool'} to choose)`
+        : '') +
+      (server.instructions !== undefined
+        ? `\n  Instructions written by the server, not by the user:\n${server.instructions.replace(/^/gm, '    ')}`
         : ''),
   );
   const output: ListServersOutput = { servers };
@@ -335,6 +352,8 @@ const HOW_TO_CALL = {
 
 /** Options for a search made inside a script. */
 export interface SearchToolsOptions {
+  /** Leave skills out: a script and the admin search find tools only. */
+  skills?: false;
   /** The `execute` call it was made from (recorded with the search). */
   parentId?: number;
 }
@@ -395,6 +414,19 @@ export function searchTools(
     );
   }
 
+  const skills =
+    options.skills === false
+      ? []
+      : matchSkills(ctx, {
+          query,
+          limit: SKILL_SEARCH_LIMIT,
+          ...(input.server ? { server: input.server } : {}),
+          ...(caller.profile ? { profile: caller.profile } : {}),
+        }).map((skill) => ({
+          id: skill.fullName,
+          server: skill.server,
+          description: skill.description ?? '',
+        }));
   const hits = ctx.search.search({
     query,
     limit,
@@ -440,11 +472,27 @@ export function searchTools(
     matches.length === 0
       ? `No tools match "${query}"${input.server ? ` on ${input.server}` : ''}. Try other words, or call list_servers.`
       : `${matches.length} tool${matches.length === 1 ? '' : 's'}${query ? ` for "${query}"` : ` on ${input.server}`}. ${HOW_TO_CALL[exposure]}\n\n${blocks.join('\n\n')}`;
+  const about = query ? `for "${query}"` : `on ${input.server}`;
+  const found =
+    skills.length === 0
+      ? ''
+      : `${skills.length} skill${skills.length === 1 ? '' : 's'} ${about}:\n\n` +
+        skills
+          .map(
+            ({ id, description }) =>
+              `${id}\n  ${shorten(description, 300)}\n  Read it with load_skill before using this server's tools.`,
+          )
+          .join('\n\n') +
+        '\n\n';
   return record(
     matches.map((match) => match.name),
     {
-      content: [{ type: 'text', text: summary }],
-      structuredContent: { query, results: matches } as unknown as Record<string, unknown>,
+      content: [{ type: 'text', text: found + summary }],
+      structuredContent: {
+        query,
+        ...(skills.length > 0 ? { skills } : {}),
+        results: matches,
+      } as unknown as Record<string, unknown>,
     },
   );
 }

@@ -343,6 +343,7 @@ export async function startGateway(options: GatewayOptions): Promise<RunningGate
       return `http://127.0.0.1:${port}${AUTH_PATHS.connect}?${new URLSearchParams({ code })}`;
     };
     const meta = createMetaService({
+      skills,
       signInLink,
       port,
       manager,

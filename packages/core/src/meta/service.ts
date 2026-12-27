@@ -1,6 +1,7 @@
 import { ApprovalService } from '../approvals/service.js';
 import { visibleToModel, type Settings } from '@mcpier/shared';
 import type { Logger } from '../logger.js';
+import type { SkillService } from '../skills/service.js';
 import type { ServerManager } from '../manager/manager.js';
 import type { MetaToolContext } from './meta-tools.js';
 import type { ProfileLookup } from './profiles.js';
@@ -24,6 +25,8 @@ export interface MetaServiceOptions {
   profiles?: ProfileLookup;
   /** One-time sign-in links for OAuth servers (in-chat sign-in). */
   signInLink?: (server: string) => string | undefined;
+  /** Skills and instructions of the servers. */
+  skills?: SkillService;
   /** The port the gateway listens on, for messages that link to the dashboard. */
   port?: number;
   /** Debounce for index rebuilds. Default 100 ms. */
@@ -87,6 +90,7 @@ export function createMetaService(options: MetaServiceOptions): MetaService {
     ...(options.profiles ? { profiles: options.profiles } : {}),
     ...(options.signInLink ? { signInLink: options.signInLink } : {}),
     ...(options.port !== undefined ? { port: options.port } : {}),
+    ...(options.skills ? { skills: options.skills } : {}),
     sandbox,
     approvals: new ApprovalService(options.now),
     refresh: () => search.rebuildNow(),

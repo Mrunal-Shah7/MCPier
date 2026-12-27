@@ -1,6 +1,8 @@
 // The skills and instructions a server sends (change 028): the list, one file's text, and the switches.
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
+  OWN_SKILLS,
+  OWN_SKILLS_API_PATHS,
   SKILLS_API_PATHS,
   type ServerSkillsResponse,
   type SkillFileResponse,
@@ -22,7 +24,11 @@ export const useSkillFile = (server: string, skill: string, file: string, digest
   return useQuery({
     queryKey: queryKeys.skillFile(server, skill, file, digest),
     queryFn: async () => {
-      const read = await api.get<SkillFileResponse>(SKILLS_API_PATHS.file(server, skill, file));
+      const read = await api.get<SkillFileResponse>(
+        server === OWN_SKILLS
+          ? OWN_SKILLS_API_PATHS.file(skill, file)
+          : SKILLS_API_PATHS.file(server, skill, file),
+      );
       // Reading it may have switched the skill off.
       if (read.warning) void client.invalidateQueries({ queryKey: queryKeys.skills(server) });
       return read;

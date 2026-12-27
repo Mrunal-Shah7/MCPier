@@ -5,6 +5,7 @@ import { SESSION_API_PATHS, type StatusResponse } from '@mcpier/shared';
 import { api } from '@/lib/api';
 import {
   ChartNoAxesCombinedIcon,
+  BookOpenIcon,
   CableIcon,
   ChevronRightIcon,
   KeyRoundIcon,
@@ -40,6 +41,7 @@ const NAV: { group: string; items: NavItem[] }[] = [
       { to: '/servers', label: 'Servers', icon: ServerIcon, count: 'servers' },
       { to: '/profiles', label: 'Profiles', icon: LayersIcon },
       { to: '/tools', label: 'Tools', icon: WrenchIcon, count: 'tools' },
+      { to: '/skills', label: 'Skills', icon: BookOpenIcon },
     ],
   },
   {

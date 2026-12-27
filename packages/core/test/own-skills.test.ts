@@ -162,6 +162,16 @@ describe('adding from files', () => {
     expect(await search(client, 'release notes')).toContain(
       '@own:release-notes\n  Writes release notes from merged changes\n  Added by the user. Read it with load_skill before you do this.',
     );
+    const servers = await client.callTool({ name: 'list_servers', arguments: {} });
+    expect(textsOf(servers)[0]).toBe(
+      'No servers are connected through MCPier yet.\n\n' +
+        'Skills the user added. When one fits the task, read it with load_skill first:\n' +
+        '- @own:release-notes: Writes release notes from merged changes',
+    );
+    expect(servers.structuredContent).toEqual({
+      servers: [],
+      ownSkills: [{ id: '@own:release-notes', description: 'Writes release notes from merged changes' }],
+    });
     const read = await load(client, '@own:release-notes');
     expect(read.texts[0]).toBe(
       'Skill @own:release-notes, file SKILL.md. Added to MCPier by the user.\n' +
@@ -382,6 +392,9 @@ describe('where a skill is', () => {
     cleanups.push(() => server.close());
     const t = await gateway({ servers: [{ name: 'github', transport: 'http', url: server.url }] });
     await waitUntil(() => t.gateway.skills.info('github').skills.length === 1);
+    expect(
+      textsOf(await (await connect(t)).callTool({ name: 'list_servers', arguments: {} }))[0],
+    ).not.toContain('Skills');
     const before = (await connect(t)).getInstructions()!;
     expect(before).toContain(SKILLS_FIXED_TEXT);
     expect(before).not.toContain('@own');

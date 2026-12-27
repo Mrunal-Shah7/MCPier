@@ -22,6 +22,7 @@ their own: from a file, a folder, or a GitHub address. Agents find and read them
 - **Its id is `@own:<name>`.** No server can be called `@own`, so it is never mistaken for a server's.
 - **How agents get it:** as in change 028, natively at `skill://mcpier/@own/<name>/…` and through `search_tools` and `load_skill`. The header says "Added to MCPier by the user", and, when it came from
   GitHub, from where. The Skills extension keeps a server's skills apart from the user's own: to a client these are skills of the server "mcpier", so it treats them with the care it gives a server's.
+- **`list_servers` names them too,** the first 20 with their descriptions: an agent that finds no server for its task may otherwise never search.
 - **Afterwards:** switch it on or off, change its server or profiles, replace it by adding one of the same name, remove it.
 - **Newer versions:** for a skill from GitHub MCPier looks once a day, while the update check is on, and on request, whether its folder has a newer commit. It says so on the Skills page. The new
   version is shown with the files that changed, checked, and taken only when the owner confirms.
@@ -90,4 +91,4 @@ None open; see "Decided for the owner".
 
 ## Revisions
 
-None.
+- **2026-12-28 (Claude, from the walk):** `list_servers` names the owner's skills. In one of two runs Claude Code looked there only, and gave up.

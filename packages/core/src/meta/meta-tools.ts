@@ -15,6 +15,7 @@ import {
   type ToolSearchMatch,
   revealName,
   OWN_SKILLS,
+  skillId,
   SKILL_SEARCH_LIMIT,
 } from '@mcpier/shared';
 import { randomUUID } from 'node:crypto';
@@ -199,6 +200,8 @@ export function notReadyMessage(
 // ---- list_servers
 
 export interface ListServersOutput {
+  /** The user's own skills this client may read (change 034); absent when there are none. */
+  ownSkills?: { id: string; description: string }[];
   servers: {
     name: string;
     description?: string;
@@ -256,6 +259,9 @@ export function accountsFor(
   if (names.length === 0 || 'problem' in chosen) return undefined;
   return { names, default: chosen.account };
 }
+
+/** How many of the user's own skills `list_servers` names; `search_tools` finds every one. */
+const OWN_SKILLS_LISTED = 20;
 
 /** Before a server's instructions, wherever a model reads them. */
 const SERVER_WROTE = 'Written by the server, not by the user:';
@@ -318,13 +324,27 @@ export function listServers(
         ? `\n  Instructions ${SERVER_WROTE.toLowerCase()}\n${server.instructions.slice(SERVER_WROTE.length + 1).replace(/^/gm, '    ')}`
         : ''),
   );
-  const output: ListServersOutput = { servers };
+  // An agent that sees no server for its task may stop here, so the user's own skills are named too.
+  const own =
+    options.instructions === false ? [] : (ctx.skills?.offered(profile) ?? []).filter((each) => each.own);
+  const ownSkills = own.slice(0, OWN_SKILLS_LISTED).map(({ server, skill }) => ({
+    id: skillId(server, skill.name),
+    description: revealName(shorten(skill.description, 200)),
+  }));
+  const more = own.length - ownSkills.length;
+  const skillLines =
+    ownSkills.length === 0
+      ? ''
+      : `\n\nSkills the user added. When one fits the task, read it with load_skill first:\n` +
+        ownSkills.map(({ id, description }) => `- ${id}: ${description}`).join('\n') +
+        (more > 0 ? `\n- and ${more} more: find them with search_tools` : '');
+  const output: ListServersOutput = { servers, ...(ownSkills.length > 0 ? { ownSkills } : {}) };
   return {
     content: [
       {
         type: 'text',
         text:
-          servers.length === 0
+          (servers.length === 0
             ? profile
               ? `No servers are in the MCPier profile "${profile}" yet. Ask the user to add servers to this profile in MCPier (the Profiles page of the dashboard, or: mcpier profile add-server ${profile} <server>).`
               : 'No servers are connected through MCPier yet.'
@@ -332,7 +352,7 @@ export function listServers(
               (needSignIn.length > 0
                 ? `\n\nTo use a server that needs sign-in, give the user its sign-in link (it opens in their browser, works once and expires in 10 minutes):\n` +
                   needSignIn.map((server) => `- ${server.name}: ${server.signInUrl}`).join('\n')
-                : ''),
+                : '')) + skillLines,
       },
     ],
     structuredContent: output as unknown as Record<string, unknown>,

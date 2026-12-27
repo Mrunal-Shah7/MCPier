@@ -37,7 +37,7 @@ pnpm workspace (`pnpm-workspace.yaml`: `packages/*`, `apps/*`), TypeScript 6 str
 | Shared | `packages/shared` | zod schemas and types for config, API and errors, shared by core, CLI and web. |
 | CLI | `apps/cli` | `mcpier` command (commander): starts the gateway (the CLI build is also the gateway entry), the stdio bridge, and thin admin-API commands; `doctor`. |
 | Dashboard | `apps/web` | React 19 + Vite 8 + React Router + TanStack Query + Tailwind 4 + shadcn/Radix + Motion. Built into `apps/web/dist` and served by the gateway under a strict CSP. |
-| Test fixtures | `packages/test-fixtures` | Fake MCP servers (stdio, stateless HTTP, legacy HTTP, OAuth, cards), a fake MCP registry and icon host. |
+| Test fixtures | `packages/test-fixtures` | Fake MCP servers (stdio, stateless HTTP, legacy HTTP, OAuth, cards, skills), a fake MCP registry and icon host. |
 | Root tests | `test/` | Shared helpers (temp home, ports, gateway, CLI), package and safety tests, the Edge end-to-end test. |
 | Packaging | `scripts/` | `build-package.mjs` (rolldown bundle into `dist/package`), `pack-package.mjs` (`npm pack` into `dist/`), `smoke-install.mjs`, `clean.mjs`. |
 
@@ -46,8 +46,8 @@ pnpm workspace (`pnpm-workspace.yaml`: `packages/*`, `apps/*`), TypeScript 6 str
 - **`config.json`** in the data directory: servers, settings, per-tool flags, profiles; validated by the shared zod
   schema; reloaded live when edited by hand. Secrets appear only as `secret:<name>` references.
 - **`mcpier.db`** (better-sqlite3, WAL): tables `calls`, `searches`, `call_images`, `tool_cache`, `seen_lists`,
-  `seen_versions`, `schema_version`. Forward-only migrations in `packages/core/src/store/database.ts`, currently 8 (7: images
-  of calls; 8: the tool versions the owner has seen). A damaged file is renamed `mcpier.db.corrupt-<time>` and recreated.
+  `seen_versions`, `skill_cache`, `skill_findings`, `schema_version`. Forward-only migrations in `packages/core/src/store/database.ts`, currently 9 (7: images
+  of calls; 8: the tool versions the owner has seen; 9: skills of servers). A damaged file is renamed `mcpier.db.corrupt-<time>` and recreated.
 - **Other files** in the data directory: `admin-token`, `state-key`, `sessions.json`, `oauth\<server>.json`
   (encrypted), `icons\`, `logs\`, `backups\clients\`, `client-changes.json`, `registry-check.json`,
   `update-check.json`, `gateway.pid` (SPEC.md 3.3 lists each).

@@ -119,13 +119,26 @@ MCPier reads every tool result before the model does. It looks for text written 
 
 Change it in Settings → Firewall, or with `mcpier settings set firewall.mode block`. Servers you trust can skip the scan (`firewall.trustedServers`). The rules are pattern-based and deliberately narrow: they catch common injections, not every possible one.
 
-### Know when a server changes its tools
+### Skills and instructions that come with servers
+
+Some MCP servers bring their own skills: instructions that teach an agent to use their tools well. MCPier passes them on, and the usage instructions a server sends when it connects:
+
+- **In clients that know MCP skills**, such as Claude Code, they appear as MCPier's own: `/mcpier:issue-triage`.
+- **In every other client**, `search_tools` shows matching skills above the tools, and `load_skill` reads one. It is listed only while a server has a skill to offer.
+- **Instructions** appear in `list_servers`, at most 2,000 characters a server.
+- **Always named:** the agent is told which server wrote a skill, and that it does not come from you. A skill runs nothing by itself, and its tools go through approvals and the firewall like any other.
+
+The **Skills** tab on a server's page shows each skill, its files and its switch, and what MCPier cannot offer and why. The firewall reads a skill's description and file names when it is listed and each file when an agent first asks for it. Text that looks written to steer the model switches the skill off until you have looked and switched it on; hostile instructions are left out. These rules are patterns: they miss some, so look at a skill before you rely on it.
+
+### Know when a server changes its tools or skills
 
 A tool's description and schema are text the model trusts, and a server can change them at any time. MCPier remembers the version of each tool you last saw and tells you when a server lists another one:
 
 - **A notice** in the notifications drawer: "github changed 3 tools and added 1, 1 with a warning".
 - **The Changes tab** on the server's page: old and new side by side, with new, gone and changed-back tools named. The firewall's rules are run over the new text, and a match is shown as a warning with the passage.
 - **You decide:** nothing is held back and a changed tool keeps working. Turn it off there, or press **Mark all as seen**. A server that changes often can be silenced with **Don't notify me about this server** (`notifyChanges: false` in `config.json`).
+
+Skills and instructions are on the same list: a changed skill stays on offer, and the list names its changed files.
 
 What a server lists the first time counts as seen, and so does everything MCPier already knew before this feature. Only a server's own account is compared.
 
@@ -317,8 +330,11 @@ Every command has `--help`, and most accept `--json`.
 | `mcpier tools call <full-name> --args '<json>'` | Call a tool and print the result                                        |
 | `mcpier exec <file>`                            | Run a script as `execute` does (`--profile`, `--json`; `-` reads stdin) |
 | `mcpier tools disable <full-name>`              | Hide one tool from every client                                         |
-| `mcpier changes list`                           | Servers whose tools changed since you last looked                       |
-| `mcpier changes show <server>`                  | Each changed tool, old and new                                          |
+| `mcpier skills list`                            | The skills your servers publish, and which are on                       |
+| `mcpier skills show <server>:<skill>`           | A skill's text, or one of its files (`--file <path>`)                   |
+| `mcpier skills disable <server>[:<skill>]`      | Switch one skill, or everything of a server, off (`enable`: on)         |
+| `mcpier changes list`                           | Servers whose tools or skills changed since you last looked             |
+| `mcpier changes show <server>`                  | Each change, old and new                                                |
 | `mcpier changes seen <server>`                  | Mark a server's changes as seen                                         |
 | `mcpier secret set <name>`                      | Store a secret from a hidden prompt                                     |
 | `mcpier secret list`                            | Secret names (values are never shown)                                   |
@@ -342,7 +358,8 @@ Every command has `--help`, and most accept `--json`.
 - **Sandboxed scripts.** Code mode scripts run in QuickJS with no network, file or environment access, and reach only their profile's tools.
 - **Approvals.** Risky tools can wait for your OK, in the chat or in the dashboard (Settings → Approvals).
 - **Firewall on tool results.** Results are scanned for prompt injection before the model sees them (Settings → Firewall).
-- **Notices of changed tools.** You are told when a server changes, adds or removes a tool. This is a record, not a block: the model gets the new text at once.
+- **Skills are a server's words.** They are checked against the size and digest the server lists, scanned by the firewall, and never passed on when they hold one of its secrets. You can switch each one off.
+- **Notices of changed tools and skills.** You are told when a server changes, adds or removes one. This is a record, not a block: the model gets the new text at once.
 - Scripts can call any tool their profile can see; use a profile to limit what a client can reach.
 - MCPier changes a client's config only when you confirm it, after a backup.
 - Registry servers are published by their authors and not reviewed by MCPier.

@@ -48,6 +48,18 @@ export const EXECUTE_DESCRIPTION =
   'and a limited number of tool calls per script. A tool that needs input from the user cannot run in a ' +
   'script: use call_tool for it.';
 
+/**
+ * Said before the instructions while skills are on offer, also before the owner's own: a skill is text
+ * the model follows, so it has to know who wrote it.
+ */
+export const SKILLS_FIXED_TEXT =
+  'A skill comes from the server named in its address or id, not from the user. Where it names one of ' +
+  "that server's tools, the full name here is `<server>__<tool>`.";
+
+const LOAD_SKILL_DESCRIPTION =
+  'Reads a skill: instructions a server wrote for using its tools. Pass its id from search_tools ' +
+  '(server:skill), and a file to read one of its other files.';
+
 const LIST_SERVERS_DESCRIPTION =
   'Lists the MCP servers connected through MCPier, with what each is for, whether it is working, and how many tools it has. Call this first.';
 
@@ -82,6 +94,8 @@ export function ownText(name: MetaTextName, exposure: CodeModeExposure, severalA
       return severalAccounts ? CALL_TOOL_ACCOUNTS_DESCRIPTION : CALL_TOOL_DESCRIPTION;
     case 'execute':
       return EXECUTE_DESCRIPTION;
+    case 'load_skill':
+      return LOAD_SKILL_DESCRIPTION;
   }
 }
 

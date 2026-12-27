@@ -23,7 +23,7 @@ import { OutcomeBadge } from '@/components/status-badge';
 import { Button } from '@/components/ui/button';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { ProfileFilter } from '@/components/profile-filter';
-import { ToolName } from '@/components/tool-name';
+import { SkillCell, ToolName } from '@/components/tool-name';
 
 export const ACTIVITY_PAGE_SIZE = 25;
 
@@ -135,7 +135,7 @@ function ServerCalls({
                 <TableCell className="max-w-40 truncate text-xs">{clientLabel(call.client)}</TableCell>
                 <TableCell className="max-w-56 text-xs" title={call.tool}>
                   <span className="flex min-w-0 items-center gap-1.5">
-                    <ToolName fullName={call.tool} />
+                    {call.skill !== undefined ? <SkillCell call={call} /> : <ToolName fullName={call.tool} />}
                     {call.parentId !== undefined ? (
                       <button
                         type="button"
@@ -153,7 +153,7 @@ function ServerCalls({
                   </span>
                 </TableCell>
                 <TableCell>
-                  <OutcomeBadge outcome={call.outcome} />
+                  <OutcomeBadge outcome={call.outcome} skill={call.skill !== undefined} />
                 </TableCell>
                 <TableCell className="text-muted-foreground text-right text-xs tabular-nums">
                   {formatMs(call.durationMs)}

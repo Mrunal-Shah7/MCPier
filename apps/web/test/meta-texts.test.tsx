@@ -13,12 +13,14 @@ const OWN: Record<MetaTextName, string> = {
   search_tools: 'Finds tools.',
   call_tool: 'Runs a tool.',
   execute: 'Runs a script.',
+  load_skill: 'Reads a skill.',
 };
 const TITLES: Partial<Record<MetaTextName, string>> = {
   list_servers: 'List connected servers',
   search_tools: 'Search tools',
   call_tool: 'Call a tool',
   execute: 'Run a script',
+  load_skill: 'Read a skill',
 };
 
 /** A gateway that keeps the texts, as `GET /api/meta-texts` and `PATCH /api/settings` do. */
@@ -86,7 +88,7 @@ describe('Settings: Texts for the model', () => {
       within(panel)
         .getAllByRole('heading', { level: 3 })
         .map((heading) => heading.textContent),
-    ).toEqual(['Instructions', 'list_servers', 'search_tools', 'call_tool', 'execute']);
+    ).toEqual(['Instructions', 'list_servers', 'search_tools', 'call_tool', 'execute', 'load_skill']);
     expect(block('search_tools').getByText('Search tools')).toBeInTheDocument();
     expect(block('search_tools').getByLabelText('Text of search_tools')).toHaveTextContent('Finds tools.');
     expect(within(panel).queryByText('Edited')).toBeNull();

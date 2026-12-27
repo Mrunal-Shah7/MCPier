@@ -33,6 +33,7 @@ import { ConfigError } from '../config-store.js';
 import { ensureDataDir } from '../data-dir.js';
 import { createGatewayLogger, type GatewayLogger, type Logger } from '../logger.js';
 import { ServerManager } from '../manager/manager.js';
+import { SkillService } from '../skills/service.js';
 import { createMetaService, type MetaService } from '../meta/service.js';
 import type { ManagerTiming } from '../manager/runtime.js';
 import { OAuthService } from '../oauth/service.js';
@@ -142,6 +143,8 @@ export interface RunningGateway {
   readonly secrets: SecretStore;
   /** The meta-tools' index, validator, signer and recorder. */
   readonly meta: MetaService;
+  /** Skills and instructions of the servers. */
+  readonly skills: SkillService;
   /** The client endpoint (/mcp). */
   readonly mcp: McpEndpoint;
   /** The dashboard's live events. */
@@ -319,6 +322,14 @@ export async function startGateway(options: GatewayOptions): Promise<RunningGate
       ...(store.toolChanges ? { toolChanges: store.toolChanges } : {}),
     });
 
+    const skills = new SkillService({
+      manager,
+      config: () => configService.config,
+      profiles: (name) => configService.profile(name),
+      ...(store.skillStore ? { store: store.skillStore } : {}),
+    });
+    manager.setSkills(skills);
+
     // In-chat sign-in: links the model hands to the user, for connections that use OAuth only.
     const signInLinks = new SignInLinks(options.now);
     const signInLink = (server: string, account: string = DEFAULT_ACCOUNT): string | undefined => {
@@ -332,6 +343,7 @@ export async function startGateway(options: GatewayOptions): Promise<RunningGate
       return `http://127.0.0.1:${port}${AUTH_PATHS.connect}?${new URLSearchParams({ code })}`;
     };
     const meta = createMetaService({
+      skills,
       signInLink,
       port,
       manager,
@@ -609,6 +621,7 @@ export async function startGateway(options: GatewayOptions): Promise<RunningGate
           logger.warn({ err: { message: (error as Error).message } }, 'Could not tidy the OAuth records'),
         );
       manager.applyConfig(config);
+      skills.settingsApplied();
       // Descriptions, disabled tools and search weights change without a tools event.
       meta.search.invalidate();
     });
@@ -634,6 +647,7 @@ export async function startGateway(options: GatewayOptions): Promise<RunningGate
       config: configService,
       secrets,
       meta,
+      skills,
       mcp,
       events,
       handoff,

@@ -90,10 +90,11 @@ export function StatusBadge({ state, className }: { state: ServerStatus; classNa
   );
 }
 
-export function OutcomeBadge({ outcome }: { outcome: CallOutcomeName }) {
+/** `skill`: the row is a read of a skill, not a tool call. */
+export function OutcomeBadge({ outcome, skill = false }: { outcome: CallOutcomeName; skill?: boolean }) {
   return (
     <ToneBadge tone={OUTCOME_TONE[outcome]} data-outcome={outcome}>
-      {OUTCOME_LABELS[outcome]}
+      {skill && outcome === 'not_found' ? 'Unknown skill' : OUTCOME_LABELS[outcome]}
     </ToneBadge>
   );
 }

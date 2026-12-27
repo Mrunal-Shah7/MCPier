@@ -16,6 +16,8 @@ import {
   negotiationMode,
   rootMessage,
   subscribeToChanges,
+  listUpstreamSkills,
+  readUpstreamSkill,
 } from './client.js';
 import type { ConnectorAuth } from '../oauth/service.js';
 import type { ServerLog } from './server-log.js';
@@ -29,6 +31,9 @@ import {
   pickServerInfo,
   type UpstreamCallResult,
   type ResourceContents,
+  type Skill,
+  type SkillFile,
+  type SkillListing,
   type UpstreamServerInfo,
 } from './types.js';
 
@@ -75,6 +80,10 @@ export class HttpConnector extends EventEmitter<ConnectorEvents> implements Conn
     return pickServerInfo(this.client?.getServerVersion());
   }
 
+  get instructions(): string | undefined {
+    return this.client?.getInstructions();
+  }
+
   async connect(): Promise<void> {
     if (this.entry.auth === 'oauth' && !this.options.oauth) {
       throw new ConnectError('Sign in required', 'needs_auth');
@@ -116,6 +125,7 @@ export class HttpConnector extends EventEmitter<ConnectorEvents> implements Conn
     const hooks = {
       log: this.options.log,
       onToolsChanged: () => void this.emit('toolsChanged'),
+      onSkillsChanged: () => void this.emit('skillsChanged'),
       cards: this.options.cards,
     };
     const client = createUpstreamClient(mode, hooks);
@@ -266,6 +276,24 @@ export class HttpConnector extends EventEmitter<ConnectorEvents> implements Conn
     options: { timeoutMs: number; signal?: AbortSignal },
   ): Promise<ResourceContents> {
     return this.withSession((client) => readUpstreamResource(client, uri, options.timeoutMs, options.signal));
+  }
+
+  listSkills(): Promise<SkillListing> {
+    return this.withSession((client) => listUpstreamSkills(client, this.entry.timeoutMs));
+  }
+
+  async readSkill(
+    skill: Skill,
+    uri: string,
+    options: { timeoutMs: number; signal?: AbortSignal },
+  ): Promise<SkillFile> {
+    try {
+      return await this.withSession((client) => readUpstreamSkill(client, skill, uri, options));
+    } catch (error) {
+      if (isTimeout(error) && !options.signal?.aborted)
+        throw new CallTimeoutError(this.entry.name, uri, options.timeoutMs);
+      throw error;
+    }
   }
 
   async check(timeoutMs: number): Promise<void> {

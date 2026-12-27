@@ -1,8 +1,9 @@
 # Plan: Skills and instructions that come with MCP servers
 
-**Status:** Agreed (owner, 2026-12-27)
+**Status:** Built
 **Triage:** [TR-071](../../triage.md) · **Spec:** [spec.md](spec.md) · **Branch:** `feature/server-skills` from `development`, once change 033 is merged onto it
 **EGM review:** plan 2026-12-27: 1 blocker, 25 major, 18 nit; 44 fixed, 0 contested, 0 escalated, 0 declined
+**Agreed:** owner, 2026-12-27
 
 ## Detailed Implementation Plan
 
@@ -291,4 +292,13 @@ Changes, seen; instructions, then hostile ones; the call log and Usage; the CLI;
 
 ## Decided while building
 
-None.
+- `load_skill`, the native read and their sentences are in a file of their own, `packages/core/src/meta/load-skill.ts`; there is no
+  `skills/search.ts`, because the tools' ranker is used as it is. `call-log-routes.ts` needed no change.
+- The manager compares a listing for the Changes list, as it does for tools, right after `SkillService` kept it.
+- A native entry has only the fields the extension defines, and so has what MCPier serves of its files.
+- A change that a server announces is listed at most once per `minTtlRefreshMs`; a read waits for a new listing no longer than the
+  server's time limit.
+- `list_servers` marks instructions in the structured answer too, as part of the text: a client may give the model that form alone.
+- The message of a server in a failed read is quoted, on one line and cut at 200 characters.
+- Some cases are tested elsewhere than planned: the live event and the switches of `config.json` in `skills-gateway.test.ts`,
+  `skills-api.test.ts` and `skills.test.ts`; the call log page in `server-skills.test.tsx`.

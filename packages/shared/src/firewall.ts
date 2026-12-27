@@ -81,7 +81,7 @@ export function revealHidden(text: string): string {
 
 /** The same for a name or anything else that is one line. */
 export function revealName(name: string): string {
-  return revealHidden(name).replace(/[\t\n]/g, codePointLabel);
+  return revealHidden(name).replace(/[\t\n\u2028\u2029]/g, codePointLabel);
 }
 
 /** Text without its invisible characters: what a model may read as if they were not there. */

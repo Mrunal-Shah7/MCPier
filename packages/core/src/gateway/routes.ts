@@ -624,6 +624,7 @@ export function registerApiRoutes(app: Hono, services: AppServices, logger: Logg
         ...(server ? { server } : {}),
       },
       { era: 'admin', client: { name: c.req.header(CLIENT_NAME_HEADER) || 'admin-api' } },
+      { skills: false },
     );
     if (result.isError) {
       const text = result.content.map((block) => (block.type === 'text' ? block.text : '')).join(' ');

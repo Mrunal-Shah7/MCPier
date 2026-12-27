@@ -97,7 +97,7 @@ export interface CallFilter {
   /**
    * `all` (default): top-level rows (tool calls and scripts; the calls inside a script are listed
    * too when a server, tool, account or outcome filter is given); `direct`: tool calls not made by a script;
-   * `script`: scripts only.
+   * `script`: scripts only; `skill`: reads of skills only.
    */
   kind?: CallKind;
   cursor?: string;
@@ -139,6 +139,7 @@ interface CallRow {
   script?: number;
   card?: string | null;
   account?: string | null;
+  skill?: string | null;
 }
 
 interface SearchRow {
@@ -225,10 +226,10 @@ export class CallLog extends EventEmitter<{ recorded: [CallSummary] }> implement
     this.insertCall = db.prepare(
       `INSERT INTO calls (id, at, client_name, client_version, era, tool, server, duration_ms, outcome, trace_id,
          bodies_stored, arguments, arguments_truncated, result, result_truncated, error_text, result_bytes,
-         error_message, error_code, profile, parent_id, script, card, account)
+         error_message, error_code, profile, parent_id, script, card, account, skill)
        VALUES (@id, @at, @client_name, @client_version, @era, @tool, @server, @duration_ms, @outcome, @trace_id,
          @bodies_stored, @arguments, @arguments_truncated, @result, @result_truncated, @error_text, @result_bytes,
-         @error_message, @error_code, @profile, @parent_id, @script, @card, @account)`,
+         @error_message, @error_code, @profile, @parent_id, @script, @card, @account, @skill)`,
     );
     this.insertSearch = db.prepare(
       `INSERT INTO searches (at, client_name, client_version, era, query, server, limit_n, result_count, results,
@@ -243,7 +244,7 @@ export class CallLog extends EventEmitter<{ recorded: [CallSummary] }> implement
     );
     this.previousCallAt = db.prepare(
       `SELECT MAX(at) AS at FROM calls
-       WHERE client_name IS @client_name AND client_version IS @client_version AND era = @era AND id < @id`,
+       WHERE client_name IS @client_name AND client_version IS @client_version AND era = @era AND id < @id AND skill IS NULL`,
     );
     this.latestOpenSearch = db.prepare(
       `SELECT id, results FROM searches
@@ -382,10 +383,13 @@ export class CallLog extends EventEmitter<{ recorded: [CallSummary] }> implement
       script: event.script ? 1 : 0,
       card: event.card ?? null,
       account: event.account ?? null,
+      skill: event.skill ?? null,
     });
     if (split && split.images.length > 0) this.writeImages(id, split.images);
-    // A script is not a tool a search led to; the tool calls inside it are, and they link.
-    if (!event.script) this.link(id, at, event.tool, { ...client, era: event.era });
+    // A script is not a tool a search led to; the tool calls inside it are, and they link. Reading a
+    // skill comes between a search and its call.
+    if (!event.script && event.skill === undefined)
+      this.link(id, at, event.tool, { ...client, era: event.era });
     const tokens = estimateTokens(event.resultBytes);
     return {
       id,
@@ -405,6 +409,7 @@ export class CallLog extends EventEmitter<{ recorded: [CallSummary] }> implement
       ...(event.script ? { script: true, ...this.scriptFigures(id, event.resultBytes ?? null) } : {}),
       ...(event.card ? { card: event.card } : {}),
       ...(event.account ? { account: event.account } : {}),
+      ...(event.skill !== undefined ? { skill: event.skill } : {}),
     };
   }
 
@@ -531,6 +536,7 @@ export class CallLog extends EventEmitter<{ recorded: [CallSummary] }> implement
       ...(row.script === 1 ? { script: true, ...this.scriptFigures(row.id, row.result_bytes) } : {}),
       ...(row.card ? { card: row.card } : {}),
       ...(row.account ? { account: row.account } : {}),
+      ...(row.skill != null ? { skill: row.skill } : {}),
     };
   }
 
@@ -558,7 +564,8 @@ export class CallLog extends EventEmitter<{ recorded: [CallSummary] }> implement
     else if (filter.account) add('account = @account', 'account', filter.account);
     const kind = filter.kind ?? 'all';
     if (kind === 'script') where.push('script = 1');
-    else if (kind === 'direct') where.push('script = 0 AND parent_id IS NULL');
+    else if (kind === 'direct') where.push('script = 0 AND parent_id IS NULL AND skill IS NULL');
+    else if (kind === 'skill') where.push('skill IS NOT NULL');
     // A script's own calls are nested under it, except when looking for calls by something the
     // script's own row does not have: a server, a tool, an account or an outcome.
     else if (!filter.server && !filter.tool && !filter.account && !filter.outcome)
@@ -566,7 +573,7 @@ export class CallLog extends EventEmitter<{ recorded: [CallSummary] }> implement
     const rows = this.db
       .prepare(
         `SELECT id, at, client_name, client_version, era, tool, server, duration_ms, outcome, trace_id,
-           bodies_stored, error_text, result_bytes, error_message, error_code, profile, parent_id, script, card, account
+           bodies_stored, error_text, result_bytes, error_message, error_code, profile, parent_id, script, card, account, skill
          FROM calls ${where.length ? `WHERE ${where.join(' AND ')}` : ''}
          ORDER BY id DESC LIMIT @limit`,
       )
@@ -590,7 +597,7 @@ export class CallLog extends EventEmitter<{ recorded: [CallSummary] }> implement
       const inner = this.db
         .prepare(
           `SELECT id, at, client_name, client_version, era, tool, server, duration_ms, outcome, trace_id,
-             bodies_stored, error_text, result_bytes, error_message, error_code, profile, parent_id, script, card, account
+             bodies_stored, error_text, result_bytes, error_message, error_code, profile, parent_id, script, card, account, skill
            FROM calls WHERE parent_id = ? ORDER BY id`,
         )
         .all(id) as CallRow[];
@@ -688,7 +695,7 @@ export class CallLog extends EventEmitter<{ recorded: [CallSummary] }> implement
     // results and scripts' results, never a call inside a script.
     const rows = this.db
       .prepare(
-        'SELECT server, outcome, duration_ms, result_bytes, parent_id, script FROM calls WHERE at >= @from AND at <= @to AND (@profile IS NULL OR profile = @profile)',
+        'SELECT server, outcome, duration_ms, result_bytes, parent_id, script FROM calls WHERE skill IS NULL AND at >= @from AND at <= @to AND (@profile IS NULL OR profile = @profile)',
       )
       .all(params) as {
       server: string | null;

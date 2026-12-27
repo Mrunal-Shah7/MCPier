@@ -6,8 +6,9 @@ _2026-12-10. Made from the code and README.md; SPEC.md does not describe it. Mar
 
 | Change | Kind | What will change | Triage | State |
 |---|---|---|---|---|
+| [028](../changes/028-server-skills/spec.md) | full | A server's skill switches travel with it; `load_skill`'s text like the others | TR-071 | built (`feature/server-skills`) |
 | [025](../changes/025-debug-run-fixes/build.md) | light | The debug run's bugs | TR-059 to TR-066 | built (`fix/debug-run-59`) |
-| [033](../changes/033-meta-tool-texts/spec.md) | full | The preview names the texts for the model that restoring the settings changes | TR-078, TR-080 | built (`feature/meta-tool-texts`) |
+| [033](../changes/033-meta-tool-texts/spec.md) | full | The preview names the texts for the model that restoring the settings changes | TR-078, TR-080 | built (on `development`) |
 
 ## What it is for
 
@@ -37,6 +38,8 @@ another computer in one file.
   each that changes, with its new text and hidden characters written out. A backup without texts changes none, and one with
   a bad text is refused with the setting's name (change 033) [tested: `backup.test.ts`, `backup-commands.test.ts`,
   `backup.test.tsx`].
+- `offerSkills` and `skillSwitches` are part of the server's entry and travel with it; what the firewall found does not, and is found
+  again when the skill is listed or read (change 028) [code].
 - Profiles with the same name are merged; the port stays this computer's [code; README.md].
 - **API:** `POST /api/backup/export`, `POST /api/backup/preview`, `POST /api/backup/restore` [code].
 

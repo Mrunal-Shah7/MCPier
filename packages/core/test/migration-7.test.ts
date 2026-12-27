@@ -45,7 +45,7 @@ describe('migration 7', () => {
        VALUES (?, 'modern', 's__t', 's', 1, 'ok', 1, '{}', ?)`,
     ).run(Date.now(), result);
     expect(migrate(db, 7)).toBe(7);
-    expect(SCHEMA_VERSION).toBe(8);
+    expect(SCHEMA_VERSION).toBe(9);
     expect(migrate(db, 7)).toBe(7);
     db.close();
 

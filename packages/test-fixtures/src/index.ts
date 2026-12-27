@@ -28,7 +28,10 @@ export const fixtureScripts = {
   registryHost: built('registry-host-main.js'),
   /** Server whose tools come from a file read at every listing; `--file <json> --port <n>`. */
   changing: built('changing-server-main.js'),
+  /** Server that publishes a folder of skills; `--dir <folder> --port <n>`. */
+  skills: built('skill-server-main.js'),
 };
 export * from './registry-host.js';
 export * from './card-server.js';
 export * from './changing-server.js';
+export * from './skill-server.js';

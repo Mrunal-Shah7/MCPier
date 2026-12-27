@@ -248,6 +248,12 @@ export function MetaTextsPanel({ onDirty }: { onDirty: (dirty: boolean) => void 
                       </div>
                     )}
                   </div>
+                  {text.name === 'instructions' && query.data?.fixed ? (
+                    <div className="space-y-1.5">
+                      <p className="text-muted-foreground m-0 text-xs">MCPier always sends this first:</p>
+                      <Shown label="Fixed text">{query.data.fixed}</Shown>
+                    </div>
+                  ) : null}
                   {text === hidden ? (
                     <p className="text-tone-warn-text m-0 text-xs" role="status">
                       Clients do not see this tool in the current Code mode.

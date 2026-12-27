@@ -158,6 +158,32 @@ const MIGRATIONS: ((db: Db) => void)[] = [
     `);
     startFromToolCache(db);
   },
+  // 9: skills and instructions of servers (change 028). `calls.skill` is the file a skill read asked for;
+  // `earlier_warning` belongs to `warned_version`, because a finding inside a file cannot be found again
+  // from the version that is kept.
+  (db) => {
+    db.exec('ALTER TABLE calls ADD COLUMN skill TEXT;');
+    // Like the table itself, which may be there already.
+    const columns = db.pragma('table_info(seen_versions)') as { name: string }[];
+    if (!columns.some(({ name }) => name === 'earlier_warning'))
+      db.exec('ALTER TABLE seen_versions ADD COLUMN earlier_warning TEXT;');
+    db.exec(`
+      CREATE TABLE IF NOT EXISTS skill_cache (
+        server TEXT PRIMARY KEY,
+        listing TEXT,
+        instructions TEXT,
+        instructions_warning TEXT
+      );
+      CREATE TABLE IF NOT EXISTS skill_findings (
+        server TEXT NOT NULL,
+        skill TEXT NOT NULL,
+        file TEXT NOT NULL,
+        warning TEXT NOT NULL,
+        found_at INTEGER NOT NULL,
+        PRIMARY KEY (server, skill)
+      );
+    `);
+  },
 ];
 
 /**

@@ -6,7 +6,8 @@ _2026-12-10. Made from the code, SPEC.md (2.0.0) and README.md. Marks: see [READ
 
 | Change | Kind | What will change | Triage | State |
 |---|---|---|---|---|
-| [035](../changes/035-tool-change-notices/build.md) | light | Changes of a server's tools are heard on 2026-07-28 too | TR-081 | built (`feature/meta-tool-texts`) |
+| [028](../changes/028-server-skills/spec.md) | full | Skills and instructions of servers are read and kept; a Skills tab; `offerSkills`, `skillSwitches`; `mcpier skills` | TR-071 | built (`feature/server-skills`) |
+| [035](../changes/035-tool-change-notices/build.md) | light | Changes of a server's tools are heard on 2026-07-28 too | TR-081 | built (on `development`) |
 | [032](../changes/032-mcp-sdk-2-6/build.md) | light | MCP SDK 2.6.0: large stdio messages in linear time; a tool with an output schema may ask for input | TR-077 | built (on `development`) |
 | [029](../changes/029-tool-change-review/spec.md) | full | A Changes tab on the server's page; `notifyChanges` on a server entry; `mcpier changes` | TR-073 | built (on `development`) |
 | [025](../changes/025-debug-run-fixes/build.md) | light | The debug run's bugs | TR-059 to TR-066 | built (`fix/debug-run-59`) |
@@ -132,6 +133,24 @@ with several accounts per server and a logo for each.
 - A subscription that ends is opened again after 1 s, doubling to 60 s, followed by one listing. One that is refused is not
   asked for again until the next connection. Neither costs the connection; both are in the server's log [tested:
   `change-notices.test.ts`].
+
+## Since change 028
+
+- MCPier reads what a server publishes through the MCP Skills extension: the list after it is ready, with every later listing
+  of its tools, when the server says its resources changed, and when the list's `ttlMs` passes. A slow or failing list delays
+  nothing and keeps the old one (`refreshSkills`, `packages/core/src/manager/runtime.ts`) [tested: `skills.test.ts`].
+- Left out, with the reason on the Skills tab: entries the SDK refuses, `dynamic` ones, over 512 files or 16 MiB, a second one of the
+  same name, and any that holds one of the server's secret values (`sortSkills`, `packages/core/src/skills/entries.ts`)
+  [tested: `skills.test.ts`].
+- A file is read only when asked for, and refused when its size, digest or frontmatter is not what is listed (after one new
+  listing), or it holds a secret value [tested: `skills.test.ts`, `skills-gateway.test.ts`].
+- The skills come from the account the tools come from. Only the server's own account is stored (`skill_cache`) and compared
+  [code].
+- Switches: `offerSkills: false` on a server entry, and `skillSwitches` by skill name; both apply at once and restart nothing.
+  API: `GET|PATCH /api/servers/:name/skills`, `GET …/skills/:skill?file=` [tested: `skills-api.test.ts`,
+  `skills-commands.test.ts`, `server-skills.test.tsx`].
+- The Changes list covers skills (their files by digest) and instructions beside tools (`kind`) [tested:
+  `tool-changes.test.ts`].
 
 ## Problems found
 

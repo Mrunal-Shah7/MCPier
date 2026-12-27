@@ -83,6 +83,8 @@ export interface CallEvent {
   parentId?: number;
   /** An `execute` call (a script), not a tool call. */
   script?: boolean;
+  /** A read of a server's skill, not a tool call: the file. `tool` is the skill (`github:triage`). */
+  skill?: string;
   /** The card the client was shown with the result (MCP Apps), as MCPier offered its URI. */
   card?: string;
   /** The server's account the call used, when it was not "default". */

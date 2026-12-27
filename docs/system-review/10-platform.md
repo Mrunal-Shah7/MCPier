@@ -7,7 +7,8 @@ _2026-12-10. Made from the code, SPEC.md (2.0.0, sections 3, 6.4, 7.3 and 9) and
 
 | Change | Kind | What will change | Triage | State |
 |---|---|---|---|---|
-| [033](../changes/033-meta-tool-texts/spec.md) | full | Settings → Tools & search gets Texts for the model; one new route | TR-078, TR-080 | built (`feature/meta-tool-texts`) |
+| [028](../changes/028-server-skills/spec.md) | full | A Skills tab; migration 9; three routes; the drawer's section is called Changes | TR-071 | built (`feature/server-skills`) |
+| [033](../changes/033-meta-tool-texts/spec.md) | full | Settings → Tools & search gets Texts for the model; one new route | TR-078, TR-080 | built (on `development`) |
 | [032](../changes/032-mcp-sdk-2-6/build.md) | light | MCP SDK 2.6.0 | TR-077 | built (on `development`) |
 | [029](../changes/029-tool-change-review/spec.md) | full | Migration 8 (`seen_lists`, `seen_versions`); a Tool changes section in the notifications drawer | TR-073 | built (on `development`) |
 | [025](../changes/025-debug-run-fixes/build.md) | light | The debug run's bugs | TR-059 to TR-066 | built (`fix/debug-run-59`) |
@@ -107,7 +108,7 @@ npm package.
 
 - `mcpier.db` is at version 8. The migration reads the tool cache; a row it cannot read is skipped, so it does not set the
   database aside [tested: `migration-8.test.ts`; walked from 2.5.0].
-- The notifications drawer has a Tool changes section, one line for each server that is not silenced [tested:
+- The notifications drawer has a section for changes (Tool changes, now Changes), one line for each server that is not silenced [tested:
   `notifications.test.tsx`; walked].
 
 ## Since change 033
@@ -118,6 +119,13 @@ npm package.
   setting is replaced whole [tested: `meta-texts.test.ts`].
 - `mcpier settings` and the `--json` of `settings set` and `restore` write out invisible and control characters
   (`printJsonSafe`, `apps/cli/src/format.ts`) [tested: `exec.test.ts`, `backup-commands.test.ts`].
+
+## Since change 028
+
+- `mcpier.db` is at version 9: `calls.skill`, `seen_versions.earlier_warning`, `skill_cache`, `skill_findings` [tested:
+  `migration-9.test.ts`].
+- The server's page has the tab Skills; the drawer's section is now Changes, with one line a server for tools, skills and
+  instructions [tested: `server-skills.test.tsx`, `notifications.test.tsx`].
 
 ## Problems found
 

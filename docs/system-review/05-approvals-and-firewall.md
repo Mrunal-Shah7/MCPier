@@ -7,6 +7,7 @@ _2026-12-10. Made from the code and README.md; SPEC.md does not describe either.
 
 | Change | Kind | What will change | Triage | State |
 |---|---|---|---|---|
+| [028](../changes/028-server-skills/spec.md) | full | The firewall also reads skills and instructions of servers | TR-071 | built (`feature/server-skills`) |
 | [029](../changes/029-tool-change-review/spec.md) | full | The firewall's rules also read changed and new tool definitions, for the owner | TR-073 | built (on `development`) |
 | [025](../changes/025-debug-run-fixes/build.md) | light | The debug run's bugs | TR-059 to TR-066 | built (`fix/debug-run-59`) |
 | [013](../changes/013-redesign-features/build.md) | full | Pending approvals also listed, and answerable, in the header's notifications drawer; Approvals and Firewall move to Settings → Security | TR-046 | merged (PR 31) |
@@ -83,6 +84,16 @@ prompt injection before the model sees it (firewall).
   server, it is not shown [tested: `tool-changes.test.ts`, `tool-changes-gateway.test.ts`; walked].
 - `revealHidden` writes invisible and control characters out as `[U+200B]` wherever changed text is shown. It covers more than
   `hidden_text` does: single zero-width characters and direction marks too [tested: `changes.test.ts`].
+
+## Since change 028
+
+- The rules read each skill's frontmatter and file names when it is listed, each file when it is read, and a server's instructions. In
+  `warn` and `block` alike a finding switches that skill off until the owner switches it on, and leaves the instructions out
+  [tested: `skills.test.ts`, `skills-gateway.test.ts`].
+- With the firewall off, or a trusted server, nothing is read; turning it on reads what is kept before any client is answered
+  [tested: `skills.test.ts`].
+- The files of a skill are read one by one: a finding in the second comes after the first was delivered [code].
+- Loading a skill grants nothing: its tools go through approvals and the firewall like any other [code].
 
 ## Problems found
 

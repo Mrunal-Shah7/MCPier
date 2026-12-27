@@ -47,7 +47,7 @@ function ServerLine({ server, note, close }: { server: ServerSummary; note: stri
   );
 }
 
-/** What a server changed in its tools: the whole sentence, which wraps. */
+/** What a server changed: the whole sentence, which wraps. */
 function ChangesLine({ server, close }: { server: ServerSummary; close: () => void }) {
   return (
     <div className="flex items-center gap-3">
@@ -162,7 +162,7 @@ export function Notifications({ status }: { status: StatusResponse }) {
               </Section>
             ) : null}
             {changed.length > 0 ? (
-              <Section title="Tool changes">
+              <Section title="Changes">
                 {changed.map((server) => (
                   <ChangesLine key={server.name} server={server} close={close} />
                 ))}

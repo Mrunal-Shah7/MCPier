@@ -8,6 +8,7 @@ import { fakeApi, renderApp, server, status, type FakeCall } from './helpers';
 
 const at = '2026-12-26T10:00:00.000Z';
 const entry = (name: string, extra: Partial<ChangeEntry> = {}): ChangeEntry => ({
+  kind: 'tool',
   name,
   state: 'changed',
   foundAt: at,
@@ -230,7 +231,7 @@ describe('the Changes tab', () => {
     fakeApi(routes(list([], { available: false, revision: 0 }), { 'GET /api/servers/files': detail([], 0) }));
     open();
     expect(
-      await screen.findByText('Tool changes are not recorded: mcpier.db could not be used.'),
+      await screen.findByText('Changes are not recorded: mcpier.db could not be used.'),
     ).toBeInTheDocument();
     expect(screen.queryByText('No changes since you last looked.')).toBeNull();
     expect(screen.getByRole('button', { name: 'Mark all as seen' })).toBeDisabled();

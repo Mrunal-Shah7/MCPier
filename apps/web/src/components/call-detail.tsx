@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { ChevronDownIcon, PlayIcon, XIcon } from 'lucide-react';
 import {
+  revealName,
   splitFullToolName,
   type CallDetail,
   type CallSummary,
@@ -47,7 +48,9 @@ function ScriptView({ code }: { code: string }) {
   );
 }
 
-export function toolHref(call: { tool: string; server?: string }): string | undefined {
+export function toolHref(call: { tool: string; server?: string; skill?: string }): string | undefined {
+  if (call.server && call.skill !== undefined)
+    return `/servers/${encodeURIComponent(call.server)}?tab=skills`;
   const parts = splitFullToolName(call.tool);
   if (!call.server || !parts) return undefined;
   return `/servers/${encodeURIComponent(call.server)}?tab=tools&tool=${encodeURIComponent(parts.tool)}`;
@@ -217,13 +220,13 @@ export function CallDetailPanel({
   return (
     <Panel aria-label="Call detail" className="xl:sticky xl:top-[68px] xl:self-start">
       <PanelHeader
-        title={call?.script ? `Script ${id}` : `Call ${id}`}
+        title={call?.script ? `Script ${id}` : call?.skill !== undefined ? `Skill read ${id}` : `Call ${id}`}
         actions={
           <>
             {call?.card ? (
               <CardChip title={`The client showed this tool's card in the chat (${call.card})`} />
             ) : null}
-            {call ? <OutcomeBadge outcome={call.outcome} /> : null}
+            {call ? <OutcomeBadge outcome={call.outcome} skill={call.skill !== undefined} /> : null}
             <Button
               type="button"
               variant="ghost"
@@ -244,7 +247,7 @@ export function CallDetailPanel({
             <KeyValues
               rows={[
                 [
-                  'Tool',
+                  call.skill !== undefined ? 'Skill' : 'Tool',
                   <span className="font-mono text-xs">
                     {href ? (
                       <Link to={href} className="hover:underline">
@@ -255,6 +258,12 @@ export function CallDetailPanel({
                     )}
                   </span>,
                 ],
+                ...(call.skill !== undefined
+                  ? ([['File', <span className="font-mono text-xs">{revealName(call.skill)}</span>]] as [
+                      string,
+                      React.ReactNode,
+                    ][])
+                  : []),
                 [
                   'Server',
                   call.server ? (
@@ -325,6 +334,10 @@ export function CallDetailPanel({
             ) : null}
             {call.script ? (
               <ScriptParts call={call} {...(onOpen ? { onOpen } : {})} />
+            ) : call.skill !== undefined ? (
+              <p className="text-muted-foreground m-0 text-sm" role="note">
+                The text is not stored here: read it on the server's Skills tab.
+              </p>
             ) : call.bodiesStored ? (
               <div className="space-y-3">
                 <Body title="Arguments" body={call.arguments} />

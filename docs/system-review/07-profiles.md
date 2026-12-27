@@ -6,6 +6,7 @@ _2026-12-10. Made from the code, SPEC.md (2.0.0, 4.5) and README.md. Marks: see 
 
 | Change | Kind | What will change | Triage | State |
 |---|---|---|---|---|
+| [028](../changes/028-server-skills/spec.md) | full | A profile limits skills and instructions as it limits tools | TR-071 | built (`feature/server-skills`) |
 | [025](../changes/025-debug-run-fixes/build.md) | light | The debug run's bugs | TR-059 to TR-066 | built (`fix/debug-run-59`) |
 | — | | None yet | | |
 
@@ -48,6 +49,11 @@ Giving each client only the servers it needs: a profile is a named list of serve
 
 - Removing an account takes it out of the rules; it is refused (409) when a profile may use no other [tested: `debug-run.test.ts`]. Deleting a server
   removes its rule [tested: `debug-run.test.ts`]. The editor asks before leaving with changes [tested: `debug-run.test.tsx`].
+
+## Since change 028
+
+- A client gets only skills and instructions of its profile's servers; one outside it is answered as one that does not exist, and
+  suggestions name none of them [tested: `skills-gateway.test.ts`].
 
 ## Problems found
 

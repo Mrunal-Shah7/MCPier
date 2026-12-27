@@ -20,6 +20,8 @@ import {
   isUnsupportedVersion,
   MODERN_PROTOCOL_VERSION,
   subscribeToChanges,
+  listUpstreamSkills,
+  readUpstreamSkill,
 } from './client.js';
 import { LineSplitter, type ServerLog } from './server-log.js';
 import {
@@ -33,6 +35,9 @@ import {
   pickServerInfo,
   type UpstreamCallResult,
   type ResourceContents,
+  type Skill,
+  type SkillFile,
+  type SkillListing,
   type UpstreamServerInfo,
 } from './types.js';
 
@@ -86,6 +91,10 @@ export class StdioConnector extends EventEmitter<ConnectorEvents> implements Con
 
   get serverInfo(): UpstreamServerInfo | undefined {
     return pickServerInfo(this.running?.client.getServerVersion());
+  }
+
+  get instructions(): string | undefined {
+    return this.running?.client.getInstructions();
   }
 
   get pid(): number | undefined {
@@ -163,6 +172,7 @@ export class StdioConnector extends EventEmitter<ConnectorEvents> implements Con
     const hooks = {
       log,
       onToolsChanged: () => void this.emit('toolsChanged'),
+      onSkillsChanged: () => void this.emit('skillsChanged'),
       cards: this.options.cards,
     };
     const client = createUpstreamClient(mode, hooks);
@@ -295,6 +305,24 @@ export class StdioConnector extends EventEmitter<ConnectorEvents> implements Con
     options: { timeoutMs: number; signal?: AbortSignal },
   ): Promise<ResourceContents> {
     return readUpstreamResource(this.live().client, uri, options.timeoutMs, options.signal);
+  }
+
+  listSkills(): Promise<SkillListing> {
+    return listUpstreamSkills(this.live().client, this.entry.timeoutMs);
+  }
+
+  async readSkill(
+    skill: Skill,
+    uri: string,
+    options: { timeoutMs: number; signal?: AbortSignal },
+  ): Promise<SkillFile> {
+    try {
+      return await readUpstreamSkill(this.live().client, skill, uri, options);
+    } catch (error) {
+      if (isTimeout(error) && !options.signal?.aborted)
+        throw new CallTimeoutError(this.entry.name, uri, options.timeoutMs);
+      throw error;
+    }
   }
 
   async check(timeoutMs: number): Promise<void> {

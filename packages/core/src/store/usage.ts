@@ -232,7 +232,7 @@ export function usageReport(
   const rows = db
     .prepare(
       `SELECT id, at, tool, server, client_name, profile, outcome, duration_ms, result_bytes, parent_id, script
-       FROM calls WHERE at >= @from AND at <= @to ${serverClause} ORDER BY at`,
+       FROM calls WHERE skill IS NULL AND at >= @from AND at <= @to ${serverClause} ORDER BY at`,
     )
     .all(params) as CallRow[];
   const searchRows = db

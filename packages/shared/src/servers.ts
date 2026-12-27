@@ -46,6 +46,11 @@ export interface ServerSummary {
   toolsFrom?: string;
   /** Tool changes the owner has not marked as seen (change 029); absent when there are none. */
   changes?: ChangeCounts;
+  /**
+   * The skills it publishes and how many of them are on (0 while the server's are not offered, change
+   * 028); absent when it publishes none.
+   */
+  skills?: { total: number; on: number };
 }
 
 /**

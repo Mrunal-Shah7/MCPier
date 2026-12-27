@@ -48,7 +48,7 @@ created._
 - 033, See and edit what MCPier's own tools tell the model, TR-078, full, [changes/033-meta-tool-texts](changes/033-meta-tool-texts/build.md): built (on `development`).
 - 032, MCP SDK 2.6.0, TR-077, light, [changes/032-mcp-sdk-2-6](changes/032-mcp-sdk-2-6/build.md): built (on `development`).
 - 031, MCPier on Linux, TR-075, full, [changes/031-linux](changes/031-linux/build.md): built (on `development`).
-- 030, Apply and Import for more clients, TR-074, full, [changes/030-more-clients](changes/030-more-clients/spec.md): spec accepted.
+- 030, Apply and Import for more clients, TR-074, full, [changes/030-more-clients](changes/030-more-clients/build.md): built (on `development`).
 - 029, Tell the owner when a server's tools change, TR-073, full, [changes/029-tool-change-review](changes/029-tool-change-review/build.md): built (on `development`).
 - 028, Skills and instructions that come with MCP servers, TR-071, full, [changes/028-server-skills](changes/028-server-skills/build.md): built (on `development`).
 - 027, Release 2.5.0, TR-070, light, [changes/027-release-2-5-0](changes/027-release-2-5-0/build.md): merged (PR 41).

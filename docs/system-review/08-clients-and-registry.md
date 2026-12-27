@@ -6,6 +6,7 @@ _2026-12-10. Made from the code, SPEC.md (2.0.0, 2.1 and 6.6) and README.md. Mar
 
 | Change | Kind | What will change | Triage | State |
 |---|---|---|---|---|
+| [030](../changes/030-more-clients/spec.md) | full | Devin, Cline and OpenCode | TR-074 | built (on `development`) |
 | [031](../changes/031-linux/spec.md) | full | MCPier on Linux | TR-075 | built (on `development`) |
 | [025](../changes/025-debug-run-fixes/build.md) | light | The debug run's bugs | TR-059 to TR-066 | built (`fix/debug-run-59`) |
 | [005](../changes/005-ui-review-fixes/spec.md) | full | Registry ranking and icon wait; snippets carry --home/--port; short paths | TR-009, TR-010, TR-019, TR-028, TR-030 | merged (PR 22) |
@@ -33,7 +34,7 @@ updates.
 
 ## How it works
 
-- **Clients:** Claude Desktop, Cursor, VS Code, Codex and Claude Code, user-level config files only
+- **Clients:** Claude Desktop, Cursor, VS Code, Codex, Claude Code, Devin (formerly Windsurf), Cline and OpenCode 1, user-level config files only
   (`clients/targets.ts`) [code]. Claude Desktop and Codex get the stdio bridge, the others the HTTP endpoint
   [code; README.md].
 - **States** of MCPier's entry: set up, outdated (with reasons), missing; an unparsable file is unreadable and
@@ -95,6 +96,16 @@ updates.
 - A client's file keeps its mode, a new one is 600, and a symbolic link stays: its target is replaced. A link to nothing is
   refused [tested: `linux-files.test.ts`, `client-service.test.ts`].
 - The test guard also refuses a path that leads to a real client file through a link, on both systems [tested].
+
+## Since change 030
+
+- Devin, Cline and OpenCode get the HTTP address, each in its own words (`packages/shared/src/connect.ts`) [tested: `connect.test.ts`]. The real OpenCode 1.19.6
+  and Cline CLI 3.0.77 connected and offered MCPier's tools [observed 2026-12-28]; Devin was not tried, it needs an account.
+- **OpenCode:** comments stay. Of `opencode.jsonc` and `opencode.json` only the first is used when both exist, and the card names the other. Undo and Restore
+  refuse when the file in use is no longer the one that was changed. Version 2's layout (`mcp.servers`) is shown as not supported and never written
+  [tested: `client-service.test.ts`].
+- **Import** knows each client's fields. Left out with a reason: OpenCode's `{env:…}` and `{file:…}`, SSE servers, Cline's URL without a `type`. The Cline CLI's
+  nested `transport` is read, for Import and to recognise MCPier's own entry [tested: `client-import.test.ts`].
 
 ## Since change 037
 

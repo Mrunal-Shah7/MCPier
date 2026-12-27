@@ -42,7 +42,7 @@ Clients add MCPier once, at `http://127.0.0.1:47800/mcp` or through the stdio br
 
 ### Apply to client, Import and the MCP registry
 
-- **Apply to client and Import:** `mcpier apply <client>` (or **Apply** on the Clients page) adds MCPier to Claude Desktop, Cursor, VS Code, Codex or Claude Code after a preview and a backup, and Undo puts it back; `mcpier import-client <client>` brings a client's own servers into MCPier, secrets into the secret store.
+- **Apply to client and Import:** `mcpier apply <client>` (or **Apply** on the Clients page) adds MCPier to Claude Desktop, Cursor, VS Code, Codex, Claude Code, Devin, Cline or OpenCode after a preview and a backup, and Undo puts it back; `mcpier import-client <client>` brings a client's own servers into MCPier, secrets into the secret store.
 - **The MCP registry:** search the official MCP registry (or browse what was updated lately) and add a server from it (npm, PyPI or remote), pinned to its version, with a notice when a newer one is published. Results show each server's icon and which ones you already added; **More details** opens inside the row, the arrow keys move between results, and **Load more** brings the next page. The gateway fetches the icons, so the dashboard still loads nothing from other sites; a server's website favicon is fetched only when you open its details, and the icon carries over when you add it.
 
 ### Several accounts per server
@@ -164,7 +164,7 @@ Everything works both ways. The **web dashboard** has servers with their real lo
 
 ### Works with all the clients
 
-Claude Code, Claude Desktop, Codex, Cursor and VS Code can be set up with one command, and any other MCP client works through the HTTP URL or the stdio command. See [Connect your clients](#connect-your-clients).
+Claude Code, Claude Desktop, Codex, Cursor, VS Code, Devin (formerly Windsurf), Cline and OpenCode can be set up with one command, and any other MCP client works through the HTTP URL or the stdio command. See [Connect your clients](#connect-your-clients).
 
 ### Usage tracking and tool-call logging
 
@@ -217,7 +217,7 @@ mcpier autostart enable
 - **Other users of the same machine** can call `/mcp`, because it needs no key.
 - **Secrets** are in `~/.local/share/mcpier/secrets.json`, encrypted; their key is in `~/.config/mcpier/secret-key`. Back up both: one alone opens nothing. A program that runs as your user can read both.
 - **Moving from Windows:** `mcpier backup` there, `mcpier restore` here. The preview names every command that is missing and every path that is still a Windows path.
-- **Clients:** Apply and Import know Claude Code, Codex, Cursor and VS Code. Claude Desktop is not available on Linux.
+- **Clients:** Apply and Import know the same clients as on Windows, but Claude Desktop: it is not available on Linux.
 
 ## Quick start
 
@@ -255,13 +255,16 @@ mcpier import-client claude-desktop
 
 `mcpier apply <client>` adds MCPier to a client's user-level config. It shows what will change, backs the file up, writes only MCPier's entry and says how the client picks it up; `mcpier clients undo <id>` reverses it. The dashboard's **Clients** page does the same, with the history and backups.
 
-| Client         | Command                       | Connects through |
-| -------------- | ----------------------------- | ---------------- |
-| Claude Code    | `mcpier apply claude-code`    | HTTP             |
-| Claude Desktop | `mcpier apply claude-desktop` | stdio bridge     |
-| Codex          | `mcpier apply codex`          | stdio bridge     |
-| Cursor         | `mcpier apply cursor`         | HTTP             |
-| VS Code        | `mcpier apply vscode`         | HTTP             |
+| Client                    | Command                       | Connects through |
+| ------------------------- | ----------------------------- | ---------------- |
+| Claude Code               | `mcpier apply claude-code`    | HTTP             |
+| Claude Desktop            | `mcpier apply claude-desktop` | stdio bridge     |
+| Codex                     | `mcpier apply codex`          | stdio bridge     |
+| Cursor                    | `mcpier apply cursor`         | HTTP             |
+| VS Code                   | `mcpier apply vscode`         | HTTP             |
+| Devin (formerly Windsurf) | `mcpier apply devin`          | HTTP             |
+| Cline                     | `mcpier apply cline`          | HTTP             |
+| OpenCode 1                | `mcpier apply opencode`       | HTTP             |
 
 `mcpier import-client <client>` brings the servers a client already has into MCPier; each stays in the client unless you `--remove` it. To paste a snippet yourself (another client, or a project-level config), `mcpier connect <client>` prints it. Add `--profile <name>` to any of them for one profile.
 

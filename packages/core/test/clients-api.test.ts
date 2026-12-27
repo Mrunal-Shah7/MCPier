@@ -5,6 +5,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   CLIENT_API_PATHS,
+  CLIENT_IDS,
   type ClientId,
   type ClientPlanPreview,
   type ClientsResponse,
@@ -60,13 +61,7 @@ describe('client routes', () => {
     const { status, json } = await call<ClientsResponse>('GET', CLIENT_API_PATHS.list);
     expect(status).toBe(200);
     expect(json.profiles).toEqual(['work']);
-    expect(json.clients.map((client) => client.client)).toEqual([
-      'claude-desktop',
-      'cursor',
-      'vscode',
-      'codex',
-      'claude-code',
-    ]);
+    expect(json.clients.map((client) => client.client)).toEqual([...CLIENT_IDS]);
     const byId = (id: ClientId) => json.clients.find((client) => client.client === id);
     expect(byId(JSON_CLIENT)).toMatchObject({
       found: true,

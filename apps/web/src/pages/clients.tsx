@@ -349,6 +349,12 @@ function ClientCard({
           </code>
           <CopyButton text={client.file} label={`Copy the ${client.label} config path`} />
         </div>
+        {client.client === 'opencode' && client.otherFiles.length > 0 ? (
+          <p className="text-muted-foreground wrap-anywhere m-0 text-xs">
+            OpenCode also has <code className="font-mono">{shortPath(client.otherFiles[0]!)}</code>; MCPier
+            leaves it alone.
+          </p>
+        ) : null}
         {client.state === 'unreadable' && client.parseError ? (
           <p className="text-tone-warn-text m-0 text-[13px]">
             Doesn't parse at line {client.parseError.line}, column {client.parseError.column}. MCPier won't

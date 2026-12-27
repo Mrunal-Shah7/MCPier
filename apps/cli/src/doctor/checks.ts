@@ -9,7 +9,7 @@ import {
   AdminAuthError,
   buildChildEnv,
   clientFolders,
-  clientLocations,
+  usedLocations,
   ConfigError,
   effectivePort,
   getPlatform,
@@ -1019,7 +1019,7 @@ export async function runDoctor(deps: DoctorDeps): Promise<DoctorReport> {
       });
       return snippet.transport === 'stdio' && !install ? undefined : snippet.entry;
     };
-    for (const location of clientLocations(found)) {
+    for (const location of usedLocations(found)) {
       add(
         checkClient(location, {
           expected,

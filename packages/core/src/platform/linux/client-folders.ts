@@ -50,6 +50,34 @@ export function clientLocations(folders: ClientFolders): ClientLocation[] {
       folder: join(profile, '.claude'),
       file: join(profile, '.claude.json'),
     },
+    {
+      client: 'devin',
+      id: 'client-devin',
+      label: 'Devin (formerly Windsurf)',
+      folder: join(appData, 'devin'),
+      file: join(appData, 'devin', 'mcp_config.json'),
+    },
+    {
+      client: 'cline',
+      id: 'client-cline',
+      label: 'Cline',
+      folder: join(profile, '.cline', 'data', 'settings'),
+      file: join(profile, '.cline', 'data', 'settings', 'cline_mcp_settings.json'),
+    },
+    {
+      client: 'opencode',
+      id: 'client-opencode',
+      label: 'OpenCode',
+      folder: join(appData, 'opencode'),
+      file: join(appData, 'opencode', 'opencode.json'),
+    },
+    {
+      client: 'opencode',
+      id: 'client-opencode-jsonc',
+      label: 'OpenCode',
+      folder: join(appData, 'opencode'),
+      file: join(appData, 'opencode', 'opencode.jsonc'),
+    },
   ];
 }
 

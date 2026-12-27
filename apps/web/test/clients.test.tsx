@@ -448,3 +448,32 @@ describe('Clients on Linux', () => {
     expect(await screen.findByText('~/.cursor/mcp.json')).toBeInTheDocument();
   });
 });
+
+describe('OpenCode on the Clients page (change 030)', () => {
+  const open = async (overrides: Partial<ClientStatus>) => {
+    fakeApi(
+      routes({
+        'GET /api/clients': {
+          ...CLIENTS,
+          clients: [base('opencode', 'OpenCode', { format: 'jsonc', ...overrides })],
+        },
+      }),
+    );
+    renderApp('/clients');
+    return screen.findByRole('region', { name: 'OpenCode' });
+  };
+
+  it('names the file that is left alone when both exist', async () => {
+    const card = await open({ otherFiles: ['C:\\Users\\me\\.config\\opencode\\opencode.json'] });
+    expect(card).toHaveTextContent(
+      'OpenCode also has %USERPROFILE%\\.config\\opencode\\opencode.json; MCPier leaves it alone.',
+    );
+    expect(within(card).getByRole('button', { name: 'Apply…' })).toBeEnabled();
+  });
+
+  it("says that version 2's layout is not supported, and offers no Apply", async () => {
+    const card = await open({ entries: [], blocked: "OpenCode 2's layout is not supported yet." });
+    expect(card).toHaveTextContent("OpenCode 2's layout is not supported yet.");
+    expect(within(card).getByRole('button', { name: 'Apply…' })).toBeDisabled();
+  });
+});

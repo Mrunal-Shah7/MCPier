@@ -55,12 +55,14 @@ export async function clientsList(options: { json?: boolean }): Promise<number> 
           ? `unreadable (line ${client.parseError?.line}, column ${client.parseError?.column})`
           : client.state === 'guarded'
             ? 'not checked (test guard)'
-            : client.entries
-                .map(
-                  (entry) =>
-                    `${entry.name}: ${STATE_LABELS[entry.state]}${entry.reasons.length > 0 ? ` (${entry.reasons.join('; ')})` : ''}`,
-                )
-                .join(', ');
+            : client.blocked && client.entries.length === 0
+              ? client.blocked
+              : client.entries
+                  .map(
+                    (entry) =>
+                      `${entry.name}: ${STATE_LABELS[entry.state]}${entry.reasons.length > 0 ? ` (${entry.reasons.join('; ')})` : ''}`,
+                  )
+                  .join(', ');
     return [client.client, state, client.file];
   });
   console.log(table(['CLIENT', 'MCPIER ENTRIES', 'FILE'], rows));

@@ -1,4 +1,4 @@
-// The five clients MCPier can write (Sprint 10, decision record D-108): where each keeps its
+// The clients MCPier can write (Sprint 10, decision record D-108; change 030): where each keeps its
 // user-level config file, its format, the member that holds servers, and what the user must do
 // for it to pick a change up. One module for `doctor`, the gateway's API and the CLI. Project-level
 // files are never read or written.
@@ -29,7 +29,7 @@ export function realUserFolders(env: NodeJS.ProcessEnv): ClientFolders | undefin
 
 export interface ClientTarget extends ClientLocation {
   format: ClientFileFormat;
-  /** The member holding servers: `mcpServers`, `servers` or Codex's `mcp_servers` tables. */
+  /** The member holding servers: `mcpServers`, `servers`, OpenCode's `mcp` or Codex's `mcp_servers` tables. */
   container: string;
   restart: string;
   /** Where else the client may keep its file. */
@@ -63,10 +63,43 @@ const FORMATS: Record<ClientId, { format: ClientFileFormat; container: string; r
     restart:
       'Close every Claude Code session before applying (it rewrites this file while it runs), then start it again.',
   },
+  devin: {
+    format: 'json',
+    container: 'mcpServers',
+    restart: 'Start a new Devin session.',
+  },
+  cline: {
+    format: 'json',
+    container: 'mcpServers',
+    restart: 'Cline usually picks this up by itself; if not, restart VS Code or the Cline CLI.',
+  },
+  opencode: {
+    format: 'jsonc',
+    container: 'mcp',
+    restart: 'Restart OpenCode; it reads its config when it starts.',
+  },
 };
 
 export function targetFor(location: ClientLocation, otherFiles: string[] = []): ClientTarget {
   return { ...location, ...FORMATS[location.client], otherFiles };
+}
+
+const isJsonc = (location: ClientLocation) => location.id.endsWith('-jsonc');
+
+/**
+ * The locations that count: of OpenCode's two files only one does, `opencode.jsonc` when it exists,
+ * else `opencode.json`.
+ */
+export function usedLocations(
+  folders: ClientFolders,
+  exists: (path: string) => boolean = existsSync,
+): ClientLocation[] {
+  const all = clientLocations(folders);
+  return all.filter((location) => {
+    if (isJsonc(location)) return exists(location.file);
+    const other = all.find((candidate) => candidate.client === location.client && isJsonc(candidate));
+    return !other || !exists(other.file);
+  });
 }
 
 /**
@@ -79,15 +112,27 @@ export function clientTargets(
 ): ClientTarget[] {
   const exists = options.exists ?? existsSync;
   const env = options.env ?? process.env;
+  // Under the test guard a real location is never even looked at.
+  const look = (path: string) => !isForbiddenClientPath(path, env) && exists(path);
   const locations = clientLocations(folders);
+  const used = usedLocations(folders, look);
   return CLIENT_IDS.flatMap((client) => {
-    const own = locations.filter((location) => location.client === client);
+    const own = used.filter((location) => location.client === client);
+    if (client === 'opencode') {
+      const ignored = locations.filter(
+        (location) => location.client === client && location.id !== own[0]?.id && look(location.file),
+      );
+      return own.map((location) =>
+        targetFor(
+          location,
+          ignored.map((other) => other.file),
+        ),
+      );
+    }
     // Claude Desktop does not exist on Linux.
     if (own.length <= 1) return own.map((location) => targetFor(location));
     const store = own.find((location) => location.id.endsWith('-store'))!;
     const usual = own.find((location) => !location.id.endsWith('-store'))!;
-    // Under the test guard a real location is never even looked at.
-    const look = (path: string) => !isForbiddenClientPath(path, env) && exists(path);
     const chosen = look(store.file) || look(store.folder) ? store : usual;
     return targetFor(
       { ...chosen, label: CLIENT_LABELS[client] },

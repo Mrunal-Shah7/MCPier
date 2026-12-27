@@ -3,7 +3,16 @@
 // change history and backups. Every type here carries entry names, paths and MCPier's own entries
 // only: never a value of another server's entry (their env and headers may hold secrets).
 
-export const CLIENT_IDS = ['claude-desktop', 'cursor', 'vscode', 'codex', 'claude-code'] as const;
+export const CLIENT_IDS = [
+  'claude-desktop',
+  'cursor',
+  'vscode',
+  'codex',
+  'claude-code',
+  'devin',
+  'cline',
+  'opencode',
+] as const;
 export type ClientId = (typeof CLIENT_IDS)[number];
 
 export const CLIENT_LABELS: Record<ClientId, string> = {
@@ -12,13 +21,16 @@ export const CLIENT_LABELS: Record<ClientId, string> = {
   vscode: 'VS Code',
   codex: 'Codex',
   'claude-code': 'Claude Code',
+  devin: 'Devin (formerly Windsurf)',
+  cline: 'Cline',
+  opencode: 'OpenCode',
 };
 
 export function isClientId(value: string): value is ClientId {
   return (CLIENT_IDS as readonly string[]).includes(value);
 }
 
-/** A client config file's format: JSON, JSON with comments (VS Code) or TOML (Codex). */
+/** A client config file's format: JSON, JSON with comments (VS Code, OpenCode) or TOML (Codex). */
 export type ClientFileFormat = 'json' | 'jsonc' | 'toml';
 
 /**
@@ -69,7 +81,7 @@ export interface ClientStatus {
   unavailable?: string;
   /** What the user must do for the client to pick a change up. */
   restart: string;
-  /** Why MCPier cannot apply to this client right now (stdio clients on a gateway without paths). */
+  /** Why MCPier cannot apply to this client right now (no paths for a stdio client; a layout it does not know). */
   blocked?: string;
   /** The client's latest change, for the card's restart note. */
   lastChange?: { id: string; at: string; kind: ClientChangeKind };

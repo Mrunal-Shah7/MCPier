@@ -26,7 +26,23 @@ export interface DocumentEntry {
 }
 
 export type ParsedEntries =
-  { ok: true; entries: Map<string, DocumentEntry> } | { ok: false; line: number; column: number };
+  | {
+      ok: true;
+      entries: Map<string, DocumentEntry>;
+      /** The file parses, but keeps its servers in a way MCPier does not know (why); it is never written. */
+      unsupported?: string;
+    }
+  | { ok: false; line: number; column: number };
+
+export const OPENCODE_2 = "OpenCode 2's layout is not supported yet.";
+
+/** OpenCode 2 keeps its servers under `mcp.servers`; in version 1 that would be a server named "servers". */
+function isOpenCode2(entries: Map<string, DocumentEntry>): boolean {
+  const servers = entries.get('servers')?.value;
+  if (typeof servers !== 'object' || servers === null || Array.isArray(servers)) return false;
+  const type = (servers as Record<string, unknown>).type;
+  return type !== 'local' && type !== 'remote';
+}
 
 export interface ClientDocument {
   target: ClientTarget;
@@ -79,6 +95,8 @@ export function parseEntries(target: ClientTarget, text: string): ParsedEntries 
   for (const [name, entry] of containerEntries(text, parsed.root, target.container)) {
     entries.set(name, { value: entry.value, raw: entry.raw, editable: true });
   }
+  if (target.client === 'opencode' && isOpenCode2(entries))
+    return { ok: true, entries: new Map(), unsupported: OPENCODE_2 };
   return { ok: true, entries };
 }
 

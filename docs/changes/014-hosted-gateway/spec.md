@@ -1,6 +1,6 @@
 # Spec: A hosted MCPier for all the owner's devices
 
-**Status:** Accepted (owner, 2026-12-26)
+**Status:** Accepted (owner, 2026-12-26). Parked: "drop the hosted MCPier option for now" (owner, 2026-12-27)
 **Triage:** [TR-047](../../triage.md) · **Intent:** [intent.md](intent.md) · **Written:** 2026-12-26
 **Modules:** [02 sign-in and secrets](../../system-review/02-sign-in-and-secrets.md), [03 client endpoint and meta-tools](../../system-review/03-client-endpoint-and-meta-tools.md), [05 approvals and firewall](../../system-review/05-approvals-and-firewall.md), [06 call log and usage](../../system-review/06-call-log-and-usage.md), [07 profiles](../../system-review/07-profiles.md), [08 clients and registry](../../system-review/08-clients-and-registry.md), [09 backup and restore](../../system-review/09-backup-and-restore.md), [10 platform](../../system-review/10-platform.md)
 **EGM review:** spec 2026-12-26: 3 blocker, 24 major, 9 nit; 28 fixed, 1 contested, 3 escalated, 4 declined

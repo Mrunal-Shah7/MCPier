@@ -6,7 +6,7 @@ _2026-12-10. Made from the code, SPEC.md (2.0.0, 7.1 and 7.2) and README.md. Mar
 
 | Change | Kind | What will change | Triage | State |
 |---|---|---|---|---|
-| [031](../changes/031-linux/spec.md) | full | MCPier on Linux | TR-075 | building (`feature/linux`) |
+| [031](../changes/031-linux/spec.md) | full | MCPier on Linux | TR-075 | built (`feature/linux`) |
 | [032](../changes/032-mcp-sdk-2-6/build.md) | light | MCP SDK 2.6.0 replaces a repeated `prompt` itself; MCPier's own fix is gone | TR-077 | built (on `development`) |
 | [025](../changes/025-debug-run-fixes/build.md) | light | The debug run's bugs | TR-059 to TR-066 | built (`fix/debug-run-59`) |
 | [022](../changes/022-account-auth-types/spec.md) | full | Each account chooses headers or OAuth; OAuth sign-ins are per connection (`accountEntry` + `isOAuthEntry`); `beforeChange` revokes and forgets a sign-in a change takes out of OAuth, once written | [TR-056](../triage.md) | merged (PR 38) |
@@ -77,7 +77,8 @@ servers (including sign-in started from the chat).
   readable. The key is in `~/.config/mcpier/secret-key` for the usual data directory, else beside the secrets. Both are 600
   [tested: `linux-secrets.test.ts`].
 - A key is made only when neither file exists. Without the right key every call fails with the API code `secret_store` and
-  names both files; nothing is written, and OAuth records stay. Putting the key back needs no restart [tested].
+  names both files; nothing is written, and OAuth records stay. A key that is put back is used at once; servers that
+  failed meanwhile need a restart [tested].
 - Any program of the same user can read both files: weaker than Credential Manager (spec of 031, "Risks and limits").
 
 ## Problems found

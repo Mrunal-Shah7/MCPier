@@ -2,6 +2,27 @@
 
 _Entries moved from [handover.md](handover.md) once it holds more than five, newest first, unchanged._
 
+## 2026-12-20 - The redesign and its logo (TR-045, TR-046, changes 012 and 013)
+
+- **Done:** the owner's prototype `MCPier-redesign.html` applied to every dashboard page and its SVG mark used as
+  the logo everywhere (change 012, light). Change 013 (full; intent, spec and plan accepted by the owner, EGM
+  skipped) built: Servers as a table or grid (remembered in `settings.serversView`) with search, a notifications
+  drawer replacing the header pills, a Refresh button, Settings and Clients in tabs. Full suite 1681 passed,
+  1 failed (TR-016, also fails on `main`); type check, lint and docs check clean; walked on a test gateway. README
+  screenshots retaken from a fixture-only gateway. Hosted MCPier (TR-047) handed to its own session, which writes
+  change 014's intent and a feasibility note.
+- **Left for the owner:** review the pull request; approve change 014's intent when that session reports;
+  `MCPier-redesign.html` and `Logo.png` stay untracked in the root (`pnpm format:check` flags the first).
+- **Next:** change 014 (hosted gateway) once its intent is accepted; TR-016.
+- **Still running:** nothing. Test gateways stopped, their data folders and the fixtures stopped and removed.
+- **Settings changed and not put back:** none.
+- **Slowed down by:**
+  - The prototype is one 216 KB file with embedded fonts; its data URIs had to be stripped to read it.
+  - Three tests pin colour values, so a restyle has to update them (found only by the full suite).
+  - TR-016's timing failures needed runs on a `main` worktree to tell them apart from this change.
+  - A screenshot gateway started without `MCPIER_TEST_FORBIDDEN_HOME` read (not wrote) the real client config
+    files: `MCPIER_TEST_CLIENT_ROOT` is honoured only under the test guard. Walks need both variables.
+
 ## 2026-12-15 - The official logo and images in results (TR-042, TR-043, changes 009 and 010)
 
 - **Done:** the owner's `Logo.png` as favicon, sidebar brand, sign-in and status pages' mark and README header

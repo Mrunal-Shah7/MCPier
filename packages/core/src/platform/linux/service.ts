@@ -231,8 +231,14 @@ export class SystemdService implements AutostartControl, ServiceControl {
   async linger(): Promise<{ on: true } | { on: false; command: string }> {
     if (await this.lingering()) return { on: true };
     const { host } = this;
-    await host.run('loginctl', ['--no-ask-password', 'enable-linger'], host.env).catch(() => {});
-    if (await this.lingering()) return { on: true };
+    // It lasts beyond any test, so tests never turn it on. Named: without a user it means the one of
+    // the calling session, which a program started by a service or another tool does not have.
+    if (!host.env[FORBIDDEN_HOME_ENV]) {
+      await host
+        .run('loginctl', ['--no-ask-password', 'enable-linger', String(host.uid)], host.env)
+        .catch(() => {});
+      if (await this.lingering()) return { on: true };
+    }
     return { on: false, command: `sudo loginctl enable-linger ${host.user}` };
   }
 }

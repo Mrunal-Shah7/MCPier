@@ -48,6 +48,7 @@ describe('mcpier clients and apply', () => {
     expect(text.stdout).toMatch(/^CLIENT\s+MCPIER ENTRIES\s+FILE/);
     expect(text.stdout).toMatch(/cursor\s+mcpier: missing/);
     expect(text.stdout).toMatch(/vscode\s+not found/);
+    if (process.platform === 'linux') expect(text.stdout).toMatch(/claude-desktop\s+not available on Linux/);
     const json = JSON.parse((await cli(['clients', '--json'])).stdout) as { clients: { client: string }[] };
     expect(json.clients).toHaveLength(5);
   });

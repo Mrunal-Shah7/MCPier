@@ -177,7 +177,12 @@ describe('asking systemd', () => {
     answers['show-user'] = new Error('User ID 1000 is not logged in or lingering');
     answers['enable-linger'] = new Error('Access denied');
     expect(await service.linger()).toEqual({ on: false, command: 'sudo loginctl enable-linger ann' });
-    expect(calls).toContain('loginctl --no-ask-password enable-linger');
+    expect(calls).toContain('loginctl --no-ask-password enable-linger 1000');
+    // Under the test guard it is never turned on: it would outlast the test.
+    calls.length = 0;
+    env[FORBIDDEN_HOME_ENV] = '/home/ann/.local/share/mcpier';
+    expect(await service.linger()).toMatchObject({ on: false });
+    expect(calls.filter((call) => call.includes('enable-linger'))).toEqual([]);
   });
 
   it('without systemd or a session it says so, before anything is changed', async () => {

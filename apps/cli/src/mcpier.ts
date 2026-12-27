@@ -50,9 +50,13 @@ import { skillsList, skillsShow, skillsSwitch } from './commands/skills.js';
 import { statusCommand } from './commands/status.js';
 import { stopCommand } from './commands/stop.js';
 import { reportError } from './errors.js';
+import { SYSTEM_WORDS } from '@mcpier/shared';
 
 /** This script's own path: the background gateway is started by running it again. */
 const CLI_ENTRY = fileURLToPath(import.meta.url);
+
+const onWindows = process.platform === 'win32';
+const words = SYSTEM_WORDS[onWindows ? 'windows' : 'linux'];
 
 const program = new Command('mcpier')
   .description('MCPier: one local MCP gateway in front of all your MCP servers.')
@@ -81,7 +85,7 @@ function exitWhenFlushed(): void {
 
 /** Help text listing example commands (written for Git Bash). */
 const examples = (...lines: string[]) =>
-  ['', 'Examples (Git Bash):', ...lines.map((line) => `  ${line}`)].join('\n');
+  ['', onWindows ? 'Examples (Git Bash):' : 'Examples:', ...lines.map((line) => `  ${line}`)].join('\n');
 
 program
   .command('start')
@@ -196,14 +200,14 @@ server
   .command('import <file>')
   .description('add servers from an mcpServers JSON block in a file (or "-" for standard input)')
   .option('--dry-run', 'show what would be created without saving anything')
-  .option('--move-secrets', 'store every credential-looking value in Credential Manager without asking')
+  .option('--move-secrets', `store every credential-looking value in ${words.secrets} without asking`)
   .option('--keep-secrets', 'keep credential-looking values as plain text without asking')
   .addHelpText(
     'after',
     `
 Accepts {"mcpServers": {...}}, VS Code's {"servers": {...}}, or a bare map of entries.
 In a terminal, MCPier asks for each credential-looking value whether to move it into
-Credential Manager. Without a terminal and without a flag, values stay plain (with a warning).
+${words.secrets}. Without a terminal and without a flag, values stay plain (with a warning).
 
 Examples (Git Bash):
   mcpier server import claude_desktop_config.json --dry-run
@@ -499,7 +503,7 @@ Examples (Git Bash):
 
 const secret = program
   .command('secret')
-  .description('manage secrets in Windows Credential Manager')
+  .description(`manage secrets in ${words.secretsInFull}`)
   .addHelpText(
     'after',
     examples('mcpier secret set github-token', 'mcpier secret list', 'mcpier secret delete github-token'),
@@ -605,7 +609,11 @@ auth
 
 const autostart = program
   .command('autostart')
-  .description('start MCPier hidden when you sign in to Windows (a logon task)')
+  .description(
+    onWindows
+      ? 'start MCPier hidden when you sign in to Windows (a logon task)'
+      : 'run MCPier as a service that starts with this machine (systemd)',
+  )
   .addHelpText(
     'after',
     examples('mcpier autostart enable', 'mcpier autostart status', 'mcpier autostart disable'),
@@ -613,17 +621,17 @@ const autostart = program
 
 autostart
   .command('enable')
-  .description('create (or replace) the logon task with this node.exe and this MCPier')
+  .description(`create (or replace) the ${words.autostart} with this ${words.node} and this MCPier`)
   .action(() => run(() => autostartEnable({ cliEntry: CLI_ENTRY })));
 
 autostart
   .command('disable')
-  .description('remove the logon task')
+  .description(`remove the ${words.autostart}`)
   .action(() => run(() => autostartDisable()));
 
 autostart
   .command('status')
-  .description('show whether the logon task exists and what it runs')
+  .description(`show whether the ${words.autostart} exists and what it runs`)
   .option('--json', 'print machine-readable JSON')
   .action((options: { json?: boolean }) => run(() => autostartStatus(options)));
 
@@ -637,7 +645,7 @@ program
     'after',
     `
 Checks the environment (Node.js, the commands servers use), the data directory, the gateway,
-Credential Manager and OAuth sign-ins, every server, and the MCP clients set up on this
+${words.secrets} and OAuth sign-ins, every server, and the MCP clients set up on this
 machine. Client config files are only read, never changed.${examples('mcpier doctor', 'mcpier doctor --json')}`,
   )
   .action((options: { json?: boolean }) => run(() => doctorCommand({ ...options, cliEntry: CLI_ENTRY })));
@@ -888,7 +896,7 @@ program
 program
   .command('import-client <client>')
   .description(
-    "bring a client's servers into MCPier (secrets into Credential Manager); the client keeps them unless --remove",
+    `bring a client's servers into MCPier (secrets into ${words.secrets}); the client keeps them unless --remove`,
   )
   .option('--server <name>', 'import only this server, repeatable (default: all)', collect)
   .option('--remove <name>', 'remove this server from the client after importing it, repeatable', collect)

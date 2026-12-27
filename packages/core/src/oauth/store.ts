@@ -5,6 +5,8 @@ import type { AuthorizationServerMetadata } from '@modelcontextprotocol/client';
 import { isConnectionName, type NeedsAuthReason, type RegistrationMethod } from '@mcpier/shared';
 import type { Logger } from '../logger.js';
 import type { InternalSecretStore } from '../platform/index.js';
+import { SYSTEM_WORDS } from '@mcpier/shared';
+import { getPlatform } from '../platform/index.js';
 
 /** The internal Credential Manager account holding the store's 32-byte key (base64url). */
 export const OAUTH_KEY_ACCOUNT = 'OAuthStoreKey';
@@ -67,6 +69,8 @@ export interface OAuthRecord {
   signedInAt?: string;
   lastRefreshAt?: string;
 }
+
+const secretsName = () => SYSTEM_WORDS[getPlatform().system].secrets;
 
 /** What the store is reconciled against: the configured OAuth servers. */
 export interface OAuthEntryIdentity {
@@ -165,7 +169,7 @@ export class OAuthStore {
     const stored = await this.secrets.get(OAUTH_KEY_ACCOUNT);
     if (stored !== undefined) {
       const key = Buffer.from(stored, 'base64url');
-      if (key.length !== KEY_BYTES) throw new Error('The OAuth store key in Credential Manager is damaged.');
+      if (key.length !== KEY_BYTES) throw new Error(`The OAuth store key in ${secretsName()} is damaged.`);
       this.key = key;
       return key;
     }
@@ -173,7 +177,7 @@ export class OAuthStore {
     const key = randomBytes(KEY_BYTES);
     await this.secrets.set(OAUTH_KEY_ACCOUNT, key.toString('base64url'));
     this.key = key;
-    this.logger.info('Created the OAuth store key in Credential Manager');
+    this.logger.info(`Created the OAuth store key in ${secretsName()}`);
     return key;
   }
 
@@ -285,11 +289,11 @@ export class OAuthStore {
       tag: cipher.getAuthTag().toString('base64url'),
       data: data.toString('base64url'),
     };
-    await fs.mkdir(this.dir, { recursive: true });
+    await fs.mkdir(this.dir, { recursive: true, mode: 0o700 });
     const file = this.fileOf(server);
     const tmp = join(this.dir, `.${server}.${process.pid}.${randomBytes(4).toString('hex')}.tmp`);
     try {
-      const handle = await fs.open(tmp, 'wx');
+      const handle = await fs.open(tmp, 'wx', 0o600);
       try {
         await handle.writeFile(JSON.stringify(envelope), 'utf8');
         await handle.sync();

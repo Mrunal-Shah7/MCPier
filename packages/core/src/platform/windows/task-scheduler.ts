@@ -7,6 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
 import { AUTOSTART_TASK_NAME, AUTOSTART_TEST_TASK_PREFIX } from '@mcpier/shared';
+import { FORBIDDEN_HOME_ENV } from '../test-guard.js';
 import type { AutostartAction, AutostartControl } from '../types.js';
 
 const execFileAsync = promisify(execFile);
@@ -15,9 +16,6 @@ function systemTool(...parts: string[]): string {
   const systemRoot = process.env.SystemRoot ?? process.env.windir ?? 'C:\\Windows';
   return join(systemRoot, 'System32', ...parts);
 }
-
-/** The variable the test setup sets (see `data-dir.ts`); here it guards the real task. */
-const FORBIDDEN_HOME_ENV = 'MCPIER_TEST_FORBIDDEN_HOME';
 
 /**
  * Task names are plain (letters, digits, hyphens). Under tests only `MCPierTest-…` names are
@@ -201,6 +199,8 @@ const QUERY_SCRIPT = [
 ].join('; ');
 
 export const windowsAutostart: AutostartControl = {
+  defaultName: AUTOSTART_TASK_NAME,
+
   async enable(name: string, action: AutostartAction): Promise<void> {
     checkTaskName(name);
     const dir = mkdtempSync(join(tmpdir(), 'mcpier-task-'));

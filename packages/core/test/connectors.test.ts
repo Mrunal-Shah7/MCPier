@@ -22,8 +22,12 @@ import {
   serverLogPath,
   StdioConnector,
   type CallToolResult,
+  type ChildGuard,
   type Connector,
+  type ProcessControl,
+  type StdioConnectorOptions,
 } from '../src/index.js';
+import { waitUntil } from '../../../test/helpers/gateway.js';
 import { getFreePort } from '../../../test/helpers/ports.js';
 
 const SECRET = 'sk-test-secret-value-9f8e7d6c';
@@ -62,7 +66,11 @@ function httpEntry(name: string, url: string, extra: Record<string, unknown> = {
   return ServerEntrySchema.parse({ name, transport: 'http', url, ...extra }) as HttpServerEntry;
 }
 
-async function makeStdio(entry: StdioServerEntry, store = new FakeSecretStore()) {
+async function makeStdio(
+  entry: StdioServerEntry,
+  store = new FakeSecretStore(),
+  options: Partial<StdioConnectorOptions> = {},
+) {
   const resolved = await resolveServerSecrets(entry, store);
   const redact = createRedactor(resolved.values);
   const log = new ServerLog(entry.name, serverLogPath(logsDir, entry.name), () => {});
@@ -75,6 +83,7 @@ async function makeStdio(entry: StdioServerEntry, store = new FakeSecretStore())
     env: resolved.env,
     redact,
     cards: () => true,
+    ...options,
   });
   open.push(connector);
   return { connector, log, logFile: serverLogPath(logsDir, entry.name) };
@@ -254,6 +263,79 @@ describe('stdio connector', () => {
   });
 });
 
+describe('what a launcher leaves running (change 031)', () => {
+  /** The real platform, with a clean-up that takes as long as the test wants. */
+  function slowClearing() {
+    const events: string[] = [];
+    let finish!: (error?: Error) => void;
+    const left = new Promise<void>((resolve, reject) => {
+      finish = (error) => (error ? reject(error) : resolve());
+    });
+    left.catch(() => {});
+    const guard: ChildGuard = {
+      pid: undefined,
+      track: () => events.push('track'),
+      untrack: () => events.push('untrack'),
+      release: async () => {},
+    };
+    const processes: ProcessControl = {
+      ...platform.processes,
+      stopLeftovers: () => {
+        events.push('clearing');
+        return left;
+      },
+    };
+    return { events, finish, options: { guard, platform: { ...platform, processes } } };
+  }
+  const settled = (ms = 100) => new Promise((resolve) => setTimeout(resolve, ms));
+
+  it('stays tracked, and the server counts as lost only once that is gone', async () => {
+    const { events, finish, options } = slowClearing();
+    const { connector } = await makeStdio(stdioEntry('leaves', {}), undefined, options);
+    connector.on('lost', () => events.push('lost'));
+    await connector.connect();
+    process.kill(connector.pid!, 'SIGKILL');
+    await waitUntil(async () => events.includes('clearing'));
+    await settled();
+    expect(events).toEqual(['track', 'clearing']);
+    finish();
+    await waitUntil(async () => events.includes('lost'));
+    expect(events).toEqual(['track', 'clearing', 'untrack', 'lost']);
+  });
+
+  it('closing waits for it, also when the launcher had ended before', async () => {
+    for (const endsFirst of [false, true]) {
+      const { events, finish, options } = slowClearing();
+      const { connector } = await makeStdio(stdioEntry('leaves', {}), undefined, options);
+      connector.on('lost', () => events.push('lost'));
+      await connector.connect();
+      if (endsFirst) {
+        process.kill(connector.pid!, 'SIGKILL');
+        await waitUntil(async () => events.includes('clearing'));
+      }
+      const closed = connector.close().then(() => events.push('closed'));
+      await waitUntil(async () => events.includes('clearing'));
+      await settled();
+      expect(events).toEqual(['track', 'clearing']);
+      finish();
+      await closed;
+      expect(events).toEqual(['track', 'clearing', 'untrack', 'closed']);
+    }
+  });
+
+  it('what cannot be stopped is logged and stays tracked', async () => {
+    const { events, finish, options } = slowClearing();
+    const { connector, logFile } = await makeStdio(stdioEntry('leaves', {}), undefined, options);
+    await connector.connect();
+    finish(new Error('Process 1 is still running after a forced stop'));
+    await connector.close();
+    expect(events).toEqual(['track', 'clearing']);
+    expect(readFileSync(logFile, 'utf8')).toContain(
+      'Could not stop what the server left: Process 1 is still running after a forced stop',
+    );
+  });
+});
+
 describe('stdio start failures (B-1)', () => {
   it('reports a bare command that does not exist, with the stderr text', async () => {
     const { connector } = await makeStdio(
@@ -263,20 +345,22 @@ describe('stdio start failures (B-1)', () => {
     expect(error.message).toMatch(
       /^The command "mcpier-no-such-command-x1" was not found. Check the spelling, or add its folder to the "extraPath" setting./,
     );
-    expect(error.message).toContain('Last stderr lines:');
     expect(error.permanent).toBe(true);
-    expect(error.message).toMatch(
-      /'mcpier-no-such-command-x1' is not recognized as an internal or external command/,
-    );
+    // Only Windows has a shell in between, which says so.
+    if (process.platform === 'win32') {
+      expect(error.message).toContain('Last stderr lines:');
+      expect(error.message).toMatch(
+        /'mcpier-no-such-command-x1' is not recognized as an internal or external command/,
+      );
+    }
   });
 
   it('reports a command path that does not exist', async () => {
-    const { connector } = await makeStdio(
-      stdioEntry('missing-path', { command: 'C:\\no\\such\\dir\\server.exe' }),
-    );
+    const command = process.platform === 'win32' ? 'C:\\no\\such\\dir\\server.exe' : '/no/such/dir/server';
+    const { connector } = await makeStdio(stdioEntry('missing-path', { command }));
     const error = await connectError(connector);
     expect(error.message).toBe(
-      'Command not found: C:\\no\\such\\dir\\server.exe. Check that it is installed and on PATH, or give its full path (Edit server).',
+      `Command not found: ${command}. Check that it is installed and on PATH, or give its full path (Edit server).`,
     );
     // Retrying cannot find it: the runtime does not restart the server (TR-023).
     expect(error.permanent).toBe(true);

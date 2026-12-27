@@ -5,7 +5,8 @@
 // itself is exercised in this process with a scripted prompter.
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { runCli, type CliResult } from '../../../test/helpers/cli.js';
-import { createClientRoot, type ClientRoot } from '../../../test/helpers/clients.js';
+import { systemWords } from '../src/context.js';
+import { JSON_CLIENT, createClientRoot, type ClientRoot } from '../../../test/helpers/clients.js';
 import { startTestGateway, type TestGateway } from '../../../test/helpers/gateway.js';
 import { applyCommand } from '../src/commands/clients.js';
 import type { Prompter } from '../src/prompt.js';
@@ -47,6 +48,7 @@ describe('mcpier clients and apply', () => {
     expect(text.stdout).toMatch(/^CLIENT\s+MCPIER ENTRIES\s+FILE/);
     expect(text.stdout).toMatch(/cursor\s+mcpier: missing/);
     expect(text.stdout).toMatch(/vscode\s+not found/);
+    if (process.platform === 'linux') expect(text.stdout).toMatch(/claude-desktop\s+not available on Linux/);
     const json = JSON.parse((await cli(['clients', '--json'])).stdout) as { clients: { client: string }[] };
     expect(json.clients).toHaveLength(5);
   });
@@ -134,7 +136,7 @@ describe('mcpier clients and apply', () => {
 describe('mcpier import-client', () => {
   it('--dry-run lists the servers; --remove and --remove-all remove them from the client', async () => {
     root.write(
-      'claude-desktop',
+      JSON_CLIENT,
       JSON.stringify({
         mcpServers: {
           github: { command: 'npx', args: ['-y', 'gh'], env: { GITHUB_TOKEN: TOKEN } },
@@ -143,15 +145,15 @@ describe('mcpier import-client', () => {
         },
       }),
     );
-    const dry = await cli(['import-client', 'claude-desktop', '--dry-run']);
+    const dry = await cli(['import-client', JSON_CLIENT, '--dry-run']);
     expect(dry.code, dry.stderr).toBe(0);
     expect(dry.stdout).toContain(
-      'github: into MCPier as "github"; stdio; kept in the client; secrets will be stored in Credential Manager',
+      `github: into MCPier as "github"; stdio; kept in the client; secrets will be stored in ${systemWords().secrets}`,
     );
     expect(dry.stdout).toContain('twice');
     const one = await cli([
       'import-client',
-      'claude-desktop',
+      JSON_CLIENT,
       '--server',
       'github',
       '--remove',
@@ -161,16 +163,16 @@ describe('mcpier import-client', () => {
     expect(one.code, one.stderr).toBe(0);
     expect(one.stdout).toContain('Added to MCPier: github.');
     // The import also added MCPier's own entry.
-    expect(Object.keys(JSON.parse(root.read('claude-desktop')).mcpServers).sort()).toEqual([
+    expect(Object.keys(JSON.parse(root.read(JSON_CLIENT)).mcpServers).sort()).toEqual([
       'linear',
       'mcpier',
       'notes',
     ]);
     expect(await t.secrets.get('github-github-token')).toBe(TOKEN);
-    const all = await cli(['import-client', 'claude-desktop', '--remove-all', '--yes', '--json']);
+    const all = await cli(['import-client', JSON_CLIENT, '--remove-all', '--yes', '--json']);
     expect(all.code, all.stderr).toBe(0);
     expect(JSON.parse(all.stdout)).toMatchObject({ written: true, servers: ['linear', 'notes'] });
-    expect(Object.keys(JSON.parse(root.read('claude-desktop')).mcpServers)).toEqual(['mcpier']);
+    expect(Object.keys(JSON.parse(root.read(JSON_CLIENT)).mcpServers)).toEqual(['mcpier']);
   });
 
   it('never printed a value from a client file', () => {

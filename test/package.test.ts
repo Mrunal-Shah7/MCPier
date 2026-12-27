@@ -43,6 +43,7 @@ describe.runIf(built)('the npm package', () => {
       'LICENSE',
       'lib/mcpier.js',
       'lib/sentinel.js',
+      'lib/sentinel-linux.js',
       // Sprint 9: the code-mode sandbox's worker.
       'lib/sandbox-worker.js',
       'web/index.html',
@@ -114,7 +115,7 @@ describe.runIf(built)('the npm package', () => {
   it('describes itself: bin, engines, os, cpu, license, links', () => {
     expect(manifest.bin).toEqual({ [PACKAGE_BIN]: 'lib/mcpier.js' });
     expect(manifest.engines).toEqual({ node: '>=24' });
-    expect(manifest.os).toEqual(['win32']);
+    expect(manifest.os).toEqual(['win32', 'linux']);
     expect(manifest.cpu).toEqual(['x64', 'arm64']);
     expect(manifest.license).toBe('MIT');
     expect(manifest.type).toBe('module');

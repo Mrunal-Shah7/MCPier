@@ -455,6 +455,11 @@ function RestoreDialog({ onClose }: { onClose: () => void }) {
                         computer.
                       </p>
                     ) : null}
+                    {server.foreignPaths?.map(({ field, value }) => (
+                      <p key={field} className="text-tone-warn-text wrap-anywhere m-0 text-xs">
+                        Still a Windows path: <span className="font-mono">{value}</span>
+                      </p>
+                    ))}
                     {server.paths.length > 0 ? (
                       <ul
                         className="text-faint m-0 list-none space-y-0.5 p-0 text-xs"
@@ -516,6 +521,11 @@ function RestoreDialog({ onClose }: { onClose: () => void }) {
                 </span>
               </label>
             ) : null}
+            {preview.foreignSettingsPaths?.map(({ field, value }) => (
+              <p key={field} className="text-tone-warn-text wrap-anywhere m-0 text-xs">
+                Extra PATH folder: Still a Windows path: <span className="font-mono">{value}</span>
+              </p>
+            ))}
             {settings && preview.metaTexts?.length ? (
               <section aria-label="Texts for the model" className="space-y-2">
                 <h3 className="m-0 text-sm font-semibold">Changes these texts for the model:</h3>

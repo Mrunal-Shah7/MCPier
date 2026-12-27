@@ -420,3 +420,31 @@ describe('the Import page', () => {
     expect(screen.getByRole('checkbox', { name: 'Import github' })).toBe(box);
   });
 });
+
+describe('Clients on Linux', () => {
+  it('Claude Desktop is not available and has no buttons; paths start at the home folder', async () => {
+    fakeApi({
+      'GET /api/status': status({ system: 'linux' }),
+      'GET /api/clients': {
+        profiles: [],
+        clients: [
+          base('claude-desktop', 'Claude Desktop', {
+            found: false,
+            file: '',
+            state: 'not_found',
+            entries: [],
+            restart: '',
+            unavailable: 'Claude Desktop is not available on Linux.',
+          }),
+          base('cursor', 'Cursor', { file: '/home/ann/.cursor/mcp.json' }),
+        ],
+      },
+      'GET /api/clients/history': { changes: [] },
+    });
+    renderApp('/clients');
+    const card = await screen.findByRole('region', { name: 'Claude Desktop' });
+    expect(within(card).getByText('Claude Desktop is not available on Linux.')).toBeInTheDocument();
+    expect(within(card).queryByRole('button')).not.toBeInTheDocument();
+    expect(await screen.findByText('~/.cursor/mcp.json')).toBeInTheDocument();
+  });
+});

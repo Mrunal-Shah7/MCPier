@@ -10,7 +10,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { CLIENT_API_PATHS, REGISTRY_API_PATHS, type ClientPlanPreview } from '@mcpier/shared';
 import { fixtureScripts, startRegistryHost, type RegistryHost } from '@mcpier/test-fixtures';
 import { runCli } from '../../../test/helpers/cli.js';
-import { createClientRoot, type ClientRoot } from '../../../test/helpers/clients.js';
+import { JSON_CLIENT, createClientRoot, type ClientRoot } from '../../../test/helpers/clients.js';
 import { FAST_TIMING, startTestGateway, type TestGateway } from '../../../test/helpers/gateway.js';
 import { openSse, type SseReader } from '../../../test/helpers/sse.js';
 
@@ -82,7 +82,7 @@ afterAll(async () => {
 describe('leak test: clients and the registry', () => {
   it('no value from a client file or a secret variable lands anywhere but the secret store', async () => {
     root.write(
-      'claude-desktop',
+      JSON_CLIENT,
       JSON.stringify({
         mcpServers: {
           github: { command: 'npx', args: ['-y', 'gh'], env: { GITHUB_TOKEN: TOKEN } },
@@ -100,7 +100,7 @@ describe('leak test: clients and the registry', () => {
     );
 
     // Import (keep one, remove two), Apply, Undo, Restore.
-    const imported = await call<ClientPlanPreview>('POST', CLIENT_API_PATHS.importPlan('claude-desktop'), {
+    const imported = await call<ClientPlanPreview>('POST', CLIENT_API_PATHS.importPlan(JSON_CLIENT), {
       remove: ['linear', 'notion'],
     });
     await confirm(imported);
@@ -115,14 +115,11 @@ describe('leak test: clients and the registry', () => {
       await call<ClientPlanPreview>('POST', CLIENT_API_PATHS.undoPlan(history.changes[0]!.id)),
       true,
     );
-    const backups = await call<{ backups: { name: string }[] }>(
-      'GET',
-      CLIENT_API_PATHS.backups('claude-desktop'),
-    );
+    const backups = await call<{ backups: { name: string }[] }>('GET', CLIENT_API_PATHS.backups(JSON_CLIENT));
     await confirm(
       await call<ClientPlanPreview>(
         'POST',
-        CLIENT_API_PATHS.restorePlan('claude-desktop', backups.backups[0]!.name),
+        CLIENT_API_PATHS.restorePlan(JSON_CLIENT, backups.backups[0]!.name),
       ),
       true,
     );

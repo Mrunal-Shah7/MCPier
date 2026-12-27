@@ -7,6 +7,7 @@ import { ErrorBlock } from '@/components/error-block';
 import { KeyValues, Panel, PanelBody, PanelHeader } from '@/components/kit';
 import { Chip, ToneBadge } from '@/components/status-badge';
 import { Button } from '@/components/ui/button';
+import { useWords } from '@/lib/system';
 
 export function useConnectionTest() {
   return useMutation({
@@ -189,7 +190,7 @@ export function SecretsNote() {
   return (
     <p className="text-faint flex items-center gap-1.5 text-xs">
       <LockIcon aria-hidden="true" className="size-3.5" />
-      Values marked as secrets go to Credential Manager before saving.
+      Values marked as secrets go to {useWords().secrets} before saving.
     </p>
   );
 }

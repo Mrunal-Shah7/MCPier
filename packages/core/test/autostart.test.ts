@@ -22,6 +22,7 @@ import {
   describeAutostartAction,
   encodeTaskXml,
   FakeAutostart,
+  getPlatform,
   quoteWindowsArg,
   readAutostartStatus,
   splitWindowsArgs,
@@ -94,7 +95,7 @@ describe('Windows command-line quoting', () => {
   });
 });
 
-describe('the action and its status', () => {
+describe.runIf(process.platform === 'win32')('the action of the logon task (Windows)', () => {
   const launch = {
     nodePath: 'C:\\Program Files\\nodejs\\node.exe',
     cliEntry: 'C:\\repo\\apps\\cli\\dist\\mcpier.js',
@@ -121,7 +122,9 @@ describe('the action and its status', () => {
     const args = splitWindowsArgs(action.arguments);
     expect(args.slice(5)).toEqual(['--home', join(process.cwd(), 'rel', 'home'), '--port', '4790']);
   });
+});
 
+describe('the status of the action', () => {
   it('reads the paths back and says whether they exist', async () => {
     const control = new FakeAutostart();
     const name = `${AUTOSTART_TEST_TASK_PREFIX}status`;
@@ -246,12 +249,13 @@ describe('GET /api/autostart', () => {
       });
       expect(response.status).toBe(200);
       const body = (await response.json()) as AutostartResponse;
+      const taskName = getPlatform().autostart.defaultName;
       expect(body.commands).toEqual({
         enable: 'mcpier autostart enable',
         disable: 'mcpier autostart disable',
       });
-      expect(body.status).toMatchObject({ enabled: false, unknown: true, taskName: AUTOSTART_TASK_NAME });
-      expect(body.status.detail).toContain('Refusing to use the task "MCPier" under tests');
+      expect(body.status).toMatchObject({ enabled: false, unknown: true, taskName });
+      expect(body.status.detail).toMatch(/Refusing to use the (task|service) "mcpier" under tests/i);
       expect((await fetch(`${t.gateway.url}${AUTOSTART_API_PATH}`)).status).toBe(401);
     } finally {
       await t.cleanup();

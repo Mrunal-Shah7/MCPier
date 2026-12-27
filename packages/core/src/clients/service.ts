@@ -8,18 +8,20 @@
 import { randomBytes } from 'node:crypto';
 import {
   existsSync,
+  lstatSync,
   mkdirSync,
-  readdirSync,
   readFileSync,
-  renameSync,
+  readdirSync,
+  readlinkSync,
   rmSync,
   statSync,
-  unlinkSync,
   writeFileSync,
 } from 'node:fs';
 import { basename, dirname, extname, join } from 'node:path';
 import {
+  CLIENT_IDS,
   CLIENT_LABELS,
+  clientUnavailable,
   DEFAULT_PROFILE,
   DUPLICATE_NOTE,
   isClientId,
@@ -53,6 +55,7 @@ import {
   isForbiddenClientPath,
   type ClientTarget,
 } from './targets.js';
+import { getPlatform } from '../platform/index.js';
 
 export const PLAN_TTL_MS = 10 * 60_000;
 export const BACKUPS_KEPT = 20;
@@ -101,7 +104,7 @@ export interface ClientServiceOptions {
   dataDir: string;
   /** Where client folders are (APPDATA, LOCALAPPDATA, USERPROFILE, or the test stand-in). */
   env?: NodeJS.ProcessEnv;
-  files: Pick<FileSecurity, 'restrictToCurrentUser'>;
+  files: Pick<FileSecurity, 'restrictToCurrentUser' | 'replaceFile'>;
   logger: Logger;
   now?: () => number;
   /** MCPier's entry for a client and profile (the snippet generator), or why it cannot be given. */
@@ -176,6 +179,8 @@ export class ClientService {
   target(client: string): ClientTarget {
     if (!isClientId(client))
       throw new ClientError('not_found', `MCPier does not know a client named "${client}".`);
+    const unavailable = clientUnavailable(client, getPlatform().system);
+    if (unavailable) throw new ClientError('not_found', unavailable);
     const target = this.targets().find((candidate) => candidate.client === client);
     if (!target)
       throw new ClientError(
@@ -195,7 +200,14 @@ export class ClientService {
 
   list(): ClientStatus[] {
     const history = this.readChanges();
-    return this.targets().map((target) => this.statusOf(target, history));
+    const targets = this.targets();
+    if (targets.length === 0) return [];
+    return CLIENT_IDS.flatMap((client): ClientStatus[] => {
+      const target = targets.find((candidate) => candidate.client === client);
+      if (target) return [this.statusOf(target, history)];
+      const unavailable = clientUnavailable(client, getPlatform().system);
+      return unavailable ? [notHere(client, unavailable)] : [];
+    });
   }
 
   status(client: string): ClientStatus {
@@ -254,6 +266,12 @@ export class ClientService {
     target: ClientTarget,
   ): ClientDocument & { parsed: { ok: true; entries: Map<string, DocumentEntry> } } {
     const document = readClientDocument(target, this.env);
+    if (!document.exists && lstatSync(target.file, { throwIfNoEntry: false })?.isSymbolicLink()) {
+      throw new ClientError(
+        'unreadable',
+        `${target.file} is a link to ${readlinkSync(target.file)}, which does not exist. Create that file, or remove the link.`,
+      );
+    }
     if (!document.folderExists) {
       throw new ClientError(
         'not_installed',
@@ -649,7 +667,7 @@ export class ClientService {
     // Undoing the change that created the file, with nothing else in it since: the file goes too.
     const removeFile = this.createdFile(plan.undoes) && isEmptyClientFile(target, next);
     if (removeFile) rmSync(target.file, { force: true });
-    else writeAtomic(target.file, next);
+    else this.options.files.replaceFile(target.file, next);
     this.options.faults?.afterWrite?.(target.file);
     const problem = removeFile
       ? existsSync(target.file)
@@ -658,7 +676,7 @@ export class ClientService {
       : this.readBack(plan, next);
     if (problem) {
       // Put the file back as it was.
-      if (current) writeAtomic(target.file, current);
+      if (current) this.options.files.replaceFile(target.file, current);
       else rmSync(target.file, { force: true });
       this.options.logger.warn(
         { client: target.client },
@@ -852,12 +870,28 @@ export class ClientService {
 
   private recordChange(change: ClientChange): void {
     const changes = [...this.readChanges(), change].slice(-CHANGES_KEPT);
-    writeAtomic(
+    this.options.files.replaceFile(
       this.changesFile,
       Buffer.from(`${JSON.stringify({ version: 1, changes } satisfies ChangesFile, null, 2)}\n`, 'utf8'),
     );
   }
 }
+
+/** The status of a client that does not exist on this system. */
+const notHere = (client: ClientId, unavailable: string): ClientStatus => ({
+  client,
+  label: CLIENT_LABELS[client],
+  found: false,
+  file: '',
+  otherFiles: [],
+  fileExists: false,
+  format: 'json',
+  state: 'not_found',
+  entries: [],
+  servers: [],
+  unavailable,
+  restart: '',
+});
 
 /** Whether a client file holds nothing but what MCPier's own Apply writes around its entry. */
 function isEmptyClientFile(target: ClientTarget, bytes: Buffer): boolean {
@@ -873,27 +907,4 @@ function isEmptyClientFile(target: ClientTarget, bytes: Buffer): boolean {
 function afterName(backup: string): string {
   const extension = extname(backup);
   return `${basename(backup, extension)}.after${extension}`;
-}
-
-/** A new temporary file in the same folder, then a rename into place (a retry or two if it is busy). */
-export function writeAtomic(file: string, bytes: Buffer): void {
-  const temp = join(dirname(file), `.${basename(file)}.mcpier-${randomBytes(4).toString('hex')}.tmp`);
-  writeFileSync(temp, bytes);
-  for (let attempt = 0; ; attempt++) {
-    try {
-      renameSync(temp, file);
-      return;
-    } catch (error) {
-      const code = (error as NodeJS.ErrnoException).code;
-      if (attempt >= 5 || (code !== 'EPERM' && code !== 'EBUSY' && code !== 'EACCES')) {
-        try {
-          unlinkSync(temp);
-        } catch {
-          // Already gone.
-        }
-        throw error;
-      }
-      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 50);
-    }
-  }
 }

@@ -229,6 +229,16 @@ describe('OAuth store', () => {
   });
 });
 
+describe.runIf(process.platform === 'linux')('OAuth folder permissions (Linux)', () => {
+  it('the folder and its records are for the user only, as doctor asks', async () => {
+    await ensureDataDir(home.dir, getPlatform());
+    await newStore().save(record('notion'));
+    for (const target of [home.paths.oauthDir, join(home.paths.oauthDir, 'notion.json')]) {
+      expect(await getPlatform().files.describeAccess(target)).toMatchObject({ restricted: true });
+    }
+  });
+});
+
 describe.runIf(process.platform === 'win32')('OAuth folder permissions (Windows)', () => {
   it('inherits the data directory restriction: only the current user and SYSTEM', async () => {
     await ensureDataDir(home.dir, getPlatform());

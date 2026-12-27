@@ -3,6 +3,8 @@
 // the structured entry that "Apply to client" writes (Sprint 10, decision 2): there is no second
 // way of building MCPier's entries.
 
+import { SYSTEM_WORDS, type System } from './system.js';
+
 export const CONNECT_CLIENTS = [
   'claude-desktop',
   'claude-code',
@@ -14,6 +16,8 @@ export const CONNECT_CLIENTS = [
 export type ConnectClient = (typeof CONNECT_CLIENTS)[number];
 
 export interface ConnectInputs {
+  /** The system the client runs on (default Windows): where it keeps its file. */
+  system?: System;
   /** Absolute path of node.exe (stdio clients launch it directly, never a .cmd shim). */
   nodePath: string;
   /** Absolute path of the CLI's built entry script. */
@@ -184,6 +188,7 @@ function buildSnippet(
   inputs: ConnectInputs,
   { url, stdioEntry, key }: { url: string; stdioEntry: { command: string; args: string[] }; key: string },
 ): ClientSnippet {
+  const linux = inputs.system === 'linux';
   switch (client) {
     case 'claude-desktop':
       return {
@@ -221,10 +226,9 @@ function buildSnippet(
         client,
         title: 'Cursor',
         transport: 'http',
-        configLocations: [
-          '%USERPROFILE%\\.cursor\\mcp.json (every project)',
-          '.cursor\\mcp.json in a project folder',
-        ],
+        configLocations: linux
+          ? ['~/.cursor/mcp.json (every project)', '.cursor/mcp.json in a project folder']
+          : ['%USERPROFILE%\\.cursor\\mcp.json (every project)', '.cursor\\mcp.json in a project folder'],
         format: 'json',
         snippet: json({ mcpServers: { [key]: { url } } }),
         steps: [
@@ -240,7 +244,7 @@ function buildSnippet(
         transport: 'http',
         configLocations: [
           'The user mcp.json (Command Palette: "MCP: Open User Configuration")',
-          '.vscode\\mcp.json in a workspace folder',
+          `.vscode${linux ? '/' : '\\'}mcp.json in a workspace folder`,
         ],
         format: 'json',
         snippet: json({ servers: { [key]: { type: 'http', url } } }),
@@ -254,7 +258,7 @@ function buildSnippet(
         client,
         title: 'Codex',
         transport: 'stdio',
-        configLocations: ['%USERPROFILE%\\.codex\\config.toml'],
+        configLocations: [linux ? '~/.codex/config.toml' : '%USERPROFILE%\\.codex\\config.toml'],
         format: 'toml',
         snippet: [
           `[mcp_servers.${key}]`,
@@ -280,13 +284,20 @@ function buildSnippet(
         ].join('\n'),
         steps: [
           'If the client accepts a URL, use the URL (MCPier must be running).',
-          'If it only launches commands, use the command: node.exe with the script path and "stdio" as arguments.',
+          `If it only launches commands, use the command: ${SYSTEM_WORDS[inputs.system ?? 'windows'].node} with the script path and "stdio" as arguments.`,
           'The stdio command starts MCPier if it is not running.',
         ],
       };
   }
 }
 
+/** Why a client cannot be used on this system. */
+export const clientUnavailable = (client: string, system: System | undefined): string | undefined =>
+  client === 'claude-desktop' && system === 'linux' ? 'Claude Desktop is not available on Linux.' : undefined;
+
+/** Every client that exists on this system. */
 export function connectSnippets(inputs: ConnectInputs): ClientSnippet[] {
-  return CONNECT_CLIENTS.map((client) => connectSnippet(client, inputs));
+  return CONNECT_CLIENTS.filter((client) => !clientUnavailable(client, inputs.system)).map((client) =>
+    connectSnippet(client, inputs),
+  );
 }

@@ -70,6 +70,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { useWords } from '@/lib/system';
 
 // ---- Overview
 
@@ -131,6 +132,7 @@ export function MoveToSecretDialog({
   target: { location: 'env' | 'header'; key: string } | undefined;
   onClose: () => void;
 }) {
+  const words = useWords();
   const [secretName, setSecretName] = useState('');
   const client = useQueryClient();
   const { notify } = useToast();
@@ -162,7 +164,7 @@ export function MoveToSecretDialog({
         <DialogHeader>
           <DialogTitle>Move {target?.key} to a secret</DialogTitle>
           <DialogDescription>
-            Stored in Windows Credential Manager; config.json gets a reference. The server restarts.
+            Stored in {words.secretsInFull}; config.json gets a reference. The server restarts.
           </DialogDescription>
         </DialogHeader>
         <div className="space-y-1.5">

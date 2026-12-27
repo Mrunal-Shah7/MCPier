@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { planImport } from '../src/import-plan.js';
 import type { Prompter } from '../src/prompt.js';
+import { systemWords } from '../src/context.js';
 
 function scripted(answers: { confirm: boolean[]; ask: string[] }): Prompter & { questions: string[] } {
   const questions: string[] = [];
@@ -31,10 +32,10 @@ describe('planImport in ask mode', () => {
     const prompter = scripted({ confirm: [true, false, true], ask: ['', 'web-bearer'] });
     const plan = await planImport(block, [], 'ask', prompter);
     expect(prompter.questions).toEqual([
-      'Move gh env GITHUB_TOKEN into Credential Manager?',
+      `Move gh env GITHUB_TOKEN into ${systemWords().secrets}?`,
       '  Secret name for gh env GITHUB_TOKEN [gh-github-token]',
-      'Move gh env API_KEY into Credential Manager?',
-      'Move web header Authorization into Credential Manager?',
+      `Move gh env API_KEY into ${systemWords().secrets}?`,
+      `Move web header Authorization into ${systemWords().secrets}?`,
       '  Secret name for web header Authorization [web-authorization]',
     ]);
     expect(plan.moves).toEqual([

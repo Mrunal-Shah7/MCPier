@@ -20,6 +20,7 @@ import { CliError } from '../errors.js';
 import { printJson, shorten, statusLine, table } from '../format.js';
 import { planImport, type SecretMode } from '../import-plan.js';
 import { isInteractive, readStdin, terminalPrompter } from '../prompt.js';
+import { systemWords } from '../context.js';
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -317,7 +318,7 @@ export async function serverImport(file: string, options: ServerImportOptions): 
       const secret = entry.oauth.clientSecret;
       if (secret?.kind === 'plain' && secret.movedTo) {
         console.log(
-          `  clientSecret → secret:${secret.movedTo} (${options.dryRun ? 'would be stored' : 'stored'} in Credential Manager)`,
+          `  clientSecret → secret:${secret.movedTo} (${options.dryRun ? 'would be stored' : 'stored'} in ${systemWords().secrets})`,
         );
       } else if (secret?.kind === 'reference') {
         console.log(`  clientSecret → ${secret.reference}`);

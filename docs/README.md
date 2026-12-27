@@ -45,7 +45,7 @@ created._
 - 034, Add your own skills, TR-079, full, [changes/034-own-skills](changes/034-own-skills/intent.md): intent accepted.
 - 033, See and edit what MCPier's own tools tell the model, TR-078, full, [changes/033-meta-tool-texts](changes/033-meta-tool-texts/build.md): built (on `development`).
 - 032, MCP SDK 2.6.0, TR-077, light, [changes/032-mcp-sdk-2-6](changes/032-mcp-sdk-2-6/build.md): built (on `development`).
-- 031, MCPier on Linux, TR-075, full, [changes/031-linux](changes/031-linux/plan.md): spec accepted, plan agreed.
+- 031, MCPier on Linux, TR-075, full, [changes/031-linux](changes/031-linux/build.md): built (`feature/linux`).
 - 030, Apply and Import for more clients, TR-074, full, [changes/030-more-clients](changes/030-more-clients/spec.md): spec accepted.
 - 029, Tell the owner when a server's tools change, TR-073, full, [changes/029-tool-change-review](changes/029-tool-change-review/build.md): built (on `development`).
 - 028, Skills and instructions that come with MCP servers, TR-071, full, [changes/028-server-skills](changes/028-server-skills/build.md): built (on `development`).
@@ -62,7 +62,7 @@ created._
 - 017, Dashboard polish after the redesign, TR-050, light, [changes/017-dashboard-polish](changes/017-dashboard-polish/build.md): merged (PR 33).
 - 016, Server icons blank on the redesigned dashboard, TR-049, light, [changes/016-icon-tiles](changes/016-icon-tiles/build.md): merged (PR 33).
 - 015, Release 2.3.0, TR-048, light, [changes/015-release-2-3-0](changes/015-release-2-3-0/build.md): merged (PR 33).
-- 014, A self-hosted MCPier for all the owner's devices, TR-047, full, [changes/014-hosted-gateway](changes/014-hosted-gateway/spec.md): spec accepted.
+- 014, A self-hosted MCPier for all the owner's devices, TR-047, full, [changes/014-hosted-gateway](changes/014-hosted-gateway/spec.md): spec accepted, parked (owner, 2026-12-27).
 - 013, The redesign's new features, TR-046, full, [changes/013-redesign-features](changes/013-redesign-features/build.md): merged (PR 31).
 - 012, The redesign and its logo, TR-045, light, [changes/012-redesign](changes/012-redesign/build.md): merged (PR 31).
 - 011, Release 2.2.0, TR-044, light, [changes/011-release-2-2-0](changes/011-release-2-2-0/build.md): merged (PR 30).

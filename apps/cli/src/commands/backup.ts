@@ -184,12 +184,16 @@ function printPreview(
           choice === 'rename' ? `as ${server.renameTo}` : '',
           server.commandMissing ? `${server.commandMissing} not found here` : '',
           server.paths.length > 0 ? `${server.paths.length} paths moved` : '',
+          ...(server.foreignPaths ?? []).map(({ value }) => `Still a Windows path: ${value}`),
           server.oauth ? 'signs in again' : '',
         ].filter(Boolean);
         return [server.name, server.exists ? 'yes' : 'no', CHOICE_LABELS[choice], notes.join('; ') || '-'];
       }),
     ),
   );
+  for (const { value } of preview.foreignSettingsPaths ?? []) {
+    console.log(`Extra PATH folder: Still a Windows path: ${value}`);
+  }
   const existing = preview.secrets.filter((secret) => secret.exists && secret.included);
   if (existing.length > 0) {
     console.log(

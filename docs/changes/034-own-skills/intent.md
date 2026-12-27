@@ -35,11 +35,16 @@ Someone would notice by adding a skill for a server that has none and seeing an 
 
 ## Open questions
 
-1. Does a skill belong to one server, or can it stand on its own, for work across several servers?
+_All answered by the owner on 2026-12-27; the answer follows each question._
+
+1. Does a skill belong to one server, or can it stand on its own, for work across several servers? **Either:** the owner chooses for each
+   skill. One tied to a server appears with it and is hidden when it is off.
 2. How is it added: written in the dashboard, uploaded as a file or folder, fetched from a GitHub address, or several of
-   these? If fetched, does MCPier look for newer versions?
-3. Is a skill taken from the internet scanned and shown before it is offered, although the owner chose it?
-4. Which profiles see a skill that belongs to no server?
+   these? If fetched, does MCPier look for newer versions? **Uploaded as a file or a folder, or fetched from a GitHub address.** Not written in
+   the dashboard. The option offered to the owner included a notice of newer versions.
+3. Is a skill taken from the internet scanned and shown before it is offered, although the owner chose it? **Every
+   added skill is checked,** the findings are shown before it is saved, and the owner may add it all the same.
+4. Which profiles see a skill that belongs to no server? **All, unless the owner limits it** to some.
 
 ## Revisions
 

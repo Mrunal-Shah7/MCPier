@@ -4,7 +4,7 @@
 // It never writes anything, never opens mcpier.db for writing, and never prints a secret
 // value, a token or anything from a client's config file except paths and entry names.
 import { existsSync, readdirSync } from 'node:fs';
-import { basename, dirname, join } from 'node:path';
+import { basename } from 'node:path';
 import {
   AdminAuthError,
   buildChildEnv,
@@ -12,7 +12,7 @@ import {
   clientLocations,
   ConfigError,
   effectivePort,
-  FORBIDDEN_HOME_ENV,
+  getPlatform,
   loadConfig,
   OAUTH_KEY_ACCOUNT,
   openDatabaseReadOnly,
@@ -23,10 +23,12 @@ import {
   splitWindowsArgs,
   updateStatus,
   type AutostartControl,
+  type ClientFolders,
   type DataPaths,
   type FileSecurity,
   type HealthProbe,
   type SecretStore,
+  type ServiceControl,
 } from '@mcpier/core';
 import {
   AUTH_API_PATHS,
@@ -36,6 +38,7 @@ import {
   mcpierCommand,
   referencedSecretNames,
   type AuthListResponse,
+  type AutostartStatus,
   type DoctorCheck,
   type DoctorReport,
   type McpierConfig,
@@ -47,6 +50,8 @@ import {
   type InstallInfo,
   UPDATE_PATHS,
   type UpdateStatus,
+  SYSTEM_WORDS,
+  type System,
 } from '@mcpier/shared';
 import { updateLine } from '../format.js';
 import { checkClient } from './clients.js';
@@ -62,6 +67,12 @@ export interface DoctorDeps {
   secrets?: SecretStore;
   autostart?: AutostartControl;
   autostartTaskName: string;
+  /** Linux: how the service is doing. */
+  service?: ServiceControl;
+  /** The system whose checks run (default: this one). */
+  system?: System;
+  /** MCPier runs as root, and what that means. */
+  rootWarning?: string;
   /** Why the secrets, autostart or client checks were skipped (the test guard). */
   skipped?: string;
   probe: (port: number) => Promise<HealthProbe>;
@@ -90,19 +101,18 @@ const shorten = (text: string | undefined, max = 160) => {
   return line.length > max ? `${line.slice(0, max - 1)}…` : line;
 };
 
-/** The real user folders, from the forbidden (real) data directory the test setup names. */
-function realUserFolders(env: NodeJS.ProcessEnv): string[] {
-  const forbidden = env[FORBIDDEN_HOME_ENV]?.trim();
-  if (!forbidden) return [];
-  const localAppData = dirname(forbidden);
-  const appDataRoot = dirname(localAppData);
-  return [localAppData, join(appDataRoot, 'Roaming'), dirname(appDataRoot)].map((dir) => dir.toLowerCase());
-}
-
 export async function runDoctor(deps: DoctorDeps): Promise<DoctorReport> {
   const checks: DoctorCheck[] = [];
   const add = (check: DoctorCheck) => checks.push(check);
   const { env, paths } = deps;
+  const system = deps.system ?? getPlatform().system;
+  const linux = system === 'linux';
+  const words = SYSTEM_WORDS[system];
+  /** At the start of a sentence. */
+  const Secrets = words.secrets.charAt(0).toUpperCase() + words.secrets.slice(1);
+  /** The ids of the checks that differ by name. */
+  const secretsCheck = linux ? 'secret-store' : 'credential-manager';
+  const autostartCheck = linux ? 'service' : 'autostart';
   const user =
     env.USERDOMAIN && env.USERNAME ? `${env.USERDOMAIN}\\${env.USERNAME}` : (env.USERNAME ?? '%USERNAME%');
 
@@ -180,7 +190,9 @@ export async function runDoctor(deps: DoctorDeps): Promise<DoctorReport> {
           command === 'uvx'
             ? 'Install uv (it provides uvx: https://docs.astral.sh/uv/), or add its folder to "extraPath" on the Settings page; then restart the servers that use it.'
             : command === 'docker'
-              ? 'Install Docker Desktop, or add the folder with docker.exe to "extraPath" on the Settings page.'
+              ? linux
+                ? 'Install Docker (docs.docker.com/engine/install), or add its folder to "extraPath" on the Settings page.'
+                : 'Install Docker Desktop, or add the folder with docker.exe to "extraPath" on the Settings page.'
               : `Install Node.js ${REQUIRED_NODE_MAJOR} (it provides node and npx), or add its folder to "extraPath" on the Settings page.`,
       });
     }
@@ -318,9 +330,11 @@ export async function runDoctor(deps: DoctorDeps): Promise<DoctorReport> {
             `${target.label}${access.others.length ? ` (also open to ${access.others.join(', ')})` : ' (inherits access from its parent)'}`,
           );
           fixes.push(
-            isRoot
-              ? `icacls "${target.path}" /inheritance:r /grant:r "${user}:(OI)(CI)F" "*S-1-5-18:(OI)(CI)F"`
-              : `icacls "${target.path}" /reset${target.kind === 'directory' ? ' /T' : ''}`,
+            linux
+              ? `chmod ${target.kind === 'directory' ? '700' : '600'} "${target.path}"`
+              : isRoot
+                ? `icacls "${target.path}" /inheritance:r /grant:r "${user}:(OI)(CI)F" "*S-1-5-18:(OI)(CI)F"`
+                : `icacls "${target.path}" /reset${target.kind === 'directory' ? ' /T' : ''}`,
           );
         }
       } catch {
@@ -341,15 +355,14 @@ export async function runDoctor(deps: DoctorDeps): Promise<DoctorReport> {
         id: 'permissions',
         status: 'warn',
         message: `Could not read the permissions of ${unreadable.join(', ')}.`,
-        fix: `Check them with: icacls "${paths.dir}"`,
+        fix: `Check them with: ${linux ? 'ls -ld' : 'icacls'} "${paths.dir}"`,
       });
     } else {
       add({
         area: 'data',
         id: 'permissions',
         status: 'pass',
-        message:
-          'Only you and the system can open the data directory, admin-token, state-key and the oauth folder.',
+        message: `Only you${linux ? '' : ' and the system'} can open the data directory, admin-token, state-key and the oauth folder.`,
       });
     }
   }
@@ -468,17 +481,17 @@ export async function runDoctor(deps: DoctorDeps): Promise<DoctorReport> {
   if (!deps.autostart) {
     add({
       area: 'gateway',
-      id: 'autostart',
+      id: autostartCheck,
       status: 'warn',
       message: `Autostart was not checked: ${deps.skipped ?? 'not available'}.`,
       fix: 'Check it with: mcpier autostart status',
     });
   } else {
-    const autostart = await readAutostartStatus(deps.autostart, deps.autostartTaskName);
+    const autostart = await readAutostartStatus(deps.autostart, deps.autostartTaskName, deps.service);
     if (autostart.unknown) {
       add({
         area: 'gateway',
-        id: 'autostart',
+        id: autostartCheck,
         status: 'warn',
         message: shorten(autostart.detail, 200),
         fix: 'Check it with: mcpier autostart status',
@@ -486,11 +499,12 @@ export async function runDoctor(deps: DoctorDeps): Promise<DoctorReport> {
     } else if (!autostart.enabled) {
       add({
         area: 'gateway',
-        id: 'autostart',
+        id: autostartCheck,
         status: 'pass',
         message: 'Autostart is off (turn it on with: mcpier autostart enable).',
       });
     } else {
+      const task = linux ? 'service' : 'task';
       const missing = (autostart.paths ?? []).filter((path) => !path.exists);
       const taskEntry = autostart.paths?.find((path) => path.role === 'cli')?.path;
       const elsewhere =
@@ -498,31 +512,32 @@ export async function runDoctor(deps: DoctorDeps): Promise<DoctorReport> {
         deps.install !== undefined &&
         deps.install.mode !== 'npx' &&
         taskEntry !== undefined &&
-        taskEntry.toLowerCase() !== deps.install.entry.toLowerCase();
+        !getPlatform().samePath(taskEntry, deps.install.entry);
       add(
         elsewhere
           ? {
               area: 'gateway',
-              id: 'autostart',
+              id: autostartCheck,
               status: 'warn',
-              message: `Autostart is on, but the task starts another MCPier (${taskEntry}) than this one (${deps.install!.entry}).`,
-              fix: 'Run "mcpier autostart enable" with the MCPier you use, so the task points at it.',
+              message: `Autostart is on, but the ${task} starts another MCPier (${taskEntry}) than this one (${deps.install!.entry}).`,
+              fix: `Run "mcpier autostart enable" with the MCPier you use, so the ${task} points at it.`,
             }
           : missing.length === 0
             ? {
                 area: 'gateway',
-                id: 'autostart',
+                id: autostartCheck,
                 status: 'pass',
-                message: 'Autostart is on; the task points at an existing node.exe and MCPier.',
+                message: `Autostart is on; the ${task} points at an existing ${words.node} and MCPier.`,
               }
             : {
                 area: 'gateway',
-                id: 'autostart',
+                id: autostartCheck,
                 status: 'fail',
-                message: `Autostart is on, but the task points at paths that no longer exist: ${missing.map((path) => path.path).join(', ')}.`,
+                message: `Autostart is on, but the ${task} points at paths that no longer exist: ${missing.map((path) => path.path).join(', ')}.`,
                 fix: 'Run: mcpier autostart enable',
               },
       );
+      if (autostart.service) await serviceChecks(autostart.service);
       // Since 1.3.0 a start from a terminal opens the dashboard. A task written by 1.2.0 runs
       // "start" without "--no-open", and the headless console host may count as a terminal.
       const args = splitWindowsArgs(autostart.arguments ?? '');
@@ -537,6 +552,61 @@ export async function runDoctor(deps: DoctorDeps): Promise<DoctorReport> {
         });
       }
     }
+  }
+
+  /** Linux: whether the service runs, starts without a sign-in, and finds npx. */
+  async function serviceChecks(service: NonNullable<AutostartStatus['service']>): Promise<void> {
+    const down = service.state === 'failed' || service.state === 'inactive';
+    add(
+      down
+        ? {
+            area: 'gateway',
+            id: 'service-state',
+            status: service.state === 'failed' ? 'fail' : 'warn',
+            message: `The service is ${service.state === 'failed' ? `not running: it failed (${service.lastFailure ?? 'unknown'})` : 'stopped'}.`,
+            fix: `Start it with: mcpier start (its log: ${paths.gatewayLog})`,
+          }
+        : { area: 'gateway', id: 'service-state', status: 'pass', message: 'The service is running.' },
+    );
+    add(
+      service.lingering
+        ? {
+            area: 'gateway',
+            id: 'linger',
+            status: 'pass',
+            message: 'MCPier starts with this machine and keeps running when you sign out.',
+          }
+        : {
+            area: 'gateway',
+            id: 'linger',
+            status: 'warn',
+            message: 'MCPier runs only while you are signed in.',
+            fix: `sudo loginctl enable-linger ${env.USER ?? '$USER'}`,
+          },
+    );
+    const servicePath = (await deps.autostart!.query(deps.autostartTaskName))?.env?.PATH;
+    const npx = findCommand('npx', buildChildEnv({ PATH: servicePath }, settings.extraPath, {}));
+    add(
+      npx
+        ? { area: 'gateway', id: 'service-path', status: 'pass', message: `The service finds npx (${npx}).` }
+        : {
+            area: 'gateway',
+            id: 'service-path',
+            status: 'fail',
+            message: 'The service does not find npx, so servers that need it cannot start.',
+            fix: 'In a terminal where npx works, run: mcpier autostart enable',
+          },
+    );
+  }
+
+  if (deps.rootWarning) {
+    add({
+      area: 'gateway',
+      id: 'root',
+      status: 'warn',
+      message: deps.rootWarning,
+      fix: 'Sign in as an ordinary user, and install and start MCPier there.',
+    });
   }
 
   // ---- The update notice (Sprint 8): from the running gateway, else from the stored check.
@@ -628,12 +698,51 @@ export async function runDoctor(deps: DoctorDeps): Promise<DoctorReport> {
 
   // ---- Secrets and OAuth
 
+  /** Linux: the secrets and their key are files, so only the user may open them. */
+  async function checkSecretFiles(files: { secrets: string; key: string }): Promise<void> {
+    const problem = await deps.secrets?.keyProblem?.().catch(() => undefined);
+    if (problem) {
+      add({
+        area: 'secrets',
+        id: 'secret-key',
+        status: 'fail',
+        message: problem,
+        fix: `Run: rm "${files.key}"`,
+      });
+      return;
+    }
+    const there = [files.key, files.secrets].filter((file) => existsSync(file));
+    const open: string[] = [];
+    for (const file of there) {
+      const access = await deps.files.describeAccess(file).catch(() => undefined);
+      if (access && !access.restricted) open.push(file);
+    }
+    add(
+      open.length > 0
+        ? {
+            area: 'secrets',
+            id: 'secret-key',
+            status: 'fail',
+            message: `Others can open ${open.join(' and ')}.`,
+            fix: `Run: chmod 600 ${open.map((file) => `"${file}"`).join(' ')}`,
+          }
+        : {
+            area: 'secrets',
+            id: 'secret-key',
+            status: 'pass',
+            message: !existsSync(files.secrets)
+              ? 'No secrets are stored yet.'
+              : `Back up both: the secrets (${files.secrets}) and their key (${files.key}). One alone opens nothing.`,
+          },
+    );
+  }
+
   if (!deps.secrets) {
     add({
       area: 'secrets',
-      id: 'credential-manager',
+      id: secretsCheck,
       status: 'warn',
-      message: `Credential Manager was not checked: ${deps.skipped ?? 'not available'}.`,
+      message: `${Secrets} was not checked: ${deps.skipped ?? 'not available'}.`,
       fix: 'Run mcpier doctor without the test guard.',
     });
   } else {
@@ -642,19 +751,27 @@ export async function runDoctor(deps: DoctorDeps): Promise<DoctorReport> {
       names = await deps.secrets.listNames();
       add({
         area: 'secrets',
-        id: 'credential-manager',
+        id: secretsCheck,
         status: 'pass',
-        message: `Credential Manager is reachable (${names.length} MCPier secrets).`,
+        message: linux
+          ? `The secret store opens (${names.length} secrets).`
+          : `Credential Manager is reachable (${names.length} MCPier secrets).`,
       });
     } catch (error) {
       add({
         area: 'secrets',
-        id: 'credential-manager',
+        id: secretsCheck,
         status: 'fail',
-        message: `Credential Manager cannot be read: ${shorten((error as Error).message)}.`,
-        fix: 'Open Control Panel > Credential Manager > Windows Credentials and check that it opens; sign out of Windows and back in if it does not.',
+        // On Linux the message names both files and says what to do: whole, as the only advice.
+        message: linux
+          ? (error as Error).message
+          : `Credential Manager cannot be read: ${shorten((error as Error).message)}.`,
+        fix: linux
+          ? 'Do one of the two, then run mcpier doctor again.'
+          : 'Open Control Panel > Credential Manager > Windows Credentials and check that it opens; sign out of Windows and back in if it does not.',
       });
     }
+    if (deps.secrets.files) await checkSecretFiles(deps.secrets.files);
     if (names && config) {
       const missing = new Map<string, string[]>();
       for (const server of config.servers) {
@@ -696,7 +813,7 @@ export async function runDoctor(deps: DoctorDeps): Promise<DoctorReport> {
               area: 'secrets',
               id: 'oauth-store-key',
               status: 'pass',
-              message: `The OAuth store key is in Credential Manager (${records.length} sign-in records).`,
+              message: `The OAuth store key is in ${words.secrets} (${records.length} sign-in records).`,
             }
           : {
               area: 'secrets',
@@ -704,8 +821,8 @@ export async function runDoctor(deps: DoctorDeps): Promise<DoctorReport> {
               status: present === undefined ? 'warn' : 'fail',
               message:
                 present === undefined
-                  ? 'Could not check the OAuth store key in Credential Manager.'
-                  : `There are ${records.length} OAuth sign-in records but their key is missing from Credential Manager, so they cannot be read.`,
+                  ? `Could not check the OAuth store key in ${words.secrets}.`
+                  : `There are ${records.length} OAuth sign-in records but their key is missing from ${words.secrets}, so they cannot be read.`,
               fix: `Sign in again to each OAuth server (mcpier auth login <server>); the old records are moved aside as .unreadable.`,
             },
       );
@@ -868,21 +985,19 @@ export async function runDoctor(deps: DoctorDeps): Promise<DoctorReport> {
 
   // ---- Clients (read-only)
 
-  const real = realUserFolders(env);
+  const folderVariables = linux ? 'HOME and XDG_CONFIG_HOME' : 'APPDATA, LOCALAPPDATA and USERPROFILE';
+  const { samePath, realClientFolders } = getPlatform();
+  const list = (folders: ClientFolders) =>
+    [folders.appData, folders.localAppData, folders.profile].map((dir) => dir.replace(/[\\/]+$/, ''));
+  const real = realClientFolders(env).flatMap(list);
   const found = clientFolders(env);
-  const folders = found
-    ? [found.appData, found.localAppData, found.profile].map((dir) =>
-        dir.replace(/[\\/]+$/, '').toLowerCase(),
-      )
-    : [];
-  if (real.length > 0 && folders.some((dir) => real.includes(dir))) {
+  if (found && list(found).some((dir) => real.some((other) => samePath(dir, other)))) {
     add({
       area: 'clients',
       id: 'clients',
       status: 'warn',
-      message:
-        'Client config files were not checked: under the test guard, APPDATA, LOCALAPPDATA and USERPROFILE must point at temporary folders.',
-      fix: 'Set APPDATA, LOCALAPPDATA and USERPROFILE to temporary folders, or run without the test guard.',
+      message: `Client config files were not checked: under the test guard, ${folderVariables} must point at temporary folders.`,
+      fix: `Set ${folderVariables} to temporary folders, or run without the test guard.`,
     });
   } else if (found) {
     // What Apply would write now: the snippet generator with this CLI's install and the port.
@@ -895,6 +1010,7 @@ export async function runDoctor(deps: DoctorDeps): Promise<DoctorReport> {
       : [];
     const expected = (client: Parameters<typeof connectSnippet>[0], profile: string) => {
       const snippet = connectSnippet(client, {
+        system,
         nodePath: install?.nodePath ?? process.execPath,
         cliEntry: install?.entry ?? '',
         port,

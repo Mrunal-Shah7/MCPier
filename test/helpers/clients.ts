@@ -5,7 +5,13 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { CLIENT_ROOT_ENV, clientFolders, clientLocations } from '@mcpier/core';
-import type { ClientId } from '@mcpier/shared';
+import { CLIENT_IDS, clientUnavailable, type ClientId } from '@mcpier/shared';
+
+const system = process.platform === 'win32' ? 'windows' : 'linux';
+/** The clients that exist on this system. */
+export const CLIENTS_HERE = CLIENT_IDS.filter((client) => !clientUnavailable(client, system));
+/** One whose file is plain JSON with `mcpServers`. */
+export const JSON_CLIENT: ClientId = system === 'windows' ? 'claude-desktop' : 'claude-code';
 
 export interface ClientRoot {
   root: string;

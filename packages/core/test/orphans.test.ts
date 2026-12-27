@@ -128,6 +128,61 @@ describe.runIf(process.platform === 'win32')('child guard', () => {
   });
 });
 
+describe.runIf(process.platform === 'linux')('child guard (Linux)', () => {
+  /** A host that, like the gateway, starts the guard and a server whose launcher ends at once. */
+  async function startLinuxHost(mode: 'stay' | 'release') {
+    expect(existsSync(builtCore), 'run "pnpm build" first').toBe(true);
+    const host = join(dir, 'host.mjs');
+    writeFileSync(
+      host,
+      `import { writeFileSync } from 'node:fs';
+import { getPlatform } from ${JSON.stringify(new URL(`file://${builtCore}`).href)};
+const [dir, mode] = process.argv.slice(2);
+const { processes } = getPlatform();
+const guard = await processes.startChildGuard();
+writeFileSync(dir + '/sentinel', String(guard.pid));
+const start = (script) => {
+  const child = processes.startAttached({ command: 'bash', args: ['-c', script, dir], env: process.env });
+  guard.track(child.pid, 0);
+  return child;
+};
+const left = start('(trap "" TERM HUP; echo $BASHPID > "$0/left"; exec sleep 300) & exit 0');
+start('echo $$ > "$0/running"; sleep 300');
+await new Promise((resolve) => left.once('exit', resolve));
+if (mode === 'release') {
+  await guard.release();
+  process.exit(0);
+}
+setInterval(() => {}, 1000);
+`,
+    );
+    const hostProcess = spawn(process.execPath, [host, dir, mode], { stdio: 'ignore' });
+    const [sentinel, left, running] = await Promise.all(
+      ['sentinel', 'left', 'running'].map((name) => waitFor(() => readPid(join(dir, name)))),
+    );
+    return { hostProcess, pids: [sentinel!, left!, running!] as const };
+  }
+
+  it('MCPier killed: no server is left, also one whose launcher had already ended', async () => {
+    const { hostProcess, pids } = await startLinuxHost('stay');
+    expect(pids.map((pid) => processes.isAlive(pid))).toEqual([true, true, true]);
+    hostProcess.kill('SIGKILL');
+    await waitFor(() => (pids.some((pid) => processes.isAlive(pid)) ? undefined : true));
+  });
+
+  it('released: the sentinel ends and touches nothing', async () => {
+    const { hostProcess, pids } = await startLinuxHost('release');
+    const [sentinel, ...servers] = pids;
+    try {
+      if (hostProcess.exitCode === null) await new Promise((resolve) => hostProcess.once('exit', resolve));
+      await waitFor(() => (processes.isAlive(sentinel) ? undefined : true));
+      expect(servers.map((pid) => processes.isAlive(pid))).toEqual([true, true]);
+    } finally {
+      for (const pid of servers) await processes.stopTree(pid);
+    }
+  });
+});
+
 describe('descendantsOf (sweep rules)', () => {
   const t0 = 1_000_000;
   const proc = (pid: number, ppid: number, createdMs: number): ProcessInfo => ({ pid, ppid, createdMs });

@@ -3,7 +3,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { openDatabaseReadOnly } from '@mcpier/core';
-import { CONNECT_CLIENTS } from '@mcpier/shared';
+import { clientUnavailable, CONNECT_CLIENTS } from '@mcpier/shared';
 import { fixtureScripts } from '@mcpier/test-fixtures';
 import { CLI_ENTRY, runCli } from '../../../test/helpers/cli.js';
 import { getFreePort } from '../../../test/helpers/ports.js';
@@ -38,15 +38,24 @@ afterAll(async () => {
   await home.cleanup();
 });
 
+const system = process.platform === 'win32' ? 'windows' : 'linux';
+const clients = CONNECT_CLIENTS.filter((client) => !clientUnavailable(client, system));
+
 describe('mcpier connect', () => {
+  it.runIf(system === 'linux')('claude-desktop: not available on Linux', async () => {
+    const result = await runCli(['connect', 'claude-desktop'], env);
+    expect(result.code).toBe(1);
+    expect(result.stderr).toContain('Claude Desktop is not available on Linux.');
+  });
+
   it('without a client, lists every supported client and the endpoint', async () => {
     const result = await runCli(['connect'], env);
     expect(result.code).toBe(0);
-    for (const client of CONNECT_CLIENTS) expect(result.stdout).toContain(client);
+    for (const client of clients) expect(result.stdout).toContain(client);
     expect(result.stdout).toContain(`http://127.0.0.1:${port}/mcp`);
   });
 
-  it.each([...CONNECT_CLIENTS])('%s: real paths and port', async (client) => {
+  it.each(clients)('%s: real paths and port', async (client) => {
     const result = await runCli(['connect', client], env);
     expect(result.code).toBe(0);
     const text = result.stdout;
@@ -70,12 +79,12 @@ describe('mcpier connect', () => {
   });
 
   it('--json prints the snippet as data, and every snippet without a client', async () => {
-    const one = JSON.parse((await runCli(['connect', 'claude-desktop', '--json'], env)).stdout) as {
-      snippet: string;
+    const one = JSON.parse((await runCli(['connect', 'codex', '--json'], env)).stdout) as {
       client: string;
+      entry: { value: unknown };
     };
-    expect(one.client).toBe('claude-desktop');
-    expect(JSON.parse(one.snippet).mcpServers.mcpier).toEqual({
+    expect(one.client).toBe('codex');
+    expect(one.entry.value).toEqual({
       command: process.execPath,
       args: [CLI_ENTRY, 'stdio', '--home', home.dir, '--port', String(port)],
     });
@@ -84,14 +93,14 @@ describe('mcpier connect', () => {
       clients: unknown[];
     };
     expect(all.url).toBe(`http://127.0.0.1:${port}/mcp`);
-    expect(all.clients).toHaveLength(CONNECT_CLIENTS.length);
+    expect(all.clients).toHaveLength(clients.length);
   });
 
   it('an unknown client is an error naming the valid ones', async () => {
     const result = await runCli(['connect', 'notepad'], env);
     expect(result.code).toBe(1);
     expect(result.stderr).toContain('Unknown client "notepad"');
-    expect(result.stderr).toContain('claude-desktop');
+    for (const client of clients) expect(result.stderr).toContain(client);
   });
 });
 

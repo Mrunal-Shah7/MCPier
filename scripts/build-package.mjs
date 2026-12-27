@@ -66,6 +66,7 @@ export async function buildPackage({ log = console.log } = {}) {
   const required = [
     'apps/cli/dist/mcpier.js',
     'packages/core/dist/platform/windows/sentinel.js',
+    'packages/core/dist/platform/linux/sentinel-linux.js',
     'packages/core/dist/code/sandbox-worker.js',
     'packages/shared/dist/package-name.js',
     'apps/web/dist/index.html',
@@ -87,12 +88,13 @@ export async function buildPackage({ log = console.log } = {}) {
   rmSync(PACKAGE_DIR, { recursive: true, force: true });
   mkdirSync(PACKAGE_DIR, { recursive: true });
 
-  // The CLI and the child guard. Shared code lands in named chunks beside them in lib/, so the
-  // guard's script is found "beside this file" (platform/windows sentinelScript()).
+  // The CLI and the child guard of each system. Shared code lands in named chunks beside them in
+  // lib/, so the guard's script is found "beside this file" (sentinelScript() of each platform).
   const bundle = await rolldown({
     input: {
       mcpier: join(root, 'apps/cli/dist/mcpier.js'),
       sentinel: join(root, 'packages/core/dist/platform/windows/sentinel.js'),
+      'sentinel-linux': join(root, 'packages/core/dist/platform/linux/sentinel-linux.js'),
       // The code-mode sandbox's worker (Sprint 9): found beside the CLI (code/sandbox.ts). QuickJS and
       // amaro stay ordinary dependencies, since QuickJS loads its .wasm from beside its own module.
       'sandbox-worker': join(root, 'packages/core/dist/code/sandbox-worker.js'),
@@ -112,10 +114,12 @@ export async function buildPackage({ log = console.log } = {}) {
 
   // Every third-party import of the bundle must be a declared dependency.
   const imported = new Set();
+  // Code both an entry and another share sits in a chunk of our own.
+  const own = new Set(output.map((chunk) => chunk.fileName));
   for (const chunk of output) {
     if (chunk.type !== 'chunk') continue;
     for (const id of [...chunk.imports, ...chunk.dynamicImports]) {
-      if (!builtins.has(id) && isBare(id)) imported.add(packageOf(id));
+      if (!builtins.has(id) && !own.has(id) && isBare(id)) imported.add(packageOf(id));
     }
     if (chunk.code.includes('@mcpier/')) {
       const left = /from\s*["']@mcpier\/|import\(\s*["']@mcpier\//.exec(chunk.code);
@@ -138,8 +142,8 @@ export async function buildPackage({ log = console.log } = {}) {
     name: PACKAGE_NAME,
     version: workspaceRoot.version,
     description:
-      'One local MCP gateway for every client and server on Windows: profiles, OAuth, a dashboard and a CLI.',
-    keywords: ['mcp', 'model-context-protocol', 'mcp-gateway', 'mcp-server', 'windows', 'cli'],
+      'One local MCP gateway for every client and server on Windows and Linux: profiles, OAuth, a dashboard and a CLI.',
+    keywords: ['mcp', 'model-context-protocol', 'mcp-gateway', 'mcp-server', 'windows', 'linux', 'cli'],
     homepage: 'https://github.com/Mrunal-Shah7/mcpier#readme',
     bugs: { url: 'https://github.com/Mrunal-Shah7/mcpier/issues' },
     repository: { type: 'git', url: 'git+https://github.com/Mrunal-Shah7/mcpier.git' },
@@ -148,7 +152,7 @@ export async function buildPackage({ log = console.log } = {}) {
     bin: { [PACKAGE_BIN]: 'lib/mcpier.js' },
     files: ['lib', 'web', 'README.md', 'LICENSE'],
     engines: { node: '>=24' },
-    os: ['win32'],
+    os: ['win32', 'linux'],
     cpu: ['x64', 'arm64'],
     dependencies,
   };

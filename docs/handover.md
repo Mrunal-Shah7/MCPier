@@ -9,10 +9,12 @@ entry before anything else. This file keeps the latest five entries; older ones 
 _One line per open branch: `` `branch` `` (TR-nnn, change NNN): what is left. Added when the branch is cut,
 removed after it merges._
 
-- `development`, from `main`: changes 014 and 028 to 031 are merged onto it and tested there together. Only then does it go
+- `development`, from `main`: changes 028 to 031 are merged onto it and tested there together. Only then does it go
   to `main` (owner, 2026-12-26). 033 (TR-078) and 034 (TR-079) joined them the same day. Branches for these changes are cut from it. On it so far: 029 (TR-073,
   `feature/tool-changes`), 032 (TR-077, `chore/mcp-sdk-2.6.0`), 033 and 035
   (TR-078, TR-080, TR-081, `feature/meta-tool-texts`), 028 (TR-071, `feature/server-skills`) and the documents of the others. Pushed 2026-12-27.
+- `feature/linux` (TR-075, TR-076, change 031), from `development`: built, reviewed and pushed; waits for the owner's word to merge onto
+  `development`.
 
 Change 027 (TR-070) is merged and 2.5.0 is published (PR 41).
 
@@ -35,6 +37,22 @@ Changes 009 (TR-043) and 010 (TR-042) are merged (PR 28) and released in 2.2.0. 
 Change 007 (TR-040) is merged (PR 25); AC-7 against real GitHub is left for the owner after the release.
 
 2.1.1 is published (PR 24).
+
+## 2026-12-27 - MCPier runs on Linux (TR-075, change 031)
+
+- **Done:** `development` pushed. The plan of 031 written, reviewed with EGM (53 points, all fixed) and agreed; built on `feature/linux`, tested on
+  Ubuntu 24.04 in WSL and on Windows, walked, and checked by the reviewer and the verifier. TR-076 fixed on the way.
+- **Left for the owner:** the merge of 031 onto `development`. Later, on the server: one restart with nobody signed in, and the
+  `ssh -L` tunnel.
+- **Next:** TR-082 and TR-083, two older bugs; the plan of 030 (more clients); the spec of 034 (own skills), whose questions the owner has answered.
+  014 (hosted gateway) and the laptop link are parked (owner, 2026-12-27: "drop the hosted MCPier option for now and finish all the
+  other features").
+- **Still running:** nothing. `/var/tmp/mcpier-try` (Node 24 for the Linux tests) stays in the owner's Ubuntu.
+- **Settings changed and not put back:** none.
+- **Slowed down by:**
+  - The usage limit stopped the verifier once.
+  - User services in WSL end with the last command: a walk needs one command held open.
+  - WSL adds the Windows `PATH`, so a script there finds the Windows pnpm first.
 
 ## 2026-12-27 - The owner can edit what MCPier's own tools tell the model (TR-071, TR-078, TR-080, TR-081, changes 028, 033 and 035)
 
@@ -93,24 +111,3 @@ Change 007 (TR-040) is merged (PR 25); AC-7 against real GitHub is left for the 
 - **Slowed down by:**
   - The dashboard tests' one-second waits (TR-016); raised to five, which ended most random failures.
   - The push guard also stops `git stash push` while the docs have errors.
-
-## 2026-12-20 - The redesign and its logo (TR-045, TR-046, changes 012 and 013)
-
-- **Done:** the owner's prototype `MCPier-redesign.html` applied to every dashboard page and its SVG mark used as
-  the logo everywhere (change 012, light). Change 013 (full; intent, spec and plan accepted by the owner, EGM
-  skipped) built: Servers as a table or grid (remembered in `settings.serversView`) with search, a notifications
-  drawer replacing the header pills, a Refresh button, Settings and Clients in tabs. Full suite 1681 passed,
-  1 failed (TR-016, also fails on `main`); type check, lint and docs check clean; walked on a test gateway. README
-  screenshots retaken from a fixture-only gateway. Hosted MCPier (TR-047) handed to its own session, which writes
-  change 014's intent and a feasibility note.
-- **Left for the owner:** review the pull request; approve change 014's intent when that session reports;
-  `MCPier-redesign.html` and `Logo.png` stay untracked in the root (`pnpm format:check` flags the first).
-- **Next:** change 014 (hosted gateway) once its intent is accepted; TR-016.
-- **Still running:** nothing. Test gateways stopped, their data folders and the fixtures stopped and removed.
-- **Settings changed and not put back:** none.
-- **Slowed down by:**
-  - The prototype is one 216 KB file with embedded fonts; its data URIs had to be stripped to read it.
-  - Three tests pin colour values, so a restyle has to update them (found only by the full suite).
-  - TR-016's timing failures needed runs on a `main` worktree to tell them apart from this change.
-  - A screenshot gateway started without `MCPIER_TEST_FORBIDDEN_HOME` read (not wrote) the real client config
-    files: `MCPIER_TEST_CLIENT_ROOT` is honoured only under the test guard. Walks need both variables.

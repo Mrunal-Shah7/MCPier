@@ -52,6 +52,7 @@ import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { useWords } from '@/lib/system';
 
 /**
  * The client ID metadata document for the saved `cimdUrl` and the gateway's port, to publish
@@ -1108,6 +1109,7 @@ function UpdateSection({ enabled, onToggle }: { enabled: boolean; onToggle: (on:
 
 /** Read-only: the logon task is created and removed with the CLI. */
 function AutostartSection() {
+  const words = useWords();
   const autostart = useQuery({
     queryKey: ['autostart'],
     queryFn: () => api.get<AutostartResponse>(AUTOSTART_API_PATH),
@@ -1116,9 +1118,9 @@ function AutostartSection() {
   const status = data?.status;
   const missing = status?.paths?.filter((path) => !path.exists) ?? [];
   return (
-    <Panel aria-label="Start with Windows">
+    <Panel aria-label={words.autostartTitle}>
       <PanelHeader
-        title="Start with Windows"
+        title={words.autostartTitle}
         actions={
           status ? (
             <ToneBadge tone={status.unknown ? 'off' : status.enabled ? 'ok' : 'off'}>
@@ -1144,17 +1146,28 @@ function AutostartSection() {
               <p className="text-muted-foreground m-0">Could not check it: {status.detail}</p>
             ) : status.enabled ? (
               <p className="m-0">
-                On: MCPier starts, hidden, when you sign in to Windows (logon task{' '}
-                <code className="font-mono">{status.taskName}</code>).
+                {status.service?.lingering
+                  ? 'On: MCPier starts with this machine, before anybody signs in'
+                  : status.service
+                    ? 'On: MCPier runs while you are signed in to this machine'
+                    : 'On: MCPier starts, hidden, when you sign in to Windows'}{' '}
+                ({words.autostart} <code className="font-mono">{status.taskName}</code>).
               </p>
             ) : (
               <p className="m-0">
                 Off: MCPier starts when you run it, or when a client starts the stdio bridge.
               </p>
             )}
+            {status.service && !status.service.lingering ? (
+              <p className="text-tone-warn-text m-0">
+                To keep it running when nobody is signed in:{' '}
+                <code className="font-mono">sudo loginctl enable-linger $USER</code>
+              </p>
+            ) : null}
             {missing.length > 0 ? (
               <p className="text-tone-bad-text m-0">
-                The task points at {missing.map((path) => path.path).join(' and ')}, which no longer{' '}
+                The {status.service ? 'service' : 'task'} points at{' '}
+                {missing.map((path) => path.path).join(' and ')}, which no longer{' '}
                 {missing.length === 1 ? 'exists' : 'exist'}. Run the enable command again.
               </p>
             ) : null}

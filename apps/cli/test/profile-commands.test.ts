@@ -162,9 +162,9 @@ describe('connect --profile', () => {
     expect(JSON.parse(JSON.parse(cursor.stdout).snippet)).toEqual({
       mcpServers: { 'mcpier-one': { url: `http://127.0.0.1:${t.port}/mcp/p/one` } },
     });
-    const desktop = await cli(['connect', 'claude-desktop', '--profile', 'one']);
-    expect(desktop.stdout).toContain('"--profile"');
-    expect(desktop.stdout).toContain('This connects to the MCPier profile "one"');
+    const codex = await cli(['connect', 'codex', '--profile', 'one']);
+    expect(codex.stdout).toContain("'--profile', 'one'");
+    expect(codex.stdout).toContain('This connects to the MCPier profile "one"');
     const list = await cli(['connect', '--profile', 'one']);
     expect(list.stdout).toContain(`for the profile "one": http://127.0.0.1:${t.port}/mcp/p/one`);
     const plain = await cli(['connect', 'cursor', '--profile', 'default', '--json']);

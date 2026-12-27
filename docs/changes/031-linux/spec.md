@@ -124,4 +124,8 @@ service that starts with the machine.
 
 ## Revisions
 
-None.
+- **2026-12-27 (owner):** two sentences of the page for a browser that is not signed in change on Windows too ("What will not
+  change").
+- **2026-12-27 (owner: "i just want you to test on the installed WSL"):** AC-1 is shown on the installed Ubuntu 24.04 only, with the package
+  in a temporary folder. Ubuntu 26.04 and Debian 12 are not checked, and the README does not claim them. The restart of AC-5 is
+  left for the owner's server.

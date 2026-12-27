@@ -81,6 +81,12 @@ export interface BackupPathChange {
   to: string;
 }
 
+/** A path of another system that could not be moved to this computer. */
+export interface BackupForeignPath {
+  field: string;
+  value: string;
+}
+
 export interface BackupPreviewServer {
   name: string;
   transport: 'stdio' | 'http';
@@ -94,6 +100,8 @@ export interface BackupPreviewServer {
   paths: BackupPathChange[];
   /** The command is not found on this computer (as it would be run). */
   commandMissing?: string;
+  /** On Linux: what is still a Windows path, so the server cannot use it here. */
+  foreignPaths?: BackupForeignPath[];
   secrets: string[];
   /** It signs in with OAuth: it needs signing in again. */
   oauth: boolean;
@@ -121,6 +129,8 @@ export interface BackupPreview {
   /** The old and new user folders, when they differ. */
   home?: { from: string; to: string };
   settingsPaths: BackupPathChange[];
+  /** On Linux: settings that are still Windows paths. */
+  foreignSettingsPaths?: BackupForeignPath[];
   /**
    * The texts for the model that restoring the settings would change. Absent when the backup holds none,
    * or some that are not valid (the restore then refuses the settings).

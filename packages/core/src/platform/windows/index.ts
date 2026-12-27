@@ -18,6 +18,8 @@ import type {
 import { WindowsSecretStore } from './secret-store.js';
 import { windowsAutostart } from './task-scheduler.js';
 import { CommandNotFoundError } from '../errors.js';
+import { replaceFile } from './replace-file.js';
+import { windowsRules } from './rules.js';
 
 const execFileAsync = promisify(execFile);
 
@@ -126,6 +128,9 @@ export const windowsProcesses: ProcessControl = {
     }
     throw new Error(`Process ${pid} is still running after a forced stop`);
   },
+
+  // The job object and the sentinel see to what a launcher leaves behind.
+  stopLeftovers: () => Promise.resolve(),
 };
 
 /**
@@ -192,6 +197,9 @@ async function currentUserSid(): Promise<string> {
 const SYSTEM_SID = 'S-1-5-18';
 
 export const windowsFileSecurity: FileSecurity = {
+  checkEveryStart: false,
+  replaceFile,
+
   async restrictToCurrentUser(path: string, kind: 'file' | 'directory'): Promise<void> {
     const sid = await currentUserSid();
     const inherit = kind === 'directory' ? '(OI)(CI)' : '';
@@ -277,11 +285,15 @@ async function windowsOpenUrl(url: string): Promise<void> {
   });
 }
 
+const windowsSecrets = new WindowsSecretStore();
+
 export const windowsPlatform: Platform = {
+  ...windowsRules,
   processes: windowsProcesses,
   files: windowsFileSecurity,
-  secrets: new WindowsSecretStore(),
+  secretsFor: () => windowsSecrets,
   autostart: windowsAutostart,
   defaultDataDir: windowsDefaultDataDir,
   openUrl: windowsOpenUrl,
+  hasBrowser: () => true,
 };

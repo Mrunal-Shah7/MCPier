@@ -4,7 +4,7 @@ import { afterAll, describe, expect, it } from 'vitest';
 import { clientFolders, clientLocations } from '@mcpier/core';
 import { connectSnippet, type ClientId } from '@mcpier/shared';
 import { checkClient } from '../src/doctor/clients.js';
-import { createClientRoot } from '../../../test/helpers/clients.js';
+import { CLIENTS_HERE, createClientRoot } from '../../../test/helpers/clients.js';
 
 const PORT = 47911;
 const NODE = process.execPath;
@@ -46,7 +46,7 @@ const outdated: Record<ClientId, string> = {
   codex: `[mcp_servers.mcpier]\ncommand = "npx"\nargs = ["-y", "mcpier-gateway@1", "stdio"]\n`,
   'claude-code': good['claude-code'].replace(String(PORT), '1234'),
 };
-const CLIENTS = Object.keys(good) as ClientId[];
+const CLIENTS = CLIENTS_HERE;
 
 describe('doctor: each client state', () => {
   it.each(CLIENTS)('%s: not found, no file, set up, outdated, no entry, unreadable', (client) => {

@@ -1,16 +1,12 @@
 import { existsSync, mkdirSync, rmSync } from 'node:fs';
-import { join, resolve, sep } from 'node:path';
+import { join } from 'node:path';
 import { defaultConfig } from '@mcpier/shared';
 import { ensureAdminToken, ensureStateKey } from './admin-token.js';
 import { saveConfig } from './config-store.js';
-import type { Platform } from './platform/index.js';
+import { getPlatform, type Platform } from './platform/index.js';
+import { FORBIDDEN_HOME_ENV } from './platform/test-guard.js';
 
-/**
- * Environment variable set by the test setup to the user's real data directory. When it is
- * set, resolving to that directory (or anything inside it) throws, so no test, and no
- * gateway or CLI process a test spawns, can ever touch real data.
- */
-export const FORBIDDEN_HOME_ENV = 'MCPIER_TEST_FORBIDDEN_HOME';
+export { FORBIDDEN_HOME_ENV };
 
 export interface DataPaths {
   dir: string;
@@ -51,16 +47,10 @@ export function dataPaths(dir: string): DataPaths {
   };
 }
 
-function isSameOrInside(candidate: string, parent: string): boolean {
-  const a = resolve(candidate).toLowerCase();
-  const b = resolve(parent).toLowerCase();
-  return a === b || a.startsWith(b.endsWith(sep) ? b : b + sep);
-}
-
 /** Throws if `dir` is the forbidden (real) data directory while running under tests. */
 export function assertAllowedDataDir(dir: string, env: NodeJS.ProcessEnv = process.env): void {
   const forbidden = env[FORBIDDEN_HOME_ENV]?.trim();
-  if (forbidden && isSameOrInside(dir, forbidden)) {
+  if (forbidden && getPlatform().isInside(dir, forbidden)) {
     throw new Error(
       `Refusing to use the real MCPier data directory (${dir}) under tests. ` +
         'Set MCPIER_HOME to a temporary folder.',
@@ -101,6 +91,9 @@ export async function ensureDataDir(dir: string, platform: Platform): Promise<En
       rmSync(dir, { recursive: true, force: true });
       throw error;
     }
+  } else if (platform.files.checkEveryStart && !(await platform.files.describeAccess(dir)).restricted) {
+    // It holds secrets. When it cannot be closed to others MCPier does not start; nothing is deleted.
+    await platform.files.restrictToCurrentUser(dir, 'directory');
   }
   mkdirSync(paths.logsDir, { recursive: true });
 

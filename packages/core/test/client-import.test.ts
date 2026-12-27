@@ -18,7 +18,7 @@ import {
   FakeSecretStore,
   saveConfig,
 } from '../src/index.js';
-import { createClientRoot } from '../../../test/helpers/clients.js';
+import { CLIENTS_HERE, JSON_CLIENT, createClientRoot } from '../../../test/helpers/clients.js';
 
 const TOKEN = 'ghp_ImportedEnvToken1234567';
 const BEARER = 'sk_live_ImportedBearer98765';
@@ -127,7 +127,7 @@ function fileFor(client: ClientId): string {
   return JSON.stringify({ [client === 'vscode' ? 'servers' : 'mcpServers']: map }, null, 2);
 }
 
-const CLIENTS: ClientId[] = ['claude-desktop', 'cursor', 'vscode', 'codex', 'claude-code'];
+const CLIENTS = CLIENTS_HERE;
 
 describe('Import from a client', () => {
   it.each(CLIENTS)(
@@ -254,9 +254,9 @@ describe('Import from a client', () => {
 
   it('Undo of an Import restores the client and leaves the servers in MCPier, with the preview saying so', async () => {
     const t = await setup();
-    const original = fileFor('claude-desktop');
-    t.clients.write('claude-desktop', original);
-    const plan = await t.service.planImport('claude-desktop', {
+    const original = fileFor(JSON_CLIENT);
+    t.clients.write(JSON_CLIENT, original);
+    const plan = await t.service.planImport(JSON_CLIENT, {
       servers: ['github', 'linear'],
       remove: ['github', 'linear'],
     });
@@ -272,7 +272,7 @@ describe('Import from a client', () => {
     expect(undo).toMatchObject({ removed: ['mcpier'] });
     expect(JSON.stringify(undo)).not.toMatch(new RegExp(VALUES.join('|')));
     await t.service.confirm(undo.planId);
-    expect(JSON.parse(t.clients.read('claude-desktop'))).toEqual(JSON.parse(original));
+    expect(JSON.parse(t.clients.read(JSON_CLIENT))).toEqual(JSON.parse(original));
     expect(t.config.config.servers.map((server) => server.name)).toEqual(
       expect.arrayContaining(['github-2', 'linear']),
     );

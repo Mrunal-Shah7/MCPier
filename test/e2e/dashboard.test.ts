@@ -93,7 +93,9 @@ describe.runIf(edgeInstalled && built)('dashboard in Edge', () => {
     // Every page of the context (the sign-in tab too) reports console errors and CSP violations.
     context.on('page', (opened) => {
       opened.on('console', (message) => {
-        if (message.type() === 'error') problems.push(`console (${opened.url()}): ${message.text()}`);
+        if (message.type() !== 'error') return;
+        // What failed, too: an answer can land after the page has moved on.
+        problems.push(`console (${opened.url()}): ${message.text()} [${message.location().url}]`);
       });
       opened.on('pageerror', (error) => problems.push(`pageerror: ${error.message}`));
     });
@@ -692,14 +694,14 @@ describe.runIf(edgeInstalled && built)('dashboard in Edge', () => {
     // While signed out (the first visit, and after signing out) /api/status answers 401 by
     // design, and the browser logs every failed request as a console error. So does a registry
     // result's icon that does not exist (`/api/registry/icon` answers 404 by design, and the row
-    // shows its letter tile), on the registry tab only. So does a registry icon still being
+    // shows its letter tile). So does a registry icon still being
     // fetched after 2.5 s: `/api/registry/icon` answers 503 with retry-after by design (TR-019),
     // and under load that answer can land after the walk has left the registry tab (TR-039). The
     // dashboard reaches no other 503. Nothing else may.
     const expected = (problem: string) =>
       problem.includes('status of 401 (Unauthorized)') ||
       problem.includes('status of 503 (Service Unavailable)') ||
-      (problem.includes('status of 404 (Not Found)') && problem.includes('/servers/+new?tab=registry'));
+      (problem.includes('status of 404 (Not Found)') && problem.includes('/api/registry/icon?'));
     expect(
       problems.filter((problem) => !expected(problem)),
       problems.join(' | '),

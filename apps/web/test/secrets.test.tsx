@@ -158,3 +158,15 @@ describe('Secrets page', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Cannot load the secrets');
   });
 });
+
+describe('Secrets page on Linux', () => {
+  it('names the secret store, never Credential Manager', async () => {
+    fakeApi(routes({ 'GET /api/status': status({ system: 'linux' }) }));
+    renderApp('/secrets');
+    expect(await screen.findByText('The encrypted secret store')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: /New secret/ }));
+    const dialog = await screen.findByRole('dialog');
+    expect(dialog).toHaveTextContent('Stored in the encrypted secret store.');
+    expect(document.body.textContent).not.toContain('Windows');
+  });
+});

@@ -1,6 +1,7 @@
-import { installInfo } from '@mcpier/core';
+import { getPlatform, installInfo } from '@mcpier/core';
 import {
   CLIENT_LABELS,
+  clientUnavailable,
   CONNECT_CLIENTS,
   mcpierCommand,
   PACKAGE_NAME,
@@ -50,7 +51,9 @@ export async function connectCommand(
   // entry script, or npx when MCPier runs from npx's temporary cache.
   const install = installInfo(options.cliEntry);
   const port = await resolvePort(paths);
+  const { system } = getPlatform();
   const inputs: ConnectInputs = {
+    system,
     nodePath: install.nodePath,
     cliEntry: install.entry,
     port,
@@ -82,7 +85,7 @@ export async function connectCommand(
       `MCPier's endpoint${profile ? ` for the profile "${profile}"` : ''}: ${mcpEndpointUrl(inputs.port, profile)}`,
     );
     console.log(
-      `Run "mcpier connect <client>${profile ? ` --profile ${profile}` : ''}" for the snippet, for example: mcpier connect claude-desktop${profile ? ` --profile ${profile}` : ''}`,
+      `Run "mcpier connect <client>${profile ? ` --profile ${profile}` : ''}" for the snippet, for example: mcpier connect ${system === 'linux' ? 'claude-code' : 'claude-desktop'}${profile ? ` --profile ${profile}` : ''}`,
     );
     npxHint();
     return 0;
@@ -90,9 +93,11 @@ export async function connectCommand(
 
   if (!isConnectClient(client)) {
     throw new CliError(`Unknown client "${client}".`, {
-      hint: `Use one of: ${CONNECT_CLIENTS.join(', ')}.`,
+      hint: `Use one of: ${CONNECT_CLIENTS.filter((id) => !clientUnavailable(id, system)).join(', ')}.`,
     });
   }
+  const unavailable = clientUnavailable(client, system);
+  if (unavailable) throw new CliError(unavailable);
   const snippet = connectSnippet(client, inputs);
   if (options.json) printJson(snippet);
   else {

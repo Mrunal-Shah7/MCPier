@@ -1,7 +1,7 @@
 // Sprint 7, Phase 3: the importer's OAuth shapes and the client-secret plan (D-031 updated).
 import { describe, expect, it } from 'vitest';
 import {
-  KEEP_CLIENT_SECRET_MESSAGE,
+  keepClientSecretMessage,
   parseImportBlock,
   planClientSecrets,
   validateConfig,
@@ -111,9 +111,11 @@ describe('planClientSecrets', () => {
     expect(moves).toEqual([]);
     expect(parsed.candidates.map((candidate) => candidate.name)).toEqual(['gamma', 'delta']);
     expect(parsed.errors).toEqual([
-      { key: 'alpha', message: KEEP_CLIENT_SECRET_MESSAGE },
-      { key: 'beta', message: KEEP_CLIENT_SECRET_MESSAGE },
+      { key: 'alpha', message: keepClientSecretMessage('windows') },
+      { key: 'beta', message: keepClientSecretMessage('windows') },
     ]);
-    expect(KEEP_CLIENT_SECRET_MESSAGE).toContain('a client secret is always stored in Credential Manager');
+    expect(keepClientSecretMessage('windows')).toContain(
+      'a client secret is always stored in Credential Manager',
+    );
   });
 });

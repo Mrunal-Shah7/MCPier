@@ -2,35 +2,29 @@
 // user-level config file, its format, the member that holds servers, and what the user must do
 // for it to pick a change up. One module for `doctor`, the gateway's API and the CLI. Project-level
 // files are never read or written.
-import { existsSync } from 'node:fs';
-import { dirname, join, resolve, sep } from 'node:path';
+import { existsSync, realpathSync } from 'node:fs';
+import { basename, dirname, join } from 'node:path';
 import { CLIENT_IDS, CLIENT_LABELS, type ClientFileFormat, type ClientId } from '@mcpier/shared';
-import { FORBIDDEN_HOME_ENV } from '../data-dir.js';
+import { CLAUDE_STORE_PACKAGE, getPlatform } from '../platform/index.js';
+import { CLIENT_ROOT_ENV } from '../platform/test-guard.js';
+import type { ClientFolders, ClientLocation } from '../platform/types.js';
 
-/**
- * Test-only: a folder standing in for the user's folders (`<root>\AppData\Roaming`,
- * `<root>\AppData\Local` and `<root>` itself). Honoured only under the test guard, so tests and
- * manual runs in `.dev-home` never reach a real client file.
- */
-export const CLIENT_ROOT_ENV = 'MCPIER_TEST_CLIENT_ROOT';
+export { CLIENT_ROOT_ENV };
+export type { ClientFolders, ClientLocation };
 
-/** The Microsoft Store (MSIX) install of Claude Desktop keeps its files under its package folder. */
-const CLAUDE_STORE_PACKAGE = 'Claude_pzs8sxrjxfjjc';
-
-export interface ClientFolders {
-  appData: string;
-  localAppData: string;
-  profile: string;
+/** The user folders client files live in: the real ones, or the test stand-in. */
+export function clientFolders(env: NodeJS.ProcessEnv): ClientFolders | undefined {
+  return getPlatform().clientFolders(env);
 }
 
-export interface ClientLocation {
-  client: ClientId;
-  /** `doctor`'s check id. */
-  id: string;
-  label: string;
-  file: string;
-  /** The client's config folder: the client counts as found when it (or the file) exists. */
-  folder: string;
+/** Every location MCPier knows on this system (two for Claude Desktop on Windows; D-043), for `doctor`. */
+export function clientLocations(folders: ClientFolders): ClientLocation[] {
+  return getPlatform().clientLocations(folders);
+}
+
+/** The real user folders, from the real data directory the test setup forbids. */
+export function realUserFolders(env: NodeJS.ProcessEnv): ClientFolders | undefined {
+  return getPlatform().realClientFolders(env)[0];
 }
 
 export interface ClientTarget extends ClientLocation {
@@ -71,75 +65,6 @@ const FORMATS: Record<ClientId, { format: ClientFileFormat; container: string; r
   },
 };
 
-/** The user folders client files live in: the real ones, or the test stand-in. */
-export function clientFolders(env: NodeJS.ProcessEnv): ClientFolders | undefined {
-  const root = env[CLIENT_ROOT_ENV]?.trim();
-  if (root && env[FORBIDDEN_HOME_ENV]) {
-    return {
-      appData: join(root, 'AppData', 'Roaming'),
-      localAppData: join(root, 'AppData', 'Local'),
-      profile: root,
-    };
-  }
-  const appData = env.APPDATA?.trim();
-  const localAppData = env.LOCALAPPDATA?.trim();
-  const profile = env.USERPROFILE?.trim();
-  if (!appData || !localAppData || !profile) return undefined;
-  return { appData, localAppData, profile };
-}
-
-function storeFolder(folders: ClientFolders): string {
-  return join(folders.localAppData, 'Packages', CLAUDE_STORE_PACKAGE, 'LocalCache', 'Roaming', 'Claude');
-}
-
-/** Every location MCPier knows (two for Claude Desktop; D-043), for `doctor`. */
-export function clientLocations(folders: ClientFolders): ClientLocation[] {
-  return [
-    {
-      client: 'claude-desktop',
-      id: 'client-claude-desktop',
-      label: 'Claude Desktop',
-      folder: join(folders.appData, 'Claude'),
-      file: join(folders.appData, 'Claude', 'claude_desktop_config.json'),
-    },
-    {
-      client: 'claude-desktop',
-      id: 'client-claude-desktop-store',
-      label: 'Claude Desktop (Microsoft Store)',
-      folder: storeFolder(folders),
-      file: join(storeFolder(folders), 'claude_desktop_config.json'),
-    },
-    {
-      client: 'cursor',
-      id: 'client-cursor',
-      label: 'Cursor',
-      folder: join(folders.profile, '.cursor'),
-      file: join(folders.profile, '.cursor', 'mcp.json'),
-    },
-    {
-      client: 'vscode',
-      id: 'client-vscode',
-      label: 'VS Code',
-      folder: join(folders.appData, 'Code', 'User'),
-      file: join(folders.appData, 'Code', 'User', 'mcp.json'),
-    },
-    {
-      client: 'codex',
-      id: 'client-codex',
-      label: 'Codex',
-      folder: join(folders.profile, '.codex'),
-      file: join(folders.profile, '.codex', 'config.toml'),
-    },
-    {
-      client: 'claude-code',
-      id: 'client-claude-code',
-      label: 'Claude Code',
-      folder: join(folders.profile, '.claude'),
-      file: join(folders.profile, '.claude.json'),
-    },
-  ];
-}
-
 export function targetFor(location: ClientLocation, otherFiles: string[] = []): ClientTarget {
   return { ...location, ...FORMATS[location.client], otherFiles };
 }
@@ -155,9 +80,10 @@ export function clientTargets(
   const exists = options.exists ?? existsSync;
   const env = options.env ?? process.env;
   const locations = clientLocations(folders);
-  return CLIENT_IDS.map((client) => {
+  return CLIENT_IDS.flatMap((client) => {
     const own = locations.filter((location) => location.client === client);
-    if (own.length === 1) return targetFor(own[0]!);
+    // Claude Desktop does not exist on Linux.
+    if (own.length <= 1) return own.map((location) => targetFor(location));
     const store = own.find((location) => location.id.endsWith('-store'))!;
     const usual = own.find((location) => !location.id.endsWith('-store'))!;
     // Under the test guard a real location is never even looked at.
@@ -170,31 +96,16 @@ export function clientTargets(
   });
 }
 
-function isSameOrInside(candidate: string, parent: string): boolean {
-  const a = resolve(candidate).toLowerCase();
-  const b = resolve(parent).toLowerCase();
-  return a === b || a.startsWith(b.endsWith(sep) ? b : b + sep);
-}
-
-/** The real user folders, from the real data directory the test setup forbids. */
-export function realUserFolders(env: NodeJS.ProcessEnv): ClientFolders | undefined {
-  const forbidden = env[FORBIDDEN_HOME_ENV]?.trim();
-  if (!forbidden) return undefined;
-  const localAppData = dirname(forbidden);
-  const appDataRoot = dirname(localAppData);
-  return { localAppData, appData: join(appDataRoot, 'Roaming'), profile: dirname(appDataRoot) };
-}
-
 /** Every real client location (folders and files) the test guard forbids. */
 export function forbiddenClientPaths(env: NodeJS.ProcessEnv): string[] {
-  const real = realUserFolders(env);
-  if (!real) return [];
-  return [
-    ...clientLocations(real).flatMap((location) => [location.folder, location.file]),
-    join(real.appData, 'Claude'),
-    join(real.appData, 'Code'),
-    join(real.localAppData, 'Packages', CLAUDE_STORE_PACKAGE),
-  ];
+  return getPlatform()
+    .realClientFolders(env)
+    .flatMap((real) => [
+      ...clientLocations(real).flatMap((location) => [location.folder, location.file]),
+      join(real.appData, 'Claude'),
+      join(real.appData, 'Code'),
+      join(real.localAppData, 'Packages', CLAUDE_STORE_PACKAGE),
+    ]);
 }
 
 /** Why MCPier refused to touch a client location. */
@@ -205,11 +116,22 @@ export class ClientGuardError extends Error {
   }
 }
 
+/** Where a path really is, also for a file that does not exist yet in a folder that is a link. */
+const linkedPath = (path: string): string => {
+  try {
+    return realpathSync(path);
+  } catch {
+    const parent = dirname(path);
+    return parent === path ? path : join(linkedPath(parent), basename(path));
+  }
+};
+
 /** Throws for a real client location under the test guard (critical rule: tests never touch them). */
 export function assertClientPathAllowed(path: string, env: NodeJS.ProcessEnv = process.env): void {
-  if (forbiddenClientPaths(env).some((forbidden) => isSameOrInside(path, forbidden))) {
-    throw new ClientGuardError(path);
-  }
+  const forbidden = forbiddenClientPaths(env);
+  const refuse = (at: string) => forbidden.some((real) => getPlatform().isInside(at, real));
+  // The path first: a real location is not even looked at. Then where a link leads.
+  if (forbidden.length > 0 && (refuse(path) || refuse(linkedPath(path)))) throw new ClientGuardError(path);
 }
 
 /** Whether a path is a real client location the test guard forbids. */

@@ -4,6 +4,7 @@
 import {
   CLIENT_API_PATHS,
   CLIENT_IDS,
+  clientUnavailable,
   isClientId,
   type ClientBackupsResponse,
   type ClientHistoryResponse,
@@ -15,6 +16,8 @@ import { ApiCallError, connectApi, type Api } from '../api.js';
 import { CliError } from '../errors.js';
 import { printJson, table } from '../format.js';
 import { isInteractive, terminalPrompter, type Prompter } from '../prompt.js';
+import { getPlatform } from '@mcpier/core';
+import { systemWords } from '../context.js';
 
 /** A line after an empty one. */
 const gap = (line: string) => console.log(`\n${line}`);
@@ -27,7 +30,9 @@ export interface WriteOptions {
 
 function checkClient(client: string): string {
   if (!isClientId(client)) {
-    throw new CliError(`Unknown client "${client}".`, { hint: `Use one of: ${CLIENT_IDS.join(', ')}.` });
+    throw new CliError(`Unknown client "${client}".`, {
+      hint: `Use one of: ${CLIENT_IDS.filter((id) => !clientUnavailable(id, getPlatform().system)).join(', ')}.`,
+    });
   }
   return client;
 }
@@ -42,8 +47,9 @@ export async function clientsList(options: { json?: boolean }): Promise<number> 
     return 0;
   }
   const rows = response.clients.map((client) => {
-    const state =
-      client.state === 'not_found'
+    const state = client.unavailable
+      ? 'not available on Linux'
+      : client.state === 'not_found'
         ? 'not found'
         : client.state === 'unreadable'
           ? `unreadable (line ${client.parseError?.line}, column ${client.parseError?.column})`
@@ -81,7 +87,7 @@ export function formatPreview(preview: ClientPlanPreview): string {
             : 'not imported',
         server.transport,
         server.action === 'remove' ? 'removed from the client' : 'kept in the client',
-        ...(server.secrets ? ['secrets will be stored in Credential Manager'] : []),
+        ...(server.secrets ? [`secrets will be stored in ${systemWords().secrets}`] : []),
         ...(server.oauth ? ['OAuth detected'] : []),
         ...(server.ignored.length > 0 ? [`ignored: ${server.ignored.join(', ')}`] : []),
         ...(server.profiles.length > 0 ? [`profiles: ${server.profiles.join(', ')}`] : []),

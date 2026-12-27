@@ -1,6 +1,6 @@
 # Plan: MCPier on Linux
 
-**Status:** Agreed (owner, 2026-12-27)
+**Status:** Built (agreed: owner, 2026-12-27)
 **Triage:** [TR-075](../../triage.md) · **Spec:** [spec.md](spec.md) · **Branch:** `feature/linux` from `development`
 **EGM review:** plan 2026-12-27: 2 blocker, 34 major, 17 nit; 53 fixed, 0 contested, 0 escalated, 0 declined
 
@@ -363,4 +363,25 @@ and put back; `autostart disable`; uninstall.
 
 ## Decided while building
 
-None.
+- **Ending a tree takes the descendants of a session too,** those with a session of their own included, as long as their parent lives.
+  The sentinel is left out: it must outlive the gateway it cleans up after.
+- **Four more members** of the interface: `ServiceControl.prepare` (throws before anything is changed), `SecretStore.files` (what to back
+  up, for `doctor` and `autostart enable`), `SystemRules` (the part of `Platform` that touches nothing, which the fake shares) and
+  `platform/test-guard.ts` for the guard's variables, which would otherwise make a cycle of imports.
+- **Doctor has two checks more:** `service-state` and `service-path`, split from `service`.
+- **A missing command on Windows never sends `exit`:** cross-spawn turns it into an error. Waiting for leftovers counts that as ended.
+  Found by an existing test.
+- **The package builder** takes code that two of its entries share for a dependency; it now knows its own files.
+- **`linux-try.sh`** drops the Windows folders WSL adds to `PATH`, gets pnpm through corepack, and keeps its folder with `KEEP=<name>`.
+- **`autostart status`** also says how the service is doing and whether it starts without a sign-in.
+- **Tests under root:** Ubuntu in WSL signs in as root, so the test helper takes the root warning out of the output of the CLI.
+- **`ServiceControl.prepare`** asks systemd a real question and answers with an `undo`, which puts back what was installed. A socket can be there
+  without anybody behind it, and `enable` had stopped MCPier by the time it found out (review).
+- **`enable` stops the service before the gateway,** whatever its data directory: it may hold the port.
+- **An `xdg-open` that fails** gives the link and the tunnel, as without a browser. On Windows a failure stays an error.
+- **A damaged key with nothing stored** fails in `doctor`; the plan had said the first two states pass, and this is the third.
+- **Another port asked for while the service runs** is no error: `start` says that it runs, and how to change the port. A bridge with an old port
+  in its entry would otherwise stop working.
+- **The messages about the key say "and restart MCPier"**, for the servers that failed meanwhile.
+- **Only the installed Ubuntu 24.04 is used** (owner, 2026-12-27: "i just want you to test on the installed WSL"). No clean system is downloaded, so AC-1
+  is shown on Ubuntu 24.04 only, with the package installed into a temporary folder, and the restart of AC-5 is left for the owner's VPS.

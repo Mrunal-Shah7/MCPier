@@ -81,6 +81,8 @@ export function shortPath(file: string): string {
     .replace(/^[a-z]:\\users\\[^\\]+\\appdata\\roaming(?=\\)/i, '%APPDATA%')
     .replace(/^[a-z]:\\users\\[^\\]+\\appdata\\local(?=\\)/i, '%LOCALAPPDATA%')
     .replace(/^[a-z]:\\users\\[^\\]+(?=\\)/i, '%USERPROFILE%');
+  // On Linux.
+  if (named.startsWith('/')) return named.replace(/^\/(?:home\/[^/]+|root)(?=\/)/, '~');
   // A deep folder keeps its start and the last two parts (the app's folder and the file).
   const parts = named.split('\\');
   return parts.length > 5 ? [parts[0], '…', ...parts.slice(-2)].join('\\') : named;
@@ -293,6 +295,18 @@ function ClientCard({
   onDismissRestart: () => void;
 }) {
   const canWrite = client.found && client.state === 'ok' && !client.blocked;
+  if (client.unavailable) {
+    return (
+      <Panel data-client={client.client} aria-label={client.label}>
+        <div className="flex flex-wrap items-center gap-2 border-b px-3.5 py-2.5">
+          <ClientTile label={client.label} />
+          <h2 className="text-[13px] font-semibold">{client.label}</h2>
+          <ToneBadge tone="off">Not available</ToneBadge>
+        </div>
+        <p className="text-muted-foreground m-0 px-3.5 py-3 text-[13px]">{client.unavailable}</p>
+      </Panel>
+    );
+  }
   // An app MCPier can't find gets the one action that can work: the snippet to paste by hand.
   const missing = client.state === 'not_found';
   return (

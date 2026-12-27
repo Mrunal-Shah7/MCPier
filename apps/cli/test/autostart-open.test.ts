@@ -34,7 +34,7 @@ async function doctor(control: FakeAutostart): Promise<DoctorReport> {
   });
 }
 
-describe('autostart and --no-open', () => {
+describe.runIf(process.platform === 'win32')('autostart and --no-open (Windows)', () => {
   it('autostart enable writes start --no-open', async () => {
     const control = new FakeAutostart();
     await autostartEnable(

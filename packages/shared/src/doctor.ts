@@ -38,7 +38,10 @@ export interface DoctorReport {
 /** The Windows logon task that starts MCPier (`mcpier autostart`). */
 export const AUTOSTART_TASK_NAME = 'MCPier';
 
-/** Task names tests may use: never the real one. */
+/** The systemd user service that runs MCPier on Linux. */
+export const AUTOSTART_SERVICE_NAME = 'mcpier';
+
+/** Task and service names tests may use: never the real one. */
 export const AUTOSTART_TEST_TASK_PREFIX = 'MCPierTest-';
 
 export interface AutostartStatus {
@@ -53,6 +56,14 @@ export interface AutostartStatus {
   arguments?: string;
   /** node.exe and the CLI entry the task points at, and whether each still exists. */
   paths?: { role: 'node' | 'cli'; path: string; exists: boolean }[];
+  /** Linux: how the service is doing. */
+  service?: {
+    state: 'active' | 'activating' | 'inactive' | 'failed';
+    /** It runs without anybody signed in, so it starts with the machine. */
+    lingering: boolean;
+    /** Why it ended, when `state` is `failed`. */
+    lastFailure?: string;
+  };
 }
 
 /** `GET /api/autostart` (read-only; the CLI changes it). */

@@ -34,13 +34,14 @@ review says what is true. They are the owner's: changed only on the owner's word
 | `../SPEC.md` (local only, git-ignored) | The specification up to 2.0.0, with its changelog | Owner | 2026-10-28 (Sprint 10) | not reviewed |
 | `../README.md` | The user-facing feature list, install and commands; the only description of approvals, firewall, chat sign-in, cards, accounts and backup | Owner | 2026-12-10 (PR 17) | not reviewed |
 | `../old-docs/` (local only) | Decision records (`DECISIONS.md`, D-001 to D-121), the v1 acceptance checklist, sprint notes and bugs, and the design preview (`old-docs/design/mcpier-design-preview.html`, moved from `docs/design/`) | Owner | 2026-10-28 | not reviewed |
-| `../SPRINT-*.md` (local only) | The sprint prompts 1 to 10 | Owner | 2026-10-28 | not reviewed |
+| `../old-docs/sprints/SPRINT-*.md` (local only) | The sprint prompts 1 to 10, beside their notes and bugs | Owner | 2026-10-28 | not reviewed |
 
 ## Changes (`changes/`)
 
 _One line per change folder, newest first: number, title, triage IDs, path, status. Added when the folder is
 created._
 
+- 036, A website people and AI searches can find, TR-085, full, [changes/036-website](changes/036-website/plan.md): spec accepted, plan agreed.
 - 035, Hear that a server's tools changed on the newer protocol, TR-081, light, [changes/035-tool-change-notices](changes/035-tool-change-notices/build.md): built (on `development`).
 - 034, Add your own skills, TR-079, full, [changes/034-own-skills](changes/034-own-skills/intent.md): intent accepted.
 - 033, See and edit what MCPier's own tools tell the model, TR-078, full, [changes/033-meta-tool-texts](changes/033-meta-tool-texts/build.md): built (on `development`).

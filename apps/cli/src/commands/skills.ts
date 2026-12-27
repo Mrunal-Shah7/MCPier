@@ -2,6 +2,11 @@
 // Everything a skill says was written by its server: it is printed with what is hidden written out.
 import {
   API_PATHS,
+  OWN_SKILLS,
+  OWN_SKILLS_API_PATHS,
+  skillSourceUrl,
+  type OwnSkillInfo,
+  type OwnSkillsResponse,
   FIREWALL_RULE_LABELS,
   revealHidden,
   revealName,
@@ -16,6 +21,7 @@ import {
 import { connectApi } from '../api.js';
 import { CliError } from '../errors.js';
 import { printJsonSafe, shorten, table } from '../format.js';
+import { change, ownState } from './own-skills.js';
 
 function idOf(text: string): { server: string; skill: string } {
   const id = splitSkillId(text);
@@ -30,7 +36,7 @@ function idOf(text: string): { server: string; skill: string } {
 const stateOf = (list: ServerSkillsResponse, skill: SkillInfo): string =>
   list.offer ? SKILL_STATE_LABELS[skill.state].toLowerCase() : 'off: server';
 
-const findingOf = ({ finding }: SkillInfo): string | undefined =>
+const findingOf = ({ finding }: Pick<SkillInfo, 'finding'>): string | undefined =>
   finding &&
   `${revealName(finding.file)}: ${finding.warning.rules.map((rule) => FIREWALL_RULE_LABELS[rule]).join('; ')}`;
 
@@ -42,11 +48,21 @@ export async function skillsList(options: { server?: string; json?: boolean }): 
   const servers = await Promise.all(
     names.map((name) => api.request<ServerSkillsResponse>('GET', SKILLS_API_PATHS.list(name))),
   );
+  const own = (await api.request<OwnSkillsResponse>('GET', OWN_SKILLS_API_PATHS.list)).skills.filter(
+    ({ server }) => !options.server || server === options.server,
+  );
   if (options.json) {
-    printJsonSafe({ servers });
+    printJsonSafe({ servers, own });
     return 0;
   }
-  const rows = servers.flatMap((list) =>
+  const mine = own.map((skill) => [
+    OWN_SKILLS,
+    skill.name,
+    ownState(skill),
+    String(skill.files.length),
+    `${skill.server && !options.server ? `(for ${skill.server}) ` : ''}${shorten(revealName(skill.description))}`,
+  ]);
+  const theirs = servers.flatMap((list) =>
     list.skills.map((skill) => [
       list.server,
       skill.name,
@@ -55,17 +71,16 @@ export async function skillsList(options: { server?: string; json?: boolean }): 
       shorten(revealName(skill.description)),
     ]),
   );
+  const rows = [...mine, ...theirs];
   console.log(
     rows.length > 0
       ? table(['SERVER', 'SKILL', 'STATE', 'FILES', 'DESCRIPTION'], rows)
       : `${options.server ? `${options.server} publishes` : 'Your servers publish'} no skills.`,
   );
-  const found = servers.flatMap((list) =>
-    list.skills.flatMap((skill) => {
-      const finding = findingOf(skill);
-      return finding ? [`  ${skill.id}  ${finding}`] : [];
-    }),
-  );
+  const found = [...own, ...servers.flatMap((list) => list.skills)].flatMap((skill) => {
+    const finding = findingOf(skill);
+    return finding ? [`  ${skill.id}  ${finding}`] : [];
+  });
   if (found.length > 0) console.log(`\nThe firewall found:\n${found.join('\n')}`);
   const unsupported = servers.flatMap((list) =>
     list.unsupported.map(({ name, reason }) => `  ${list.server}:${revealName(name)}  ${revealName(reason)}`),
@@ -76,6 +91,7 @@ export async function skillsList(options: { server?: string; json?: boolean }): 
 
 export async function skillsShow(id: string, options: { file?: string; json?: boolean }): Promise<number> {
   const { server, skill } = idOf(id);
+  if (server === OWN_SKILLS) return showOwn(skill, options);
   const api = await connectApi();
   const read = await api.request<SkillFileResponse>(
     'GET',
@@ -102,6 +118,29 @@ export async function skillsShow(id: string, options: { file?: string; json?: bo
   return 0;
 }
 
+async function showOwn(name: string, options: { file?: string; json?: boolean }): Promise<number> {
+  const api = await connectApi();
+  const read = await api.request<SkillFileResponse>('GET', OWN_SKILLS_API_PATHS.file(name, options.file));
+  if (options.json) {
+    printJsonSafe(read);
+    return 0;
+  }
+  const { skills } = await api.request<OwnSkillsResponse>('GET', OWN_SKILLS_API_PATHS.list);
+  const info = skills.find((skill) => skill.name === name) as OwnSkillInfo;
+  console.log(`${info.id} (${ownState(info)})`);
+  console.log(`Added by you${info.source ? `, from ${skillSourceUrl(info.source)}` : ''}.`);
+  console.log(
+    `Files: ${info.files.map(({ path, size }) => `${revealName(path)} (${size} bytes)`).join(', ')}`,
+  );
+  const finding = findingOf(info);
+  if (finding) console.log(`The firewall found in ${finding}`);
+  console.log(`\n${revealName(read.file)}:\n`);
+  console.log(
+    read.text === undefined ? `(a binary file of ${read.size} bytes)` : revealHidden(read.text).trimEnd(),
+  );
+  return 0;
+}
+
 export async function skillsSwitch(
   target: string,
   on: boolean,
@@ -109,6 +148,7 @@ export async function skillsSwitch(
 ): Promise<number> {
   const api = await connectApi();
   const id = target.includes(':') ? idOf(target) : undefined;
+  if (id?.server === OWN_SKILLS) return change(id.skill, { on }, options);
   const list = await api.request<ServerSkillsResponse>(
     'PATCH',
     SKILLS_API_PATHS.list(id?.server ?? target),

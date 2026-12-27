@@ -467,7 +467,7 @@ describe('Undo after the review of change 037', () => {
     const t = setup();
     const file = t.clients.write('vscode', '{\n  "inputs": []\n}\n');
     const { change } = await t.service.confirm((await t.service.planApply('vscode')).planId);
-    writeFileSync(file, readFileSync(file, 'utf8').replace(/\n  \}\n\}/, '\n  } // my servers\n}'));
+    writeFileSync(file, readFileSync(file, 'utf8').replace(/\n {2}\}\n\}/, '\n  } // my servers\n}'));
     await t.service.confirm((await t.service.planUndo(change.id)).planId);
     expect(readFileSync(file, 'utf8')).toContain('"servers": {} // my servers');
   });

@@ -9,7 +9,7 @@ entry before anything else. This file keeps the latest five entries; older ones 
 _One line per open branch: `` `branch` `` (TR-nnn, change NNN): what is left. Added when the branch is cut,
 removed after it merges._
 
-- `chore/release-2.6.0` (TR-089, TR-090, change 038): the merge into `development` and `main`, then the owner's `npm publish`.
+None. Change 038 (TR-089, TR-090) is merged (PR 45); 2.6.0 waits for the owner's `npm publish`.
 
 Changes 028 to 037 came to `main` together on 2026-12-28 (PR 44), Linux included. They are not on npm yet
 (newest there: 2.5.0).
@@ -40,7 +40,7 @@ Change 007 (TR-040) is merged (PR 25); AC-7 against real GitHub is left for the 
 
 - **Done:** 2.6.0 packed and tried on Windows and Ubuntu; the upgrade from 2.5.0 and the way back walked. The audit before packing
   found that an argument for a `.cmd` launcher could run a command on Windows (`cross-spawn`), in 2.5.0 too: fixed by an update, with a test.
-- **Left for the owner:** the merge, then `npm publish` of `dist/mcpier-gateway-2.6.0.tgz`; TR-087 (which name to show for Cursor).
+- **Left for the owner:** `npm publish` of `dist/mcpier-gateway-2.6.0.tgz`; TR-087 (which name to show for Cursor).
 - **Next:** after publishing, record it here and give the website its changelog page and documentation, Linux included. The website's
   server, each step agreed first. TR-091 (pnpm and the website's build tools), TR-088 before February 2027.
 - **Still running:** nothing.

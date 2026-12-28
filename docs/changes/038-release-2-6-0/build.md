@@ -1,6 +1,6 @@
 # Build note: Release 2.6.0, with safer dependencies (TR-089, TR-090)
 
-Branch `chore/release-2.6.0`, from `development` at `5081f01` (level with `main`). Built 2026-12-28. Not published yet:
+Branch `chore/release-2.6.0`, from `development` at `5081f01` (level with `main`). Built 2026-12-28, merged (PR 45). Not published yet:
 the owner publishes.
 
 ## Problem

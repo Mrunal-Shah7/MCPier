@@ -6,7 +6,7 @@ _2026-12-10. Made from the code, SPEC.md (2.0.0) and README.md. Marks: see [READ
 
 | Change | Kind | What will change | Triage | State |
 |---|---|---|---|---|
-| [038](../changes/038-release-2-6-0/build.md) | light | On Windows an argument for a `.cmd` launcher cannot run a command; one with a line break is refused | TR-089 | built (`chore/release-2.6.0`) |
+| [038](../changes/038-release-2-6-0/build.md) | light | On Windows an argument for a `.cmd` launcher cannot run a command; one with a line break is refused | TR-089 | merged (PR 45) |
 | [031](../changes/031-linux/spec.md) | full | MCPier on Linux | TR-075 | merged (PR 44) |
 | [028](../changes/028-server-skills/spec.md) | full | Skills and instructions of servers are read and kept; a Skills tab; `offerSkills`, `skillSwitches`; `mcpier skills` | TR-071 | merged (PR 44) |
 | [035](../changes/035-tool-change-notices/build.md) | light | Changes of a server's tools are heard on 2026-07-28 too | TR-081 | merged (PR 44) |

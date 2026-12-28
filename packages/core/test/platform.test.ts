@@ -86,6 +86,23 @@ setInterval(() => {}, 1000);
     expect(content).toBe('hello world');
   });
 
+  // TR-089: cross-spawn 7.0.6 let an argument for a `.cmd` launcher (npx is one) run a command of its own.
+  it('gives a .cmd launcher its arguments unchanged, and runs nothing written in them', async () => {
+    const script = join(dir, 'show.mjs');
+    writeFileSync(script, 'console.log(JSON.stringify(process.argv.slice(2)));');
+    const launcher = join(dir, 'launcher.cmd');
+    writeFileSync(launcher, `@echo off\r\n"${process.execPath}" "%~dp0show.mjs" %*\r\n`);
+    const args = ['a"&echo x>injected.txt&"b', 'a&echo x>injected.txt', '%OS%', '^|<>', 'C:\\some dir\\'];
+
+    const child = processes.startAttached({ command: launcher, args, cwd: dir, env: { ...process.env } });
+    let output = '';
+    child.stdout.on('data', (chunk: Buffer) => (output += chunk.toString()));
+    await new Promise((done) => child.once('close', done));
+
+    expect(existsSync(join(dir, 'injected.txt'))).toBe(false);
+    expect(JSON.parse(output)).toEqual(args);
+  });
+
   it('treats stopping an already-exited process as success', async () => {
     const exited = spawnSync(process.execPath, ['-e', ''], { windowsHide: true }).pid!;
     await expect(processes.stopTree(exited)).resolves.toBeUndefined();

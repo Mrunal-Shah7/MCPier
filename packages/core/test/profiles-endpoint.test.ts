@@ -169,7 +169,6 @@ describe('paths that are not a profile', () => {
     '/mcp/p/Work',
     '/mcp/p/a%2Fb',
     '/mcp/p/..',
-    '/mcp/p/%2e%2e',
     '/mcp/p/work/x',
     '/mcp/p/work/',
     '/mcp/p/',
@@ -182,6 +181,13 @@ describe('paths that are not a profile', () => {
     expect(body.error.message).toMatch(/^MCPier has no profile .*Connect page/);
     // The path is never echoed.
     expect(body.error.message).not.toMatch(/%2F|\.\.|Work/);
+  });
+
+  // The web server refuses an encoded ".." itself since @hono/node-server 2.1.6 (TR-089).
+  it('/mcp/p/%2e%2e is refused before MCPier reads it', async () => {
+    const response = await raw('/mcp/p/%2e%2e');
+    expect(response.status).toBe(400);
+    expect(response.body).not.toMatch(/%2e|\.\./);
   });
 
   it('names an unknown profile that is a valid name', async () => {

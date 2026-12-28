@@ -14,6 +14,8 @@ A cell that needs a `|` writes it as `\|`.
 
 | ID | Date | Source | Raised by | In short | Module | Verdict | Why | Path | Change | State |
 |---|---|---|---|---|---|---|---|---|---|---|
+| TR-097 | 2026-12-29 | Check of the live site | Claude | Cloudflare adds a visitor counter to every page and blocks AI crawlers in `robots.txt` | 11-website | bug | The site's own files hold neither: no request to another site, and AI crawlers welcome (owner, 2026-12-27). Only the owner can switch both off, in Cloudflare | light | - | open |
+| TR-096 | 2026-12-29 | Owner | Owner | The website on the server is one folder under `/var/www`, without a program, timer or user of its own | 11-website | change | Decided during the setup: simpler. The site is taken by hand with `git pull` | light | [045](changes/045-site-server-one-folder/build.md) | built (`fix/site-server-ubuntu`) |
 | TR-095 | 2026-12-28 | Owner | Owner | When taking a server backup, choose whether secrets go along | 09-backup-and-restore | change | `BackupService.export` always takes the secrets and then asks for a passphrase | full | [042](changes/042-backup-without-secrets/spec.md) | merged (PR 49) |
 | TR-094 | 2026-12-28 | Owner | Owner | Export the call log | 06-call-log-and-usage | change | It can be read in the dashboard only | full | [041](changes/041-call-log-export/spec.md) | merged (PR 49) |
 | TR-093 | 2026-12-28 | Owner | Owner | Adding a skill: the popup grows past the page, so its buttons cannot be reached | 10-platform | bug | `DialogContent` (`apps/web/src/components/ui/dialog.tsx`) is centred with no greatest height; every long dialog has it | light | [040](changes/040-add-skill-dialog/build.md) | merged (PR 49) |

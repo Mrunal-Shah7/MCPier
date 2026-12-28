@@ -44,7 +44,6 @@ jobs:
       - run: pnpm --filter @mcpier/site build
       - run: pnpm --filter @mcpier/site check
       - run: pnpm --filter @mcpier/site test
-      - run: bash apps/site/server/test.sh
       - if: github.event_name == 'push'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # 7.0.2
         with:
@@ -78,8 +77,6 @@ jobs:
           git init --quiet --initial-branch=site-live
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add --all
-          git commit --quiet --message "Website from $SOURCE"
           remote=(git -c "http.https://github.com/.extraheader=$auth")
           if "${remote[@]}" fetch --quiet --depth 1 "https://github.com/$REPOSITORY.git" site-live; then
             # Runs on main go one after the other, so this one is the newest, unless somebody runs an old one again.
@@ -88,10 +85,13 @@ jobs:
               echo "The site of $live is newer than this one."
               exit 0
             fi
-            # The same pages again would only push a useful copy out on the server.
-            if git diff --quiet FETCH_HEAD HEAD -- . ':(exclude)release.json'; then
-              echo "The pages are the same as those of ${live:-before}."
-              exit 0
-            fi
+            # After the state of before, so that the server can pull this one and go back to that one.
+            git reset --quiet --soft FETCH_HEAD
           fi
-          "${remote[@]}" push --quiet --force "https://github.com/$REPOSITORY.git" site-live
+          git add --all
+          if git rev-parse --quiet --verify HEAD >/dev/null && git diff --cached --quiet HEAD -- . ':(exclude)release.json'; then
+            echo "The pages are the same as those of ${live:-before}."
+            exit 0
+          fi
+          git commit --quiet --message "Website from $SOURCE"
+          "${remote[@]}" push --quiet "https://github.com/$REPOSITORY.git" HEAD:refs/heads/site-live

@@ -131,8 +131,8 @@ walks, `.dev-home/` holds a working config; clean up by stopping the gateway and
 - **Rollback:** not written down and never practised (see "What is missing").
 
 **The website** goes another way: a merge to `main` that touches it runs `.github/workflows/site.yml`, which builds, checks and
-tests it and puts the files into the branch `site-live`. A program on the server looks there every five minutes and switches
-to a new state in one step. Way back: revert the merge, or `sudo mcpier-site back` on the server. Details:
+tests it and puts the files into the branch `site-live`. On the server `/var/www/mcpier-site` is a Git copy of that branch; it changes
+when somebody pulls there. Way back: one Git command there, or revert the merge and pull. Details:
 [apps/site/server/README.md](../apps/site/server/README.md). After each npm release the website gets a pull request of its
 own (CLAUDE.md, Safety).
 

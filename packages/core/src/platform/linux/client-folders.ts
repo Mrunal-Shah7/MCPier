@@ -25,7 +25,7 @@ export function clientLocations(folders: ClientFolders): ClientLocation[] {
     {
       client: 'cursor',
       id: 'client-cursor',
-      label: 'Cursor',
+      label: 'Grok Build (formerly Cursor)',
       folder: join(profile, '.cursor'),
       file: join(profile, '.cursor', 'mcp.json'),
     },
@@ -35,6 +35,13 @@ export function clientLocations(folders: ClientFolders): ClientLocation[] {
       label: 'VS Code',
       folder: join(appData, 'Code', 'User'),
       file: join(appData, 'Code', 'User', 'mcp.json'),
+    },
+    {
+      client: 'copilot',
+      id: 'client-copilot',
+      label: 'GitHub Copilot (VS Code and CLI)',
+      folder: join(profile, '.copilot'),
+      file: join(profile, '.copilot', 'mcp-config.json'),
     },
     {
       client: 'codex',

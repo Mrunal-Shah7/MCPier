@@ -395,7 +395,7 @@ describe('the Add server profiles picker', () => {
 
 const snippet = (url: string): ClientSnippet => ({
   client: 'cursor',
-  title: 'Cursor',
+  title: 'Grok Build (formerly Cursor)',
   transport: 'http',
   configLocations: [],
   format: 'json',

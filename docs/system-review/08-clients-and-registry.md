@@ -6,6 +6,7 @@ _2026-12-10. Made from the code, SPEC.md (2.0.0, 2.1 and 6.6) and README.md. Mar
 
 | Change | Kind | What will change | Triage | State |
 |---|---|---|---|---|
+| [043](../changes/043-copilot-client/spec.md) | full | GitHub Copilot as a client; Cursor is shown as Grok Build (formerly Cursor) | TR-087, TR-088 | merged (PR 49) |
 | [030](../changes/030-more-clients/spec.md) | full | Devin, Cline and OpenCode | TR-074 | merged (PR 44) |
 | [031](../changes/031-linux/spec.md) | full | MCPier on Linux | TR-075 | merged (PR 44) |
 | [025](../changes/025-debug-run-fixes/build.md) | light | The debug run's bugs | TR-059 to TR-066 | built (`fix/debug-run-59`) |
@@ -34,7 +35,7 @@ updates.
 
 ## How it works
 
-- **Clients:** Claude Desktop, Cursor, VS Code, Codex, Claude Code, Devin (formerly Windsurf), Cline and OpenCode 1, user-level config files only
+- **Clients:** Claude Desktop, Grok Build (formerly Cursor; `cursor` in commands), VS Code, GitHub Copilot, Codex, Claude Code, Devin (formerly Windsurf), Cline and OpenCode 1, user-level config files only
   (`clients/targets.ts`) [code]. Claude Desktop and Codex get the stdio bridge, the others the HTTP endpoint
   [code; README.md].
 - **States** of MCPier's entry: set up, outdated (with reasons), missing; an unparsable file is unreadable and
@@ -101,6 +102,9 @@ updates.
 
 - Devin, Cline and OpenCode get the HTTP address, each in its own words (`packages/shared/src/connect.ts`) [tested: `connect.test.ts`]. The real OpenCode 1.19.6
   and Cline CLI 3.0.77 connected and offered MCPier's tools [observed 2026-12-28]; Devin was not tried, it needs an account.
+- **GitHub Copilot** reads `.copilot/mcp-config.json`; the CLI 1.0.129 lists the entry Apply writes [observed]. VS Code retires the agent that reads its own
+  `mcp.json` in February 2027 and moves nothing by itself, so its card and steps say to set up Copilot too. What Copilot switched off stands in another
+  file of its own, so Import brings it switched on [observed].
 - **OpenCode:** comments stay. Of `opencode.jsonc` and `opencode.json` only the first is used when both exist, and the card names the other. Undo and Restore
   refuse when the file in use is no longer the one that was changed. Version 2's layout (`mcp.servers`) is shown as not supported and never written
   [tested: `client-service.test.ts`].

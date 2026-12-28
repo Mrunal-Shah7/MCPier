@@ -10,6 +10,7 @@ export const CONNECT_CLIENTS = [
   'claude-code',
   'cursor',
   'vscode',
+  'copilot',
   'codex',
   'devin',
   'cline',
@@ -167,6 +168,8 @@ function entryFor(
       return { container: 'mcpServers', key, value: { url } };
     case 'vscode':
       return { container: 'servers', key, value: { type: 'http', url } };
+    case 'copilot':
+      return { container: 'mcpServers', key, value: { type: 'http', url, tools: ['*'] } };
     case 'codex':
       return { container: 'mcp_servers', key, value: { ...stdioEntry } };
     case 'devin':
@@ -234,7 +237,7 @@ function buildSnippet(
     case 'cursor':
       return {
         client,
-        title: 'Cursor',
+        title: 'Grok Build (formerly Cursor)',
         transport: 'http',
         configLocations: linux
           ? ['~/.cursor/mcp.json (every project)', '.cursor/mcp.json in a project folder']
@@ -243,7 +246,7 @@ function buildSnippet(
         snippet: json({ mcpServers: { [key]: { url } } }),
         steps: [
           `Add the "${key}" entry under "mcpServers" (keep any entries already there).`,
-          'Restart Cursor if it does not pick the change up.',
+          'Restart Grok Build if it does not pick the change up.',
           'MCPier must be running (mcpier start).',
         ],
       };
@@ -261,6 +264,22 @@ function buildSnippet(
         steps: [
           `Add the "${key}" entry under "servers" (VS Code uses "servers", not "mcpServers").`,
           'MCPier must be running (mcpier start).',
+          VSCODE_NOTE,
+        ],
+      };
+    case 'copilot':
+      return {
+        client,
+        title: 'GitHub Copilot (VS Code and CLI)',
+        transport: 'http',
+        configLocations: [linux ? '~/.copilot/mcp-config.json' : '%USERPROFILE%\\.copilot\\mcp-config.json'],
+        format: 'json',
+        snippet: json({ mcpServers: { [key]: { type: 'http', url, tools: ['*'] } } }),
+        steps: [
+          `Add the "${key}" entry under "mcpServers" (keep any entries already there).`,
+          'Start a new Copilot session.',
+          'MCPier must be running (mcpier start).',
+          'If Copilot in VS Code shows MCPier twice, take it out of the VS Code file: that one passes its servers on.',
         ],
       };
     case 'codex':
@@ -351,6 +370,9 @@ function buildSnippet(
       };
   }
 }
+
+/** Its own agent ends, and VS Code does not move the entries by itself (TR-088). */
+export const VSCODE_NOTE = 'VS Code stops reading this file in February 2027. Set up GitHub Copilot too.';
 
 /** Why a client cannot be used on this system. */
 export const clientUnavailable = (client: string, system: System | undefined): string | undefined =>

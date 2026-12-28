@@ -48,6 +48,7 @@ describe('Linux rules', () => {
     expect(files({ HOME: '/home/ann' })).toEqual({
       cursor: '/home/ann/.cursor/mcp.json',
       vscode: '/home/ann/.config/Code/User/mcp.json',
+      copilot: '/home/ann/.copilot/mcp-config.json',
       codex: '/home/ann/.codex/config.toml',
       'claude-code': '/home/ann/.claude.json',
       devin: '/home/ann/.config/devin/mcp_config.json',

@@ -22,7 +22,7 @@ Add your MCP servers once. Point every client at MCPier. Done.
 
 ## Why MCPier
 
-Every MCP client wants its own copy of your servers. Claude Code, Codex, Cursor, VS Code and Claude Desktop each have their own config file, their own secrets and their own sign-ins, so one new server means five edits and five places to leak a token.
+Every MCP client wants its own copy of your servers. Claude Code, Codex, Grok Build, VS Code and Claude Desktop each have their own config file, their own secrets and their own sign-ins, so one new server means five edits and five places to leak a token.
 
 MCPier sits in the middle. Your clients connect to **one** local endpoint, MCPier runs every server behind it, and you manage all of it from a single dashboard or CLI.
 
@@ -30,7 +30,7 @@ MCPier sits in the middle. Your clients connect to **one** local endpoint, MCPie
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/Mrunal-Shah7/mcpier/main/assets/architecture-dark.svg?sanitize=true">
     <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/Mrunal-Shah7/mcpier/main/assets/architecture-light.svg?sanitize=true">
-    <img alt="MCPier architecture: Claude Code, Claude Desktop, Codex, Cursor, VS Code and any MCP client connect to one MCPier endpoint. MCPier connects to local stdio servers and remote Streamable HTTP servers that use OAuth or header authentication." src="https://raw.githubusercontent.com/Mrunal-Shah7/mcpier/main/assets/architecture-dark.svg?sanitize=true" width="100%">
+    <img alt="MCPier architecture: Claude Code, Claude Desktop, Codex, Cursor (now Grok Build), VS Code and any MCP client connect to one MCPier endpoint. MCPier connects to local stdio servers and remote Streamable HTTP servers that use OAuth or header authentication." src="https://raw.githubusercontent.com/Mrunal-Shah7/mcpier/main/assets/architecture-dark.svg?sanitize=true" width="100%">
   </picture>
 </p>
 
@@ -42,7 +42,7 @@ Clients add MCPier once, at `http://127.0.0.1:47800/mcp` or through the stdio br
 
 ### Apply to client, Import and the MCP registry
 
-- **Apply to client and Import:** `mcpier apply <client>` (or **Apply** on the Clients page) adds MCPier to Claude Desktop, Cursor, VS Code, Codex, Claude Code, Devin, Cline or OpenCode after a preview and a backup, and Undo puts it back; `mcpier import-client <client>` brings a client's own servers into MCPier, secrets into the secret store.
+- **Apply to client and Import:** `mcpier apply <client>` (or **Apply** on the Clients page) adds MCPier to Claude Desktop, Grok Build (formerly Cursor), VS Code, GitHub Copilot, Codex, Claude Code, Devin, Cline or OpenCode after a preview and a backup, and Undo puts it back; `mcpier import-client <client>` brings a client's own servers into MCPier, secrets into the secret store.
 - **The MCP registry:** search the official MCP registry (or browse what was updated lately) and add a server from it (npm, PyPI or remote), pinned to its version, with a notice when a newer one is published. Results show each server's icon and which ones you already added; **More details** opens inside the row, the arrow keys move between results, and **Load more** brings the next page. The gateway fetches the icons, so the dashboard still loads nothing from other sites; a server's website favicon is fetched only when you open its details, and the icon carries over when you add it.
 
 ### Several accounts per server
@@ -54,7 +54,7 @@ Clients add MCPier once, at `http://127.0.0.1:47800/mcp` or through the stdio br
 
 ### Backup and restore
 
-- **Move to another computer:** Settings → **Backup & restore** (or `mcpier backup` and `mcpier restore`) saves your servers, the profiles that list them and, if you like, your settings to one file. The secrets those servers use go with them, encrypted with a passphrase you choose (scrypt and AES-256-GCM); sign-ins stay on this computer, so OAuth servers sign in again.
+- **Move to another computer:** Settings → **Backup & restore** (or `mcpier backup` and `mcpier restore`) saves your servers, the profiles that list them and, if you like, your settings to one file. The secrets those servers use go with them, encrypted with a passphrase you choose (scrypt and AES-256-GCM); sign-ins stay on this computer, so OAuth servers sign in again. Or leave them out: then the file only names them, and needs no passphrase.
 - **Restore with a preview:** before anything changes you see which servers clash with ones already here (skip, replace, or keep both under a new name), which secrets exist already (keep or overwrite), the paths that move from the old user folder to this one, and any command not found on this computer. Profiles with the same name are merged; the port always stays this computer's.
 
 ### Profiles
@@ -178,11 +178,12 @@ Everything works both ways. The **web dashboard** has servers with their real lo
 
 ### Works with all the clients
 
-Claude Code, Claude Desktop, Codex, Cursor, VS Code, Devin (formerly Windsurf), Cline and OpenCode can be set up with one command, and any other MCP client works through the HTTP URL or the stdio command. See [Connect your clients](#connect-your-clients).
+Claude Code, Claude Desktop, Codex, Grok Build (formerly Cursor), VS Code, GitHub Copilot, Devin (formerly Windsurf), Cline and OpenCode can be set up with one command, and any other MCP client works through the HTTP URL or the stdio command. See [Connect your clients](#connect-your-clients).
 
 ### Usage tracking and tool-call logging
 
 - **Call log:** every tool call and search, with arguments, result, duration, outcome and the client that made it. Errors are shown as a clean message, with the raw response one click away. Images a tool returns are shown in the call's detail (up to 2 MB per call). Secrets are redacted before anything is stored; images are kept as they are.
+- **Export:** **Export…** on the Calls page (or `mcpier calls export`) saves the calls or searches that the filters show, as JSON or CSV. Arguments and results go along only when you ask for them.
 - **Usage:** calls over time, estimated tokens returned, the heaviest tools, and usage by server and by client, over 24 hours, 7 days or 30 days.
 - **Activity per server:** that server's calls and its own output, live.
 
@@ -269,16 +270,19 @@ mcpier import-client claude-desktop
 
 `mcpier apply <client>` adds MCPier to a client's user-level config. It shows what will change, backs the file up, writes only MCPier's entry and says how the client picks it up; `mcpier clients undo <id>` reverses it. The dashboard's **Clients** page does the same, with the history and backups.
 
-| Client                    | Command                       | Connects through |
-| ------------------------- | ----------------------------- | ---------------- |
-| Claude Code               | `mcpier apply claude-code`    | HTTP             |
-| Claude Desktop            | `mcpier apply claude-desktop` | stdio bridge     |
-| Codex                     | `mcpier apply codex`          | stdio bridge     |
-| Cursor                    | `mcpier apply cursor`         | HTTP             |
-| VS Code                   | `mcpier apply vscode`         | HTTP             |
-| Devin (formerly Windsurf) | `mcpier apply devin`          | HTTP             |
-| Cline                     | `mcpier apply cline`          | HTTP             |
-| OpenCode 1                | `mcpier apply opencode`       | HTTP             |
+| Client                           | Command                       | Connects through |
+| -------------------------------- | ----------------------------- | ---------------- |
+| Claude Code                      | `mcpier apply claude-code`    | HTTP             |
+| Claude Desktop                   | `mcpier apply claude-desktop` | stdio bridge     |
+| Codex                            | `mcpier apply codex`          | stdio bridge     |
+| Grok Build (formerly Cursor)     | `mcpier apply cursor`         | HTTP             |
+| VS Code                          | `mcpier apply vscode`         | HTTP             |
+| GitHub Copilot (VS Code and CLI) | `mcpier apply copilot`        | HTTP             |
+| Devin (formerly Windsurf)        | `mcpier apply devin`          | HTTP             |
+| Cline                            | `mcpier apply cline`          | HTTP             |
+| OpenCode 1                       | `mcpier apply opencode`       | HTTP             |
+
+VS Code retires its own agent in February 2027, and with it the file that `mcpier apply vscode` writes. Copilot, which replaces it, reads a file of its own: set up `copilot` too.
 
 `mcpier import-client <client>` brings the servers a client already has into MCPier; each stays in the client unless you `--remove` it. To paste a snippet yourself (another client, or a project-level config), `mcpier connect <client>` prints it. Add `--profile <name>` to any of them for one profile.
 
@@ -351,32 +355,33 @@ Every command has `--help`, and most accept `--json`.
 
 | Command                 | What it does                                                                                                                                              |
 | ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `mcpier backup [file]`  | Save servers, their profiles and their secrets (encrypted) to a file (`--server`, `--settings`)                                                           |
+| `mcpier backup [file]`  | Save servers, their profiles and their secrets (encrypted) to a file (`--server`, `--settings`, `--no-secrets`)                                           |
 | `mcpier restore <file>` | Restore after a preview (`--dry-run`, `--on-conflict skip\|replace\|keep-both`, `--keep-both <name>`, `--overwrite-secret <name>`, `--settings`, `--yes`) |
 
 **Tools, secrets and sign-ins**
 
-| Command                                         | What it does                                                            |
-| ----------------------------------------------- | ----------------------------------------------------------------------- |
-| `mcpier tools list --server <name>`             | Tools by full name (`server__tool`)                                     |
-| `mcpier tools search "<what you want to do>"`   | Search tools the way clients do                                         |
-| `mcpier tools call <full-name> --args '<json>'` | Call a tool and print the result                                        |
-| `mcpier exec <file>`                            | Run a script as `execute` does (`--profile`, `--json`; `-` reads stdin) |
-| `mcpier tools disable <full-name>`              | Hide one tool from every client                                         |
-| `mcpier skills list`                            | The skills your servers publish, and which are on                       |
-| `mcpier skills show <server>:<skill>`           | A skill's text, or one of its files (`--file <path>`)                   |
-| `mcpier skills disable <server>[:<skill>]`      | Switch one skill, or everything of a server, off (`enable`: on)         |
-| `mcpier skills add <file, folder or address>`   | Add a skill of your own (`--server`, `--profile`)                       |
-| `mcpier skills set @own:<skill>`                | Change which server or profiles have it                                 |
-| `mcpier skills check`                           | Look on GitHub for newer versions (`skills update @own:<skill>`: take)  |
-| `mcpier skills remove @own:<skill>`             | Remove a skill of yours                                                 |
-| `mcpier changes list`                           | Servers whose tools or skills changed since you last looked             |
-| `mcpier changes show <server>`                  | Each change, old and new                                                |
-| `mcpier changes seen <server>`                  | Mark a server's changes as seen                                         |
-| `mcpier secret set <name>`                      | Store a secret from a hidden prompt                                     |
-| `mcpier secret list`                            | Secret names (values are never shown)                                   |
-| `mcpier auth login <server>`                    | Sign in to an OAuth server                                              |
-| `mcpier auth status`                            | Sign-in state of every OAuth server                                     |
+| Command                                         | What it does                                                                                       |
+| ----------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| `mcpier tools list --server <name>`             | Tools by full name (`server__tool`)                                                                |
+| `mcpier tools search "<what you want to do>"`   | Search tools the way clients do                                                                    |
+| `mcpier tools call <full-name> --args '<json>'` | Call a tool and print the result                                                                   |
+| `mcpier exec <file>`                            | Run a script as `execute` does (`--profile`, `--json`; `-` reads stdin)                            |
+| `mcpier tools disable <full-name>`              | Hide one tool from every client                                                                    |
+| `mcpier calls export [file]`                    | Save the call log as JSON or CSV (`--since 7d`, `--server`, `--outcome`, `--bodies`, `--searches`) |
+| `mcpier skills list`                            | The skills your servers publish, and which are on                                                  |
+| `mcpier skills show <server>:<skill>`           | A skill's text, or one of its files (`--file <path>`)                                              |
+| `mcpier skills disable <server>[:<skill>]`      | Switch one skill, or everything of a server, off (`enable`: on)                                    |
+| `mcpier skills add <file, folder or address>`   | Add a skill of your own (`--server`, `--profile`)                                                  |
+| `mcpier skills set @own:<skill>`                | Change which server or profiles have it                                                            |
+| `mcpier skills check`                           | Look on GitHub for newer versions (`skills update @own:<skill>`: take)                             |
+| `mcpier skills remove @own:<skill>`             | Remove a skill of yours                                                                            |
+| `mcpier changes list`                           | Servers whose tools or skills changed since you last looked                                        |
+| `mcpier changes show <server>`                  | Each change, old and new                                                                           |
+| `mcpier changes seen <server>`                  | Mark a server's changes as seen                                                                    |
+| `mcpier secret set <name>`                      | Store a secret from a hidden prompt                                                                |
+| `mcpier secret list`                            | Secret names (values are never shown)                                                              |
+| `mcpier auth login <server>`                    | Sign in to an OAuth server                                                                         |
+| `mcpier auth status`                            | Sign-in state of every OAuth server                                                                |
 
 ## Configuration
 

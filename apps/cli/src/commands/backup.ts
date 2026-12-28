@@ -11,6 +11,7 @@ import {
   backupFileProblem,
   OWN_SKILLS_API_PATHS,
   revealHidden,
+  revealName,
   type BackupFile,
   type BackupPreview,
   type BackupRestoreResponse,
@@ -20,6 +21,7 @@ import {
   type RestoreServerChoice,
   type SecretListResponse,
   type ServerListResponse,
+  typedInCredentials,
 } from '@mcpier/shared';
 import { connectApi } from '../api.js';
 import { CliError } from '../errors.js';
@@ -41,6 +43,8 @@ export interface BackupOptions {
   server?: string[];
   settings?: boolean;
   skills?: boolean;
+  /** `--no-secrets` makes it false. */
+  secrets?: boolean;
   force?: boolean;
   json?: boolean;
 }
@@ -68,7 +72,8 @@ export async function backupCommand(
   const chosen = options.server?.length ? options.server : known;
   const used = secrets.secrets.filter((secret) => secret.usedBy.some((server) => chosen.includes(server)));
   let passphrase: string | undefined;
-  if (used.length > 0) {
+  const withSecrets = options.secrets !== false;
+  if (withSecrets && used.length > 0) {
     console.error(
       `${used.length === 1 ? 'One secret goes' : `${used.length} secrets go`} with these servers (${used
         .map((secret) => secret.name)
@@ -86,11 +91,18 @@ export async function backupCommand(
     ...(options.server?.length ? { servers: options.server } : {}),
     settings: options.settings === true,
     ...(options.skills ? { skills: true } : {}),
+    ...(withSecrets ? {} : { secrets: false }),
     ...(passphrase ? { passphrase } : {}),
   });
   writeFileSync(target, `${JSON.stringify(backup, null, 2)}\n`);
+  const typedIn = withSecrets ? [] : typedInCredentials(backup).map(revealName);
   if (options.json) {
-    printJson({ file: target, servers: backup.servers.length, secrets: backup.secrets?.names ?? [] });
+    printJson({
+      file: target,
+      servers: backup.servers.length,
+      secrets: backup.secrets?.names ?? [],
+      ...(withSecrets ? {} : { typedIn }),
+    });
     return 0;
   }
   console.log(
@@ -100,6 +112,21 @@ export async function backupCommand(
       `${backup.skills ? `, ${backup.skills.length} of your skills` : ''}` +
       `${backup.secrets ? `, ${backup.secrets.names.length} encrypted ${backup.secrets.names.length === 1 ? 'secret' : 'secrets'}` : ''}.`,
   );
+  if (!withSecrets && used.length > 0) {
+    console.log(
+      `Secrets are named without their values: ${used.map((secret) => secret.name).join(', ')}. After a restore, add them with: mcpier secret set <name>`,
+    );
+  }
+  if (!withSecrets) {
+    console.log(
+      "Addresses, arguments and everything else typed into a server's entry are in the file as they are.",
+    );
+  }
+  if (typedIn.length > 0) {
+    console.log(
+      `These look like credentials: ${typedIn.join('; ')}. Keep them as secrets before you give the file to anybody.`,
+    );
+  }
   if (backup.missingSecrets?.length) {
     console.log(`Not stored here, so not in the backup: ${backup.missingSecrets.join(', ')}.`);
   }

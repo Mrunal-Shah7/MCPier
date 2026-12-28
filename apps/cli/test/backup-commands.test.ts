@@ -72,6 +72,26 @@ describe('mcpier backup and restore', () => {
     expect((JSON.parse(readFileSync(join(dir, 'plain.json'), 'utf8')) as BackupFile).secrets).toBeUndefined();
   });
 
+  it('--no-secrets: asks for no passphrase, names the secrets and what is typed into an entry (TR-095)', async () => {
+    const file = join(dir, 'shared.json');
+    await old.gateway.config.update((draft) => {
+      draft.servers.find((server) => server.name === 'plain')!.headers = { 'X-Api-Key': 'typed-in-value' };
+    });
+    // Nothing is piped in: a question would fail.
+    const result = await runCli(['backup', file, '--no-secrets'], old.home.env(old.port));
+    expect(result.code, result.stderr).toBe(0);
+    expect(result.stdout).toContain('Secrets are named without their values: gh-token.');
+    expect(result.stdout).toContain('plain: header X-Api-Key');
+    expect(result.stdout + result.stderr).not.toContain('typed-in-value');
+    expect(readFileSync(file, 'utf8')).not.toContain(VALUE);
+    expect((JSON.parse(readFileSync(file, 'utf8')) as BackupFile).secrets).toBeUndefined();
+    const json = await runCli(['backup', file, '--no-secrets', '--force', '--json'], old.home.env(old.port));
+    expect(JSON.parse(json.stdout)).toMatchObject({ secrets: [], typedIn: ['plain: header X-Api-Key'] });
+    await old.gateway.config.update((draft) => {
+      delete draft.servers.find((server) => server.name === 'plain')!.headers;
+    });
+  });
+
   it('restore previews (--dry-run), needs --yes without a terminal, then applies the choices', async () => {
     const file = join(dir, 'backup.json');
     const env = next.home.env(next.port);

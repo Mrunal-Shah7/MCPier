@@ -235,7 +235,7 @@ export function AddSkillDialog({
   const risky = (preview?.findings.length ?? 0) > 0;
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="max-w-2xl">
+      <DialogContent className="sm:max-w-2xl">
         <DialogHeader>
           <DialogTitle>{update === undefined ? 'Add a skill' : `Newest version of ${update}`}</DialogTitle>
           <DialogDescription>

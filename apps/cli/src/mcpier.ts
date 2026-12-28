@@ -43,6 +43,7 @@ import {
 import { profileAdd, profileList, profileRemove, profileServer, profileShow } from './commands/profile.js';
 import { openCommand } from './commands/open.js';
 import { sessionsList, sessionsRevoke } from './commands/sessions.js';
+import { callsExport, type CallsExportOptions } from './commands/calls.js';
 import { changesList, changesSeen, changesShow } from './commands/changes.js';
 import { execCommand } from './commands/exec.js';
 import { settingsSet, settingsShow } from './commands/settings.js';
@@ -756,6 +757,34 @@ changesCommand
   .option('--json', 'print what was marked as JSON')
   .action((server: string, options: { json?: boolean }) => run(() => changesSeen(server, options)));
 
+// ---- calls
+
+program
+  .command('calls')
+  .description('the call log')
+  .command('export [file]')
+  .description('save the call log to a file, newest first (- writes to standard output)')
+  .option('--format <format>', "json or csv (default: by the file's name, else json)")
+  .option('--searches', 'the searches instead of the calls')
+  .option('--bodies', 'with the stored arguments and results, which can hold private data')
+  .option('--since <time>', 'from this time on, or how far back: 30m, 24h, 7d')
+  .option('--until <time>', 'up to this time')
+  .option('--server <name>', "only this server's calls")
+  .option('--client <name>', 'only what this client did')
+  .option('--tool <text>', 'only tools whose full name holds this')
+  .option('--outcome <outcome>', 'only this outcome, such as ok or tool_error')
+  .option('--profile <name>', 'only through this profile')
+  .option('--force', 'replace the file if it exists')
+  .addHelpText(
+    'after',
+    examples(
+      'mcpier calls export',
+      'mcpier calls export week.csv --since 7d',
+      'mcpier calls export errors.json --outcome tool_error --bodies',
+    ),
+  )
+  .action((file: string | undefined, options: CallsExportOptions) => run(() => callsExport(file, options)));
+
 // ---- skills
 
 const skillsCommand = program
@@ -1069,6 +1098,7 @@ program
   .option('--server <name>', 'back up only this server, repeatable (default: all)', collect)
   .option('--settings', 'also save the settings (the port is never restored)')
   .option('--skills', 'with --server: also save your skills that belong to no server')
+  .option('--no-secrets', 'name the secrets without their values; then no passphrase is needed')
   .option('--force', 'replace the file if it exists')
   .option('--json', 'print machine-readable JSON')
   .addHelpText(
@@ -1076,6 +1106,7 @@ program
     examples(
       'mcpier backup',
       'mcpier backup ~/Documents/mcpier-work.json --server github --server files --settings',
+      'mcpier backup shared.json --no-secrets',
     ) + '\nThe passphrase is asked without echoing, or read from standard input when piped.',
   )
   .action(
@@ -1085,6 +1116,7 @@ program
         server?: string[];
         settings?: boolean;
         skills?: boolean;
+        secrets?: boolean;
         force?: boolean;
         json?: boolean;
       },

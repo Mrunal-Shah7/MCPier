@@ -7,6 +7,7 @@ _2026-12-10. Made from the code, SPEC.md (2.0.0, sections 3, 6.4, 7.3 and 9) and
 
 | Change | Kind | What will change | Triage | State |
 |---|---|---|---|---|
+| [040](../changes/040-add-skill-dialog/build.md) | light | A dialog is never taller than the window; its buttons stay in sight | TR-093 | merged (PR 49) |
 | [031](../changes/031-linux/spec.md) | full | MCPier on Linux | TR-075 | merged (PR 44) |
 | [034](../changes/034-own-skills/spec.md) | full | A Skills page; `skills` in `config.json`; files in `<data>/skills/` | TR-079 | merged (PR 44) |
 | [028](../changes/028-server-skills/spec.md) | full | A Skills tab; migration 9; three routes; the drawer's section is called Changes | TR-071 | merged (PR 44) |

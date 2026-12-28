@@ -2,6 +2,22 @@
 
 _Entries moved from [handover.md](handover.md) once it holds more than five, newest first, unchanged._
 
+## 2026-12-27 - The owner can edit what MCPier's own tools tell the model (TR-071, TR-078, TR-080, TR-081, changes 028, 033 and 035)
+
+- **Done:** change 033 finished: tests, CLI, dashboard panel, documents. Walked, with a real Claude Code quoting both edited
+  texts; the verifier's and the reviewer's points fixed. The plan of 028 written, reviewed with EGM, its 44 points fixed, and agreed. That
+  review found TR-081, fixed as change 035. 028 is built, reviewed and shown in Claude Code, natively and through
+  `load_skill`. All three are merged onto `development`.
+- **Left for the owner:** nothing.
+- **Next:** the plan of 031 (Linux), before 014; the open questions of 034; 031 before 014; 030 at any time.
+  TR-076, an end-to-end test that fails now and then.
+- **Still running:** nothing.
+- **Settings changed and not put back:** none.
+- **Slowed down by:**
+  - The usage limit ended the session twice in the middle of the work, and stopped the Claude Code check until it reset.
+  - Another program loaded the machine for an hour: two full test runs had 13 and 22 failures, nearly all time limits.
+  - Two halves of the dashboard's tests at once overload the machine: tests time out that pass alone.
+
 ## 2026-12-26 - Specs for five features, and tool change notices built (TR-047, TR-071 to TR-076, changes 014 and 028 to 031)
 
 - **Done:** the owner's questions about other gateways, server skills and hosting answered in a

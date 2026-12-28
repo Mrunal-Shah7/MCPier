@@ -336,7 +336,7 @@ function AddAccountDialog({ detail, onClose }: { detail: ServerDetailResponse; o
   };
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="max-w-lg">
+      <DialogContent className="sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>Add an account to {server}</DialogTitle>
           <DialogDescription>
@@ -538,7 +538,7 @@ function ChangeSignInDialog({
   };
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="max-w-lg">
+      <DialogContent className="sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>
             Change how {account.name} signs in to {server}

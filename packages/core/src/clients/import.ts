@@ -92,11 +92,23 @@ function fromDevin(value: Record<string, unknown>): Record<string, unknown> {
   return transport === undefined ? rest : { ...rest, type: transport };
 }
 
+/** GitHub's word for stdio is `local`. `tools` with everything in it says nothing. */
+function fromCopilot(value: Record<string, unknown>): Record<string, unknown> {
+  const { tools, ...rest } = value;
+  const all = Array.isArray(tools) && tools.length === 1 && tools[0] === '*';
+  return {
+    ...rest,
+    ...(rest.type === 'local' ? { type: 'stdio' } : {}),
+    ...(tools === undefined || all ? {} : { tools }),
+  };
+}
+
 const CONVERT: Partial<Record<ClientId, (value: Record<string, unknown>) => Record<string, unknown>>> = {
   codex: fromCodex,
   opencode: fromOpenCode,
   cline: fromCline,
   devin: fromDevin,
+  copilot: fromCopilot,
 };
 
 /** A relative command or path argument depends on the folder the client starts servers in. */

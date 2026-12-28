@@ -6,6 +6,7 @@ _2026-12-10. Made from the code and README.md; SPEC.md does not describe it. Mar
 
 | Change | Kind | What will change | Triage | State |
 |---|---|---|---|---|
+| [042](../changes/042-backup-without-secrets/spec.md) | full | A backup without the secrets' values, and so without a passphrase | TR-095 | merged (PR 49) |
 | [031](../changes/031-linux/spec.md) | full | MCPier on Linux | TR-075 | merged (PR 44) |
 | [034](../changes/034-own-skills/spec.md) | full | The owner's skills travel with their files | TR-079 | merged (PR 44) |
 | [028](../changes/028-server-skills/spec.md) | full | A server's skill switches travel with it; `load_skill`'s text like the others | TR-071 | merged (PR 44) |
@@ -32,6 +33,8 @@ another computer in one file.
 - **The file:** JSON, format `mcpier-backup`, version 1; secret names readable, values encrypted with a key scrypt
   derives from the user's passphrase (N=2^15, r=8, p=1) and AES-256-GCM, the tag also covering the format name;
   passphrase at least 8 characters (`packages/shared/src/backup.ts`, `packages/core/src/backup/crypto.ts`) [code].
+- **Without secrets** (`secrets: false`, `--no-secrets`): the values are not even read, and the file names them only. Credentials typed into an entry
+  stay in the file; the dashboard and the CLI name their places (`typedInCredentials`) [tested: `backup.test.ts`, `backup-commands.test.ts`].
 - **OAuth sign-ins never travel:** each OAuth server signs in again after a restore [code].
 - **Restore** previews first: servers that clash (skip, replace, or keep both under a new name; `add` for new
   names), secrets that exist (keep or overwrite), paths that move from the old user folder to this one, and

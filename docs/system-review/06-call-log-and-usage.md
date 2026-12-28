@@ -6,6 +6,7 @@ _2026-12-10. Made from the code, SPEC.md (2.0.0, 3.3 and 8) and README.md. Marks
 
 | Change | Kind | What will change | Triage | State |
 |---|---|---|---|---|
+| [041](../changes/041-call-log-export/spec.md) | full | The calls or searches that the filters show as a JSON or CSV file; `mcpier calls export` | TR-094 | merged (PR 49) |
 | [028](../changes/028-server-skills/spec.md) | full | Reads of skills are rows of their own kind; migration 9 | TR-071 | merged (PR 44) |
 | [025](../changes/025-debug-run-fixes/build.md) | light | The debug run's bugs | TR-059 to TR-066 | built (`fix/debug-run-59`) |
 | [009](../changes/009-images-in-results/spec.md) | full | Images in results kept apart (2 MB per call) and drawn in a call's detail; `GET /api/calls/:id/images/:index`; migration 7 | TR-043 | merged (PR 28) |
@@ -41,7 +42,10 @@ A record of every tool call and search, and the views over it: the Call log, Usa
   call's images" [code; tested: `call-images.test.ts`, `migration-7.test.ts`]. Images are not redacted. Writes are queued and flushed every 250 ms and on
   shutdown (`FLUSH_INTERVAL_MS`) [code].
 - **Retention:** `logRetentionDays`, 30 by default, at least 1; old rows deleted in batches of 1,000 [code].
-  "Clear log" (`DELETE /api/calls?confirm=true`) deletes every call and search [code; SPEC.md 8].
+- **Export** (`GET /api/calls/export`, `/api/searches/export`; `store/call-export.ts`) writes every record that matches, a page at a time, scripts' own
+  calls included. Bodies only with `bodies=true`; images never. In CSV a text that a spreadsheet would run as a formula begins with `'` [tested:
+  `call-export.test.ts`; walked].
+- **Clear log** (`DELETE /api/calls?confirm=true`) deletes every call and search [code; SPEC.md 8].
 - **Estimated tokens:** computed when read, `ceil(bytes / 4)` (`estimateTokens`, `packages/shared/src/usage.ts`)
   [code].
 - **Damage:** an unopenable or failing file is renamed `mcpier.db.corrupt-<time>` and recreated; if that fails,

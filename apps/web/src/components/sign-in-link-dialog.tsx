@@ -77,7 +77,7 @@ export function SignInLinkDialog() {
           }
         }}
       >
-        <DialogContent className="max-w-lg">
+        <DialogContent className="sm:max-w-lg">
           <DialogHeader>
             <DialogTitle>Sign in another browser</DialogTitle>
             <DialogDescription>

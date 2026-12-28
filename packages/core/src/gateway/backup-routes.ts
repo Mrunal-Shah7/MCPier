@@ -48,11 +48,15 @@ export function registerBackupRoutes(app: Hono, services: { backup: BackupServic
     ) {
       throw new InvalidRequestError('"servers" must be a list of server names.');
     }
+    if (request.secrets !== undefined && typeof request.secrets !== 'boolean') {
+      throw new InvalidRequestError('"secrets" must be true or false.');
+    }
     const passphrase = optionalString(request.passphrase, 'passphrase');
     const exportRequest: BackupExportRequest = {
       ...(request.servers ? { servers: request.servers as string[] } : {}),
       settings: request.settings === true,
       ...(typeof request.skills === 'boolean' ? { skills: request.skills } : {}),
+      ...(request.secrets === false ? { secrets: false } : {}),
       ...(passphrase ? { passphrase } : {}),
     };
     c.header('cache-control', 'no-store');

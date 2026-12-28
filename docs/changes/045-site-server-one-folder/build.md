@@ -22,17 +22,20 @@ A decision of the owner during the setup.
 
 - **The publishing step,** run here against a repository made for it: a first state, the same pages again (nothing published), a new page with one removed, an old run after a newer one (nothing
   published). `git pull` followed, one state back and forward again.
-- **On the server:** the folder holds the 53 files of 2.6.0, and `git pull` works as `ubuntu`.
+- **On the server:** the folder holds the 53 files of 2.6.0, and `git pull` works as `ubuntu`. The owner put the nginx file in place.
+- **Live,** <https://mcpier.mrunal.tech>, 2026-12-29: pages of every kind, the page for an unknown address (404), `.git` refused (403), an old link, the search, lasting files under
+  `/_astro/`, no error in the browser. The other sites answer with the same status and size as before.
+- Nothing is left of the first setup: no program, service, timer or file.
 
 ## Found while building
 
-Nothing.
+- Cloudflare puts its own visitor counter (`static.cloudflareinsights.com`) into every page, and its own rules for AI crawlers into `robots.txt`. Both are switched off in the owner's Cloudflare
+  account (TR-097).
 
 ## Not checked
 
 - The publishing step on GitHub itself: that comes with the next change of the website.
-- nginx with the new file: the owner puts it in place, because that needs sudo.
 
 ## Way back
 
-The nginx file of before (`apps/site/server/README.md`). `/var/www/mcpier-landing` is as it was.
+`git -C /var/www/mcpier-site checkout --detach HEAD~1` once there is a second state. For the page of before: `root /var/www/mcpier-landing;` in the nginx file.

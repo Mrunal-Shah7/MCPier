@@ -1,6 +1,6 @@
 # Plan: A website people and AI searches can find
 
-**Status:** Building (merged as PR 43 and PR 44; the server is open)
+**Status:** Merged (PR 44; the first part as PR 43)
 **Triage:** [TR-085](../../triage.md) · **Spec:** [spec.md](spec.md) · **Branch:** `feature/website` from `main` (merged, PR 43), then `feature/website-guides` from `development` (owner, 2026-12-28)
 **EGM review:** plan 2026-12-27: 4 blocker, 19 major, 18 nit; 40 fixed, 0 contested, 1 escalated, 0 declined
 

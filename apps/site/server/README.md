@@ -26,21 +26,13 @@ A pull changes file after file, so for a moment a visitor may get pages of both 
 git clone --branch site-live --single-branch https://github.com/Mrunal-Shah7/MCPier.git /var/www/mcpier-site
 ```
 
-Then nginx, with `nginx.conf` of this folder. The file of before stays beside it:
+Then nginx, with `nginx.conf` of this folder:
 
 ```bash
-sudo cp -a /etc/nginx/sites-available/mcpier-landing /etc/nginx/sites-available/mcpier-landing.before
 sudo cp nginx.conf /etc/nginx/sites-available/mcpier-landing
 sudo nginx -t && sudo systemctl reload nginx
 ```
 
 nginx is reloaded, never restarted: when the new settings are wrong, the old ones stay. Look at the other sites before and after.
 
-## Back to the page of before
-
-`/var/www/mcpier-landing` is not touched.
-
-```bash
-sudo cp /etc/nginx/sites-available/mcpier-landing.before /etc/nginx/sites-available/mcpier-landing
-sudo nginx -t && sudo systemctl reload nginx
-```
+Done on 2026-12-29. The owner kept no copy of the nginx file of before; it differed in what the head of `nginx.conf` says.

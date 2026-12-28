@@ -1,4 +1,4 @@
-<!-- {"title": "Connect clients", "group": "Getting started", "order": 3, "description": "Connect Claude Code, Claude Desktop, Codex, Cursor and VS Code to MCPier, import their servers and undo any edit."} -->
+<!-- {"title": "Connect clients", "group": "Getting started", "order": 3, "description": "Connect Claude Code, Claude Desktop, Codex, Cursor, VS Code, Devin, Cline and OpenCode to MCPier, import their servers and undo any edit."} -->
     <h1>Connect clients</h1>
     <p>Use the dashboard’s Clients page or connect from a terminal. MCPier previews the edit and backs up the client’s configuration before writing its entry.</p>
     <p>For one client step by step, with its own checks and fixes, see the <a href="/guides/">guides</a>.</p>
@@ -10,7 +10,11 @@
      <tr><td>Codex</td><td><code>mcpier apply codex</code></td><td>stdio</td></tr>
      <tr><td>Cursor</td><td><code>mcpier apply cursor</code></td><td>HTTP</td></tr>
      <tr><td>VS Code</td><td><code>mcpier apply vscode</code></td><td>HTTP</td></tr>
+     <tr><td>Devin (formerly Windsurf)</td><td><code>mcpier apply devin</code></td><td>HTTP</td></tr>
+     <tr><td>Cline</td><td><code>mcpier apply cline</code></td><td>HTTP</td></tr>
+     <tr><td>OpenCode 1</td><td><code>mcpier apply opencode</code></td><td>HTTP</td></tr>
     </tbody></table>
+    <p>MCPier does not set up Claude Desktop on Linux. The other clients work on both systems.</p>
     <p>Close every Claude Code session before applying to it, because it rewrites its file while it runs. For the other clients, follow the instructions printed after applying the change. Reconnect clients that cache their tool list.</p>
     <h2>Manual configuration</h2>
     <p>Run <code>mcpier connect codex</code> to print a snippet using your actual installation path. Replace <code>codex</code> with another supported client for its format. The command only prints the snippet.</p>

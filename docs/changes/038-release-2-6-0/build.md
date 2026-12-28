@@ -1,7 +1,7 @@
 # Build note: Release 2.6.0, with safer dependencies (TR-089, TR-090)
 
-Branch `chore/release-2.6.0`, from `development` at `5081f01` (level with `main`). Built 2026-12-28, merged (PR 45). Not published yet:
-the owner publishes.
+Branch `chore/release-2.6.0`, from `development` at `5081f01` (level with `main`). Built 2026-12-28, merged (PR 45) and published to
+npm by the owner the same day.
 
 ## Problem
 
@@ -52,6 +52,7 @@ the owner publishes.
 - **Upgrade and way back, walked** in a temporary data folder with the published 2.5.0 and the packed 2.6.0: a server
   started through a `.cmd` file, a profile and a call made in 2.5.0 were there in 2.6.0, the
   tool answered, and Changes listed nothing. Back in 2.5.0 the server, the profile and all calls were still there.
+- After publishing: npm has 2.6.0 as `latest`, with the same integrity hash as the packed file.
 
 ## Found while building
 
@@ -60,7 +61,7 @@ the owner publishes.
 ## Not checked
 
 - More than one real server through `npx`, and `uvx`.
-- The owner's own update to 2.6.0.
+- The owner's own update to 2.6.0: their gateway still answered as 2.5.0 after the release.
 
 ## Way back
 

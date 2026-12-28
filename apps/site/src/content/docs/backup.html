@@ -1,14 +1,14 @@
-<!-- {"title": "Backup and restore", "group": "Reference", "order": 10, "description": "Save your MCPier servers, profiles and secrets to one file, and restore them on another Windows computer after a preview."} -->
+<!-- {"title": "Backup and restore", "group": "Reference", "order": 11, "description": "Save your MCPier servers, profiles and secrets to one file, and restore them on another computer after a preview."} -->
     <h1>Backup and restore</h1>
-    <p>Move servers, profile memberships, and their referenced secrets to another Windows computer. OAuth sign-ins stay on the original machine.</p>
+    <p>Move servers, profile memberships, and their referenced secrets to another computer, from Windows to Linux too. OAuth sign-ins stay on the original machine.</p>
     <h2>Create a backup</h2>
-    <p>Start the gateway and choose a new filename. The optional <code>--settings</code> flag includes gateway preferences. Omit it to keep the backup focused on connections.</p>
+    <p>Start the gateway and choose a new filename. The optional <code>--settings</code> flag includes gateway preferences. Omit it to keep the backup focused on connections. <a href="/docs/skills/#add-your-own">Your own skills</a> are included; when you choose single servers with <code>--server</code>, add <code>--skills</code> to keep those that belong to no server.</p>
     <pre>mcpier backup mcpier-backup.json --settings</pre>
     <p>Enter the passphrase at the prompt. MCPier encrypts the secrets in the file. Keep the passphrase separately and protect the file because it contains configuration details.</p>
     <h2>Preview the restore</h2>
     <p>Install and start MCPier on the destination computer. Open a terminal in the folder containing your backup and inspect the proposed changes.</p>
     <pre>mcpier restore mcpier-backup.json --settings --dry-run</pre>
-    <p>Check duplicate server names, existing secrets, paths, and missing programs. Install missing launchers and decide which entries you want to keep.</p>
+    <p>Check duplicate server names, existing secrets, paths, and missing programs. On Linux the preview names each path that is still a Windows path. Install missing launchers and decide which entries you want to keep.</p>
     <h2>Restore and verify</h2>
     <pre>mcpier restore mcpier-backup.json --settings</pre>
     <p>Review each conflict before confirming. Profiles with matching names merge. The destination keeps its own port. Sign in to OAuth servers again and run <code>mcpier server list</code> to check their status.</p>

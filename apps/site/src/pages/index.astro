@@ -49,7 +49,7 @@ const topics = JSON.stringify((await docsPages()).map((page) => page.topic));
    <div class="pitch">
     <a target="_blank" rel="noopener noreferrer" href="https://www.npmjs.com/package/mcpier-gateway" class="tag"><b>v{version}</b><span>Available on npm</span><svg class="icon"><use href="#out"/></svg></a>
     <h1 id="headline">All your MCP servers.<span>One local gateway.</span></h1>
-    <p>MCPier is an open-source gateway for Windows. Set up your servers once and use them in Claude, Codex, Cursor, and VS Code.</p>
+    <p>MCPier is an open-source gateway for Windows and Linux. Set up your servers once and use them in Claude, Codex, Cursor, and VS Code.</p>
     <div class="row actions">
      <a class="btn primary" href="#quick-start">Get started <svg class="icon"><use href="#next"/></svg></a>
      <button class="copy" aria-label="Copy install command"><code>npm install -g mcpier-gateway</code><svg class="icon"><use href="#duplicate"/></svg></button>
@@ -99,7 +99,7 @@ const topics = JSON.stringify((await docsPages()).map((page) => page.topic));
    <article>
     <svg class="icon" viewBox="0 0 24 24"><path d="M12 2c3 2 6 3 9 3v6c0 5-4 9-9 11-5-2-9-6-9-11V5c3 0 6-1 9-3Z"/><path d="m8 12 3 3 5-6"/></svg>
     <h3>Approve sensitive actions</h3>
-    <p>Decide which tools need your approval before they run. Store tokens in Windows Credential Manager and reference them by name.</p>
+    <p>Decide which tools need your approval before they run. Store tokens outside your config files and reference them by name.</p>
    </article>
    <article>
     <svg class="icon"><use href="#usage"/></svg>
@@ -113,7 +113,7 @@ const topics = JSON.stringify((await docsPages()).map((page) => page.topic));
    <div>
     <div class="kicker">Quick start</div>
     <h2>Run MCPier locally.</h2>
-    <p>You’ll need Windows 10 or 11 and Node.js 24. Use PowerShell, Command Prompt, or Git Bash.</p>
+    <p>You’ll need Windows 10 or 11, or Linux, and Node.js 24. Use any terminal.</p>
     <a target="_blank" rel="noopener noreferrer" class="inline" href="/docs/installation/">Read the installation guide <svg class="icon"><use href="#out"/></svg></a>
    </div>
    <ol class="steps">

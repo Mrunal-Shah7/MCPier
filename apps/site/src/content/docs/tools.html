@@ -5,7 +5,7 @@
     <pre>mcpier tools list --server files
 mcpier tools search "list directory"</pre>
     <p>Tool names include their server prefix, such as <code>files__list_directory</code>. In the dashboard, open <strong>Tools → Try a tool</strong> to review the input schema, supply arguments, and inspect a result.</p>
-    <p>From a client, <code>list_servers</code> shows server readiness and accounts. <code>search_tools</code> finds matching tools. <code>call_tool</code> runs the chosen tool.</p>
+    <p>From a client, <code>list_servers</code> shows server readiness and accounts. <code>search_tools</code> finds matching tools. <code>call_tool</code> runs the chosen tool. When a server or you offer <a href="/docs/skills/">skills</a>, <code>load_skill</code> reads one.</p>
     <h2>Run a script</h2>
     <p>Code mode lets a client combine calls and return a smaller result. Paste this example into the Script mode of <strong>Try a tool</strong> or save it as <code>servers.ts</code>. It returns only server names.</p>
     <pre>const result = await mcp.listServers()

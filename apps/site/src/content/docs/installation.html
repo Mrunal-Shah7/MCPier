@@ -1,6 +1,6 @@
-<!-- {"title": "Installation", "group": "Getting started", "order": 2, "description": "Install MCPier with npm on Windows, start the gateway, add a first MCP server and connect a client to it."} -->
+<!-- {"title": "Installation", "group": "Getting started", "order": 2, "description": "Install MCPier with npm on Windows or Linux, start the gateway, add a first MCP server and connect a client to it."} -->
     <h1>Installation</h1>
-    <p>Install the gateway, add a server, and verify your first connection. These examples use PowerShell on Windows 10 or 11.</p>
+    <p>Install the gateway, add a server, and verify your first connection. You need Windows 10 or 11, or Linux with glibc and systemd. These examples use PowerShell; <a href="#docs/installation/on-linux">On Linux</a> says what differs there.</p>
     <h2>Check Node.js</h2>
     <p>Install <a href="https://nodejs.org/en/download">Node.js 24</a> with npm. Open a fresh terminal and check that the first command prints a version beginning with <code>v24.</code></p>
     <pre>node --version
@@ -23,3 +23,10 @@ mcpier server list</pre>
     <pre>mcpier apply cursor --dry-run
 mcpier apply cursor</pre>
     <p>Follow the reload instructions printed by the CLI. In your client, ask “Which MCPier servers are connected?” Check the result for <strong>files</strong>. If it’s missing, follow the <a href="#docs/troubleshooting">troubleshooting guide</a>.</p>
+    <h2>On Linux</h2>
+    <p>MCPier is checked on Ubuntu 24.04 (x64). Other versions of Ubuntu and Debian should work but are not checked; Alpine is not supported. Install it as an ordinary user, not as root, because every MCP server runs with that user’s rights.</p>
+    <pre>npm install -g mcpier-gateway
+mcpier autostart enable</pre>
+    <p>The second command runs MCPier as a systemd service of your user. It starts with the machine and again after a crash. If the system needs it, the command prints one <code>sudo loginctl enable-linger</code> line to run once. Without systemd, keep <code>mcpier start --foreground</code> running. For the test server above, create the folder with <code>mkdir -p "$HOME/MCPierDemo"</code> and write its path with a slash.</p>
+    <p>On a server without a browser, <code>mcpier open</code> prints an <code>ssh -L</code> command for your own computer and a link to open there. MCPier listens on <code>127.0.0.1</code> only. Other users of the same machine can still call it, because the endpoint needs no key.</p>
+    <p>Secrets are encrypted in <code>~/.local/share/mcpier/secrets.json</code>, and their key is in <code>~/.config/mcpier/secret-key</code>. Back up both: one alone opens nothing.</p>

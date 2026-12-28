@@ -70,7 +70,7 @@ pnpm workspace (`pnpm-workspace.yaml`: `packages/*`, `apps/*`), TypeScript 6 str
 | Windows Credential Manager | Secrets and the OAuth store key | Yes; the owner allows it in tests (2026-12-10) | Secret values |
 | systemd (Linux) | `mcpier autostart`: the user service `mcpier`, and lingering | Yes; tests only `MCPierTest-…` services | Unit file |
 | Windows Task Scheduler | `mcpier autostart` logon task | Yes; tests only `MCPierTest-…` tasks | Task definition |
-| Client config files (Claude Desktop, Cursor, VS Code, Codex, Claude Code) | Apply / Import / Undo / Restore | Yes; refused under the test guard, tests use `MCPIER_TEST_CLIENT_ROOT` | MCPier's entry |
+| Client config files (every client in `CLIENT_IDS`) | Apply / Import / Undo / Restore | Yes; refused under the test guard, tests use `MCPIER_TEST_CLIENT_ROOT` | MCPier's entry |
 
 ## How it runs locally
 

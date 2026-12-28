@@ -16,7 +16,7 @@ Apply, Import and manual setup know **GitHub Copilot (VS Code and CLI)**. Cursor
   ([VS Code](https://code.visualstudio.com/docs/agents/reference/mcp-configuration), [GitHub](https://docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/add-mcp-servers), read 2026-12-28).
 - **Import** from it reads `local` (GitHub's word) and `stdio` alike.
 - **VS Code** stays as it is, and its instructions add: "VS Code stops reading this file in February 2027. Set up GitHub Copilot too."
-- **Grok Build (formerly Cursor)** in the dashboard, the CLI's texts, the README and the website. The command stays `cursor`.
+- **Grok Build (formerly Cursor)** in the dashboard, the CLI's texts and the README; the website follows with the release. The command stays `cursor`.
 
 ## What will not change
 
@@ -28,6 +28,7 @@ Apply, Import and manual setup know **GitHub Copilot (VS Code and CLI)**. Cursor
 
 - Found means that `.copilot` exists; it is never created.
 - VS Code can pass entries of its old file on to Copilot. With both set up, Copilot may show MCPier twice; the instructions say that one is enough then.
+- What Copilot switched off with `copilot mcp disable` is written in another file of its own, so Import brings such a server switched on.
 - Placeholders (`${NAME}`) are left out with the reason, as today.
 
 ## Alternatives considered

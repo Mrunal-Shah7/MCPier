@@ -1,6 +1,6 @@
 # Build note: The website says what 2.6.0 does (TR-092)
 
-Branch `chore/website-2.6.0`, from `development` at `b4c1924`. Built 2026-12-28.
+Branch `chore/website-2.6.0`, from `development` at `b4c1924`. Built 2026-12-28, merged (PR 47).
 
 ## Problem
 

@@ -7,7 +7,7 @@ _2026-12-27. Made with [change 036](../changes/036-website/spec.md), from the co
 | Change | Kind | What will change | Triage | State |
 |---|---|---|---|---|
 | [036](../changes/036-website/plan.md) | feature | Second pull request: guides and comparisons, with their links in the footer | TR-085 | merged (PR 44) |
-| [039](../changes/039-website-2-6-0/build.md) | light | 2.6.0: its changelog page, a Skills page, Linux | TR-092 | built (`chore/website-2.6.0`) |
+| [039](../changes/039-website-2-6-0/build.md) | light | 2.6.0: its changelog page, a Skills page, Linux | TR-092 | merged (PR 47) |
 
 ## What it is for
 

@@ -9,7 +9,7 @@ entry before anything else. This file keeps the latest five entries; older ones 
 _One line per open branch: `` `branch` `` (TR-nnn, change NNN): what is left. Added when the branch is cut,
 removed after it merges._
 
-- `chore/website-2.6.0` (TR-092, change 039): the owner's look and the merge.
+None. Change 039 (TR-092) is merged (PR 47).
 
 Change 038 (TR-089, TR-090) is merged (PR 45) and 2.6.0 is published.
 
@@ -43,7 +43,7 @@ Change 007 (TR-040) is merged (PR 25); AC-7 against real GitHub is left for the 
 - **Done:** 2.6.0 packed and tried on Windows and Ubuntu; the upgrade from 2.5.0 and the way back walked. The audit before packing
   found that an argument for a `.cmd` launcher could run a command on Windows (`cross-spawn`), in 2.5.0 too: fixed by an update, with a test.
   Published by the owner. The website's update for 2.6.0 is built (change 039).
-- **Left for the owner:** updating their own gateway to 2.6.0; the merge of change 039; TR-087 (which name to show for Cursor).
+- **Left for the owner:** updating their own gateway to 2.6.0; TR-087 (which name to show for Cursor).
 - **Next:** the website's
   server, each step agreed first. TR-091 (pnpm and the website's build tools), TR-088 before February 2027.
 - **Still running:** nothing.

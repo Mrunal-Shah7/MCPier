@@ -47,6 +47,8 @@ the owner publishes.
   `node scripts/smoke-install.mjs dist/mcpier-gateway-2.6.0.tgz`: 11 of 11 steps passed. The same trial on Ubuntu, with a
   package made there: 11 of 11.
 - The package installed with npm alone: 50 packages, npm reports 0 vulnerabilities.
+- **Real `npx`:** MCPier's own start function starts `@modelcontextprotocol/server-everything` through `npx`, and it answers.
+  `npx semver` with a range such as `>=1.0.0 <2.0.0 || ^9` gives the same answers with `cross-spawn` 7.0.6 and 7.1.2.
 - **Upgrade and way back, walked** in a temporary data folder with the published 2.5.0 and the packed 2.6.0: a server
   started through a `.cmd` file, a profile and a call made in 2.5.0 were there in 2.6.0, the
   tool answered, and Changes listed nothing. Back in 2.5.0 the server, the profile and all calls were still there.
@@ -57,7 +59,7 @@ the owner publishes.
 
 ## Not checked
 
-- Real servers through `npx` with the new `cross-spawn`; the test and the walk use `.cmd` files of our own.
+- More than one real server through `npx`, and `uvx`.
 - The owner's own update to 2.6.0.
 
 ## Way back

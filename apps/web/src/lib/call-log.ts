@@ -14,6 +14,7 @@ import {
   CALL_OUTCOME_NAMES,
   SEARCH_FOLLOWUPS,
   type CallDetail,
+  type CallExportFormat,
   type CallListResponse,
   type CallOutcomeName,
   type CallStatsResponse,
@@ -180,6 +181,23 @@ export function searchesPath(filters: CallFilters, cursor?: string, now = Date.n
   params.set('limit', String(PAGE_SIZE));
   if (cursor) params.set('cursor', cursor);
   return `${CALL_LOG_PATHS.searches}?${params}`;
+}
+
+/** Where the browser gets the file of what the filters show (change 041). */
+export function exportPath(
+  tab: 'calls' | 'searches',
+  filters: CallFilters,
+  options: { format: CallExportFormat; bodies: boolean },
+  now = Date.now(),
+): string {
+  const [path, query] = (
+    tab === 'calls' ? callsPath(filters, undefined, now) : searchesPath(filters, undefined, now)
+  ).split('?') as [string, string];
+  const params = new URLSearchParams(query);
+  params.delete('limit');
+  params.set('format', options.format);
+  if (tab === 'calls' && options.bodies) params.set('bodies', 'true');
+  return `${path === CALL_LOG_PATHS.calls ? CALL_LOG_PATHS.exportCalls : CALL_LOG_PATHS.exportSearches}?${params}`;
 }
 
 export function statsPath(filters: CallFilters, now = Date.now()): string {

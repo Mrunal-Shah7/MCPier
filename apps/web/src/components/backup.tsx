@@ -13,6 +13,8 @@ import {
   backupFileName,
   backupFileProblem,
   revealHidden,
+  revealName,
+  typedInCredentials,
   type BackupFile,
   type BackupPreview,
   type BackupRestoreResponse,
@@ -66,6 +68,8 @@ function BackupDialog({ onClose }: { onClose: () => void }) {
   const [again, setAgain] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>();
+  /** What looks like a credential and is in the file that was just saved without secrets. */
+  const [left, setLeft] = useState<string[]>();
   const chosen = names.filter((name) => !unticked.has(name));
   const own = (useOwnSkills().data?.skills ?? []).filter((skill) => skill.server === undefined);
   const [withSkills, setWithSkills] = useState(true);
@@ -74,7 +78,8 @@ function BackupDialog({ onClose }: { onClose: () => void }) {
   const usedSecrets = (secrets.data?.secrets ?? []).filter((secret) =>
     secret.usedBy.some((server) => chosen.includes(server)),
   );
-  const needsPassphrase = usedSecrets.length > 0;
+  const [withSecrets, setWithSecrets] = useState(true);
+  const needsPassphrase = withSecrets && usedSecrets.length > 0;
   const problem = !needsPassphrase
     ? undefined
     : passphrase.length < BACKUP_PASSPHRASE_MIN_LENGTH
@@ -90,6 +95,7 @@ function BackupDialog({ onClose }: { onClose: () => void }) {
         ...(unticked.size > 0 ? { servers: chosen } : {}),
         settings,
         ...(own.length > 0 ? { skills: withSkills } : {}),
+        ...(withSecrets ? {} : { secrets: false }),
         ...(needsPassphrase ? { passphrase } : {}),
       });
       download(backupFileName(), `${JSON.stringify(file, null, 2)}\n`);
@@ -98,6 +104,11 @@ function BackupDialog({ onClose }: { onClose: () => void }) {
         `Backup saved: ${chosen.length} ${chosen.length === 1 ? 'server' : 'servers'}${file.skills ? `, ${file.skills.length} of your skills` : ''}`,
         needsPassphrase ? 'Keep the passphrase: restoring needs it.' : undefined,
       );
+      const typedIn = withSecrets ? [] : typedInCredentials(file).map(revealName);
+      if (typedIn.length > 0) {
+        setLeft(typedIn);
+        return;
+      }
       onClose();
     } catch (caught) {
       setError(caught);
@@ -105,14 +116,45 @@ function BackupDialog({ onClose }: { onClose: () => void }) {
       setBusy(false);
     }
   };
+  if (left) {
+    return (
+      <Dialog open onOpenChange={(open) => !open && onClose()}>
+        <DialogContent className="sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle>The backup still holds credentials</DialogTitle>
+            <DialogDescription>
+              It was saved without your secrets. But these values are typed into the servers' entries instead
+              of kept as secrets, so they are in the file as they are:
+            </DialogDescription>
+          </DialogHeader>
+          <ul className="m-0 list-disc space-y-1 pl-5 text-sm" aria-label="Credentials in the file">
+            {left.map((place) => (
+              <li key={place} className="wrap-anywhere">
+                {place}
+              </li>
+            ))}
+          </ul>
+          <p className="text-muted-foreground m-0 text-xs">
+            Before you give the file to anybody, move them to the Secrets page, refer to them in the servers,
+            and back up again.
+          </p>
+          <DialogFooter>
+            <Button type="button" onClick={onClose}>
+              Close
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    );
+  }
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="max-w-lg">
+      <DialogContent className="sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>Back up</DialogTitle>
           <DialogDescription>
-            Saves the servers, the profiles that list them, their secrets and your own skills in one file to
-            restore on another computer. Sign-ins are not included.
+            Saves the servers, the profiles that list them, their secrets if you want, and your own skills in
+            one file to restore on another computer. Sign-ins are not included.
           </DialogDescription>
         </DialogHeader>
         <fieldset className="m-0 min-w-0 space-y-1.5 border-0 p-0">
@@ -163,6 +205,21 @@ function BackupDialog({ onClose }: { onClose: () => void }) {
             <Checkbox checked={withSkills} onCheckedChange={(on) => setWithSkills(on === true)} />
             <span>Include your skills that belong to no server ({own.length})</span>
           </label>
+        ) : null}
+        {usedSecrets.length > 0 ? (
+          <div className="space-y-1.5">
+            <label className="flex items-center gap-2 text-[13px]">
+              <Checkbox checked={withSecrets} onCheckedChange={(on) => setWithSecrets(on === true)} />
+              <span>Include their secrets ({usedSecrets.length}), encrypted with a passphrase</span>
+            </label>
+            {withSecrets ? null : (
+              <p className="text-muted-foreground m-0 text-xs">
+                The file names them without their values (
+                {usedSecrets.map((secret) => secret.name).join(', ')}). After a restore, add them on the
+                Secrets page.
+              </p>
+            )}
+          </div>
         ) : null}
         {needsPassphrase ? (
           <div className="space-y-2">
@@ -360,7 +417,7 @@ function RestoreDialog({ onClose }: { onClose: () => void }) {
   ).length;
   return (
     <Dialog open onOpenChange={(isOpen) => !isOpen && onClose()}>
-      <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto">
+      <DialogContent className="sm:max-w-2xl">
         <DialogHeader>
           <DialogTitle>Restore a backup</DialogTitle>
           <DialogDescription>

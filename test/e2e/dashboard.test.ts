@@ -402,8 +402,11 @@ describe.runIf(edgeInstalled && built)('dashboard in Edge', () => {
     await page.getByRole('tab', { name: 'Manual setup' }).click();
     await choose(page.getByLabel('Profile', { exact: true }), 'team');
     await page.waitForURL(/\/clients\?tab=manual&profile=team$/);
-    await page.getByRole('tablist', { name: 'Apps' }).getByRole('tab', { name: 'Cursor' }).click();
-    await page.getByLabel('Cursor snippet').getByText('/mcp/p/team').waitFor();
+    await page
+      .getByRole('tablist', { name: 'Apps' })
+      .getByRole('tab', { name: 'Grok Build (formerly Cursor)' })
+      .click();
+    await page.getByLabel('Grok Build (formerly Cursor) snippet').getByText('/mcp/p/team').waitFor();
 
     // The Tester runs as the profile.
     await page.goto(`${t.gateway.url}/tester?tool=files__echo`);
@@ -524,10 +527,10 @@ describe.runIf(edgeInstalled && built)('dashboard in Edge', () => {
       }),
     );
     await nav('Clients');
-    const cursor = page.getByRole('region', { name: 'Cursor', exact: true });
+    const cursor = page.getByRole('region', { name: 'Grok Build (formerly Cursor)', exact: true });
     await cursor.getByText('Missing').waitFor();
     await cursor.getByRole('button', { name: 'Apply…' }).click();
-    const apply = page.getByRole('dialog', { name: 'Apply to Cursor' });
+    const apply = page.getByRole('dialog', { name: 'Apply to Grok Build (formerly Cursor)' });
     await apply.getByText('"url":').waitFor();
     await apply.getByRole('button', { name: 'Apply', exact: true }).click();
     await cursor.getByText('Set up').waitFor();
@@ -537,7 +540,7 @@ describe.runIf(edgeInstalled && built)('dashboard in Edge', () => {
 
     // Undo from the toast.
     await page.getByRole('button', { name: 'Undo', exact: true }).first().click();
-    const undo = page.getByRole('dialog', { name: 'Undo in Cursor' });
+    const undo = page.getByRole('dialog', { name: 'Undo in Grok Build (formerly Cursor)' });
     await undo.getByRole('button', { name: 'Undo' }).click();
     await cursor.getByText('Missing').waitFor();
     expect(readFileSync(clients.file('cursor'), 'utf8')).toBe(empty);
@@ -675,6 +678,62 @@ describe.runIf(edgeInstalled && built)('dashboard in Edge', () => {
       seen.join(' | '),
     ).toEqual([]);
   }, 90_000);
+
+  it('5m. adding a long skill: its buttons stay in the window, on a small screen too (TR-093)', async () => {
+    const text = `---\nname: long-skill\ndescription: ${'What it is for. '.repeat(40)}\n---\n\n${'A line of the skill.\n\n'.repeat(300)}`;
+    const before = page.viewportSize()!;
+    for (const size of [
+      { width: 1280, height: 640 },
+      { width: 390, height: 600 },
+    ]) {
+      await page.setViewportSize(size);
+      await page.goto(`${t.gateway.url}/skills`);
+      await page.getByRole('button', { name: /^Add/ }).first().click();
+      const dialog = page.getByRole('dialog', { name: 'Add a skill' });
+      await dialog.getByText('File', { exact: true }).click();
+      await dialog
+        .getByLabel('A SKILL.md')
+        .setInputFiles({ name: 'SKILL.md', mimeType: 'text/markdown', buffer: Buffer.from(text) });
+      await dialog.getByLabel('Text of SKILL.md').waitFor();
+      const inside = async (locator: ReturnType<Page['locator']>) => {
+        const box = (await locator.boundingBox())!;
+        return (
+          box.y >= 0 && box.x >= 0 && box.y + box.height <= size.height && box.x + box.width <= size.width
+        );
+      };
+      expect(await inside(dialog), JSON.stringify(size)).toBe(true);
+      for (const name of ['Cancel', 'Save', 'Close'])
+        expect(await inside(dialog.getByRole('button', { name, exact: true })), `${name} ${size.width}`).toBe(
+          true,
+        );
+      // The buttons end the dialog: nothing shows beneath them.
+      const footer = (await dialog.locator('[data-slot="dialog-footer"]').boundingBox())!;
+      const whole = (await dialog.boundingBox())!;
+      expect(Math.abs(whole.y + whole.height - (footer.y + footer.height))).toBeLessThan(3);
+      // What lies between scrolls: the last field can be reached.
+      const last = dialog.getByLabel('Belongs to');
+      await last.scrollIntoViewIfNeeded();
+      expect(await inside(last)).toBe(true);
+      await dialog.getByRole('button', { name: 'Cancel' }).click();
+      await dialog.waitFor({ state: 'detached' });
+    }
+    await page.setViewportSize(before);
+  }, 60_000);
+
+  it('5n. exports the call log as a file (TR-094)', async () => {
+    await page.goto(`${t.gateway.url}/calls`);
+    await page.getByRole('button', { name: 'Export…' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Export calls' });
+    const [file] = await Promise.all([
+      page.waitForEvent('download'),
+      dialog.getByRole('link', { name: 'Export' }).click(),
+    ]);
+    expect(file.suggestedFilename()).toMatch(/^mcpier-calls-.*\.json$/);
+    const { calls } = JSON.parse(readFileSync(await file.path(), 'utf8')) as { calls: unknown[] };
+    expect(calls.length).toBeGreaterThan(0);
+    await dialog.waitFor({ state: 'detached' });
+    expect(page.url()).toBe(`${t.gateway.url}/calls`);
+  }, 30_000);
 
   it('6. signing out shows the not-signed-in page', async () => {
     await page.getByRole('button', { name: 'Sign out' }).click();

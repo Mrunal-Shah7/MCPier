@@ -4,6 +4,8 @@
 // in config.json. OAuth sign-ins never travel: they are tied to the computer, so each OAuth server
 // signs in again after a restore.
 
+import { looksSensitive } from './import.js';
+import { isSecretRef } from './secrets.js';
 import type { MetaTextChange } from './meta-texts.js';
 import type { ProfileAccountRule } from './accounts.js';
 import type { SkillFinding } from './skills.js';
@@ -93,7 +95,9 @@ export interface BackupExportRequest {
   settings?: boolean;
   /** Include the owner's skills of no server (default: only when every server goes). A server's go with it. */
   skills?: boolean;
-  /** Needed when the servers use stored secrets. */
+  /** Include the values of the secrets the servers use (default). Without them no passphrase is needed. */
+  secrets?: boolean;
+  /** Needed when the servers use stored secrets, and those are included. */
   passphrase?: string;
 }
 
@@ -216,6 +220,39 @@ export const BACKUP_API_PATHS = {
 /** `mcpier-backup-2026-12-10.json` */
 export function backupFileName(date = new Date()): string {
   return `${BACKUP_FILE_PREFIX}-${date.toISOString().slice(0, 10)}.json`;
+}
+
+/**
+ * Where a backup's servers hold what looks like a credential typed into the entry itself, not kept as a
+ * secret: `github: header Authorization`. These stay in a backup without secrets. Never a value.
+ */
+export function typedInCredentials(backup: Pick<BackupFile, 'servers'>): string[] {
+  const isMap = (value: unknown): value is Record<string, unknown> =>
+    typeof value === 'object' && value !== null && !Array.isArray(value);
+  const of = (holder: Record<string, unknown>, name: string): string[] => {
+    const found = (field: 'env' | 'headers', location: 'env' | 'header', word: string) =>
+      Object.entries(isMap(holder[field]) ? holder[field] : {}).flatMap(([key, value]) =>
+        typeof value === 'string' && value && !isSecretRef(value, location) && looksSensitive(location, key)
+          ? [`${name}: ${word} ${key}`]
+          : [],
+      );
+    const clientSecret = isMap(holder.oauth) ? holder.oauth.clientSecret : undefined;
+    return [
+      ...found('env', 'env', 'variable'),
+      ...found('headers', 'header', 'header'),
+      ...(typeof clientSecret === 'string' && clientSecret && !isSecretRef(clientSecret, 'env')
+        ? [`${name}: OAuth client secret`]
+        : []),
+    ];
+  };
+  return backup.servers.flatMap((server) => {
+    const name = String(server.name);
+    const accounts = Array.isArray(server.accounts) ? server.accounts.filter(isMap) : [];
+    return [
+      ...of(server, name),
+      ...accounts.flatMap((one) => of(one, `${name}, account ${String(one.name)}`)),
+    ];
+  });
 }
 
 /** Why a value is not a backup file this MCPier reads, or undefined. */

@@ -9,7 +9,9 @@ entry before anything else. This file keeps the latest five entries; older ones 
 _One line per open branch: `` `branch` `` (TR-nnn, change NNN): what is left. Added when the branch is cut,
 removed after it merges._
 
-None. Change 039 (TR-092) is merged (PR 47).
+- `feature/export-and-backup-choices` (TR-087, TR-088, TR-091, TR-093 to TR-095, changes 040 to 044): being built.
+
+Change 039 (TR-092) is merged (PR 47).
 
 Change 038 (TR-089, TR-090) is merged (PR 45) and 2.6.0 is published.
 

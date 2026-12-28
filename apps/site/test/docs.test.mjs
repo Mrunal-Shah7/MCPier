@@ -8,6 +8,36 @@ before(async () => {
 });
 after(() => run.stop());
 
+/** What the original page searches through, in the form of the site's search.json. */
+async function originalIndex() {
+  const page = await run.page();
+  await page.goto(run.origin + BOTH[0].topic('profiles'));
+  /* global indexEntries -- a constant of the original's script */
+  return page.evaluate(() =>
+    indexEntries.map(({ page: article, section, title, body }) => {
+      const topic = article.dataset.page;
+      const url = topic === 'introduction' ? '/docs/' : `/docs/${topic}/`;
+      return {
+        url: section ? `${url}#${section}` : url,
+        page: article.querySelector('h1').textContent,
+        group: article.dataset.group,
+        section,
+        title,
+        body,
+      };
+    }),
+  );
+}
+
+test('the search finds what was added since the original', async () => {
+  const page = await run.page();
+  await page.goto(`${run.origin}/docs/profiles/`, { waitUntil: 'networkidle' });
+  await page.fill('#query', 'add your own');
+  await page.waitForSelector('#matches:not([hidden])');
+  await page.click('#matches a >> nth=0');
+  await page.waitForURL(`${run.origin}/docs/skills/#add-your-own`);
+});
+
 for (const version of BOTH) {
   const open = async (topic, options) => {
     const page = await run.page(options);
@@ -91,7 +121,13 @@ for (const version of BOTH) {
   });
 
   test(`${version.name}: the search's results, order included, and its ways out`, async () => {
-    const page = await open('profiles');
+    const page = await run.page();
+    // The documentation has grown since the original, so both search through the original's text.
+    if (version.name === 'site') {
+      const index = await originalIndex();
+      await page.route('**/search.json', (route) => route.fulfill({ json: index }));
+    }
+    await page.goto(run.origin + version.topic('profiles'), { waitUntil: 'networkidle' });
     const results = [];
     for (const words of ['server', 'claude config', 'port', 'zzz']) {
       await page.fill('#query', words);

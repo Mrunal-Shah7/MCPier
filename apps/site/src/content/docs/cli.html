@@ -1,4 +1,4 @@
-<!-- {"title": "CLI reference", "group": "Reference", "order": 11, "description": "Reference of the mcpier command: gateway, servers, clients, profiles, secrets, tools and logs, with common options."} -->
+<!-- {"title": "CLI reference", "group": "Reference", "order": 12, "description": "Reference of the mcpier command: gateway, servers, clients, profiles, secrets, tools and logs, with common options."} -->
     <h1>CLI reference</h1>
     <p>Use <code>mcpier --help</code> to list commands. Append <code>--help</code> to a subcommand for its options. Replace values in angle brackets with your own names or IDs.</p>
     <h2>Gateway lifecycle</h2>
@@ -7,7 +7,7 @@
      <tr><td><code>mcpier start --no-open</code></td><td>Start without opening a tab.</td></tr>
      <tr><td><code>mcpier status</code></td><td>Show the port, version, and server counts.</td></tr>
      <tr><td><code>mcpier open</code></td><td>Open a signed-in dashboard.</td></tr>
-     <tr><td><code>mcpier autostart enable</code></td><td>Start at Windows sign-in. Use <code>disable</code> to reverse.</td></tr>
+     <tr><td><code>mcpier autostart enable</code></td><td>Start with your computer: at sign-in on Windows, as a service on Linux. Use <code>disable</code> to reverse.</td></tr>
      <tr><td><code>mcpier stop</code></td><td>Stop the gateway and disconnect clients.</td></tr>
      <tr><td><code>mcpier doctor</code></td><td>Run diagnostic checks.</td></tr>
     </tbody></table>
@@ -26,6 +26,9 @@
      <tr><td><code>mcpier tools search &lt;query&gt;</code></td><td>Search available tool descriptions.</td></tr>
      <tr><td><code>mcpier tools list --server &lt;name&gt;</code></td><td>List the server’s tool names.</td></tr>
      <tr><td><code>mcpier exec &lt;file&gt;</code></td><td>Run a code mode script.</td></tr>
+     <tr><td><code>mcpier skills list</code></td><td>List skills of your servers and your own.</td></tr>
+     <tr><td><code>mcpier skills add &lt;from&gt;</code></td><td>Add a skill from a file, a folder, or GitHub.</td></tr>
+     <tr><td><code>mcpier changes list</code></td><td>List servers whose tools or skills changed.</td></tr>
      <tr><td><code>mcpier auth status</code></td><td>Inspect OAuth sign-ins.</td></tr>
      <tr><td><code>mcpier auth login &lt;server&gt;</code></td><td>Start a new sign-in.</td></tr>
      <tr><td><code>mcpier secret list</code></td><td>List names of stored credentials.</td></tr>

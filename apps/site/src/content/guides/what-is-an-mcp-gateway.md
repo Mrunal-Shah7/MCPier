@@ -37,7 +37,7 @@ A gateway is worth it with two or more clients, with several servers, or when yo
 
 A **local** gateway runs on your computer, for you alone. It can start servers that need your files. A **hosted** gateway runs on a server for a team, with user accounts and access rules. Some products do both.
 
-[MCPier](/) is a local one for Windows: it listens on your own computer only, and is free under the MIT licence. [Install it](/docs/installation/), or look at the [comparisons](/compare/) first.
+[MCPier](/) is a local one for Windows and Linux: it listens on your own computer only, and is free under the MIT licence. [Install it](/docs/installation/), or look at the [comparisons](/compare/) first.
 
 ## A note on the name
 

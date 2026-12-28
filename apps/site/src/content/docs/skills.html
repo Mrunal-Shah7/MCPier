@@ -1,0 +1,23 @@
+<!-- {"title": "Skills", "group": "Using MCPier", "order": 8, "description": "Use the skills that MCP servers bring, add your own from a file, a folder or GitHub, and choose which clients have them."} -->
+    <h1>Skills</h1>
+    <p>A skill is a folder with a <code>SKILL.md</code> file that tells an agent how to do something. MCPier passes on the skills your servers bring and the ones you add yourself.</p>
+    <h2>Skills of your servers</h2>
+    <p>Clients that know MCP skills, such as Claude Code, show them as MCPier’s own, for example <code>/mcpier:issue-triage</code>. In other clients <code>search_tools</code> finds them and <code>load_skill</code> reads one. The agent is told which server wrote a skill.</p>
+    <pre>mcpier skills list
+mcpier skills show github:issue-triage
+mcpier skills disable github:issue-triage</pre>
+    <p>Replace <code>github:issue-triage</code> with a name from the list. The <strong>Skills</strong> tab on a server’s page shows the same with each skill’s files.</p>
+    <h2>Add your own</h2>
+    <p>Open <strong>Skills</strong> in the dashboard or name a file, a folder, or an address in a public GitHub repository. MCPier shows the text and what the firewall finds, and saves the skill after you confirm.</p>
+    <pre>mcpier skills add ./release-notes
+mcpier skills add https://github.com/owner/repository/tree/main/skills/release-notes</pre>
+    <p>To change a skill’s text, add it again. A skill can have up to 512 files and 5 MB.</p>
+    <h2>Choose who has a skill</h2>
+    <p>Every client has your skill unless you tie it to a server or to profiles.</p>
+    <pre>mcpier skills set @own:release-notes --profile work
+mcpier skills set @own:release-notes --all-profiles</pre>
+    <h2>Take a newer version</h2>
+    <p>A skill from GitHub stays at the version you looked at. MCPier looks once a day for a newer one and takes it only when you say so.</p>
+    <pre>mcpier skills check
+mcpier skills update @own:release-notes</pre>
+    <aside>The firewall checks skills for text written to steer a model. When it finds some in a server’s skill, the skill stays off until you have looked and switched it on. It can miss some, so read a skill before you rely on it.</aside>

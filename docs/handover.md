@@ -9,7 +9,9 @@ entry before anything else. This file keeps the latest five entries; older ones 
 _One line per open branch: `` `branch` `` (TR-nnn, change NNN): what is left. Added when the branch is cut,
 removed after it merges._
 
-None. `development` and `main` are level: changes 028 to 037 came to `main` together on 2026-12-28 (PR 44), Linux included. They are not on npm yet
+- `chore/release-2.6.0` (TR-089, TR-090, change 038): the merge into `development` and `main`, then the owner's `npm publish`.
+
+Changes 028 to 037 came to `main` together on 2026-12-28 (PR 44), Linux included. They are not on npm yet
 (newest there: 2.5.0).
 
 Change 027 (TR-070) is merged and 2.5.0 is published (PR 41).
@@ -33,6 +35,19 @@ Changes 009 (TR-043) and 010 (TR-042) are merged (PR 28) and released in 2.2.0. 
 Change 007 (TR-040) is merged (PR 25); AC-7 against real GitHub is left for the owner after the release.
 
 2.1.1 is published (PR 24).
+
+## 2026-12-28 - Release 2.6.0 prepared, with safer dependencies (TR-089, TR-090, change 038)
+
+- **Done:** 2.6.0 packed and tried on Windows and Ubuntu; the upgrade from 2.5.0 and the way back walked. The audit before packing
+  found that an argument for a `.cmd` launcher could run a command on Windows (`cross-spawn`), in 2.5.0 too: fixed by an update, with a test.
+- **Left for the owner:** the merge, then `npm publish` of `dist/mcpier-gateway-2.6.0.tgz`; TR-087 (which name to show for Cursor).
+- **Next:** after publishing, record it here and give the website its changelog page and documentation, Linux included. The website's
+  server, each step agreed first. TR-091 (pnpm and the website's build tools), TR-088 before February 2027.
+- **Still running:** nothing.
+- **Settings changed and not put back:** none.
+- **Slowed down by:**
+  - The two full test runs at once on one machine: time limits fail that pass alone.
+  - `pnpm audit` was not part of preparing a release until now, so the findings came as a surprise.
 
 ## 2026-12-28 - More clients, your own skills, the website's second part, everything on `main` (changes 030, 034, 036, 037)
 
@@ -97,19 +112,3 @@ Change 007 (TR-040) is merged (PR 25); AC-7 against real GitHub is left for the 
   - The usage limit ended the session twice in the middle of the work, and stopped the Claude Code check until it reset.
   - Another program loaded the machine for an hour: two full test runs had 13 and 22 failures, nearly all time limits.
   - Two halves of the dashboard's tests at once overload the machine: tests time out that pass alone.
-
-## 2026-12-26 - Specs for five features, and tool change notices built (TR-047, TR-071 to TR-076, changes 014 and 028 to 031)
-
-- **Done:** the owner's questions about other gateways, server skills and hosting answered in a
-  [research note](research/2026-12-26-gateways-skills-hosting.md). Five intents and five specs accepted by the
-  owner, after an EGM review of each spec. The plan of 029 reviewed with EGM and agreed; 029 built, tested and walked,
-  the upgrade from 2.5.0 included. It is merged onto `development`, and so is the MCP SDK 2.6.0 (032).
-- **Left for the owner:** nothing.
-- **Next:** 033's spec (EGM review, approval, plan). Then 028, whose SDK upgrade is done, and 034, whose intent has open
-  questions; 031 before 014; 030 at any time.
-  TR-076, an end-to-end test that fails now and then.
-- **Still running:** nothing.
-- **Settings changed and not put back:** none.
-- **Slowed down by:**
-  - A session ended in the middle of the EGM reviews of 014 and 031, with no handover entry.
-  - `scripts/egm-root.mjs` does not find EGM from a worktree; the main checkout's copy of the script does.

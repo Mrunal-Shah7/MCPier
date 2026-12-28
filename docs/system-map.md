@@ -123,7 +123,7 @@ walks, `.dev-home/` holds a working config; clean up by stopping the gateway and
 ## How it deploys
 
 - **Trigger:** the owner decides on a release.
-- **Steps:** bump versions, `pnpm package:pack` (builds `dist/package` and `dist/mcpier-gateway-<version>.tgz`),
+- **Steps:** `pnpm audit --prod` (what it finds under `packages__core` reaches users), bump versions, `pnpm package:pack` (builds `dist/package` and `dist/mcpier-gateway-<version>.tgz`),
   `node scripts/smoke-install.mjs` [code, not run here], then the owner runs `npm publish` by hand.
 - **Who:** the owner only. Claude prepares the release and stops.
 - **Check from outside:** `npm view mcpier-gateway version`, then `npm install -g mcpier-gateway` and

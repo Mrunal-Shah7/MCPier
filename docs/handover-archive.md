@@ -2,6 +2,22 @@
 
 _Entries moved from [handover.md](handover.md) once it holds more than five, newest first, unchanged._
 
+## 2026-12-26 - Specs for five features, and tool change notices built (TR-047, TR-071 to TR-076, changes 014 and 028 to 031)
+
+- **Done:** the owner's questions about other gateways, server skills and hosting answered in a
+  [research note](research/2026-12-26-gateways-skills-hosting.md). Five intents and five specs accepted by the
+  owner, after an EGM review of each spec. The plan of 029 reviewed with EGM and agreed; 029 built, tested and walked,
+  the upgrade from 2.5.0 included. It is merged onto `development`, and so is the MCP SDK 2.6.0 (032).
+- **Left for the owner:** nothing.
+- **Next:** 033's spec (EGM review, approval, plan). Then 028, whose SDK upgrade is done, and 034, whose intent has open
+  questions; 031 before 014; 030 at any time.
+  TR-076, an end-to-end test that fails now and then.
+- **Still running:** nothing.
+- **Settings changed and not put back:** none.
+- **Slowed down by:**
+  - A session ended in the middle of the EGM reviews of 014 and 031, with no handover entry.
+  - `scripts/egm-root.mjs` does not find EGM from a worktree; the main checkout's copy of the script does.
+
 ## 2026-12-25 - The debug run finished, 2.5.0 published (TR-067 to TR-070, changes 025 to 027)
 
 - **Done:** the spec and plan of change 026 reviewed with EGM and accepted by the owner; built, tested and walked. Tests added

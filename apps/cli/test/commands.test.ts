@@ -164,7 +164,7 @@ describe('mcpier server', () => {
     // Only Windows has a shell in between, which says so.
     if (process.platform === 'win32') {
       expect(broken.stderr).toContain(
-        "'npxx-not-installed' is not recognized as an internal or external command",
+        `'"npxx-not-installed"' is not recognized as an internal or external command`,
       );
     }
     await cli(['server', 'remove', 'broken']);

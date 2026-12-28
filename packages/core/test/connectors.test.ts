@@ -350,7 +350,7 @@ describe('stdio start failures (B-1)', () => {
     if (process.platform === 'win32') {
       expect(error.message).toContain('Last stderr lines:');
       expect(error.message).toMatch(
-        /'mcpier-no-such-command-x1' is not recognized as an internal or external command/,
+        /'"mcpier-no-such-command-x1"' is not recognized as an internal or external command/,
       );
     }
   });

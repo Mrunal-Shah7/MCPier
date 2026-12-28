@@ -109,7 +109,8 @@ Run from the repository root, in Git Bash or PowerShell. Each exits non-zero on 
 - **After each `npm publish`,** one pull request for the website: the version's page in
   `apps/site/src/content/changelog/`, the documentation in `apps/site/src/content/docs/` that changed, and a new look
   at each comparison checked more than three months ago. Not before: the build fails on a version npm does not have.
-- A merge to `main` that changes the website's pages goes live by itself within minutes. The owner's merge is the go-ahead.
+- A merge to `main` that changes the website's pages is live after `git -C /var/www/mcpier-site pull --ff-only` on the server (owner, 2026-12-29). Pull only
+  when the owner says so. A change of the product alone changes nothing on the website.
 - Secrets and personal data stay out of the repository, the docs, test snapshots and screenshots.
 
 ## Rules learned from production

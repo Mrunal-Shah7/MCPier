@@ -31,7 +31,7 @@ marked (test) are held by `pnpm site:test`, on the original and on the site._
 | W-18 | P | Open `/changelog/`, a version, the next one | Newest first; the day npm published it; the pager goes to the older one (test) | Pages |
 | W-19 | P | Open `/nothing/here/` | Status 404 and the site's own page (test) | Pages |
 | W-20 | P | Switch scripts off, open `/` and `/docs/servers/` | All text, four pictures, the command for each client (test) | Built |
-| W-21 | A | On the server: `sudo mcpier-site back`, `status`, `go` | The version before is live and held within a minute; then the newest | Going live |
+| W-21 | A | On the server: the commands "put the one before back" and "go on" of `apps/site/server/README.md` | The version before is live at once; then the newest | Going live |
 
 ## YOU
 

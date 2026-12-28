@@ -9,7 +9,7 @@ entry before anything else. This file keeps the latest five entries; older ones 
 _One line per open branch: `` `branch` `` (TR-nnn, change NNN): what is left. Added when the branch is cut,
 removed after it merges._
 
-- `feature/export-and-backup-choices` (TR-087, TR-088, TR-091, TR-093 to TR-095, changes 040 to 044): built; the owner's look and the merge.
+None. Changes 040 to 044 (TR-087, TR-088, TR-091, TR-093 to TR-095) are merged (PR 49), not on npm yet.
 
 Change 039 (TR-092) is merged (PR 47).
 
@@ -45,7 +45,7 @@ Change 007 (TR-040) is merged (PR 25); AC-7 against real GitHub is left for the 
 - **Done:** 2.6.0's website text merged (PR 47, PR 48). On `feature/export-and-backup-choices`: long dialogs stay in the window, the call log can be exported, a backup can leave
   secrets out, GitHub Copilot is a client, Cursor is shown as Grok Build, pnpm and undici updated. A fresh reader's findings are fixed. The website's server was looked at, read-only:
   its nginx file is the one our new one was made from, and nothing is in the way of the setup.
-- **Left for the owner:** the merge; the go-ahead for each step of the server's setup.
+- **Left for the owner:** the go-ahead for each step of the server's setup.
 - **Next:** the setup in [apps/site/server/README.md](../apps/site/server/README.md); then a release with this branch, and after it the website's text and new pictures.
 - **Still running:** nothing. `/var/tmp/mcpier-try` (Node 24 for the Linux tests) stays in the owner's Ubuntu.
 - **Settings changed and not put back:** none.

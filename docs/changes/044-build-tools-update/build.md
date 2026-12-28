@@ -1,6 +1,6 @@
 # Build note: pnpm and the website's build tools updated (TR-091)
 
-Branch `feature/export-and-backup-choices`, from `development` at `2c67d35`. Built 2026-12-28.
+Branch `feature/export-and-backup-choices`, from `development` at `2c67d35`. Built 2026-12-28, merged (PR 49).
 
 ## Problem
 

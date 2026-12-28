@@ -6,7 +6,7 @@ _2026-12-10. Made from the code, SPEC.md (2.0.0, 2.1 and 6.6) and README.md. Mar
 
 | Change | Kind | What will change | Triage | State |
 |---|---|---|---|---|
-| [043](../changes/043-copilot-client/spec.md) | full | GitHub Copilot as a client; Cursor is shown as Grok Build (formerly Cursor) | TR-087, TR-088 | built (`feature/export-and-backup-choices`) |
+| [043](../changes/043-copilot-client/spec.md) | full | GitHub Copilot as a client; Cursor is shown as Grok Build (formerly Cursor) | TR-087, TR-088 | merged (PR 49) |
 | [030](../changes/030-more-clients/spec.md) | full | Devin, Cline and OpenCode | TR-074 | merged (PR 44) |
 | [031](../changes/031-linux/spec.md) | full | MCPier on Linux | TR-075 | merged (PR 44) |
 | [025](../changes/025-debug-run-fixes/build.md) | light | The debug run's bugs | TR-059 to TR-066 | built (`fix/debug-run-59`) |

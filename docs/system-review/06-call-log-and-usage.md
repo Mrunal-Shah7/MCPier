@@ -6,7 +6,7 @@ _2026-12-10. Made from the code, SPEC.md (2.0.0, 3.3 and 8) and README.md. Marks
 
 | Change | Kind | What will change | Triage | State |
 |---|---|---|---|---|
-| [041](../changes/041-call-log-export/spec.md) | full | The calls or searches that the filters show as a JSON or CSV file; `mcpier calls export` | TR-094 | built (`feature/export-and-backup-choices`) |
+| [041](../changes/041-call-log-export/spec.md) | full | The calls or searches that the filters show as a JSON or CSV file; `mcpier calls export` | TR-094 | merged (PR 49) |
 | [028](../changes/028-server-skills/spec.md) | full | Reads of skills are rows of their own kind; migration 9 | TR-071 | merged (PR 44) |
 | [025](../changes/025-debug-run-fixes/build.md) | light | The debug run's bugs | TR-059 to TR-066 | built (`fix/debug-run-59`) |
 | [009](../changes/009-images-in-results/spec.md) | full | Images in results kept apart (2 MB per call) and drawn in a call's detail; `GET /api/calls/:id/images/:index`; migration 7 | TR-043 | merged (PR 28) |

@@ -6,7 +6,7 @@ _2026-12-10. Made from the code and README.md; SPEC.md does not describe it. Mar
 
 | Change | Kind | What will change | Triage | State |
 |---|---|---|---|---|
-| [042](../changes/042-backup-without-secrets/spec.md) | full | A backup without the secrets' values, and so without a passphrase | TR-095 | built (`feature/export-and-backup-choices`) |
+| [042](../changes/042-backup-without-secrets/spec.md) | full | A backup without the secrets' values, and so without a passphrase | TR-095 | merged (PR 49) |
 | [031](../changes/031-linux/spec.md) | full | MCPier on Linux | TR-075 | merged (PR 44) |
 | [034](../changes/034-own-skills/spec.md) | full | The owner's skills travel with their files | TR-079 | merged (PR 44) |
 | [028](../changes/028-server-skills/spec.md) | full | A server's skill switches travel with it; `load_skill`'s text like the others | TR-071 | merged (PR 44) |

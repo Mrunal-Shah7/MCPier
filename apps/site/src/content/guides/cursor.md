@@ -12,7 +12,7 @@ Run `mcpier apply cursor`. Cursor usually notices the change by itself and then 
 
 ## Before you start
 
-[Install MCPier](/docs/installation/), start it, and add at least one server. Cursor connects to an address, so the gateway has to run. `mcpier autostart enable` starts it whenever you sign in to Windows.
+[Install MCPier](/docs/installation/), start it, and add at least one server. Cursor connects to an address, so the gateway has to run. `mcpier autostart enable` starts it with your computer.
 
 ## Add MCPier
 

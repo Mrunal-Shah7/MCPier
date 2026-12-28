@@ -12,7 +12,7 @@ Run `mcpier apply vscode`. VS Code picks the change up by itself, and Copilot’
 
 ## Before you start
 
-[Install MCPier](/docs/installation/), start it, and add at least one server. VS Code connects to an address, so the gateway has to run. `mcpier autostart enable` starts it whenever you sign in to Windows.
+[Install MCPier](/docs/installation/), start it, and add at least one server. VS Code connects to an address, so the gateway has to run. `mcpier autostart enable` starts it with your computer.
 
 ## Add MCPier
 

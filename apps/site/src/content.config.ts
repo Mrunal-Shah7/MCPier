@@ -6,7 +6,7 @@ import { z } from 'astro/zod';
 const description = z.string().min(70).max(160);
 
 /** How many articles the documentation has: one that is missing must stop the build. */
-const DOCS_COUNT = 12;
+const DOCS_COUNT = 13;
 
 /**
  * The documentation is the original page's own markup. Astro's `glob()` skips `.html` files, so this

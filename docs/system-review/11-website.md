@@ -6,7 +6,8 @@ _2026-12-27. Made with [change 036](../changes/036-website/spec.md), from the co
 
 | Change | Kind | What will change | Triage | State |
 |---|---|---|---|---|
-| [036](../changes/036-website/plan.md) | feature | Second pull request: guides and comparisons, with their links in the footer | TR-085 | agreed |
+| [036](../changes/036-website/plan.md) | feature | Second pull request: guides and comparisons, with their links in the footer | TR-085 | merged (PR 44) |
+| [039](../changes/039-website-2-6-0/build.md) | light | 2.6.0: its changelog page, a Skills page, Linux | TR-092 | built (`chore/website-2.6.0`) |
 
 ## What it is for
 
@@ -15,7 +16,7 @@ People who look for an MCP gateway find MCPier, install it, and read how it work
 ## Who uses it, and where
 
 - **People:** visitors; search engines and AI crawlers, for search and for training [confirmed].
-- **Pages:** `/`; `/docs/` and 11 topics below it; `/guides/` and six guides; `/compare/` and three comparisons;
+- **Pages:** `/`; `/docs/` and 12 topics below it; `/guides/` and six guides; `/compare/` and three comparisons;
   `/changelog/` and one page for each version on npm; a 404 page [tested: `pages.test.mjs`].
 - **For machines:** `/sitemap.xml`, `/robots.txt`, `/llms.txt`, `/search.json` (the documentation's search), `/release.json` (the commit it was built from) [code].
 
@@ -25,7 +26,7 @@ People who look for an MCP gateway find MCPier, install it, and read how it work
 - **Design:** the owner's original page, kept unchanged in `apps/site/reference/`. The rebuilt pages matched it with no pixel different
   in 126 pictures (`scripts/compare.mjs`) [observed].
 - **Landing page:** harbour animation, menu, client picker, four screenshots with a large view, copy buttons, theme button [tested: `landing.test.mjs`].
-- **Documentation pages:** list of topics, outline that follows the reader, pager, search with `Ctrl K` over the 12 topics [tested: `docs.test.mjs`].
+- **Documentation pages:** list of topics, outline that follows the reader, pager, search with `Ctrl K` over the 13 topics [tested: `docs.test.mjs`].
   Guides, comparisons, the changelog and the 404 page use the same layout.
 - **Text:** `src/content/docs/*.html` (one line of JSON, then the article) and `src/content/changelog/<version>.md`. `src/lib/article.ts` turns each into its
   page: copy buttons, table frames, headings' addresses, links [tested: `article.test.mjs`].

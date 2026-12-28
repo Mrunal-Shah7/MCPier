@@ -1,14 +1,16 @@
-<!-- {"title": "Configuration", "group": "Reference", "order": 9, "description": "Where MCPier keeps its data, how to change its port and settings, how long calls are kept, and how to sign a browser out."} -->
+<!-- {"title": "Configuration", "group": "Reference", "order": 10, "description": "Where MCPier keeps its data, how to change its port and settings, how long calls are kept, and how to sign a browser out."} -->
     <h1>Configuration</h1>
     <p>Use Settings in the dashboard or the CLI to inspect and change gateway behavior. Start by checking the current values.</p>
     <pre>mcpier settings</pre>
     <h2>Files and ports</h2>
     <table><thead><tr><th>Setting</th><th>Default</th><th>Override</th></tr></thead><tbody>
-     <tr><td>Data folder</td><td><code>%LOCALAPPDATA%\MCPier\</code></td><td><code>MCPIER_HOME</code></td></tr>
+     <tr><td>Data folder</td><td><code>%LOCALAPPDATA%\MCPier\</code>, on Linux <code>~/.local/share/mcpier</code></td><td><code>MCPIER_HOME</code></td></tr>
      <tr><td>Local port</td><td><code>47800</code></td><td><code>MCPIER_PORT</code></td></tr>
     </tbody></table>
     <p>Set environment overrides before starting the gateway. If you change the port, update client URLs and regenerate client snippets with <code>mcpier connect</code>.</p>
-    <p>The data folder holds <code>config.json</code>, logs, the call database, and cached icons. MCPier reloads valid config edits while running and reports invalid edits without stopping connected servers.</p>
+    <p>The data folder holds <code>config.json</code>, logs, the call database, your own skills, and cached icons. MCPier reloads valid config edits while running and reports invalid edits without stopping connected servers.</p>
+    <h2>Texts for the model</h2>
+    <p>Under <strong>Settings → Tools &amp; search → Texts for the model</strong>, read what MCPier’s own tools tell the model and put your words in their place, up to 2,000 characters each. <strong>Restore default</strong> brings MCPier’s text back.</p>
     <h2>Call history</h2>
     <p>The default retention period is 30 days. To keep seven days of metadata and stop storing arguments, results, and images for new calls, run these commands.</p>
     <pre>mcpier settings set logRetentionDays 7

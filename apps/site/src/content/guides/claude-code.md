@@ -60,7 +60,7 @@ Check that the imported ones work, then remove the direct entries, or each tool 
 
 ## When it does not work
 
-- **`Failed to connect`:** the gateway is not running. Run `mcpier start`. To start it whenever you sign in to Windows, run `mcpier autostart enable`.
+- **`Failed to connect`:** the gateway is not running. Run `mcpier start`. To start it with your computer, run `mcpier autostart enable`.
 - **`mcpier` is missing in the list:** a session was open while you applied. Close all of them and apply again.
 - **It works in one project only:** the entry has the local scope. Add it again with `--scope user`.
 - **A new server does not show up:** ask Claude to search for a task that needs it. If that finds nothing, open `/mcp`, choose `mcpier` and reconnect.

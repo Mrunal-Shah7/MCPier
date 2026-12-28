@@ -1,4 +1,4 @@
-<!-- {"title": "Approvals and firewall", "group": "Using MCPier", "order": 8, "description": "Choose which MCP tools need your approval before they run, answer requests, and find each call in the call log."} -->
+<!-- {"title": "Approvals and firewall", "group": "Using MCPier", "order": 9, "description": "Choose which MCP tools need your approval before they run, answer requests, and find each call in the call log."} -->
     <h1>Approvals and firewall</h1>
     <p>Use approvals to review tool calls before they run. Use the firewall to check the content a server returns to your client.</p>
     <h2>Choose an approval mode</h2>
@@ -17,3 +17,9 @@
     <p>The default <strong>Warn</strong> mode removes hidden characters and adds a warning to suspicious output. <strong>Block</strong> holds back flagged results and returns an error. <strong>Off</strong> skips the scan.</p>
     <pre>mcpier settings set firewall.mode block</pre>
     <p>Inspect flagged responses in the call log. The firewall recognizes specific patterns and can miss other attempts to influence a model.</p>
+    <h2>See what a server changed</h2>
+    <p>A server can change its tools, skills, and instructions at any time. MCPier remembers what you last saw and tells you in the notifications drawer. The <strong>Changes</strong> tab on the server’s page shows old and new side by side.</p>
+    <pre>mcpier changes list
+mcpier changes show files
+mcpier changes seen files</pre>
+    <p>This is a notice, not a block: a changed tool keeps working until you turn it off. Replace <code>files</code> with your server’s name.</p>

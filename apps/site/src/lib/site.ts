@@ -174,7 +174,7 @@ export async function productData(): Promise<object[]> {
       description: DESCRIPTION,
       url: `${ORIGIN}/`,
       applicationCategory: 'DeveloperApplication',
-      operatingSystem: 'Windows 10, Windows 11',
+      operatingSystem: 'Windows 10, Windows 11, Linux',
       softwareVersion: await currentVersion(),
       softwareRequirements: 'Node.js 24',
       downloadUrl: NPM,

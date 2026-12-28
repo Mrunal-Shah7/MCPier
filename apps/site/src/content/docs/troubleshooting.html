@@ -1,9 +1,9 @@
-<!-- {"title": "Troubleshooting", "group": "Reference", "order": 12, "description": "Fix common MCPier problems: the command is not found, the dashboard stays closed, tools are missing or a call waits."} -->
+<!-- {"title": "Troubleshooting", "group": "Reference", "order": 13, "description": "Fix common MCPier problems: the command is not found, the dashboard stays closed, tools are missing or a call waits."} -->
     <h1>Troubleshooting</h1>
     <p>Start with the built-in checks. The output identifies which parts of the setup need attention and suggests fixes.</p>
     <pre>mcpier doctor</pre>
     <h2>Command not found</h2>
-    <p>Open a fresh terminal after installation. Run <code>node --version</code> and <code>npm list -g mcpier-gateway</code>. If the package is installed, check that the directory printed by <code>npm prefix -g</code> is in your Windows user PATH.</p>
+    <p>Open a fresh terminal after installation. Run <code>node --version</code> and <code>npm list -g mcpier-gateway</code>. If the package is installed, check that the directory printed by <code>npm prefix -g</code> is in your user PATH.</p>
     <h2>Dashboard won’t open</h2>
     <p>Run <code>mcpier status</code>. If the gateway has stopped, start it with <code>mcpier start</code>. If it’s running, use <code>mcpier open</code> to open a signed-in browser tab on the configured port.</p>
     <h2>Missing tools</h2>

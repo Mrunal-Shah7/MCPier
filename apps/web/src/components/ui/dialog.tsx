@@ -33,6 +33,10 @@ function DialogOverlay({ className, ...props }: React.ComponentProps<typeof Dial
   );
 }
 
+/**
+ * Never taller than the window: what is inside scrolls between the edges, and a `DialogFooter` stays in
+ * sight at the bottom, so its buttons can always be reached (TR-093).
+ */
 function DialogContent({
   className,
   children,
@@ -47,12 +51,14 @@ function DialogContent({
       <DialogPrimitive.Content
         data-slot="dialog-content"
         className={cn(
-          'fixed top-[50%] left-[50%] z-50 grid w-full max-w-[calc(100%-2rem)] translate-x-[-50%] translate-y-[-50%] gap-4 rounded-[17px] border bg-panel p-6 shadow-[0_25px_100px_rgba(18,18,44,0.25)] outline-none sm:max-w-lg',
+          'fixed top-[50%] left-[50%] z-50 flex max-h-[calc(100dvh-2rem)] w-full max-w-[calc(100%-2rem)] translate-x-[-50%] translate-y-[-50%] flex-col overflow-hidden rounded-[17px] border bg-panel shadow-[0_25px_100px_rgba(18,18,44,0.25)] outline-none sm:max-w-lg',
           className,
         )}
         {...props}
       >
-        {children}
+        <div data-slot="dialog-body" className="grid min-h-0 gap-4 overflow-y-auto p-6 *:min-w-0">
+          {children}
+        </div>
         {showCloseButton && (
           <DialogPrimitive.Close
             data-slot="dialog-close"
@@ -88,7 +94,11 @@ function DialogFooter({
   return (
     <div
       data-slot="dialog-footer"
-      className={cn('flex flex-col-reverse gap-2 sm:flex-row sm:justify-end', className)}
+      className={cn(
+        // Over the padding of the body, down to the dialog's edge.
+        'sticky -bottom-6 -mx-6 -mb-6 flex flex-col-reverse gap-2 bg-panel px-6 pt-3 pb-6 sm:flex-row sm:justify-end',
+        className,
+      )}
       {...props}
     >
       {children}

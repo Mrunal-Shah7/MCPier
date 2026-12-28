@@ -179,8 +179,8 @@ Commands: `pnpm typecheck`, `pnpm lint`, `pnpm format:check`, `pnpm test`, `pnpm
 
 ## Decided while building
 
-- **The server, 2026-12-29 (owner):** no user of its own, and the site under `/var/www`. The program works as `ubuntu` in `/var/www/mcpier-site`; what the plan says of the user `mcpier-site` and of `/srv` no longer holds
-  ([change 045](../045-site-server-ubuntu/build.md)).
+- **The server, 2026-12-29 (owner):** one folder, `/var/www/mcpier-site`, a Git copy of `site-live` that is pulled by hand. What the plan says of the program `mcpier-site`, its timer, its user and `/srv` no longer
+  holds ([change 045](../045-site-server-one-folder/build.md)).
 
 - **The comparison draws without the graphics card and without partial repainting** (`compare.mjs`). With them the original differs from itself by a few pixels, one
   step of a colour. It now counts the edges of letters too, and the match is still exact: 126 pictures, none different.

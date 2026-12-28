@@ -46,7 +46,7 @@ Change 007 (TR-040) is merged (PR 25); AC-7 against real GitHub is left for the 
 
 - **Done:** 2.6.0's website text merged (PR 47, PR 48). On `feature/export-and-backup-choices`: long dialogs stay in the window, the call log can be exported, a backup can leave
   secrets out, GitHub Copilot is a client, Cursor is shown as Grok Build, pnpm and undici updated. A fresh reader's findings are fixed. The website's server was looked at, read-only:
-  its nginx file is the one our new one was made from, and nothing is in the way of the setup.
+  its nginx file is the one our new one was made from, and nothing is in the way of the setup. On 2026-12-29 the owner chose a simpler setup: one folder, pulled by hand (change 045).
 - **Left for the owner:** the go-ahead for each step of the server's setup.
 - **Next:** the setup in [apps/site/server/README.md](../apps/site/server/README.md); then a release with this branch, and after it the website's text and new pictures.
 - **Still running:** nothing. `/var/tmp/mcpier-try` (Node 24 for the Linux tests) stays in the owner's Ubuntu.

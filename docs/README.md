@@ -42,7 +42,7 @@ _One line per change folder, newest first: number, title, triage IDs, path, stat
 created._
 
 - 037, Undo leaves nothing behind; a finished sign-in is not called unfinished, TR-082, TR-083, TR-086, light, [changes/037-undo-and-sign-in](changes/037-undo-and-sign-in/build.md): merged (PR 44).
-- 045, The website's program works as `ubuntu`, TR-096, light, [changes/045-site-server-ubuntu](changes/045-site-server-ubuntu/build.md): built.
+- 045, The website on the server is one folder, TR-096, light, [changes/045-site-server-one-folder](changes/045-site-server-one-folder/build.md): built.
 - 044, pnpm and the website's build tools updated, TR-091, light, [changes/044-build-tools-update](changes/044-build-tools-update/build.md): merged (PR 49).
 - 043, Copilot as a client, and Grok Build's name, TR-087, TR-088, full, [changes/043-copilot-client](changes/043-copilot-client/build.md): merged (PR 49).
 - 042, A backup with or without secrets, TR-095, full, [changes/042-backup-without-secrets](changes/042-backup-without-secrets/build.md): merged (PR 49).

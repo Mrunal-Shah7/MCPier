@@ -6,7 +6,7 @@ _2026-12-27. Made with [change 036](../changes/036-website/spec.md), from the co
 
 | Change | Kind | What will change | Triage | State |
 |---|---|---|---|---|
-| [045](../changes/045-site-server-ubuntu/build.md) | light | The server's program works as `ubuntu`, the site stands under `/var/www` | TR-096 | built (`fix/site-server-ubuntu`) |
+| [045](../changes/045-site-server-one-folder/build.md) | light | The site on the server is one folder, pulled by hand; no program there | TR-096 | built (`fix/site-server-ubuntu`) |
 | [036](../changes/036-website/plan.md) | feature | Second pull request: guides and comparisons, with their links in the footer | TR-085 | merged (PR 44) |
 | [039](../changes/039-website-2-6-0/build.md) | light | 2.6.0: its changelog page, a Skills page, Linux | TR-092 | merged (PR 47) |
 
@@ -36,9 +36,9 @@ People who look for an MCP gateway find MCPier, install it, and read how it work
 - **The version** shown is the changelog's newest [tested].
 - **Theme:** the visitor's choice is in the browser's `localStorage` (`mcpier-site-theme`), else the system's; set before the first paint [tested: `theme.test.mjs`].
 - **Fonts:** Geist and Geist Mono from the site itself. Fallback fonts have the same measurements, so text does not move when they arrive [observed].
-- **Going live:** `.github/workflows/site.yml` builds, checks and tests; on `main` it puts the files into the branch `site-live`. On the server
-  `mcpier-site` looks every five minutes, takes one commit, refuses all but plain files, and switches the link `current` in one step
-  ([server/README.md](../../apps/site/server/README.md)) [tested: `server/test.sh`].
+- **Going live:** `.github/workflows/site.yml` builds, checks and tests; on `main` it puts the files into the branch `site-live`. Each state follows the
+  one before in Git, and nothing is offered when no page differs. On the server `/var/www/mcpier-site` is a Git copy of that branch, pulled by hand
+  ([server/README.md](../../apps/site/server/README.md)) [observed in a trial, 2026-12-29].
 
 ## Rules it enforces
 
@@ -48,8 +48,7 @@ People who look for an MCP gateway find MCPier, install it, and read how it work
   or section, an id twice, incomplete structured data, a page missing from the sitemap or more than three clicks away, a version npm does not have, an older
   version that the changelog lacks [tested: tried with mistakes on purpose, 2026-12-27].
 - What is described is what npm has: features not yet released stay out until they are [confirmed].
-- The server's program leaves the live site as it is when anything is wrong [tested: `server/test.sh`]. It works as `ubuntu`, never as root, and writes into
-  `/var/www/mcpier-site` only. The service hides the other sites, the home folder and Docker from it [observed on Ubuntu 24.04 with a stand-in folder, 2026-12-29].
+- Nothing is built and nothing of ours runs on the server; the files belong to `ubuntu`, and nginx refuses names with a dot, `.git` among them [code].
 
 ## Problems found
 

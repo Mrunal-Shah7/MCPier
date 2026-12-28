@@ -674,7 +674,7 @@ function UpdateDialog({ server, onClose }: { server: string; onClose: () => void
   const missing = plan?.required.filter((id) => !values[id]?.trim()) ?? [];
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="max-w-xl">
+      <DialogContent className="sm:max-w-xl">
         <DialogHeader>
           <DialogTitle>Update {server}</DialogTitle>
           <DialogDescription>

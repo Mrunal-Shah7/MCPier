@@ -7,6 +7,7 @@ export const CLIENT_IDS = [
   'claude-desktop',
   'cursor',
   'vscode',
+  'copilot',
   'codex',
   'claude-code',
   'devin',
@@ -17,8 +18,9 @@ export type ClientId = (typeof CLIENT_IDS)[number];
 
 export const CLIENT_LABELS: Record<ClientId, string> = {
   'claude-desktop': 'Claude Desktop',
-  cursor: 'Cursor',
+  cursor: 'Grok Build (formerly Cursor)',
   vscode: 'VS Code',
+  copilot: 'GitHub Copilot (VS Code and CLI)',
   codex: 'Codex',
   'claude-code': 'Claude Code',
   devin: 'Devin (formerly Windsurf)',

@@ -34,6 +34,9 @@ const good: Record<ClientId, string> = {
   'claude-desktop': JSON.stringify({ mcpServers: { mcpier: { command: NODE, args: [ENTRY, 'stdio'] } } }),
   cursor: JSON.stringify({ mcpServers: { mcpier: { url: `http://127.0.0.1:${PORT}/mcp` } } }),
   vscode: `{ // c\n "servers": { "mcpier": { "type": "http", "url": "http://127.0.0.1:${PORT}/mcp" } } }`,
+  copilot: JSON.stringify({
+    mcpServers: { mcpier: { type: 'http', url: `http://127.0.0.1:${PORT}/mcp`, tools: ['*'] } },
+  }),
   codex: `[mcp_servers.mcpier]\ncommand = '${NODE}'\nargs = ['${ENTRY}', 'stdio']\n`,
   'claude-code': JSON.stringify({
     mcpServers: { mcpier: { type: 'http', url: `http://127.0.0.1:${PORT}/mcp` } },
@@ -50,6 +53,7 @@ const outdated: Record<ClientId, string> = {
   'claude-desktop': good['claude-desktop'].replace(/mcpier-gateway/g, 'old-place'),
   cursor: good.cursor.replace(String(PORT), '1234'),
   vscode: good.vscode.replace(String(PORT), '1234'),
+  copilot: good.copilot.replace(String(PORT), '1234'),
   codex: `[mcp_servers.mcpier]\ncommand = "npx"\nargs = ["-y", "mcpier-gateway@1", "stdio"]\n`,
   'claude-code': good['claude-code'].replace(String(PORT), '1234'),
   devin: good.devin.replace(String(PORT), '1234'),

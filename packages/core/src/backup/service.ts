@@ -251,7 +251,11 @@ export class BackupService {
       // A profile goes along when it lists a chosen server (or when every server goes).
       .filter((profile) => !chosen || profile.servers.length > 0);
 
-    const used = [...new Set(servers.flatMap((server) => referencedSecretNames(server)))].sort();
+    // Left out on request: not even read. The entries name them, so a restore says which are missing.
+    const used =
+      request.secrets === false
+        ? []
+        : [...new Set(servers.flatMap((server) => referencedSecretNames(server)))].sort();
     const values: Record<string, string> = {};
     const missing: string[] = [];
     for (const name of used) {

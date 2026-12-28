@@ -123,7 +123,7 @@ function PlanDialog({
     );
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="max-w-xl">
+      <DialogContent className="sm:max-w-xl">
         <DialogHeader>
           <DialogTitle>{current.title}</DialogTitle>
           <DialogDescription>
@@ -195,7 +195,7 @@ function ApplyDialog({
   });
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="max-w-xl">
+      <DialogContent className="sm:max-w-xl">
         <DialogHeader>
           <DialogTitle>Apply to {client.label}</DialogTitle>
           <DialogDescription>One MCPier entry per profile.</DialogDescription>

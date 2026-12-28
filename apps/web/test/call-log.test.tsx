@@ -419,6 +419,41 @@ describe('Call log: Search tab', () => {
   });
 });
 
+describe('Call log: Export (TR-094)', () => {
+  const target = (link: HTMLElement) => new URL(link.getAttribute('href')!, 'http://x');
+
+  it('links to a file of what the filters show, without bodies unless asked for', async () => {
+    fakeApi(routes());
+    const user = userEvent.setup();
+    renderApp('/calls?server=files&outcome=tool_error&range=7d');
+    await screen.findByRole('table', { name: 'Calls' });
+    await user.click(screen.getByRole('button', { name: 'Export…' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Export calls' });
+    expect(within(dialog).getByText(/time: Last 7 days/)).toBeInTheDocument();
+    const link = within(dialog).getByRole('link', { name: 'Export' });
+    expect(target(link).pathname).toBe('/api/calls/export');
+    const sent = Object.fromEntries(target(link).searchParams);
+    expect(sent).toMatchObject({ server: 'files', outcome: 'tool_error', format: 'json' });
+    expect(Object.keys(sent).sort()).toEqual(['format', 'from', 'outcome', 'server']);
+    await user.click(within(dialog).getByRole('checkbox', { name: /Include arguments and results/ }));
+    await user.click(within(dialog).getByRole('button', { name: 'CSV' }));
+    expect(target(link).searchParams.get('bodies')).toBe('true');
+    expect(target(link).searchParams.get('format')).toBe('csv');
+  });
+
+  it('on the Search tab: the searches, with no word of bodies', async () => {
+    fakeApi(routes());
+    const user = userEvent.setup();
+    renderApp('/calls?tab=searches&followup=miss');
+    await user.click(await screen.findByRole('button', { name: 'Export…' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Export searches' });
+    expect(within(dialog).queryByRole('checkbox')).toBeNull();
+    const link = within(dialog).getByRole('link', { name: 'Export' });
+    expect(target(link).pathname).toBe('/api/searches/export');
+    expect(target(link).searchParams.get('outcome')).toBe('miss');
+  });
+});
+
 describe('Call log: Clear log', () => {
   it('asks first, naming what is deleted; then clears with confirm=true', async () => {
     let deleted: string | undefined;

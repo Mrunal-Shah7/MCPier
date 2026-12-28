@@ -86,6 +86,11 @@ function fixtures(): Record<ClientId, string> {
     'claude-desktop': JSON.stringify({ mcpServers: { mcpier: bridge(), github: other } }, null, 2),
     cursor: JSON.stringify({ mcpServers: { mcpier: { url: url() }, github: other } }, null, 2),
     vscode: `{\n  // mine\n  "servers": {\n    "mcpier": { "type": "http", "url": "${url()}" },\n    "github": ${JSON.stringify(other)},\n  },\n}\n`,
+    copilot: JSON.stringify(
+      { mcpServers: { mcpier: { type: 'http', url: url(), tools: ['*'] }, github: other } },
+      null,
+      2,
+    ),
     codex: `[mcp_servers.mcpier]\ncommand = '${NODE}'\nargs = ['${ENTRY}', 'stdio']\n\n[mcp_servers.github]\ncommand = "npx"\n\n[mcp_servers.github.env]\nGITHUB_TOKEN = "${SECRET}"\n`,
     'claude-code': JSON.stringify(
       {

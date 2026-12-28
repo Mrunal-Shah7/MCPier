@@ -42,6 +42,11 @@ _One line per change folder, newest first: number, title, triage IDs, path, stat
 created._
 
 - 037, Undo leaves nothing behind; a finished sign-in is not called unfinished, TR-082, TR-083, TR-086, light, [changes/037-undo-and-sign-in](changes/037-undo-and-sign-in/build.md): merged (PR 44).
+- 044, pnpm and the website's build tools updated, TR-091, light, [changes/044-build-tools-update](changes/044-build-tools-update/build.md): merged (PR 49).
+- 043, Copilot as a client, and Grok Build's name, TR-087, TR-088, full, [changes/043-copilot-client](changes/043-copilot-client/build.md): merged (PR 49).
+- 042, A backup with or without secrets, TR-095, full, [changes/042-backup-without-secrets](changes/042-backup-without-secrets/build.md): merged (PR 49).
+- 041, Export the call log, TR-094, full, [changes/041-call-log-export](changes/041-call-log-export/build.md): merged (PR 49).
+- 040, Long dialogs stay on the page, TR-093, light, [changes/040-add-skill-dialog](changes/040-add-skill-dialog/build.md): merged (PR 49).
 - 039, The website says what 2.6.0 does, TR-092, light, [changes/039-website-2-6-0](changes/039-website-2-6-0/build.md): merged (PR 47).
 - 038, Release 2.6.0, TR-089, TR-090, light, [changes/038-release-2-6-0](changes/038-release-2-6-0/build.md): merged (PR 45).
 - 036, A website people and AI searches can find, TR-085, full, [changes/036-website](changes/036-website/build.md): merged (PR 43, PR 44).

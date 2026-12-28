@@ -52,6 +52,19 @@ describe('connect snippets', () => {
     });
   });
 
+  it('copilot: http with every tool; the VS Code steps point at it (TR-088)', () => {
+    const { snippet, entry, configLocations } = connectSnippet('copilot', INPUTS);
+    expect(JSON.parse(snippet)).toEqual({
+      mcpServers: { mcpier: { type: 'http', url: URL, tools: ['*'] } },
+    });
+    expect(JSON.parse(snippet)).toEqual({ [entry!.container]: { [entry!.key]: entry!.value } });
+    expect(configLocations).toEqual(['%USERPROFILE%\\.copilot\\mcp-config.json']);
+    expect(connectSnippet('copilot', { ...INPUTS, system: 'linux' }).configLocations).toEqual([
+      '~/.copilot/mcp-config.json',
+    ]);
+    expect(connectSnippet('vscode', INPUTS).steps.at(-1)).toContain('February 2027');
+  });
+
   it('devin, cline and opencode: each in its own words, on both systems', () => {
     const of = (client: 'devin' | 'cline' | 'opencode', system: 'windows' | 'linux' = 'windows') =>
       connectSnippet(client, { ...INPUTS, system });

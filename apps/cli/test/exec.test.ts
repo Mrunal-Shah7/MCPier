@@ -188,7 +188,8 @@ describe('mcpier settings', () => {
     expect((await set('constructor', 'null')).stdout).toBe('Saved metaDescriptions.constructor = null.\n');
     expect((await set('list_servers', 'null')).code).toBe(0);
     expect(await stored()).toBeUndefined();
-  });
+    // It runs the CLI more than ten times.
+  }, 90_000);
 
   it('sets and removes all the texts at once (change 033)', async () => {
     await set('search_tools', 'Mine.');

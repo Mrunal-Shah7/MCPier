@@ -139,6 +139,43 @@ describe('Settings: Backup & restore', () => {
     expect(await screen.findByText('Backup saved: 2 servers')).toBeInTheDocument();
   });
 
+  it('Back up without secrets: no passphrase; credentials typed into an entry are named (TR-095)', async () => {
+    const posts: FakeCall[] = [];
+    const typed = {
+      ...BACKUP,
+      secrets: undefined,
+      servers: [{ name: 'files', env: { API_KEY: 'typed-in-value' } }],
+    };
+    fakeApi({
+      ...routes(posts),
+      'POST /api/backup/export': (call: FakeCall) => {
+        posts.push(call);
+        return { body: typed };
+      },
+    });
+    const created = vi.fn(() => 'blob:backup');
+    vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: created, revokeObjectURL: vi.fn() }));
+    const user = userEvent.setup();
+    renderApp('/settings?tab=backups');
+    const panel = await screen.findByRole('region', { name: 'Backup and restore' });
+    await user.click(within(panel).getByRole('button', { name: 'Back up…' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Back up' });
+    const box = await within(dialog).findByRole('checkbox', { name: /Include their secrets \(1\)/ });
+    expect(box).toBeChecked();
+    await user.type(within(dialog).getByLabelText('Passphrase'), 'half');
+    await user.click(box);
+    expect(within(dialog).queryByLabelText('Passphrase')).toBeNull();
+    expect(within(dialog).getByText(/without their values \(gh-token\)/)).toBeInTheDocument();
+    await user.click(within(dialog).getByRole('button', { name: 'Save backup' }));
+    const left = await screen.findByRole('dialog', { name: 'The backup still holds credentials' });
+    expect(posts[0]?.body).toEqual({ settings: false, secrets: false });
+    expect(created).toHaveBeenCalled();
+    expect(within(left).getByText('files: variable API_KEY')).toBeInTheDocument();
+    expect(document.body.textContent).not.toContain('typed-in-value');
+    await user.click(within(left).getAllByRole('button', { name: 'Close' })[0]!);
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
+
   it('Restore: the file, its passphrase, the preview with choices, then the restore', async () => {
     const posts: FakeCall[] = [];
     fakeApi(routes(posts));

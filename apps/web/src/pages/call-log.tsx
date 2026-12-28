@@ -1,7 +1,14 @@
 import { Fragment, useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { useQueryClient, type InfiniteData } from '@tanstack/react-query';
-import { ChevronRightIcon, CodeIcon, EllipsisIcon, SlidersHorizontalIcon, Trash2Icon } from 'lucide-react';
+import {
+  ChevronRightIcon,
+  CodeIcon,
+  DownloadIcon,
+  EllipsisIcon,
+  SlidersHorizontalIcon,
+  Trash2Icon,
+} from 'lucide-react';
 import {
   CALL_OUTCOME_NAMES,
   SEARCH_FOLLOWUPS,
@@ -52,6 +59,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select } from '@/components/ui/select';
+import { ExportLogDialog } from '@/components/export-log';
 import { ProfileFilter } from '@/components/profile-filter';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -860,8 +868,9 @@ function SearchesTab({ filters }: { filters: CallFilters }) {
   );
 }
 
-function ClearLog() {
+function LogActions({ filters, tab }: { filters: CallFilters; tab: 'calls' | 'searches' }) {
   const [open, setOpen] = useState(false);
+  const [exporting, setExporting] = useState(false);
   const totals = useAllTimeStats(open);
   const clear = useClearLog();
   const toast = useToast();
@@ -870,6 +879,11 @@ function ClearLog() {
     : 'every recorded call and search';
   return (
     <>
+      <Button type="button" variant="outline" onClick={() => setExporting(true)}>
+        <DownloadIcon aria-hidden="true" />
+        Export…
+      </Button>
+      {exporting ? <ExportLogDialog tab={tab} filters={filters} onClose={() => setExporting(false)} /> : null}
       {/* Rarely used and destructive: kept in a menu, behind a confirmation. */}
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
@@ -930,7 +944,7 @@ export function CallLogPage() {
       <PageTitle
         title="Calls"
         info="Every tool call and search through MCPier, newest first. Select a call to see its arguments and result."
-        actions={<ClearLog />}
+        actions={<LogActions filters={filters} tab={tab} />}
       />
       <Tabs
         value={tab}

@@ -3,12 +3,15 @@
 // arguments and result.
 import type { Context, Hono } from 'hono';
 import {
+  CALL_EXPORT_FORMATS,
+  callExportFileName,
   CALL_KINDS,
   CALL_LOG_PATHS,
   CALL_OUTCOME_NAMES,
   CLIENT_NAME_HEADER,
   CODE_API_PATHS,
   RunScriptRequestSchema,
+  type CallExportFormat,
   type CallKind,
   type RunScriptResponse,
   CALL_PAGE_SIZE_MAX,
@@ -37,7 +40,8 @@ import type { Logger } from '../logger.js';
 import { ConflictError, InvalidRequestError, NotFoundError } from '../manager/errors.js';
 import { runCallTool } from '../meta/meta-tools.js';
 import { runExecute } from '../meta/execute.js';
-import type { CallLog } from '../store/call-log.js';
+import { exportCalls, exportSearches, textStream } from '../store/call-export.js';
+import type { CallFilter, CallLog, SearchFilter } from '../store/call-log.js';
 import { rangeBounds } from '../store/usage.js';
 import { isInputRequired } from '../upstream/types.js';
 import type { AppServices } from './app.js';
@@ -104,6 +108,68 @@ function accountParam(c: Context): string | undefined {
   return value;
 }
 
+/** The filters of the call list, which its export takes too. */
+function callFilter(c: Context): CallFilter {
+  const from = timeParam(c, 'from');
+  const to = timeParam(c, 'to');
+  const outcome = choiceParam<CallOutcomeName>(c, 'outcome', CALL_OUTCOME_NAMES);
+  const kind = choiceParam<CallKind>(c, 'kind', CALL_KINDS);
+  const server = textParam(c, 'server');
+  const client = textParam(c, 'client');
+  const tool = textParam(c, 'tool');
+  const profile = profileParam(c);
+  const account = accountParam(c);
+  return {
+    ...(kind ? { kind } : {}),
+    ...(from !== undefined ? { from } : {}),
+    ...(to !== undefined ? { to } : {}),
+    ...(outcome ? { outcome } : {}),
+    ...(server ? { server } : {}),
+    ...(client ? { client } : {}),
+    ...(tool ? { tool } : {}),
+    ...(profile ? { profile } : {}),
+    ...(account ? { account } : {}),
+  };
+}
+
+/** The filters of the search list, which its export takes too. */
+function searchFilter(c: Context): SearchFilter {
+  const from = timeParam(c, 'from');
+  const to = timeParam(c, 'to');
+  const outcome = choiceParam<SearchFollowup>(c, 'outcome', SEARCH_FOLLOWUPS);
+  const client = textParam(c, 'client');
+  const profile = profileParam(c);
+  return {
+    ...(from !== undefined ? { from } : {}),
+    ...(to !== undefined ? { to } : {}),
+    ...(outcome ? { outcome } : {}),
+    ...(client ? { client } : {}),
+    ...(profile ? { profile } : {}),
+  };
+}
+
+/** The page asked for. */
+function pageOf(c: Context): { limit?: number; cursor?: string } {
+  const limit = limitParam(c);
+  const cursor = textParam(c, 'cursor');
+  return { ...(limit !== undefined ? { limit } : {}), ...(cursor ? { cursor } : {}) };
+}
+
+/** A log as a file to save. It can hold private data, so nothing on the way keeps it. */
+function fileAnswer(
+  c: Context,
+  what: 'calls' | 'searches',
+  format: CallExportFormat,
+  parts: Generator<string>,
+): Response {
+  return c.body(textStream(parts), 200, {
+    'content-type': format === 'csv' ? 'text/csv; charset=utf-8' : 'application/json; charset=utf-8',
+    'content-disposition': `attachment; filename="${callExportFileName(what, format)}"`,
+    'cache-control': 'no-store',
+    'x-content-type-options': 'nosniff',
+  });
+}
+
 const iso = (ms: number | undefined) => (ms === undefined ? undefined : new Date(ms).toISOString());
 
 export function registerCallLogRoutes(app: Hono, services: AppServices, _logger: Logger): void {
@@ -139,26 +205,16 @@ export function registerCallLogRoutes(app: Hono, services: AppServices, _logger:
     return c.json(body);
   });
 
-  app.get(CALL_LOG_PATHS.calls, (c) => {
-    const from = timeParam(c, 'from');
-    const to = timeParam(c, 'to');
-    const limit = limitParam(c);
-    const outcome = choiceParam<CallOutcomeName>(c, 'outcome', CALL_OUTCOME_NAMES);
-    const kind = choiceParam<CallKind>(c, 'kind', CALL_KINDS);
-    const filter = {
-      ...(kind ? { kind } : {}),
-      ...(from !== undefined ? { from } : {}),
-      ...(to !== undefined ? { to } : {}),
-      ...(limit !== undefined ? { limit } : {}),
-      ...(outcome ? { outcome } : {}),
-      ...(textParam(c, 'server') ? { server: textParam(c, 'server') } : {}),
-      ...(textParam(c, 'client') ? { client: textParam(c, 'client') } : {}),
-      ...(textParam(c, 'tool') ? { tool: textParam(c, 'tool') } : {}),
-      ...(profileParam(c) ? { profile: profileParam(c) } : {}),
-      ...(accountParam(c) ? { account: accountParam(c) } : {}),
-      ...(textParam(c, 'cursor') ? { cursor: textParam(c, 'cursor') } : {}),
-    };
-    return c.json(log().listCalls(filter) satisfies CallListResponse);
+  app.get(CALL_LOG_PATHS.calls, (c) =>
+    c.json(log().listCalls({ ...callFilter(c), ...pageOf(c) }) satisfies CallListResponse),
+  );
+
+  // Every call that matches, as a file (change 041).
+  app.get(CALL_LOG_PATHS.exportCalls, (c) => {
+    const format = choiceParam<CallExportFormat>(c, 'format', CALL_EXPORT_FORMATS) ?? 'json';
+    const bodies = choiceParam(c, 'bodies', ['true', 'false']) === 'true';
+    const exportedAt = new Date(log().clock()).toISOString();
+    return fileAnswer(c, 'calls', format, exportCalls(log(), callFilter(c), { format, bodies, exportedAt }));
   });
 
   app.get(`${CALL_LOG_PATHS.calls}/:id{[0-9]+}`, (c) => {
@@ -238,21 +294,14 @@ export function registerCallLogRoutes(app: Hono, services: AppServices, _logger:
 
   // ---- Searches
 
-  app.get(CALL_LOG_PATHS.searches, (c) => {
-    const from = timeParam(c, 'from');
-    const to = timeParam(c, 'to');
-    const limit = limitParam(c);
-    const outcome = choiceParam<SearchFollowup>(c, 'outcome', SEARCH_FOLLOWUPS);
-    const filter = {
-      ...(from !== undefined ? { from } : {}),
-      ...(to !== undefined ? { to } : {}),
-      ...(limit !== undefined ? { limit } : {}),
-      ...(outcome ? { outcome } : {}),
-      ...(textParam(c, 'client') ? { client: textParam(c, 'client') } : {}),
-      ...(profileParam(c) ? { profile: profileParam(c) } : {}),
-      ...(textParam(c, 'cursor') ? { cursor: textParam(c, 'cursor') } : {}),
-    };
-    return c.json(log().listSearches(filter) satisfies SearchListResponse);
+  app.get(CALL_LOG_PATHS.searches, (c) =>
+    c.json(log().listSearches({ ...searchFilter(c), ...pageOf(c) }) satisfies SearchListResponse),
+  );
+
+  app.get(CALL_LOG_PATHS.exportSearches, (c) => {
+    const format = choiceParam<CallExportFormat>(c, 'format', CALL_EXPORT_FORMATS) ?? 'json';
+    const exportedAt = new Date(log().clock()).toISOString();
+    return fileAnswer(c, 'searches', format, exportSearches(log(), searchFilter(c), { format, exportedAt }));
   });
 
   // ---- Running a script (the Tester's Script mode, `mcpier exec`): `execute` with the admin era,

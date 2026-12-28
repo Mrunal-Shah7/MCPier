@@ -42,7 +42,7 @@ const CLIENTS: ClientsResponse = {
       servers: ['github'],
       lastChange: { id: 'c1', at: new Date().toISOString(), kind: 'apply' },
     }),
-    base('cursor', 'Cursor', {
+    base('cursor', 'Grok Build (formerly Cursor)', {
       entries: [
         {
           name: 'mcpier',
@@ -138,7 +138,7 @@ describe('the Clients page', () => {
   it('shows each card in its state, with the reasons and the parse position only', async () => {
     fakeApi(routes(allBackups));
     renderApp('/clients');
-    const cursor = await screen.findByRole('region', { name: 'Cursor' });
+    const cursor = await screen.findByRole('region', { name: 'Grok Build (formerly Cursor)' });
     expect(within(cursor).getAllByText('Outdated')).toHaveLength(2);
     expect(within(cursor).getByText('uses port 1234; MCPier uses 47800')).toBeInTheDocument();
     expect(within(cursor).getByText('the profile "gone" no longer exists')).toBeInTheDocument();
@@ -277,9 +277,9 @@ describe('the Clients page', () => {
     expect(currentLocation()).toBe('/clients?profile=work&tab=manual');
     expect(screen.getByRole('heading', { name: 'Manual setup' })).toBeInTheDocument();
     expect(await screen.findByRole('tab', { name: 'Codex' })).toHaveAttribute('aria-selected', 'true');
-    await user.click(screen.getByRole('tab', { name: 'Cursor' }));
+    await user.click(screen.getByRole('tab', { name: 'Grok Build (formerly Cursor)' }));
     expect(
-      within(screen.getByRole('group', { name: 'Cursor snippet' })).getByText(
+      within(screen.getByRole('group', { name: 'Grok Build (formerly Cursor) snippet' })).getByText(
         /"url": "http:\/\/127\.0\.0\.1:47800\/mcp"/,
       ),
     ).toBeInTheDocument();
@@ -337,7 +337,7 @@ describe('the Import page', () => {
             body: preview({
               kind: 'import',
               client: 'cursor',
-              label: 'Cursor',
+              label: 'Grok Build (formerly Cursor)',
               removed: remove,
               servers: servers(remove, selected) as never,
               notes: kept ? [DUPLICATE_NOTE] : [],
@@ -355,7 +355,10 @@ describe('the Import page', () => {
     expect(screen.getByText('OAuth')).toBeInTheDocument();
     expect(screen.getByText('Ignored: oauth.redirectUri')).toBeInTheDocument();
     expect(
-      within(screen.getByRole('group', { name: 'In Cursor: github' })).getByRole('button', { name: 'Keep' }),
+      within(screen.getByRole('group', { name: 'In Grok Build (formerly Cursor): github' })).getByRole(
+        'button',
+        { name: 'Keep' },
+      ),
     ).toHaveAttribute('aria-pressed', 'true');
     await user.click(screen.getByRole('button', { name: 'Remove all' }));
     await waitFor(() => expect(bodies.at(-1)).toMatchObject({ remove: ['github', 'linear'] }));
@@ -363,9 +366,12 @@ describe('the Import page', () => {
     await user.click(screen.getByRole('button', { name: 'Keep all' }));
     await waitFor(() => expect(bodies.at(-1)).toMatchObject({ remove: [] }));
     await user.click(
-      within(screen.getByRole('group', { name: 'In Cursor: linear' })).getByRole('button', {
-        name: 'Remove',
-      }),
+      within(screen.getByRole('group', { name: 'In Grok Build (formerly Cursor): linear' })).getByRole(
+        'button',
+        {
+          name: 'Remove',
+        },
+      ),
     );
     await waitFor(() =>
       expect(bodies.at(-1)).toMatchObject({ remove: ['linear'], servers: ['github', 'linear'] }),
@@ -394,7 +400,7 @@ describe('the Import page', () => {
             body: preview({
               kind: 'import',
               client: 'cursor',
-              label: 'Cursor',
+              label: 'Grok Build (formerly Cursor)',
               servers: servers(remove, selected) as never,
             }),
           };
@@ -436,7 +442,7 @@ describe('Clients on Linux', () => {
             restart: '',
             unavailable: 'Claude Desktop is not available on Linux.',
           }),
-          base('cursor', 'Cursor', { file: '/home/ann/.cursor/mcp.json' }),
+          base('cursor', 'Grok Build (formerly Cursor)', { file: '/home/ann/.cursor/mcp.json' }),
         ],
       },
       'GET /api/clients/history': { changes: [] },

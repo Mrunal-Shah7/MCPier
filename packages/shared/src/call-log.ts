@@ -159,6 +159,25 @@ export interface CallListResponse {
   nextCursor?: string;
 }
 
+/** The forms `GET /api/calls/export` and `/api/searches/export` write (change 041). */
+export const CALL_EXPORT_FORMATS = ['json', 'csv'] as const;
+export type CallExportFormat = (typeof CALL_EXPORT_FORMATS)[number];
+
+/** One call of an export: as the list has it, and with `bodies=true` what was stored of it. */
+export interface ExportedCall extends CallListItem {
+  arguments?: StoredBody;
+  result?: StoredBody;
+}
+
+/** `mcpier-calls-2026-12-28.csv` */
+export function callExportFileName(
+  what: 'calls' | 'searches',
+  format: CallExportFormat,
+  date = new Date(),
+): string {
+  return `mcpier-${what}-${date.toISOString().slice(0, 10)}.${format}`;
+}
+
 export interface SearchSummary {
   id: number;
   at: string;
@@ -258,7 +277,10 @@ export const CALL_LOG_PATHS = {
   callImage: (id: number | string, index: number | string) =>
     `/api/calls/${encodeURIComponent(String(id))}/images/${encodeURIComponent(String(index))}`,
   stats: '/api/calls/stats',
+  /** `GET` with the list's filters, `format=json|csv` and `bodies=true`: every call that matches, as a file. */
+  exportCalls: '/api/calls/export',
   searches: '/api/searches',
+  exportSearches: '/api/searches/export',
   /** `POST { arguments }`: the validation `call_tool` would run. */
   validate: (fullName: string) => `/api/tools/${toolPath(fullName)}/validate`,
   /** `POST` a Tester run (see `TesterCallRequest`). */

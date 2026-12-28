@@ -4,7 +4,7 @@
 // files are never read or written.
 import { existsSync, realpathSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
-import { CLIENT_IDS, CLIENT_LABELS, type ClientFileFormat, type ClientId } from '@mcpier/shared';
+import { CLIENT_IDS, CLIENT_LABELS, VSCODE_NOTE, type ClientFileFormat, type ClientId } from '@mcpier/shared';
 import { CLAUDE_STORE_PACKAGE, getPlatform } from '../platform/index.js';
 import { CLIENT_ROOT_ENV } from '../platform/test-guard.js';
 import type { ClientFolders, ClientLocation } from '../platform/types.js';
@@ -45,12 +45,17 @@ const FORMATS: Record<ClientId, { format: ClientFileFormat; container: string; r
   cursor: {
     format: 'json',
     container: 'mcpServers',
-    restart: 'Cursor usually picks this up by itself; if not, restart Cursor.',
+    restart: 'Grok Build usually picks this up by itself; if not, restart it.',
   },
   vscode: {
     format: 'jsonc',
     container: 'servers',
-    restart: 'VS Code picks this up by itself ("MCP: List Servers" shows it).',
+    restart: `VS Code picks this up by itself ("MCP: List Servers" shows it). ${VSCODE_NOTE}`,
+  },
+  copilot: {
+    format: 'json',
+    container: 'mcpServers',
+    restart: 'Start a new Copilot session.',
   },
   codex: {
     format: 'toml',

@@ -9,7 +9,9 @@ entry before anything else. This file keeps the latest five entries; older ones 
 _One line per open branch: `` `branch` `` (TR-nnn, change NNN): what is left. Added when the branch is cut,
 removed after it merges._
 
-None. Change 039 (TR-092) is merged (PR 47).
+None. Changes 040 to 044 (TR-087, TR-088, TR-091, TR-093 to TR-095) are merged (PR 49), not on npm yet.
+
+Change 039 (TR-092) is merged (PR 47).
 
 Change 038 (TR-089, TR-090) is merged (PR 45) and 2.6.0 is published.
 
@@ -37,6 +39,20 @@ Changes 009 (TR-043) and 010 (TR-042) are merged (PR 28) and released in 2.2.0. 
 Change 007 (TR-040) is merged (PR 25); AC-7 against real GitHub is left for the owner after the release.
 
 2.1.1 is published (PR 24).
+
+## 2026-12-28 - Export, backup choice, Copilot, and a look at the server (TR-087, TR-088, TR-091, TR-093 to TR-095, changes 040 to 044)
+
+- **Done:** 2.6.0's website text merged (PR 47, PR 48). On `feature/export-and-backup-choices`: long dialogs stay in the window, the call log can be exported, a backup can leave
+  secrets out, GitHub Copilot is a client, Cursor is shown as Grok Build, pnpm and undici updated. A fresh reader's findings are fixed. The website's server was looked at, read-only:
+  its nginx file is the one our new one was made from, and nothing is in the way of the setup.
+- **Left for the owner:** the go-ahead for each step of the server's setup.
+- **Next:** the setup in [apps/site/server/README.md](../apps/site/server/README.md); then a release with this branch, and after it the website's text and new pictures.
+- **Still running:** nothing. `/var/tmp/mcpier-try` (Node 24 for the Linux tests) stays in the owner's Ubuntu.
+- **Settings changed and not put back:** none.
+- **Slowed down by:**
+  - Another program used the whole processor: full Windows runs took twice as long, and time limits failed.
+  - Files edited while a full run was going made that run worthless.
+  - pnpm waited for ever when it should fetch its next version without that version in the lock file.
 
 ## 2026-12-28 - Release 2.6.0 prepared, with safer dependencies (TR-089, TR-090, change 038)
 
@@ -99,19 +115,3 @@ Change 007 (TR-040) is merged (PR 25); AC-7 against real GitHub is left for the 
   - The usage limit stopped the verifier once.
   - User services in WSL end with the last command: a walk needs one command held open.
   - WSL adds the Windows `PATH`, so a script there finds the Windows pnpm first.
-
-## 2026-12-27 - The owner can edit what MCPier's own tools tell the model (TR-071, TR-078, TR-080, TR-081, changes 028, 033 and 035)
-
-- **Done:** change 033 finished: tests, CLI, dashboard panel, documents. Walked, with a real Claude Code quoting both edited
-  texts; the verifier's and the reviewer's points fixed. The plan of 028 written, reviewed with EGM, its 44 points fixed, and agreed. That
-  review found TR-081, fixed as change 035. 028 is built, reviewed and shown in Claude Code, natively and through
-  `load_skill`. All three are merged onto `development`.
-- **Left for the owner:** nothing.
-- **Next:** the plan of 031 (Linux), before 014; the open questions of 034; 031 before 014; 030 at any time.
-  TR-076, an end-to-end test that fails now and then.
-- **Still running:** nothing.
-- **Settings changed and not put back:** none.
-- **Slowed down by:**
-  - The usage limit ended the session twice in the middle of the work, and stopped the Claude Code check until it reset.
-  - Another program loaded the machine for an hour: two full test runs had 13 and 22 failures, nearly all time limits.
-  - Two halves of the dashboard's tests at once overload the machine: tests time out that pass alone.

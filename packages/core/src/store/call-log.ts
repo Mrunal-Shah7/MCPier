@@ -100,6 +100,8 @@ export interface CallFilter {
    * `script`: scripts only; `skill`: reads of skills only.
    */
   kind?: CallKind;
+  /** With `all`: a script's own calls are listed beside it too (an export). */
+  inner?: boolean;
   cursor?: string;
   limit?: number;
 }
@@ -175,6 +177,15 @@ function decodeCursor(cursor: string | undefined): number | undefined {
   if (!match) throw new InvalidCursorError();
   return Number(match[1]);
 }
+
+const storedBodies = (
+  row: Pick<CallRow, 'arguments' | 'arguments_truncated' | 'result' | 'result_truncated'>,
+): Pick<CallDetail, 'arguments' | 'result'> => ({
+  ...(row.arguments != null
+    ? { arguments: { text: row.arguments, truncated: row.arguments_truncated === 1 } }
+    : {}),
+  ...(row.result != null ? { result: { text: row.result, truncated: row.result_truncated === 1 } } : {}),
+});
 
 const likeContains = (text: string) => `%${text.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
 
@@ -568,7 +579,7 @@ export class CallLog extends EventEmitter<{ recorded: [CallSummary] }> implement
     else if (kind === 'skill') where.push('skill IS NOT NULL');
     // A script's own calls are nested under it, except when looking for calls by something the
     // script's own row does not have: a server, a tool, an account or an outcome.
-    else if (!filter.server && !filter.tool && !filter.account && !filter.outcome)
+    else if (!filter.inner && !filter.server && !filter.tool && !filter.account && !filter.outcome)
       where.push('parent_id IS NULL');
     const rows = this.db
       .prepare(
@@ -589,9 +600,7 @@ export class CallLog extends EventEmitter<{ recorded: [CallSummary] }> implement
     if (!row) return undefined;
     const detail: CallDetail = this.toSummary(row);
     if (row.bodies_stored === 1) {
-      if (row.arguments != null)
-        detail.arguments = { text: row.arguments, truncated: row.arguments_truncated === 1 };
-      if (row.result != null) detail.result = { text: row.result, truncated: row.result_truncated === 1 };
+      Object.assign(detail, storedBodies(row));
     }
     if (row.script === 1) {
       const inner = this.db
@@ -616,6 +625,20 @@ export class CallLog extends EventEmitter<{ recorded: [CallSummary] }> implement
         : this.imagesOf(`${columns} WHERE call_id = ? ORDER BY idx`, id);
     if (images.length > 0) detail.images = images;
     return detail;
+  }
+
+  /** The stored bodies of some calls, by id; a call without any is left out. */
+  bodiesOf(ids: readonly number[]): Map<number, Pick<CallDetail, 'arguments' | 'result'>> {
+    const rows = this.db
+      .prepare(
+        `SELECT id, arguments, arguments_truncated, result, result_truncated FROM calls
+         WHERE bodies_stored = 1 AND id IN (SELECT value FROM json_each(?))`,
+      )
+      .all(JSON.stringify(ids)) as Pick<
+      CallRow,
+      'id' | 'arguments' | 'arguments_truncated' | 'result' | 'result_truncated'
+    >[];
+    return new Map(rows.map((row) => [row.id, storedBodies(row)]));
   }
 
   /** The effective follow-up: an unlinked search becomes `none` once its 5 minutes are up. */

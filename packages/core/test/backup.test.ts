@@ -6,7 +6,7 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import type { BackupFile, McpierConfigInput, System } from '@mcpier/shared';
+import { typedInCredentials, type BackupFile, type McpierConfigInput, type System } from '@mcpier/shared';
 import {
   BackupService,
   ConfigService,
@@ -146,6 +146,96 @@ describe('backup', () => {
     expect(all.settings).toMatchObject({ port: 47900, logRetentionDays: 7 });
     expect(all.profiles.map((profile) => profile.name)).toEqual(['work', 'local']);
     await expect(old.backup.export({ servers: ['nope'] })).rejects.toThrow('No server named "nope"');
+  });
+
+  it('without secrets: no passphrase, no value, and a restore names what is missing and keeps what is here (TR-095)', async () => {
+    const old = await computer(OLD_HOME, OLD_CONFIG, {
+      'files-token': 'ft-123456789',
+      'gh-token': 'gh-abcdefgh',
+    });
+    let read = 0;
+    const get = old.store.get.bind(old.store);
+    old.store.get = (name) => {
+      read++;
+      return get(name);
+    };
+    const file = await old.backup.export({ secrets: false });
+    expect(read).toBe(0);
+    expect(file.secrets).toBeUndefined();
+    expect(file.missingSecrets).toBeUndefined();
+    const text = JSON.stringify(file);
+    expect(text).not.toContain('ft-123456789');
+    expect(text).not.toContain('gh-abcdefgh');
+    expect(text).toContain('secret:gh-token');
+    // A passphrase that is not needed changes nothing.
+    expect((await old.backup.export({ secrets: false, passphrase: 'x' })).secrets).toBeUndefined();
+
+    const next = await computer(OLD_HOME, { servers: [] }, { 'gh-token': 'mine-stays' });
+    const preview = await next.backup.preview({ backup: file });
+    expect(preview.secrets.map(({ name, exists, included }) => [name, exists, included])).toEqual([
+      ['files-token', false, false],
+      ['gh-token', true, false],
+    ]);
+    // Even when the secret here was chosen to be overwritten: there is nothing to do it with.
+    const result = await next.backup.restore({ backup: file, secrets: { 'gh-token': 'overwrite' } });
+    expect(result.secretsStored).toEqual([]);
+    expect(result.secretsMissing).toEqual(['files-token']);
+    expect(await next.store.get('gh-token')).toBe('mine-stays');
+  });
+
+  it('names what looks like a credential typed into an entry, never its value (TR-095)', () => {
+    const servers = [
+      {
+        name: 'github',
+        headers: { Authorization: 'Bearer typed-in-1', Accept: 'json' },
+        oauth: { clientId: 'x', clientSecret: 'typed-in-2' },
+        accounts: [{ name: 'work', headers: { 'X-Api-Key': 'typed-in-3' } }],
+      },
+      { name: 'files', env: { API_TOKEN: 'secret:t', MY_PASSWORD: 'typed-in-4', HOME: 'x', EMPTY_KEY: '' } },
+      { name: 'odd', env: 'not a map', accounts: 'none', args: 'none', url: 'no address' },
+      {
+        name: 'args',
+        args: [
+          '-y',
+          'x',
+          '--api-key',
+          'typed-in-5',
+          '--token=typed-in-6',
+          '-e',
+          'DB_PASS=typed-in-7',
+          '--header',
+        ].concat(
+          'Authorization: Bearer typed-in-8',
+          'postgres://me:typed-in-9@host/db',
+          '--key',
+          '--verbose',
+          'C:\\files',
+          'https://host/plain?page=2',
+        ),
+        env: { DATABASE_URL: 'postgres://me:typed-in-10@host/db', SITE: 'https://host/x' },
+      },
+      {
+        name: 'address',
+        url: 'https://host/mcp?api_key=typed-in-11&page=1',
+        headers: { Cookie: 'a=typed-in-12' },
+      },
+    ];
+    const places = typedInCredentials({ servers });
+    expect(places).toEqual([
+      'github: header Authorization',
+      'github: OAuth client secret',
+      'github, account work: header X-Api-Key',
+      'files: variable MY_PASSWORD',
+      'args: argument --api-key',
+      'args: argument --token',
+      'args: argument DB_PASS',
+      'args: argument Authorization',
+      'args: an argument, sign-in in its address',
+      'args: variable DATABASE_URL',
+      'address: address, parameter api_key',
+      'address: header Cookie',
+    ]);
+    expect(places.join()).not.toContain('typed-in');
   });
 });
 

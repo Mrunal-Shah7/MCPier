@@ -184,16 +184,15 @@ describe('gateway HTTP surface', () => {
     expect(asset.headers['content-type']).toContain('text/javascript');
     expect(asset.body).toBe('console.log("asset");');
 
-    for (const path of [
-      '/servers/github',
-      '/missing.png',
-      '/..%2f..%2fpackage.json',
-      '/%2e%2e/%2e%2e/secret',
-    ]) {
+    for (const path of ['/servers/github', '/missing.png', '/..%2f..%2fpackage.json']) {
       const fallback = await httpRequest(t.port, { path });
       expect(fallback.status).toBe(200);
       expect(fallback.body).toContain('placeholder index');
     }
+
+    // An encoded ".." is refused by the web server itself since @hono/node-server 2.1.6 (TR-089).
+    const dots = await httpRequest(t.port, { path: '/%2e%2e/%2e%2e/secret' });
+    expect(dots.status).toBe(400);
   });
 
   it('rejects non-GET requests outside /api', async () => {

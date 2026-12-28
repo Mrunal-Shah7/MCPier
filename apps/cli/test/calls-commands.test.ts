@@ -75,5 +75,8 @@ it('counts a time back from now', () => {
   const now = Date.parse('2026-12-28T12:00:00Z');
   expect(timeOption('24h', '--since', now)).toBe('2026-12-27T12:00:00.000Z');
   expect(timeOption('7d', '--since', now)).toBe('2026-12-21T12:00:00.000Z');
+  // A day is this computer's day, all of it.
+  expect(timeOption('2026-12-01', '--since', now)).toBe(new Date(2026, 11, 1).toISOString());
+  expect(timeOption('2026-12-01', '--until', now)).toBe(new Date(2026, 11, 1, 23, 59, 59, 999).toISOString());
   expect(timeOption('2026-12-01T00:00:00Z', '--since', now)).toBe('2026-12-01T00:00:00.000Z');
 });

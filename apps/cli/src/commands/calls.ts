@@ -1,5 +1,6 @@
 // `mcpier calls export` (change 041): the call log, or the search log, as a JSON or CSV file. The file is
 // written as it arrives, under another name until it is whole.
+import { randomBytes } from 'node:crypto';
 import { createWriteStream, existsSync, renameSync, rmSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { Readable } from 'node:stream';
@@ -32,10 +33,17 @@ export interface CallsExportOptions {
 
 const UNIT_MS = { m: 60_000, h: 3_600_000, d: 86_400_000 } as const;
 
-/** `7d`, `24h` and `30m` count back from now; anything else is a time such as 2026-12-28T09:00. */
+/**
+ * `7d`, `24h` and `30m` count back from now. A day alone is the whole day here, so it begins or, for
+ * `--until`, ends at midnight of this computer's time. Anything else is a time such as 2026-12-28T09:00.
+ */
 export function timeOption(text: string, option: string, now = Date.now()): string {
   const back = /^(\d+)([mhd])$/.exec(text);
-  const ms = back ? now - Number(back[1]) * UNIT_MS[back[2] as keyof typeof UNIT_MS] : Date.parse(text);
+  const day = /^\d{4}-\d\d-\d\d$/.test(text);
+  const ms = back
+    ? now - Number(back[1]) * UNIT_MS[back[2] as keyof typeof UNIT_MS]
+    : // Without a time JavaScript would take the day for one in UTC.
+      Date.parse(day ? `${text}T${option === '--until' ? '23:59:59.999' : '00:00:00'}` : text);
   const time = new Date(ms);
   if (Number.isNaN(time.getTime())) {
     throw new CliError(`${option} is not a time: "${text}".`, {
@@ -88,18 +96,24 @@ export async function callsExport(file: string | undefined, options: CallsExport
     try {
       await pipeline(body, process.stdout, { end: false });
     } catch (error) {
-      // `| head` closes the pipe when it has enough.
-      if ((error as NodeJS.ErrnoException).code !== 'EPIPE') throw error;
+      // `| head` closes the pipe when it has enough (Windows calls that EOF).
+      if (!['EPIPE', 'EOF'].includes((error as NodeJS.ErrnoException).code ?? '')) throw error;
     }
     return 0;
   }
-  const part = `${target}.part`;
+  const part = `${target}.${randomBytes(4).toString('hex')}.part`;
+  // Ctrl+C leaves nothing behind either.
+  const interrupted = () => stop.abort();
+  process.once('SIGINT', interrupted);
   try {
-    await pipeline(body, createWriteStream(part));
+    await pipeline(body, createWriteStream(part, { flags: 'wx' }), { signal: stop.signal });
+    if (existsSync(target) && !options.force) throw new Error(`${target} was made meanwhile`);
     renameSync(part, target);
   } catch (error) {
     rmSync(part, { force: true });
     throw new CliError(`The export was not finished; nothing was written: ${(error as Error).message}`);
+  } finally {
+    process.off('SIGINT', interrupted);
   }
   console.log(`Saved the ${what} to ${target}.`);
   if (options.bodies) console.log('It holds arguments and results, which can be private.');

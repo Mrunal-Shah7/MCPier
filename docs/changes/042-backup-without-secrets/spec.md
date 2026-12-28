@@ -16,7 +16,8 @@
 - **CLI:** `mcpier backup --no-secrets`.
 - **API:** `secrets: false` in the request; left out it means true.
 - **Values typed into a server's entry** instead of the secret store are part of the entry and stay in the file, as today. When a backup without secrets
-  still holds some that look like credentials, the dashboard and the CLI name their places, never the values.
+  still holds some that look like credentials, the dashboard and the CLI name their places, never the values. They always say that what is typed into an
+  entry is in the file as it is.
 
 ## What will not change
 
@@ -27,7 +28,8 @@
 
 - Servers without secrets: no box, as today no passphrase.
 - A passphrase given together with `secrets: false` is not used.
-- What looks like a credential is decided as in Import, by the name of the variable or header; OAuth client secrets count too.
+- What looks like a credential goes by the name of a variable, header, argument or address parameter, and by a password in an address; OAuth client
+  secrets count too.
 
 ## Alternatives considered
 
@@ -36,7 +38,8 @@
 
 ## Risks and limits
 
-- **A file without secrets may feel safe to publish.** Names, addresses, paths and typed-in values are still in it; the credentials among them are named.
+- **A file without secrets may feel safe to publish.** Names, addresses, paths and typed-in values are still in it, and both places say so. What looks like
+  a credential is named; that can miss some.
 
 ## Acceptance criteria
 

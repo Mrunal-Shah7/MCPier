@@ -222,28 +222,71 @@ export function backupFileName(date = new Date()): string {
   return `${BACKUP_FILE_PREFIX}-${date.toISOString().slice(0, 10)}.json`;
 }
 
+/** Broader than Import's rule: this only names places, it moves nothing. */
+const credentialName = (location: 'env' | 'header', name: string) =>
+  looksSensitive(location, name) || /PASS|PWD|COOKIE|CREDENTIAL/i.test(name);
+
+/** What an address holds that looks like a credential: a password before the host, or a named parameter. */
+function credentialsInUrl(text: string): string[] {
+  let url: URL;
+  try {
+    url = new URL(text);
+  } catch {
+    return [];
+  }
+  return [
+    ...(url.password || (url.username && /^https?:$/.test(url.protocol)) ? ['sign-in'] : []),
+    ...[...url.searchParams]
+      .filter(([name, value]) => value && credentialName('env', name))
+      .map(([name]) => `parameter ${name}`),
+  ];
+}
+
+/** `--api-key x`, `--api-key=x`, `TOKEN=x` (after `-e`) and `Authorization: Bearer x` (after `--header`). */
+function credentialsInArgs(args: string[]): string[] {
+  return args.flatMap((arg, index) => {
+    const header = /^([A-Za-z][\w-]*):\s*\S/.exec(arg);
+    if (header && !/^[a-z][\w+.-]*:\/\//i.test(arg) && credentialName('header', header[1]!))
+      return [`argument ${header[1]!}`];
+    const pair = /^(-{0,2}[A-Za-z_][\w-]*)=(.+)$/s.exec(arg);
+    if (pair) {
+      if (credentialName('env', pair[1]!)) return [`argument ${pair[1]!}`];
+      return credentialsInUrl(pair[2]!).map((what) => `argument ${pair[1]!}, ${what}`);
+    }
+    const next = args[index + 1];
+    if (/^--?[A-Za-z][\w-]*$/.test(arg))
+      return credentialName('env', arg) && next && !next.startsWith('-') ? [`argument ${arg}`] : [];
+    return credentialsInUrl(arg).map((what) => `an argument, ${what} in its address`);
+  });
+}
+
 /**
  * Where a backup's servers hold what looks like a credential typed into the entry itself, not kept as a
- * secret: `github: header Authorization`. These stay in a backup without secrets. Never a value.
+ * secret: `github: header Authorization`. These stay in a backup without secrets. Never a value. It goes by
+ * names and by the form of addresses, so it can miss some.
  */
 export function typedInCredentials(backup: Pick<BackupFile, 'servers'>): string[] {
   const isMap = (value: unknown): value is Record<string, unknown> =>
     typeof value === 'object' && value !== null && !Array.isArray(value);
   const of = (holder: Record<string, unknown>, name: string): string[] => {
     const found = (field: 'env' | 'headers', location: 'env' | 'header', word: string) =>
-      Object.entries(isMap(holder[field]) ? holder[field] : {}).flatMap(([key, value]) =>
-        typeof value === 'string' && value && !isSecretRef(value, location) && looksSensitive(location, key)
-          ? [`${name}: ${word} ${key}`]
-          : [],
-      );
+      Object.entries(isMap(holder[field]) ? holder[field] : {}).flatMap(([key, value]) => {
+        if (typeof value !== 'string' || !value || isSecretRef(value, location)) return [];
+        return credentialName(location, key) || credentialsInUrl(value).length > 0 ? [`${word} ${key}`] : [];
+      });
     const clientSecret = isMap(holder.oauth) ? holder.oauth.clientSecret : undefined;
+    const args = Array.isArray(holder.args) ? holder.args.filter((arg) => typeof arg === 'string') : [];
     return [
+      ...(typeof holder.url === 'string'
+        ? credentialsInUrl(holder.url).map((what) => `address, ${what}`)
+        : []),
+      ...credentialsInArgs(args),
       ...found('env', 'env', 'variable'),
       ...found('headers', 'header', 'header'),
       ...(typeof clientSecret === 'string' && clientSecret && !isSecretRef(clientSecret, 'env')
-        ? [`${name}: OAuth client secret`]
+        ? ['OAuth client secret']
         : []),
-    ];
+    ].map((place) => `${name}: ${place}`);
   };
   return backup.servers.flatMap((server) => {
     const name = String(server.name);

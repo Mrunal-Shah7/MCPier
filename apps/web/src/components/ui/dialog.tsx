@@ -56,13 +56,16 @@ function DialogContent({
         )}
         {...props}
       >
-        <div data-slot="dialog-body" className="grid min-h-0 gap-4 overflow-y-auto p-6 *:min-w-0">
+        <div
+          data-slot="dialog-body"
+          className="grid min-h-0 scroll-pb-32 gap-4 overflow-y-auto p-6 *:min-w-0"
+        >
           {children}
         </div>
         {showCloseButton && (
           <DialogPrimitive.Close
             data-slot="dialog-close"
-            className="absolute top-4 right-4 rounded-xs opacity-70 ring-offset-background motion-control hover:opacity-100 focus:ring-2 focus:ring-ring focus:ring-offset-2 focus:outline-hidden disabled:pointer-events-none data-[state=open]:bg-accent data-[state=open]:text-muted-foreground [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4"
+            className="absolute top-4 right-4 rounded-xs bg-panel opacity-70 ring-offset-background motion-control hover:opacity-100 focus:ring-2 focus:ring-ring focus:ring-offset-2 focus:outline-hidden disabled:pointer-events-none data-[state=open]:bg-accent data-[state=open]:text-muted-foreground [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4"
           >
             <XIcon />
             <span className="sr-only">Close</span>

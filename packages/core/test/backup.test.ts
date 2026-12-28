@@ -192,7 +192,33 @@ describe('backup', () => {
         accounts: [{ name: 'work', headers: { 'X-Api-Key': 'typed-in-3' } }],
       },
       { name: 'files', env: { API_TOKEN: 'secret:t', MY_PASSWORD: 'typed-in-4', HOME: 'x', EMPTY_KEY: '' } },
-      { name: 'odd', env: 'not a map', accounts: 'none' },
+      { name: 'odd', env: 'not a map', accounts: 'none', args: 'none', url: 'no address' },
+      {
+        name: 'args',
+        args: [
+          '-y',
+          'x',
+          '--api-key',
+          'typed-in-5',
+          '--token=typed-in-6',
+          '-e',
+          'DB_PASS=typed-in-7',
+          '--header',
+        ].concat(
+          'Authorization: Bearer typed-in-8',
+          'postgres://me:typed-in-9@host/db',
+          '--key',
+          '--verbose',
+          'C:\\files',
+          'https://host/plain?page=2',
+        ),
+        env: { DATABASE_URL: 'postgres://me:typed-in-10@host/db', SITE: 'https://host/x' },
+      },
+      {
+        name: 'address',
+        url: 'https://host/mcp?api_key=typed-in-11&page=1',
+        headers: { Cookie: 'a=typed-in-12' },
+      },
     ];
     const places = typedInCredentials({ servers });
     expect(places).toEqual([
@@ -200,7 +226,16 @@ describe('backup', () => {
       'github: OAuth client secret',
       'github, account work: header X-Api-Key',
       'files: variable MY_PASSWORD',
+      'args: argument --api-key',
+      'args: argument --token',
+      'args: argument DB_PASS',
+      'args: argument Authorization',
+      'args: an argument, sign-in in its address',
+      'args: variable DATABASE_URL',
+      'address: address, parameter api_key',
+      'address: header Cookie',
     ]);
+    expect(places.join()).not.toContain('typed-in');
   });
 });
 

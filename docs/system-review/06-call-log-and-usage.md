@@ -42,10 +42,10 @@ A record of every tool call and search, and the views over it: the Call log, Usa
   call's images" [code; tested: `call-images.test.ts`, `migration-7.test.ts`]. Images are not redacted. Writes are queued and flushed every 250 ms and on
   shutdown (`FLUSH_INTERVAL_MS`) [code].
 - **Retention:** `logRetentionDays`, 30 by default, at least 1; old rows deleted in batches of 1,000 [code].
-  **Export** (`GET /api/calls/export`, `/api/searches/export`; `store/call-export.ts`) writes every record that matches, a page at a time, scripts' own
+- **Export** (`GET /api/calls/export`, `/api/searches/export`; `store/call-export.ts`) writes every record that matches, a page at a time, scripts' own
   calls included. Bodies only with `bodies=true`; images never. In CSV a text that a spreadsheet would run as a formula begins with `'` [tested:
   `call-export.test.ts`; walked].
-  "Clear log" (`DELETE /api/calls?confirm=true`) deletes every call and search [code; SPEC.md 8].
+- **Clear log** (`DELETE /api/calls?confirm=true`) deletes every call and search [code; SPEC.md 8].
 - **Estimated tokens:** computed when read, `ceil(bytes / 4)` (`estimateTokens`, `packages/shared/src/usage.ts`)
   [code].
 - **Damage:** an unopenable or failing file is renamed `mcpier.db.corrupt-<time>` and recreated; if that fails,

@@ -30,7 +30,7 @@ MCPier sits in the middle. Your clients connect to **one** local endpoint, MCPie
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/Mrunal-Shah7/mcpier/main/assets/architecture-dark.svg?sanitize=true">
     <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/Mrunal-Shah7/mcpier/main/assets/architecture-light.svg?sanitize=true">
-    <img alt="MCPier architecture: Claude Code, Claude Desktop, Codex, Cursor, VS Code and any MCP client connect to one MCPier endpoint. MCPier connects to local stdio servers and remote Streamable HTTP servers that use OAuth or header authentication." src="https://raw.githubusercontent.com/Mrunal-Shah7/mcpier/main/assets/architecture-dark.svg?sanitize=true" width="100%">
+    <img alt="MCPier architecture: Claude Code, Claude Desktop, Codex, Cursor (now Grok Build), VS Code and any MCP client connect to one MCPier endpoint. MCPier connects to local stdio servers and remote Streamable HTTP servers that use OAuth or header authentication." src="https://raw.githubusercontent.com/Mrunal-Shah7/mcpier/main/assets/architecture-dark.svg?sanitize=true" width="100%">
   </picture>
 </p>
 

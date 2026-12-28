@@ -117,9 +117,14 @@ export async function backupCommand(
       `Secrets are named without their values: ${used.map((secret) => secret.name).join(', ')}. After a restore, add them with: mcpier secret set <name>`,
     );
   }
+  if (!withSecrets) {
+    console.log(
+      "Addresses, arguments and everything else typed into a server's entry are in the file as they are.",
+    );
+  }
   if (typedIn.length > 0) {
     console.log(
-      `Still in the file, because typed into the server's entry instead of kept as a secret: ${typedIn.join('; ')}.`,
+      `These look like credentials: ${typedIn.join('; ')}. Keep them as secrets before you give the file to anybody.`,
     );
   }
   if (backup.missingSecrets?.length) {

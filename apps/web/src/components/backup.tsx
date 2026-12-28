@@ -123,8 +123,8 @@ function BackupDialog({ onClose }: { onClose: () => void }) {
           <DialogHeader>
             <DialogTitle>The backup still holds credentials</DialogTitle>
             <DialogDescription>
-              It was saved without your secrets. But these values are typed into the servers' entries instead
-              of kept as secrets, so they are in the file as they are:
+              It was saved without your secrets. But these look like credentials typed into the servers'
+              entries instead of kept as secrets, so they are in the file as they are. There may be more:
             </DialogDescription>
           </DialogHeader>
           <ul className="m-0 list-disc space-y-1 pl-5 text-sm" aria-label="Credentials in the file">
@@ -216,7 +216,8 @@ function BackupDialog({ onClose }: { onClose: () => void }) {
               <p className="text-muted-foreground m-0 text-xs">
                 The file names them without their values (
                 {usedSecrets.map((secret) => secret.name).join(', ')}). After a restore, add them on the
-                Secrets page.
+                Secrets page. Addresses, arguments and everything else typed into a server's entry are in the
+                file as they are.
               </p>
             )}
           </div>

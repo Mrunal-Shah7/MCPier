@@ -1,6 +1,6 @@
 # Plan: Export the call log
 
-**Status:** Building
+**Status:** Built
 **Triage:** [TR-094](../../triage.md) · **Spec:** [spec.md](spec.md) · **Branch:** `feature/export-and-backup-choices` from `development`
 **EGM review:** skipped (Claude, 2026-12-28): the owner asked for it to be finished in this run; a fresh reviewer reads the finished change instead
 

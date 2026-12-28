@@ -136,11 +136,15 @@ describe('calls', () => {
     const awkward = 'a "quoted", text\r\nwith Zoë and 漢字';
     add(1, { tool: awkward });
     for (const text of ['=1+1', '+1', '-1', '@SUM(A1)', '\t=1', '\r=1']) add(2, { tool: text });
+    add(3, { tool: 'x;=1+1' });
     const text = write({}, 'csv');
+    expect(text).toContain('"x;=1+1"');
     expect(text.startsWith('\uFEFFid,time,client,')).toBe(true);
     const tools = readCsv(text.slice(1)).map((row) => row.tool);
     expect(tools).toContain(awkward);
-    expect(tools.filter((tool) => tool !== awkward).every((tool) => tool!.startsWith("'"))).toBe(true);
+    expect(
+      tools.filter((tool) => tool !== awkward && tool !== 'x;=1+1').every((tool) => tool!.startsWith("'")),
+    ).toBe(true);
     expect(tools).toContain("'=1+1");
   });
 

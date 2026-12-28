@@ -19,13 +19,13 @@ type Cell = string | number | boolean | undefined;
 
 /**
  * One cell. The text comes from models and servers: what a spreadsheet would run as a formula gets a `'`
- * in front.
+ * in front. `;` and tabs are quoted too: some spreadsheets take them for the end of a cell.
  */
 function csvCell(value: Cell): string {
   if (value === undefined) return '';
   if (typeof value !== 'string') return String(value);
   const text = /^[=+\-@\t\r\n]/.test(value) ? `'${value}` : value;
-  return /[",\r\n]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
+  return /[",;\t\r\n]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
 }
 const csvLine = (cells: readonly Cell[]) => `${cells.map(csvCell).join(',')}\r\n`;
 

@@ -713,7 +713,11 @@ describe.runIf(edgeInstalled && built)('dashboard in Edge', () => {
       // What lies between scrolls: the last field can be reached.
       const last = dialog.getByLabel('Belongs to');
       await last.scrollIntoViewIfNeeded();
+      await last.focus();
       expect(await inside(last)).toBe(true);
+      const at = (await last.boundingBox())!;
+      const bar = (await dialog.locator('[data-slot="dialog-footer"]').boundingBox())!;
+      expect(at.y + at.height, 'not behind the buttons').toBeLessThanOrEqual(bar.y);
       await dialog.getByRole('button', { name: 'Cancel' }).click();
       await dialog.waitFor({ state: 'detached' });
     }

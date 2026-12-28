@@ -128,7 +128,8 @@ function fileFor(client: ClientId): string {
 
 /** The same four servers in each client's own words. */
 function serversOf(client: ClientId): Record<string, Record<string, unknown>> {
-  if (client === 'vscode') return { ...servers, linear: { type: 'http', ...servers.linear } };
+  if (client === 'vscode' || client === 'copilot')
+    return { ...servers, linear: { type: 'http', ...servers.linear } };
   if (client === 'cline')
     return {
       ...servers,
@@ -275,6 +276,17 @@ describe('Import from a client', () => {
       { used: ['autoApprove', 'timeout'] },
     ],
     [
+      'copilot',
+      {
+        // GitHub's own word for stdio, and what all tools are.
+        off: { type: 'local', command: 'npx', args: ['-y', 'x'], tools: ['*'], disabled: true },
+        old: { type: 'sse', url: 'https://old.example/sse', tools: ['*'] },
+        mcpier: { type: 'http', url: 'http://127.0.0.1:47911/mcp', tools: ['*'] },
+        used: { type: 'http', url: 'https://u.example/mcp', tools: ['a'] },
+      },
+      { used: ['tools'] },
+    ],
+    [
       'opencode',
       {
         off: { type: 'local', command: ['npx', '-y', 'x'], enabled: false },
@@ -378,7 +390,7 @@ describe('Import from a client', () => {
     t.faults.afterWrite = (file) => writeFileSync(file, '{ not json');
     const plan = await t.service.planImport('cursor', { servers: ['github'], remove: ['github'] });
     await expect(t.service.confirm(plan.planId)).rejects.toThrow(
-      /added to MCPier \(github-2\) and work there, but Cursor's file was not changed/,
+      /added to MCPier \(github-2\) and work there, but Grok Build \(formerly Cursor\)'s file was not changed/,
     );
     expect(t.clients.read('cursor')).toBe(original);
     expect(t.config.config.servers.map((server) => server.name)).toContain('github-2');

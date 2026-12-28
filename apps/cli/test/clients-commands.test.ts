@@ -52,14 +52,14 @@ describe('mcpier clients and apply', () => {
     if (process.platform === 'linux') expect(text.stdout).toMatch(/claude-desktop\s+not available on Linux/);
     const json = JSON.parse((await cli(['clients', '--json'])).stdout) as { clients: { client: string }[] };
     expect(json.clients.map((client) => client.client)).toEqual([...CLIENT_IDS]);
-    expect(json.clients).toHaveLength(8);
+    expect(json.clients).toHaveLength(9);
   });
 
   it('apply --dry-run prints the preview and writes nothing; --json too', async () => {
     const before = root.read('cursor');
     const dry = await cli(['apply', 'cursor', '--dry-run']);
     expect(dry.code).toBe(0);
-    expect(dry.stdout).toContain('Apply to Cursor');
+    expect(dry.stdout).toContain('Apply to Grok Build (formerly Cursor)');
     expect(dry.stdout).toContain('Added: mcpier');
     expect(dry.stdout).toContain(`"mcpier": {"url":"http://127.0.0.1:${t.port}/mcp"}`);
     const json = JSON.parse((await cli(['apply', 'cursor', '--dry-run', '--json'])).stdout) as {

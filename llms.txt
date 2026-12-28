@@ -1,0 +1,56 @@
+# MCPier
+
+> One local MCP gateway for all your clients and servers.
+
+MCPier is a free, open-source program for Windows 10 and 11 and for Linux. It runs on your own computer, connects to your MCP servers, and gives Claude Code, Claude Desktop, Codex, Cursor, VS Code, Devin, Cline, OpenCode and other MCP clients one address for all of them. The npm package is `mcpier-gateway`; the command is `mcpier`. The current version is 2.6.0.
+
+- [Source code](https://github.com/Mrunal-Shah7/MCPier)
+- [npm package](https://www.npmjs.com/package/mcpier-gateway)
+
+## Documentation
+
+- [Introduction](https://mcpier.mrunal.tech/docs/): What MCPier is and how a request travels from an AI client through the local MCP gateway to your MCP servers.
+- [Installation](https://mcpier.mrunal.tech/docs/installation/): Install MCPier with npm on Windows or Linux, start the gateway, add a first MCP server and connect a client to it.
+- [Connect clients](https://mcpier.mrunal.tech/docs/clients/): Connect Claude Code, Claude Desktop, Codex, Cursor, VS Code, Devin, Cline and OpenCode to MCPier, import their servers and undo any edit.
+- [Servers and registry](https://mcpier.mrunal.tech/docs/servers/): Add local stdio servers, remote HTTP servers and entries of the MCP registry to MCPier, and check their health.
+- [Profiles](https://mcpier.mrunal.tech/docs/profiles/): Give each MCP client its own set of servers with a profile, connect a client to it and change the access later.
+- [Secrets and accounts](https://mcpier.mrunal.tech/docs/accounts/): Keep tokens out of config files, use several logins for one MCP server and limit a profile to one of them.
+- [Tools and code mode](https://mcpier.mrunal.tech/docs/tools/): How clients find MCP tools through MCPier on demand, how to try a tool from the terminal, and how code mode works.
+- [Skills](https://mcpier.mrunal.tech/docs/skills/): Use the skills that MCP servers bring, add your own from a file, a folder or GitHub, and choose which clients have them.
+- [Approvals and firewall](https://mcpier.mrunal.tech/docs/approvals/): Choose which MCP tools need your approval before they run, answer requests, and find each call in the call log.
+- [Configuration](https://mcpier.mrunal.tech/docs/configuration/): Where MCPier keeps its data, how to change its port and settings, how long calls are kept, and how to sign a browser out.
+- [Backup and restore](https://mcpier.mrunal.tech/docs/backup/): Save your MCPier servers, profiles and secrets to one file, and restore them on another computer after a preview.
+- [CLI reference](https://mcpier.mrunal.tech/docs/cli/): Reference of the mcpier command: gateway, servers, clients, profiles, secrets, tools and logs, with common options.
+- [Troubleshooting](https://mcpier.mrunal.tech/docs/troubleshooting/): Fix common MCPier problems: the command is not found, the dashboard stays closed, tools are missing or a call waits.
+
+## Guides
+
+- [Guides](https://mcpier.mrunal.tech/guides/): What an MCP gateway is, and how to connect Claude Code, Claude Desktop, Codex, Cursor and VS Code to MCPier, with checks and fixes.
+- [What is an MCP gateway?](https://mcpier.mrunal.tech/guides/what-is-an-mcp-gateway/): An MCP gateway stands between AI clients and MCP servers. What it does, what it costs, when you need one and when you do not.
+- [Claude Code](https://mcpier.mrunal.tech/guides/claude-code/): Give Claude Code every MCP server through one entry in .claude.json, check it with claude mcp list, and fix the usual failures.
+- [Claude Desktop](https://mcpier.mrunal.tech/guides/claude-desktop/): Point Claude Desktop on Windows at MCPier instead of editing claude_desktop_config.json for each MCP server, then check and fix it.
+- [Codex](https://mcpier.mrunal.tech/guides/codex/): Add MCPier to config.toml once, and Codex CLI and its IDE extension reach every MCP server you have, with checks and time limits.
+- [Cursor](https://mcpier.mrunal.tech/guides/cursor/): One entry in .cursor/mcp.json gives Cursor, now named Grok Build, every MCP server you have. How to add, check and fix it.
+- [VS Code](https://mcpier.mrunal.tech/guides/vs-code/): Add MCPier to the user mcp.json of VS Code, see it with MCP List Servers, limit a workspace to a profile and fix common failures.
+
+## Comparisons
+
+- [Comparisons](https://mcpier.mrunal.tech/compare/): MCPier beside mcpproxy-go, MCPHub and 1MCP: facts with their sources, the day they were checked, and when the other one is the better choice.
+- [mcpproxy-go](https://mcpier.mrunal.tech/compare/mcpproxy-go/): MCPier and mcpproxy-go are both local MCP gateways that search for tools on demand. Systems, approvals, isolation and secrets side by side.
+- [MCPHub](https://mcpier.mrunal.tech/compare/mcphub/): MCPier is a local MCP gateway for one person on Windows or Linux; MCPHub is self-hosted, with users, groups and Docker. Both compared, with sources.
+- [1MCP](https://mcpier.mrunal.tech/compare/1mcp/): 1MCP leads agents through a command line; MCPier gives them MCP tools, approvals and a log of calls. Both compared, with sources.
+
+## Changelog
+
+- [Changelog](https://mcpier.mrunal.tech/changelog/): Every version of MCPier on npm, newest first: what each one added, changed and fixed, and the day it came out.
+- [2.6.0](https://mcpier.mrunal.tech/changelog/2.6.0/): MCPier 2.6.0 runs on Linux, passes on skills, tells you when a server changes its tools, and closes a security hole on Windows.
+- [2.5.0](https://mcpier.mrunal.tech/changelog/2.5.0/): MCPier 2.5.0 fixes 59 bugs found in a search through the whole product, and gives each approval to one account only.
+- [2.4.0](https://mcpier.mrunal.tech/changelog/2.4.0/): MCPier 2.4.0 lets each account of a server use headers or OAuth, and signs in another browser from Settings with a one-time link.
+- [2.3.2](https://mcpier.mrunal.tech/changelog/2.3.2/): MCPier 2.3.2 repairs the OAuth sign-in to servers behind Microsoft, which failed because one parameter was sent twice.
+- [2.3.1](https://mcpier.mrunal.tech/changelog/2.3.1/): MCPier 2.3.1 brings back the server icons that were blank in 2.3.0 and makes scrolling and dialogs in the dashboard smooth.
+- [2.3.0](https://mcpier.mrunal.tech/changelog/2.3.0/): MCPier 2.3.0 redesigns the dashboard, with servers as a list or grid, a notifications drawer and Settings and Clients in tabs.
+- [2.2.0](https://mcpier.mrunal.tech/changelog/2.2.0/): MCPier 2.2.0 shows the images that a tool returns in the call log, up to 2 MB for each call, and brings an official logo.
+- [2.1.2](https://mcpier.mrunal.tech/changelog/2.1.2/): MCPier 2.1.2 makes GitHub's pull request and issue tools act directly when cards in the chat are turned off.
+- [2.1.1](https://mcpier.mrunal.tech/changelog/2.1.1/): MCPier 2.1.1 improves the dashboard after a review of every screen, with clearer messages and a better tool search.
+- [2.1.0](https://mcpier.mrunal.tech/changelog/2.1.0/): MCPier 2.1.0 adds approvals, a firewall for tool results, several accounts per server, backup and restore, and cards in the chat.
+- [2.0.0](https://mcpier.mrunal.tech/changelog/2.0.0/): MCPier 2.0.0 is the first version on npm, a local MCP gateway for Windows with profiles, OAuth, code mode and a dashboard.

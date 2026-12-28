@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#ffffff">
+<script>// Runs in the head before the first paint, so a page never flashes in the wrong colours.
+const themeKey = 'mcpier-site-theme';
+const systemTheme = matchMedia('(prefers-color-scheme: dark)');
+function savedTheme() {
+  try {
+    return localStorage.getItem(themeKey);
+  } catch {
+    return null;
+  }
+}
+let preferredTheme = savedTheme();
+function resolveTheme() {
+  const theme = preferredTheme || (systemTheme.matches ? 'dark' : 'light');
+  document.documentElement.dataset.theme = theme;
+  document.querySelector('meta[name="theme-color"]').content = theme === 'dark' ? '#101225' : '#ffffff';
+}
+resolveTheme();
+// `theme.js` goes on from here once the page is there.
+window.siteTheme = {
+  key: themeKey,
+  system: systemTheme,
+  resolve: resolveTheme,
+  hasChoice: () => Boolean(preferredTheme),
+  reload: () => {
+    preferredTheme = savedTheme();
+  },
+  choose: (theme) => {
+    preferredTheme = theme;
+    try {
+      localStorage.setItem(themeKey, theme);
+    } catch {
+      /* The choice then lasts for this page. */
+    }
+  },
+};
+</script><noscript><style>#browse { display: none !important } #chapter-list { display: block !important; position: static !important; max-height: none !important }</style></noscript>
+<title>Servers and registry · MCPier Docs</title>
+<meta name="description" content="Add local stdio servers, remote HTTP servers and entries of the MCP registry to MCPier, and check their health.">
+<link rel="canonical" href="https://mcpier.mrunal.tech/docs/servers/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="MCPier">
+<meta property="og:title" content="Servers and registry · MCPier Docs">
+<meta property="og:description" content="Add local stdio servers, remote HTTP servers and entries of the MCP registry to MCPier, and check their health.">
+<meta property="og:url" content="https://mcpier.mrunal.tech/docs/servers/">
+<meta property="og:image" content="https://mcpier.mrunal.tech/preview.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="MCPier: all your MCP servers, one local gateway">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preload" as="font" type="font/woff2" href="/_astro/geist.BgDaEnEv.woff2" crossorigin>
+<link rel="preload" as="font" type="font/woff2" href="/_astro/geist-mono.XN7g48iV.woff2" crossorigin>
+<link rel="icon" type="image/svg+xml" href="/icon.svg">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"MCPier","item":"https://mcpier.mrunal.tech/"},{"@type":"ListItem","position":2,"name":"Docs","item":"https://mcpier.mrunal.tech/docs/"},{"@type":"ListItem","position":3,"name":"Servers and registry","item":"https://mcpier.mrunal.tech/docs/servers/"}]}</script>
+<link rel="stylesheet" href="/_astro/Base.TqRz_fEV.css"></head>
+<body id="top">
+<svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" style="position:absolute" aria-hidden="true">
+ <symbol id="crab" viewBox="0 0 160 160"><path d="M46 82H34Q17 82 17 62" fill="none" stroke="var(--crab-body,#5c4ae6)" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"></path><g transform="rotate(-28 23 49)"><rect x="7" y="39" width="33" height="29" rx="13" fill="var(--crab-body,#5c4ae6)"></rect><rect x="7" y="38" width="33" height="11" rx="4" fill="var(--crab-body,#5c4ae6)"></rect><path d="M16 41V26M31 41V26" fill="none" stroke="var(--crab-body,#5c4ae6)" stroke-width="7.5" stroke-linecap="round" stroke-linejoin="round"></path></g><path d="M42 97H29L15 112M50 110H38L29 128M65 112L56 135" fill="none" stroke="var(--crab-body,#5c4ae6)" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"></path><rect x="55" y="40" width="13" height="31" rx="6.5" fill="var(--crab-face,#181925)"></rect><g transform="translate(160 0) scale(-1 1)"><path d="M46 82H34Q17 82 17 62" fill="none" stroke="var(--crab-body,#5c4ae6)" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"></path><g transform="rotate(-28 23 49)"><rect x="7" y="39" width="33" height="29" rx="13" fill="var(--crab-body,#5c4ae6)"></rect><rect x="7" y="38" width="33" height="11" rx="4" fill="var(--crab-body,#5c4ae6)"></rect><path d="M16 41V26M31 41V26" fill="none" stroke="var(--crab-body,#5c4ae6)" stroke-width="7.5" stroke-linecap="round" stroke-linejoin="round"></path></g><path d="M42 97H29L15 112M50 110H38L29 128M65 112L56 135" fill="none" stroke="var(--crab-body,#5c4ae6)" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"></path><rect x="55" y="40" width="13" height="31" rx="6.5" fill="var(--crab-face,#181925)"></rect></g><path d="M37 84C37 65 48 59 68 59H92C112 59 123 65 123 84C123 110 106 123 80 123C54 123 37 110 37 84Z" fill="var(--crab-body,#5c4ae6)"></path><rect x="50" y="73" width="60" height="36" rx="17" fill="var(--crab-face,#181925)"></rect><path d="M64 83L72 91 64 99M83 98H95" fill="none" stroke="var(--crab-prompt,#ecebff)" stroke-width="4.8" stroke-linecap="round" stroke-linejoin="round"></path></symbol>
+ <symbol id="github" viewBox="0 0 24 24"><path stroke="none" fill="currentColor" d="M12 .7a11.6 11.6 0 0 0-3.67 22.6c.58.1.8-.25.8-.56v-2.18c-3.24.7-3.92-1.37-3.92-1.37-.53-1.34-1.29-1.7-1.29-1.7-1.05-.72.08-.7.08-.7 1.17.09 1.79 1.2 1.79 1.2 1.04 1.78 2.72 1.26 3.39.96.1-.76.4-1.26.74-1.55-2.59-.29-5.3-1.29-5.3-5.75 0-1.27.45-2.3 1.19-3.12-.12-.29-.51-1.48.11-3.08 0 0 .98-.31 3.2 1.19a11.2 11.2 0 0 1 5.8 0c2.22-1.5 3.2-1.19 3.2-1.19.63 1.6.23 2.79.12 3.08.74.82 1.18 1.85 1.18 3.12 0 4.47-2.72 5.46-5.31 5.75.42.36.79 1.07.79 2.16v3.18c0 .31.21.67.8.56A11.6 11.6 0 0 0 12 .7Z"></path></symbol>
+ <symbol id="out" viewBox="0 0 24 24"><path d="M5 19 19 5M6 5h13v13"></path></symbol>
+ <symbol id="next" viewBox="0 0 24 24"><path d="M3 12h17m-7-7 7 7-7 7"></path></symbol>
+ <symbol id="duplicate" viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="2.5"></rect><path d="M15 5v-.5A1.5 1.5 0 0 0 13.5 3h-9A1.5 1.5 0 0 0 3 4.5v9A1.5 1.5 0 0 0 4.5 15H5"></path></symbol>
+ <symbol id="check" viewBox="0 0 24 24"><path d="m4 12 5 5L20 6"></path></symbol>
+ <symbol id="servers" viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="7" rx="2"></rect><rect x="2" y="14" width="20" height="7" rx="2"></rect><path d="M6 6.5h.5M6 17.5h.5"></path></symbol>
+ <symbol id="clients" viewBox="0 0 24 24"><path d="M8 7v5m4-5v5M4 7h12v3a6 6 0 0 1-12 0ZM7 7V2m6 5V2m-3 14v1a4 4 0 0 0 4 4h2a4 4 0 0 0 4-4v-5"></path></symbol>
+ <symbol id="usage" viewBox="0 0 24 24"><path d="M4 21v-6m5 6V11m5 10v-8m5 8V8M3 10l6-6 5 3 6-5"></path></symbol>
+ <symbol id="calls" viewBox="0 0 24 24"><path d="M6 21a3 3 0 0 0 3-3v-1h13v1a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3h10a3 3 0 0 1 3 3v11M8 8h6m-6 4h4"></path></symbol>
+</svg>
+
+
+<main id="docs">
+ <header class="docs-top">
+  <div class="docs-wrap row">
+   <a class="brand" href="/"><svg aria-hidden="true"><use href="#crab"></use></svg>MCPier</a>
+   <a href="/docs/" class="docs-label">Docs</a>
+   <div class="lookup">
+    <svg class="icon" viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"></circle><path d="m15 15 6 6"></path></svg>
+    <input type="search" id="query" aria-label="Search documentation" autocomplete="off" placeholder="Search docs…" aria-controls="matches" aria-expanded="false" role="combobox" aria-autocomplete="list">
+    <kbd>Ctrl K</kbd>
+    <div id="matches" role="listbox" aria-label="Documentation results" hidden></div>
+   </div>
+   <button class="theme-toggle" type="button" aria-label="Switch theme">
+    <svg class="icon moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.9 13A9 9 0 0 1 11 3.1 9 9 0 1 0 20.9 13Z"></path></svg>
+    <svg class="icon sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2m0 16v2M2 12h2m16 0h2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"></path></svg>
+   </button>
+   <a class="btn dark" href="https://github.com/Mrunal-Shah7/MCPier" aria-label="GitHub"><svg class="icon"><use href="#github"></use></svg><span>GitHub</span></a>
+  </div>
+ </header>
+ <div class="docs-wrap docs-grid">
+  <aside id="topics">
+   <button id="browse" aria-expanded="false" aria-controls="chapter-list"><svg class="icon" viewBox="0 0 24 24"><path d="M3 5h18M3 12h18M3 19h18"></path></svg><span>Browse documentation</span><svg class="icon" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"></path></svg></button>
+   <div id="chapter-list" aria-label="Documentation topics" role="navigation"><div class="group-title">Getting started</div><a href="/docs/">Introduction</a><a href="/docs/installation/">Installation</a><a href="/docs/clients/">Connect clients</a><div class="group-title">Using MCPier</div><a href="/docs/servers/" aria-current="page">Servers and registry</a><a href="/docs/profiles/">Profiles</a><a href="/docs/accounts/">Secrets and accounts</a><a href="/docs/tools/">Tools and code mode</a><a href="/docs/skills/">Skills</a><a href="/docs/approvals/">Approvals and firewall</a><div class="group-title">Reference</div><a href="/docs/configuration/">Configuration</a><a href="/docs/backup/">Backup and restore</a><a href="/docs/cli/">CLI reference</a><a href="/docs/troubleshooting/">Troubleshooting</a></div>
+  </aside>
+  <div id="pages">
+   <div class="crumb">Using MCPier  /  Servers and registry</div>
+   <article>    <h1>Servers and registry</h1>
+    <p>Add local processes, remote endpoints, or published registry entries. Give each server a short name you can recognize in a tool call.</p>
+    <h2 id="local-stdio">Local stdio</h2>
+    <p>Choose <strong>Servers → Add server</strong> and enter the launch command. In the CLI, the double dash separates MCPier options from the program and its arguments.</p>
+    <button class="copy example" aria-label="Copy example"><code>mcpier server add files -- npx -y @modelcontextprotocol/server-filesystem "$HOME\MCPierDemo"</code><svg class="icon"><use href="#duplicate"></use></svg></button>
+    <p>Create the directory first, as shown in <a href="/docs/installation/#add-a-test-server">Add a test server</a>. MCPier starts the process and restarts it after a crash. Check that the launcher is available to your user.</p>
+    <h2 id="remote-http">Remote HTTP</h2>
+    <p>For an OAuth endpoint, add the URL and then sign in through the browser. For example, to connect Notion, run these commands and review the permissions in the sign-in prompt.</p>
+    <button class="copy example" aria-label="Copy example"><code>mcpier server add notion --url https://mcp.notion.com/mcp --oauth
+mcpier auth login notion
+mcpier auth status</code><svg class="icon"><use href="#duplicate"></use></svg></button>
+    <p>For a bearer token instead, follow <a href="/docs/accounts/">Secrets and accounts</a>.</p>
+    <h2 id="browse-the-mcp-registry">Browse the MCP registry</h2>
+    <button class="copy example" aria-label="Copy example"><code>mcpier registry search filesystem</code><svg class="icon"><use href="#duplicate"></use></svg></button>
+    <p>Copy a full name from the results. Run <code>mcpier registry show &lt;name&gt;</code> to inspect the publisher, package, and required variables. Review the source before running a third-party package.</p>
+    <p>Use <code>mcpier registry add &lt;name&gt;</code> to add the selected version. MCPier pins that version. Review the update plan with <code>mcpier server update &lt;name&gt;</code> when an update is available.</p>
+    <h2 id="check-server-health">Check server health</h2>
+    <button class="copy example" aria-label="Copy example"><code>mcpier server show files
+mcpier server logs files --follow</code><svg class="icon"><use href="#duplicate"></use></svg></button>
+    <p>Press Ctrl+C to leave the live log. After fixing the launch command or credentials, run <code>mcpier server restart files</code> and check the status again.</p>
+</article>
+   <div id="pager" aria-label="Previous and next pages" role="navigation"><a href="/docs/clients/"><span>← Previous</span>Connect clients</a><a href="/docs/profiles/" class="forward"><span>Next →</span>Profiles</a></div>
+  </div>
+  <aside id="outline" aria-label="On this page"><div class="group-title">On this page</div><a href="#local-stdio">Local stdio</a><a href="#remote-http">Remote HTTP</a><a href="#browse-the-mcp-registry">Browse the MCP registry</a><a href="#check-server-health">Check server health</a></aside>
+ </div>
+</main>
+<footer>
+ <div class="wrap row">
+  <span>© 2026 Mrunal Shah</span><a href="https://github.com/Mrunal-Shah7/MCPier/blob/main/LICENSE">MIT License</a>
+  <a href="https://www.npmjs.com/package/mcpier-gateway">npm</a><a href="https://github.com/Mrunal-Shah7/MCPier/issues">Issues</a>
+  <a href="/guides/">Guides</a><a href="/compare/">Compare</a><a href="/changelog/">Changelog</a><a href="/docs/">Docs</a>
+ </div>
+</footer>
+<script type="module">var e=e=>document.querySelector(e),t=e(`#chapter-list`),n=e(`#outline`),r=e(`#query`),i=e(`#matches`),a=e(`#browse`);function o(e){a.setAttribute(`aria-expanded`,e),t.classList.toggle(`expanded`,e)}a.onclick=()=>o(!t.classList.contains(`expanded`));var s=[...document.querySelectorAll(`#pages h2`)];function c(){let e=0;s.forEach((t,n)=>{t.getBoundingClientRect().top<=138&&(e=n)}),scrollY+innerHeight>=document.documentElement.scrollHeight-3&&(e=s.length-1),[...n.querySelectorAll(`a`)].forEach((t,n)=>t.classList.toggle(`here`,n===e))}var l=t.querySelector(`[aria-current]`);requestAnimationFrame(()=>{l&&t.scrollHeight>t.clientHeight&&(t.scrollTop=Math.max(0,l.offsetTop-t.clientHeight/2)),c()}),window.addEventListener(`scroll`,()=>{s.length&&c()},{passive:!0});var u,d;function f(){d??=fetch(`/search.json`).then(e=>e.ok?e.json():[]).catch(()=>[]).then(e=>{u=e,document.activeElement===r&&g()})}`requestIdleCallback`in window?requestIdleCallback(f):setTimeout(f,1500);var p=-1;function m(e){let t=i.querySelectorAll(`a`);t.length&&(p=(e+t.length)%t.length,t.forEach((e,t)=>e.setAttribute(`aria-selected`,t===p)),r.setAttribute(`aria-activedescendant`,t[p].id),t[p].scrollIntoView({block:`nearest`,behavior:`instant`}))}function h(){i.hidden=!0,r.removeAttribute(`aria-activedescendant`),r.setAttribute(`aria-expanded`,`false`),p=-1}function g(){h();let e=r.value.toLowerCase().trim().split(/\s+/);if(!e[0])return;if(!u){f();return}let t=u.map(t=>{let n=t.title.toLowerCase(),r=t.page.toLowerCase();return{entry:t,score:e.reduce((e,i)=>e+(n.includes(i)?8:r.includes(i)?3:t.body.includes(i)?1:-1e3),0)}}).filter(e=>e.score>0).sort((e,t)=>t.score-e.score).slice(0,9);i.replaceChildren();for(let{entry:e}of t){let t=document.createElement(`a`);t.href=e.url,t.textContent=e.title,t.id=`result-`+i.children.length,t.setAttribute(`role`,`option`);let n=document.createElement(`span`);n.textContent=e.section?e.page:e.group,t.append(n),t.onclick=()=>setTimeout(h,0),i.append(t)}t.length||(i.textContent=`No matching topics. Try “server” or “profile”.`),i.hidden=!1,r.setAttribute(`aria-expanded`,`true`),m(0)}r.oninput=g,r.onfocus=g,r.onclick=()=>{i.hidden&&g()},document.addEventListener(`keydown`,e=>{(e.ctrlKey||e.metaKey)&&e.key.toLowerCase()===`k`&&(e.preventDefault(),r.focus(),r.select()),e.key===`Escape`&&(h(),o(!1)),document.activeElement!==r||i.hidden||([`ArrowDown`,`ArrowUp`].includes(e.key)&&(e.preventDefault(),m(p+(e.key===`ArrowDown`?1:-1))),e.key===`Enter`&&p>=0&&(e.preventDefault(),i.children[p].click()))}),document.addEventListener(`click`,t=>{e(`.lookup`).contains(t.target)||h(),e(`#topics`).contains(t.target)||o(!1)}),document.addEventListener(`focusin`,t=>{e(`.lookup`).contains(t.target)||h()});</script>
+
+<div id="feedback" role="status" style="position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden"></div>
+<script type="module">var{siteTheme:e}=window,t=document.querySelectorAll(`.theme-toggle`);function n(){e.resolve();let n=document.documentElement.dataset.theme===`dark`?`Switch to light mode`:`Switch to dark mode`;for(let e of t)e.title=n,e.setAttribute(`aria-label`,n);window.dispatchEvent(new CustomEvent(`mcpier-theme`))}for(let r of t)r.onclick=()=>{e.choose(document.documentElement.dataset.theme===`dark`?`light`:`dark`),n()};window.addEventListener(`storage`,t=>{(t.key===e.key||t.key===null)&&(e.reload(),n())}),e.system.addEventListener(`change`,()=>{e.hasChoice()||n()}),n();var r=e=>document.querySelector(e);for(let e of document.querySelectorAll(`.copy`))e.onclick=async()=>{let t=e.querySelector(`code`).textContent,n=!1;try{await navigator.clipboard.writeText(t),n=!0}catch{let t=document.createRange(),r=window.getSelection();t.selectNodeContents(e.querySelector(`code`)),r.removeAllRanges(),r.addRange(t);try{n=document.execCommand(`copy`)}catch{}n&&r.removeAllRanges()}e.dataset.message=n?`Copied!`:`Press Ctrl+C to copy`,r(`#feedback`).textContent=e.dataset.message;let i=e.querySelector(`use`);n&&i.setAttribute(`href`,`#check`),e.classList.add(`done`),clearTimeout(e.timer),e.timer=setTimeout(()=>{e.classList.remove(`done`),i.setAttribute(`href`,`#duplicate`),r(`#feedback`).textContent=``},1800)};</script>
+</body>
+</html>

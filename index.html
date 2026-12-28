@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#ffffff">
+<script>// Runs in the head before the first paint, so a page never flashes in the wrong colours.
+const themeKey = 'mcpier-site-theme';
+const systemTheme = matchMedia('(prefers-color-scheme: dark)');
+function savedTheme() {
+  try {
+    return localStorage.getItem(themeKey);
+  } catch {
+    return null;
+  }
+}
+let preferredTheme = savedTheme();
+function resolveTheme() {
+  const theme = preferredTheme || (systemTheme.matches ? 'dark' : 'light');
+  document.documentElement.dataset.theme = theme;
+  document.querySelector('meta[name="theme-color"]').content = theme === 'dark' ? '#101225' : '#ffffff';
+}
+resolveTheme();
+// `theme.js` goes on from here once the page is there.
+window.siteTheme = {
+  key: themeKey,
+  system: systemTheme,
+  resolve: resolveTheme,
+  hasChoice: () => Boolean(preferredTheme),
+  reload: () => {
+    preferredTheme = savedTheme();
+  },
+  choose: (theme) => {
+    preferredTheme = theme;
+    try {
+      localStorage.setItem(themeKey, theme);
+    } catch {
+      /* The choice then lasts for this page. */
+    }
+  },
+};
+</script><script>(() => {
+const topics = ["introduction","installation","clients","servers","profiles","accounts","tools","skills","approvals","configuration","backup","cli","troubleshooting"];
+/* global topics */
+// Runs in the landing page's head: until change 036 the documentation was behind `/#docs/<topic>/<section>`.
+// `topics` comes from the build. A topic that does not exist opened the introduction, and still does.
+function followOldLink() {
+  if (location.hash !== '#docs' && !location.hash.startsWith('#docs/')) return;
+  const [, topic = '', section] = location.hash.slice(1).split('/');
+  const known = topics.includes(topic);
+  const page = known && topic !== 'introduction' ? `/docs/${topic}/` : '/docs/';
+  location.replace(page + (known && section ? `#${section}` : ''));
+}
+followOldLink();
+// An old link that is opened while the landing page is there only changes the part after `#`.
+addEventListener('hashchange', followOldLink);
+})();</script>
+<title>MCPier — One local gateway for all your MCP servers</title>
+<meta name="description" content="One local MCP gateway for all your clients and servers.">
+<link rel="canonical" href="https://mcpier.mrunal.tech/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="MCPier">
+<meta property="og:title" content="MCPier — One local gateway for all your MCP servers">
+<meta property="og:description" content="One local MCP gateway for all your clients and servers.">
+<meta property="og:url" content="https://mcpier.mrunal.tech/">
+<meta property="og:image" content="https://mcpier.mrunal.tech/preview.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="MCPier: all your MCP servers, one local gateway">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preload" as="font" type="font/woff2" href="/_astro/geist.BgDaEnEv.woff2" crossorigin>
+<link rel="preload" as="font" type="font/woff2" href="/_astro/geist-mono.XN7g48iV.woff2" crossorigin>
+<link rel="icon" type="image/svg+xml" href="/icon.svg">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebSite","name":"MCPier","url":"https://mcpier.mrunal.tech/","description":"One local MCP gateway for all your clients and servers."}</script><script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"MCPier","description":"One local MCP gateway for all your clients and servers.","url":"https://mcpier.mrunal.tech/","applicationCategory":"DeveloperApplication","operatingSystem":"Windows 10, Windows 11, Linux","softwareVersion":"2.6.0","softwareRequirements":"Node.js 24","downloadUrl":"https://www.npmjs.com/package/mcpier-gateway","license":"https://github.com/Mrunal-Shah7/MCPier/blob/main/LICENSE","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"sameAs":["https://github.com/Mrunal-Shah7/MCPier","https://www.npmjs.com/package/mcpier-gateway"]}</script>
+<link rel="stylesheet" href="/_astro/Base.TqRz_fEV.css"></head>
+<body id="top">
+<svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" style="position:absolute" aria-hidden="true">
+ <symbol id="crab" viewBox="0 0 160 160"><path d="M46 82H34Q17 82 17 62" fill="none" stroke="var(--crab-body,#5c4ae6)" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"></path><g transform="rotate(-28 23 49)"><rect x="7" y="39" width="33" height="29" rx="13" fill="var(--crab-body,#5c4ae6)"></rect><rect x="7" y="38" width="33" height="11" rx="4" fill="var(--crab-body,#5c4ae6)"></rect><path d="M16 41V26M31 41V26" fill="none" stroke="var(--crab-body,#5c4ae6)" stroke-width="7.5" stroke-linecap="round" stroke-linejoin="round"></path></g><path d="M42 97H29L15 112M50 110H38L29 128M65 112L56 135" fill="none" stroke="var(--crab-body,#5c4ae6)" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"></path><rect x="55" y="40" width="13" height="31" rx="6.5" fill="var(--crab-face,#181925)"></rect><g transform="translate(160 0) scale(-1 1)"><path d="M46 82H34Q17 82 17 62" fill="none" stroke="var(--crab-body,#5c4ae6)" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"></path><g transform="rotate(-28 23 49)"><rect x="7" y="39" width="33" height="29" rx="13" fill="var(--crab-body,#5c4ae6)"></rect><rect x="7" y="38" width="33" height="11" rx="4" fill="var(--crab-body,#5c4ae6)"></rect><path d="M16 41V26M31 41V26" fill="none" stroke="var(--crab-body,#5c4ae6)" stroke-width="7.5" stroke-linecap="round" stroke-linejoin="round"></path></g><path d="M42 97H29L15 112M50 110H38L29 128M65 112L56 135" fill="none" stroke="var(--crab-body,#5c4ae6)" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"></path><rect x="55" y="40" width="13" height="31" rx="6.5" fill="var(--crab-face,#181925)"></rect></g><path d="M37 84C37 65 48 59 68 59H92C112 59 123 65 123 84C123 110 106 123 80 123C54 123 37 110 37 84Z" fill="var(--crab-body,#5c4ae6)"></path><rect x="50" y="73" width="60" height="36" rx="17" fill="var(--crab-face,#181925)"></rect><path d="M64 83L72 91 64 99M83 98H95" fill="none" stroke="var(--crab-prompt,#ecebff)" stroke-width="4.8" stroke-linecap="round" stroke-linejoin="round"></path></symbol>
+ <symbol id="github" viewBox="0 0 24 24"><path stroke="none" fill="currentColor" d="M12 .7a11.6 11.6 0 0 0-3.67 22.6c.58.1.8-.25.8-.56v-2.18c-3.24.7-3.92-1.37-3.92-1.37-.53-1.34-1.29-1.7-1.29-1.7-1.05-.72.08-.7.08-.7 1.17.09 1.79 1.2 1.79 1.2 1.04 1.78 2.72 1.26 3.39.96.1-.76.4-1.26.74-1.55-2.59-.29-5.3-1.29-5.3-5.75 0-1.27.45-2.3 1.19-3.12-.12-.29-.51-1.48.11-3.08 0 0 .98-.31 3.2 1.19a11.2 11.2 0 0 1 5.8 0c2.22-1.5 3.2-1.19 3.2-1.19.63 1.6.23 2.79.12 3.08.74.82 1.18 1.85 1.18 3.12 0 4.47-2.72 5.46-5.31 5.75.42.36.79 1.07.79 2.16v3.18c0 .31.21.67.8.56A11.6 11.6 0 0 0 12 .7Z"></path></symbol>
+ <symbol id="out" viewBox="0 0 24 24"><path d="M5 19 19 5M6 5h13v13"></path></symbol>
+ <symbol id="next" viewBox="0 0 24 24"><path d="M3 12h17m-7-7 7 7-7 7"></path></symbol>
+ <symbol id="duplicate" viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="2.5"></rect><path d="M15 5v-.5A1.5 1.5 0 0 0 13.5 3h-9A1.5 1.5 0 0 0 3 4.5v9A1.5 1.5 0 0 0 4.5 15H5"></path></symbol>
+ <symbol id="check" viewBox="0 0 24 24"><path d="m4 12 5 5L20 6"></path></symbol>
+ <symbol id="servers" viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="7" rx="2"></rect><rect x="2" y="14" width="20" height="7" rx="2"></rect><path d="M6 6.5h.5M6 17.5h.5"></path></symbol>
+ <symbol id="clients" viewBox="0 0 24 24"><path d="M8 7v5m4-5v5M4 7h12v3a6 6 0 0 1-12 0ZM7 7V2m6 5V2m-3 14v1a4 4 0 0 0 4 4h2a4 4 0 0 0 4-4v-5"></path></symbol>
+ <symbol id="usage" viewBox="0 0 24 24"><path d="M4 21v-6m5 6V11m5 10v-8m5 8V8M3 10l6-6 5 3 6-5"></path></symbol>
+ <symbol id="calls" viewBox="0 0 24 24"><path d="M6 21a3 3 0 0 0 3-3v-1h13v1a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3h10a3 3 0 0 1 3 3v11M8 8h6m-6 4h4"></path></symbol>
+</svg>
+
+<header class="top" id="landing-nav">
+ <nav aria-label="Main" class="wrap row">
+  <a class="brand" href="#top"><svg aria-hidden="true"><use href="#crab"></use></svg>MCPier</a>
+  <div class="nav-links" id="links">
+    <a href="#features">Features</a>
+    <a href="#quick-start">Quick start</a>
+    <a target="_blank" rel="noopener noreferrer" href="/docs/">Documentation <svg class="icon"><use href="#out"></use></svg></a>
+  </div>
+  <div class="nav-actions">
+   <button class="theme-toggle" type="button" aria-label="Switch theme">
+    <svg class="icon moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.9 13A9 9 0 0 1 11 3.1 9 9 0 1 0 20.9 13Z"></path></svg>
+    <svg class="icon sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2m0 16v2M2 12h2m16 0h2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"></path></svg>
+   </button>
+   <a class="btn dark" aria-label="GitHub" href="https://github.com/Mrunal-Shah7/MCPier"><svg class="icon"><use href="#github"></use></svg>GitHub</a>
+  </div>
+  <button type="button" class="menu" aria-label="Navigation menu" aria-controls="links" aria-expanded="false"><svg class="icon" viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h18"></path></svg></button>
+ </nav>
+</header>
+<main id="landing">
+ <section class="hero" aria-labelledby="headline">
+  <button type="button" id="motion" aria-label="Pause animation" title="Pause animation"><svg class="icon" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" stroke-width="3.5"></path></svg></button>
+  <div class="intro">
+   <div class="scene" aria-hidden="true"><canvas id="harbor"></canvas></div>
+   <div class="pitch">
+    <a target="_blank" rel="noopener noreferrer" href="https://www.npmjs.com/package/mcpier-gateway" class="tag"><b>v2.6.0</b><span>Available on npm</span><svg class="icon"><use href="#out"></use></svg></a>
+    <h1 id="headline">All your MCP servers.<span>One local gateway.</span></h1>
+    <p>MCPier is an open-source gateway for Windows and Linux. Set up your servers once and use them in Claude, Codex, Cursor, and VS Code.</p>
+    <div class="row actions">
+     <a class="btn primary" href="#quick-start">Get started <svg class="icon"><use href="#next"></use></svg></a>
+     <button class="copy" aria-label="Copy install command"><code>npm install -g mcpier-gateway</code><svg class="icon"><use href="#duplicate"></use></svg></button>
+    </div>
+   </div>
+  </div>
+  <figure class="gallery" aria-label="Dashboard screenshots">
+   <div class="frame">
+    <button class="preview" aria-label="Enlarge dashboard screenshot" aria-haspopup="dialog">
+     <img id="shot" alt="Servers dashboard showing connected servers, status, tool counts and call volume" src="/_astro/servers.BUDL1tsm.webp" fetchpriority="high">
+     <span class="expand"><svg class="icon" viewBox="0 0 24 24"><path d="M14 4h6v6M4 14v6h6m3-9 7-7M4 20l7-7"></path></svg></span>
+    </button>
+   </div>
+   <figcaption class="switcher" role="group" aria-label="Choose dashboard screenshot">
+    <button aria-pressed="true" data-src="/_astro/servers.BUDL1tsm.webp" data-alt="Servers dashboard showing connected servers, status, tool counts and call volume"><svg class="icon"><use href="#servers"></use></svg>Servers</button>
+    <button aria-pressed="false" data-src="/_astro/clients.BEcva4Lx.webp" data-alt="Client setup and configuration options in MCPier"><svg class="icon"><use href="#clients"></use></svg>Clients</button>
+    <button aria-pressed="false" data-src="/_astro/usage.BY7zy4_i.webp" data-alt="Tool usage and estimated tokens by server"><svg class="icon"><use href="#usage"></use></svg>Usage</button>
+    <button aria-pressed="false" data-src="/_astro/calls.CKHbw9Uv.webp" data-alt="Call history and details of a single tool call"><svg class="icon"><use href="#calls"></use></svg>Call log</button>
+   </figcaption>
+   <noscript><div class="frame"><img src="/_astro/clients.BEcva4Lx.webp" alt="Client setup and configuration options in MCPier" loading="lazy"></div><div class="frame"><img src="/_astro/usage.BY7zy4_i.webp" alt="Tool usage and estimated tokens by server" loading="lazy"></div><div class="frame"><img src="/_astro/calls.CKHbw9Uv.webp" alt="Call history and details of a single tool call" loading="lazy"></div></noscript>
+  </figure>
+ </section>
+ <section class="section wrap" id="features">
+  <div class="kicker">Features</div>
+  <h2>One setup for every client.</h2>
+  <div class="features">
+   <article>
+    <svg class="icon"><use href="#clients"></use></svg>
+    <h3>Bring your existing servers</h3>
+    <p>Import servers from a client or add them from the MCP registry. Preview each config change and undo it from the dashboard.</p>
+   </article>
+   <article>
+    <svg class="icon"><use href="#servers"></use></svg>
+    <h3>Mix local and remote tools</h3>
+    <p>Run local stdio servers alongside remote HTTP servers. MCPier restarts local processes if they crash and refreshes OAuth tokens for you.</p>
+   </article>
+   <article>
+    <svg class="icon" viewBox="0 0 24 24"><path d="m12 3 10 5-10 5L2 8l10-5Zm-10 9 10 5 10-5M2 16l10 5 10-5"></path></svg>
+    <h3>Set access by profile</h3>
+    <p>Choose which servers and accounts each client can use. Switch profiles while keeping a single copy of each server configuration.</p>
+   </article>
+   <article>
+    <svg class="icon" viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"></circle><path d="m15 15 6 6M7 10h6m-3-3v6"></path></svg>
+    <h3>Save context space</h3>
+    <p>Clients look up tool definitions as they need them. That leaves more room in the context window for your code and conversation.</p>
+   </article>
+   <article>
+    <svg class="icon" viewBox="0 0 24 24"><path d="M12 2c3 2 6 3 9 3v6c0 5-4 9-9 11-5-2-9-6-9-11V5c3 0 6-1 9-3Z"></path><path d="m8 12 3 3 5-6"></path></svg>
+    <h3>Approve sensitive actions</h3>
+    <p>Decide which tools need your approval before they run. Store tokens outside your config files and reference them by name.</p>
+   </article>
+   <article>
+    <svg class="icon"><use href="#usage"></use></svg>
+    <h3>Inspect each call</h3>
+    <p>See which client called a tool, how long it took, and what came back. Track errors and estimated token usage across servers.</p>
+   </article>
+  </div>
+ </section>
+ <section class="install section" id="quick-start">
+  <div class="wrap setup">
+   <div>
+    <div class="kicker">Quick start</div>
+    <h2>Run MCPier locally.</h2>
+    <p>You’ll need Windows 10 or 11, or Linux, and Node.js 24. Use any terminal.</p>
+    <a target="_blank" rel="noopener noreferrer" class="inline" href="/docs/installation/">Read the installation guide <svg class="icon"><use href="#out"></use></svg></a>
+   </div>
+   <ol class="steps">
+    <li><h3>Install MCPier</h3>
+     <button class="copy" aria-label="Copy install command"><code>npm install -g mcpier-gateway</code><svg class="icon"><use href="#duplicate"></use></svg></button>
+    </li>
+    <li><h3>Start the gateway</h3>
+     <button class="copy" aria-label="Copy start command"><code>mcpier start</code><svg class="icon"><use href="#duplicate"></use></svg></button>
+     <p>The dashboard opens in your browser. Choose <strong>Add server</strong> to connect your first server.</p>
+    </li>
+    <li><h3>Connect <span class="picker">
+ <button id="client" type="button" aria-haspopup="listbox" aria-expanded="false" aria-controls="client-options" aria-label="Choose client, Claude Code">
+  <span class="selection"></span>
+  <svg class="icon" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"></path></svg>
+ </button>
+ <span id="client-options" role="listbox" aria-label="MCP client" hidden></span>
+</span></h3>
+     <button class="copy" aria-label="Copy client command"><code id="apply">mcpier apply claude-code</code><svg class="icon"><use href="#duplicate"></use></svg></button>
+     <noscript><p>Claude Code: <code>mcpier apply claude-code</code><br>Claude Desktop: <code>mcpier apply claude-desktop</code><br>Codex: <code>mcpier apply codex</code><br>Cursor: <code>mcpier apply cursor</code><br>VS Code: <code>mcpier apply vscode</code></p></noscript>
+     <p>Review the changes before confirming. MCPier backs up your client’s config so you can undo the change later.</p>
+    </li>
+   </ol>
+  </div>
+ </section>
+ <section class="wrap section about">
+   <div class="brand"><svg aria-hidden="true"><use href="#crab"></use></svg></div>
+   <h2>Free and open source.</h2>
+   <p>MCPier is released under the MIT license. Explore the code, report a bug, or contribute a new feature.</p>
+   <div class="row">
+    <a class="btn dark" href="https://github.com/Mrunal-Shah7/MCPier"><svg class="icon"><use href="#github"></use></svg>View on GitHub</a>
+    <a target="_blank" rel="noopener noreferrer" class="inline" href="https://github.com/Mrunal-Shah7/MCPier#contributing">Contribute <svg class="icon"><use href="#out"></use></svg></a>
+   </div>
+ </section>
+</main>
+
+<footer>
+ <div class="wrap row">
+  <span>© 2026 Mrunal Shah</span><a href="https://github.com/Mrunal-Shah7/MCPier/blob/main/LICENSE">MIT License</a>
+  <a href="https://www.npmjs.com/package/mcpier-gateway">npm</a><a href="https://github.com/Mrunal-Shah7/MCPier/issues">Issues</a>
+  <a href="/guides/">Guides</a><a href="/compare/">Compare</a><a href="/changelog/">Changelog</a><a href="/docs/">Docs</a>
+ </div>
+</footer>
+<dialog aria-labelledby="caption">
+ <div class="row"><span id="caption"></span><button aria-label="Close preview" autofocus><svg class="icon" viewBox="0 0 24 24"><path d="M5 5l14 14M5 19 19 5"></path></svg></button></div>
+ <div class="zoom" tabindex="0"><img alt="" src="data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs="></div>
+</dialog>
+<script type="module" src="/_astro/index.astro_astro_type_script_index_0_lang.BG2ee6E-.js"></script>
+
+<div id="feedback" role="status" style="position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden"></div>
+<script type="module">var{siteTheme:e}=window,t=document.querySelectorAll(`.theme-toggle`);function n(){e.resolve();let n=document.documentElement.dataset.theme===`dark`?`Switch to light mode`:`Switch to dark mode`;for(let e of t)e.title=n,e.setAttribute(`aria-label`,n);window.dispatchEvent(new CustomEvent(`mcpier-theme`))}for(let r of t)r.onclick=()=>{e.choose(document.documentElement.dataset.theme===`dark`?`light`:`dark`),n()};window.addEventListener(`storage`,t=>{(t.key===e.key||t.key===null)&&(e.reload(),n())}),e.system.addEventListener(`change`,()=>{e.hasChoice()||n()}),n();var r=e=>document.querySelector(e);for(let e of document.querySelectorAll(`.copy`))e.onclick=async()=>{let t=e.querySelector(`code`).textContent,n=!1;try{await navigator.clipboard.writeText(t),n=!0}catch{let t=document.createRange(),r=window.getSelection();t.selectNodeContents(e.querySelector(`code`)),r.removeAllRanges(),r.addRange(t);try{n=document.execCommand(`copy`)}catch{}n&&r.removeAllRanges()}e.dataset.message=n?`Copied!`:`Press Ctrl+C to copy`,r(`#feedback`).textContent=e.dataset.message;let i=e.querySelector(`use`);n&&i.setAttribute(`href`,`#check`),e.classList.add(`done`),clearTimeout(e.timer),e.timer=setTimeout(()=>{e.classList.remove(`done`),i.setAttribute(`href`,`#duplicate`),r(`#feedback`).textContent=``},1800)};</script>
+</body>
+</html>

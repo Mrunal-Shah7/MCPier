@@ -179,6 +179,9 @@ Commands: `pnpm typecheck`, `pnpm lint`, `pnpm format:check`, `pnpm test`, `pnpm
 
 ## Decided while building
 
+- **The server, 2026-12-29 (owner):** no user of its own, and the site under `/var/www`. The program works as `ubuntu` in `/var/www/mcpier-site`; what the plan says of the user `mcpier-site` and of `/srv` no longer holds
+  ([change 045](../045-site-server-ubuntu/build.md)).
+
 - **The comparison draws without the graphics card and without partial repainting** (`compare.mjs`). With them the original differs from itself by a few pixels, one
   step of a colour. It now counts the edges of letters too, and the match is still exact: 126 pictures, none different.
 - **The four screenshots are lossless WebP,** a third of the size, every pixel the same. With PNG the largest content of the landing page took 3.3 s on Lighthouse's

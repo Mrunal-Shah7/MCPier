@@ -5,15 +5,19 @@ After=network-online.target
 
 [Service]
 Type=oneshot
-User=mcpier-site
-Group=mcpier-site
+User=ubuntu
+Group=ubuntu
 ExecStart=/usr/local/bin/mcpier-site update
 TimeoutStartSec=10min
 
-# It may write into its own folder and nowhere else, and cannot see the other sites.
+# The account is the owner's own, so the limits stand here: it may write into the site's folder and nowhere
+# else. It does not see the other sites, the home folder with its keys, or Docker, which is as good as root.
 ProtectSystem=strict
-ReadWritePaths=/srv/mcpier-site
-InaccessiblePaths=-/var/www -/etc/nginx -/etc/letsencrypt -/var/log/nginx
+TemporaryFileSystem=/var/www:ro
+BindPaths=/var/www/mcpier-site
+ReadWritePaths=/var/www/mcpier-site
+InaccessiblePaths=-/etc/nginx -/etc/letsencrypt -/var/log/nginx
+InaccessiblePaths=-/run/docker.sock -/run/docker -/run/containerd
 ProtectHome=yes
 PrivateTmp=yes
 PrivateDevices=yes

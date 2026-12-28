@@ -7,27 +7,28 @@
 #   mcpier-site go       end the hold and take the newest state
 #   mcpier-site status   say what is live, and whether it is held
 #
-# It writes into /srv/mcpier-site only: `copies/<time>-<commit>`, the link `current`, and `hold`.
+# It writes into /var/www/mcpier-site only: `copies/<time>-<commit>`, the link `current`, and `hold`.
 # MCPIER_SITE_DIR and MCPIER_SITE_REPO name another folder and repository, for server/test.sh.
 set -euo pipefail
 umask 022
 
-readonly ACCOUNT=mcpier-site
-readonly DEFAULT_DIR=/srv/mcpier-site
+readonly ACCOUNT=ubuntu
+readonly DEFAULT_DIR=/var/www/mcpier-site
 readonly BRANCH=refs/heads/site-live
 readonly MAX_FILES=2000
 readonly MAX_BYTES=$((50 * 1024 * 1024))
 readonly KEEP=5
 
 if [[ $EUID -eq 0 ]]; then
-  # Never works as root, and root's variables do not lead it elsewhere.
-  exec setpriv --reuid="$ACCOUNT" --regid="$ACCOUNT" --init-groups --no-new-privs \
+  # Never works as root, and root's variables do not lead it elsewhere. The account's other groups (docker
+  # is as good as root) stay behind.
+  exec setpriv --reuid="$ACCOUNT" --regid="$ACCOUNT" --clear-groups --no-new-privs \
     env -i PATH=/usr/bin:/bin "$(readlink -f "$0")" "$@"
 fi
 readonly DIR=${MCPIER_SITE_DIR:-$DEFAULT_DIR}
 readonly REPO=${MCPIER_SITE_REPO:-https://github.com/Mrunal-Shah7/MCPier.git}
 if [[ $DIR == "$DEFAULT_DIR" && $(id -un) != "$ACCOUNT" ]]; then
-  echo "mcpier-site: run it with sudo" >&2
+  echo "mcpier-site: run it as $ACCOUNT or with sudo" >&2
   exit 1
 fi
 

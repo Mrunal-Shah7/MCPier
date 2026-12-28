@@ -4,7 +4,7 @@
 set -uo pipefail
 
 if [[ $EUID -eq 0 ]]; then
-  echo "Run this test as an ordinary user: as root the program changes to its own." >&2
+  echo "Run this test as an ordinary user: as root the program changes to ubuntu." >&2
   exit 1
 fi
 
@@ -173,7 +173,7 @@ refused 'no branch' 'no branch site-live'
 publish better && run update
 check 'afterwards a good state is taken' shows better
 
-if [[ $(id -un) != mcpier-site ]]; then
+if [[ $(id -un) != ubuntu ]]; then
   check 'another user is refused' bash -c "! bash '$program' update >'$root/out' 2>&1"
   check '  and told what to do' said sudo
 fi

@@ -9,7 +9,9 @@ entry before anything else. This file keeps the latest five entries; older ones 
 _One line per open branch: `` `branch` `` (TR-nnn, change NNN): what is left. Added when the branch is cut,
 removed after it merges._
 
-None. Changes 040 to 044 (TR-087, TR-088, TR-091, TR-093 to TR-095) are merged (PR 49), not on npm yet.
+- `fix/site-server-ubuntu` (TR-096, change 045): the server's setup, step by step; then the merge.
+
+Changes 040 to 044 (TR-087, TR-088, TR-091, TR-093 to TR-095) are merged (PR 49), not on npm yet.
 
 Change 039 (TR-092) is merged (PR 47).
 

@@ -6,6 +6,7 @@ _2026-12-27. Made with [change 036](../changes/036-website/spec.md), from the co
 
 | Change | Kind | What will change | Triage | State |
 |---|---|---|---|---|
+| [045](../changes/045-site-server-ubuntu/build.md) | light | The server's program works as `ubuntu`, the site stands under `/var/www` | TR-096 | built (`fix/site-server-ubuntu`) |
 | [036](../changes/036-website/plan.md) | feature | Second pull request: guides and comparisons, with their links in the footer | TR-085 | merged (PR 44) |
 | [039](../changes/039-website-2-6-0/build.md) | light | 2.6.0: its changelog page, a Skills page, Linux | TR-092 | merged (PR 47) |
 
@@ -47,8 +48,8 @@ People who look for an MCP gateway find MCPier, install it, and read how it work
   or section, an id twice, incomplete structured data, a page missing from the sitemap or more than three clicks away, a version npm does not have, an older
   version that the changelog lacks [tested: tried with mistakes on purpose, 2026-12-27].
 - What is described is what npm has: features not yet released stay out until they are [confirmed].
-- The server's program leaves the live site as it is when anything is wrong [tested: `server/test.sh`]. It never works as root and writes into `/srv/mcpier-site`
-  only [code; seen on the server: not yet].
+- The server's program leaves the live site as it is when anything is wrong [tested: `server/test.sh`]. It works as `ubuntu`, never as root, and writes into
+  `/var/www/mcpier-site` only. The service hides the other sites, the home folder and Docker from it [observed on Ubuntu 24.04 with a stand-in folder, 2026-12-29].
 
 ## Problems found
 

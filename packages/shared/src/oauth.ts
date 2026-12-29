@@ -7,6 +7,8 @@ export const OAUTH_CALLBACK_PATH = '/oauth/callback';
 
 /** The callback page's stylesheet (static CSS; the page has no script). */
 export const OAUTH_STYLE_PATH = '/oauth/callback.css';
+/** The one line of script of the page of a finished sign-in: it closes its window. */
+export const OAUTH_SCRIPT_PATH = '/oauth/callback.js';
 
 /** The client name MCPier registers with and publishes in its CIMD. */
 export const OAUTH_CLIENT_NAME = 'MCPier';

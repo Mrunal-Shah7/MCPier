@@ -56,7 +56,7 @@ window.siteTheme = {
 <link rel="preload" as="font" type="font/woff2" href="/_astro/geist.BgDaEnEv.woff2" crossorigin>
 <link rel="preload" as="font" type="font/woff2" href="/_astro/geist-mono.XN7g48iV.woff2" crossorigin>
 <link rel="icon" type="image/svg+xml" href="/icon.svg">
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"Connect VS Code to MCPier","description":"Add MCPier to the user mcp.json of VS Code, see it with MCP List Servers, limit a workspace to a profile and fix common failures.","url":"https://mcpier.mrunal.tech/guides/vs-code/","image":"https://mcpier.mrunal.tech/preview.png","dateModified":"2026-12-28","author":{"@type":"Organization","name":"MCPier","url":"https://mcpier.mrunal.tech/"},"publisher":{"@type":"Organization","name":"MCPier","url":"https://mcpier.mrunal.tech/"}}</script><script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"MCPier","item":"https://mcpier.mrunal.tech/"},{"@type":"ListItem","position":2,"name":"Guides","item":"https://mcpier.mrunal.tech/guides/"},{"@type":"ListItem","position":3,"name":"VS Code","item":"https://mcpier.mrunal.tech/guides/vs-code/"}]}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"Connect VS Code to MCPier","description":"Add MCPier to the user mcp.json of VS Code, see it with MCP List Servers, limit a workspace to a profile and fix common failures.","url":"https://mcpier.mrunal.tech/guides/vs-code/","image":"https://mcpier.mrunal.tech/preview.png","dateModified":"2026-12-29","author":{"@type":"Organization","name":"MCPier","url":"https://mcpier.mrunal.tech/"},"publisher":{"@type":"Organization","name":"MCPier","url":"https://mcpier.mrunal.tech/"}}</script><script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"MCPier","item":"https://mcpier.mrunal.tech/"},{"@type":"ListItem","position":2,"name":"Guides","item":"https://mcpier.mrunal.tech/guides/"},{"@type":"ListItem","position":3,"name":"VS Code","item":"https://mcpier.mrunal.tech/guides/vs-code/"}]}</script>
 <link rel="stylesheet" href="/_astro/Base.TqRz_fEV.css"></head>
 <body id="top">
 <svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -100,7 +100,7 @@ window.siteTheme = {
    <div class="crumb">Guides  /  VS Code</div>
    <article><h1 id="connect-vs-code-to-mcpier">Connect VS Code to MCPier</h1>
 <p>Run <code>mcpier apply vscode</code>. VS Code picks the change up by itself, and Copilot’s agents reach every server in MCPier through one entry.</p>
-<p>Updated on <time datetime="2026-12-28">28 December 2026</time>.</p>
+<p>Updated on <time datetime="2026-12-29">29 December 2026</time>.</p>
 <h2 id="before-you-start">Before you start</h2>
 <p><a href="/docs/installation/">Install MCPier</a>, start it, and add at least one server. VS Code connects to an address, so the gateway has to run. <code>mcpier autostart enable</code> starts it with your computer.</p>
 <h2 id="add-mcpier">Add MCPier</h2>
@@ -113,7 +113,10 @@ mcpier apply vscode</code><svg class="icon"><use href="#duplicate"></use></svg><
   }
 }</code><svg class="icon"><use href="#duplicate"></use></svg></button>
 <p>The list is called <code>servers</code> here, not <code>mcpServers</code> as in most other clients.</p>
-<p>Copilot has <a href="https://code.visualstudio.com/docs/agents/reference/mcp-configuration">a file of its own</a> too: <code>.copilot\mcp-config.json</code> in your user folder, where the list is called <code>mcpServers</code>. VS Code can pass its entries on to Copilot’s sessions. If <code>mcpier</code> is missing in one, add the same entry there.</p>
+<h2 id="set-up-copilot-too">Set up Copilot too</h2>
+<p>VS Code retires its own agent in February 2027. Copilot, which replaces it, reads <a href="https://code.visualstudio.com/docs/agents/reference/mcp-configuration">a file of its own</a>: <code>.copilot\mcp-config.json</code> in your user folder, where the list is called <code>mcpServers</code>. Copilot in the terminal reads the same one.</p>
+<button class="copy example" aria-label="Copy example"><code>mcpier apply copilot --dry-run
+mcpier apply copilot</code><svg class="icon"><use href="#duplicate"></use></svg></button>
 <h2 id="see-that-it-works">See that it works</h2>
 <p>Run <strong>MCP: List Servers</strong> in the Command Palette. <code>mcpier</code> should be there and running. VS Code may ask once whether you trust it. Then ask in the chat: “Which servers are connected through MCPier?”</p>
 <h2 id="limit-one-workspace">Limit one workspace</h2>
@@ -137,7 +140,7 @@ mcpier import-client vscode</code><svg class="icon"><use href="#duplicate"></use
 </article>
    <div id="pager" aria-label="Previous and next pages" role="navigation"><a href="/guides/cursor/"><span>← Previous</span>Cursor</a></div>
   </div>
-  <aside id="outline" aria-label="On this page"><div class="group-title">On this page</div><a href="#before-you-start">Before you start</a><a href="#add-mcpier">Add MCPier</a><a href="#see-that-it-works">See that it works</a><a href="#limit-one-workspace">Limit one workspace</a><a href="#move-the-servers-you-already-have">Move the servers you already have</a><a href="#when-it-does-not-work">When it does not work</a></aside>
+  <aside id="outline" aria-label="On this page"><div class="group-title">On this page</div><a href="#before-you-start">Before you start</a><a href="#add-mcpier">Add MCPier</a><a href="#set-up-copilot-too">Set up Copilot too</a><a href="#see-that-it-works">See that it works</a><a href="#limit-one-workspace">Limit one workspace</a><a href="#move-the-servers-you-already-have">Move the servers you already have</a><a href="#when-it-does-not-work">When it does not work</a></aside>
  </div>
 </main>
 <footer>

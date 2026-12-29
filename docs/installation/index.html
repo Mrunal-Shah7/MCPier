@@ -118,10 +118,19 @@ mcpier server add files -- npx -y @modelcontextprotocol/server-filesystem "$HOME
 mcpier server list</code><svg class="icon"><use href="#duplicate"></use></svg></button>
     <p>Look for <strong>files</strong> in the output. Once it is ready, run <code>mcpier tools list --server files</code> to inspect its tools.</p>
     <h2 id="connect-your-client">Connect your client</h2>
-    <p>This example uses Cursor. Review the preview, then run the second command and confirm the change. For another client, choose its command in <a href="/docs/clients/">Connect clients</a>.</p>
+    <p>This example uses Grok Build, formerly Cursor. Review the preview, then run the second command and confirm the change. For another client, choose its command in <a href="/docs/clients/">Connect clients</a>.</p>
     <button class="copy example" aria-label="Copy example"><code>mcpier apply cursor --dry-run
 mcpier apply cursor</code><svg class="icon"><use href="#duplicate"></use></svg></button>
     <p>Follow the reload instructions printed by the CLI. In your client, ask “Which MCPier servers are connected?” Check the result for <strong>files</strong>. If it’s missing, follow the <a href="/docs/troubleshooting/">troubleshooting guide</a>.</p>
+    <h2 id="update-mcpier">Update MCPier</h2>
+    <p>When a newer version is out, the dashboard shows it in the notifications and under <strong>Settings → System</strong>. Press <strong>Update now</strong>, or run the command below. The first line only looks.</p>
+    <button class="copy example" aria-label="Copy example"><code>mcpier update --check
+mcpier update</code><svg class="icon"><use href="#duplicate"></use></svg></button>
+    <p>npm installs the new version while MCPier keeps working. Then MCPier and its servers restart: calls that are running are cut off, and clients connect again by themselves. If the new version does not start, the old one comes back.</p>
+    <p>Versions before 2.7.0 don’t have this yet. It also needs an installation with <code>npm install -g</code> in a folder your user may write to; otherwise MCPier gives the reason. Update in the terminal then:</p>
+    <button class="copy example" aria-label="Copy example"><code>mcpier stop
+npm install -g mcpier-gateway@latest
+mcpier start</code><svg class="icon"><use href="#duplicate"></use></svg></button>
     <h2 id="on-linux">On Linux</h2>
     <p>MCPier is checked on Ubuntu 24.04 (x64). Other versions of Ubuntu and Debian should work but are not checked; Alpine is not supported. Install it as an ordinary user, not as root, because every MCP server runs with that user’s rights.</p>
     <button class="copy example" aria-label="Copy example"><code>npm install -g mcpier-gateway
@@ -132,7 +141,7 @@ mcpier autostart enable</code><svg class="icon"><use href="#duplicate"></use></s
 </article>
    <div id="pager" aria-label="Previous and next pages" role="navigation"><a href="/docs/"><span>← Previous</span>Introduction</a><a href="/docs/clients/" class="forward"><span>Next →</span>Connect clients</a></div>
   </div>
-  <aside id="outline" aria-label="On this page"><div class="group-title">On this page</div><a href="#check-node-js">Check Node.js</a><a href="#install-and-start">Install and start</a><a href="#add-a-test-server">Add a test server</a><a href="#connect-your-client">Connect your client</a><a href="#on-linux">On Linux</a></aside>
+  <aside id="outline" aria-label="On this page"><div class="group-title">On this page</div><a href="#check-node-js">Check Node.js</a><a href="#install-and-start">Install and start</a><a href="#add-a-test-server">Add a test server</a><a href="#connect-your-client">Connect your client</a><a href="#update-mcpier">Update MCPier</a><a href="#on-linux">On Linux</a></aside>
  </div>
 </main>
 <footer>

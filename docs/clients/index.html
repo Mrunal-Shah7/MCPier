@@ -41,12 +41,12 @@ window.siteTheme = {
 };
 </script><noscript><style>#browse { display: none !important } #chapter-list { display: block !important; position: static !important; max-height: none !important }</style></noscript>
 <title>Connect clients · MCPier Docs</title>
-<meta name="description" content="Connect Claude Code, Claude Desktop, Codex, Cursor, VS Code, Devin, Cline and OpenCode to MCPier, import their servers and undo any edit.">
+<meta name="description" content="Connect Claude Code, Claude Desktop, Codex, Grok Build (Cursor), VS Code, Copilot, Devin, Cline and OpenCode to MCPier, import their servers and undo any edit.">
 <link rel="canonical" href="https://mcpier.mrunal.tech/docs/clients/">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="MCPier">
 <meta property="og:title" content="Connect clients · MCPier Docs">
-<meta property="og:description" content="Connect Claude Code, Claude Desktop, Codex, Cursor, VS Code, Devin, Cline and OpenCode to MCPier, import their servers and undo any edit.">
+<meta property="og:description" content="Connect Claude Code, Claude Desktop, Codex, Grok Build (Cursor), VS Code, Copilot, Devin, Cline and OpenCode to MCPier, import their servers and undo any edit.">
 <meta property="og:url" content="https://mcpier.mrunal.tech/docs/clients/">
 <meta property="og:image" content="https://mcpier.mrunal.tech/preview.png">
 <meta property="og:image:width" content="1200">
@@ -107,12 +107,14 @@ window.siteTheme = {
      <tr><td>Claude Code</td><td><code>mcpier apply claude-code</code></td><td>HTTP</td></tr>
      <tr><td>Claude Desktop</td><td><code>mcpier apply claude-desktop</code></td><td>stdio</td></tr>
      <tr><td>Codex</td><td><code>mcpier apply codex</code></td><td>stdio</td></tr>
-     <tr><td>Cursor</td><td><code>mcpier apply cursor</code></td><td>HTTP</td></tr>
+     <tr><td>Grok Build (formerly Cursor)</td><td><code>mcpier apply cursor</code></td><td>HTTP</td></tr>
      <tr><td>VS Code</td><td><code>mcpier apply vscode</code></td><td>HTTP</td></tr>
+     <tr><td>GitHub Copilot (VS Code and CLI)</td><td><code>mcpier apply copilot</code></td><td>HTTP</td></tr>
      <tr><td>Devin (formerly Windsurf)</td><td><code>mcpier apply devin</code></td><td>HTTP</td></tr>
      <tr><td>Cline</td><td><code>mcpier apply cline</code></td><td>HTTP</td></tr>
      <tr><td>OpenCode 1</td><td><code>mcpier apply opencode</code></td><td>HTTP</td></tr>
     </tbody></table></div>
+    <p>VS Code retires its own agent in February 2027, and with it the file that <code>mcpier apply vscode</code> writes. Copilot, which replaces it, reads a file of its own, so set up <code>copilot</code> too.</p>
     <p>MCPier does not set up Claude Desktop on Linux. The other clients work on both systems.</p>
     <p>Close every Claude Code session before applying to it, because it rewrites its file while it runs. For the other clients, follow the instructions printed after applying the change. Reconnect clients that cache their tool list.</p>
     <h2 id="manual-configuration">Manual configuration</h2>

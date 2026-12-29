@@ -115,12 +115,17 @@ window.siteTheme = {
     <button class="copy example" aria-label="Copy example"><code>mcpier settings set logRetentionDays 7
 mcpier settings set storeCallBodies false</code><svg class="icon"><use href="#duplicate"></use></svg></button>
     <p>Use the dashboard’s <strong>Calls</strong> view to filter by client, server, or outcome. Open <strong>Usage</strong> to compare call volume and estimated tokens across servers.</p>
+    <h2 id="export-calls">Export calls</h2>
+    <p>On the Calls page, set the filters and choose <strong>Export…</strong> to save what they show as JSON or CSV. The same works in a terminal.</p>
+    <button class="copy example" aria-label="Copy example"><code>mcpier calls export week.csv --since 7d
+mcpier calls export errors.json --outcome tool_error --bodies</code><svg class="icon"><use href="#duplicate"></use></svg></button>
+    <p>Arguments and results go along only when you ask for them, with <code>--bodies</code>. They can hold private data, so look at the file before you share it.</p>
     <h2 id="browser-sessions">Browser sessions</h2>
     <p>Run <code>mcpier sessions list</code> to review signed-in browsers. Use <code>mcpier sessions revoke &lt;id&gt;</code> with a session ID to sign that browser out. Run <code>mcpier open</code> locally to open a signed-in session again. For another browser or a private window, use <strong>Settings → Security → Sign in another browser</strong>.</p>
 </article>
    <div id="pager" aria-label="Previous and next pages" role="navigation"><a href="/docs/approvals/"><span>← Previous</span>Approvals and firewall</a><a href="/docs/backup/" class="forward"><span>Next →</span>Backup and restore</a></div>
   </div>
-  <aside id="outline" aria-label="On this page"><div class="group-title">On this page</div><a href="#files-and-ports">Files and ports</a><a href="#texts-for-the-model">Texts for the model</a><a href="#call-history">Call history</a><a href="#browser-sessions">Browser sessions</a></aside>
+  <aside id="outline" aria-label="On this page"><div class="group-title">On this page</div><a href="#files-and-ports">Files and ports</a><a href="#texts-for-the-model">Texts for the model</a><a href="#call-history">Call history</a><a href="#export-calls">Export calls</a><a href="#browser-sessions">Browser sessions</a></aside>
  </div>
 </main>
 <footer>

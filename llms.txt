@@ -2,7 +2,7 @@
 
 > One local MCP gateway for all your clients and servers.
 
-MCPier is a free, open-source program for Windows 10 and 11 and for Linux. It runs on your own computer, connects to your MCP servers, and gives Claude Code, Claude Desktop, Codex, Cursor, VS Code, Devin, Cline, OpenCode and other MCP clients one address for all of them. The npm package is `mcpier-gateway`; the command is `mcpier`. The current version is 2.6.0.
+MCPier is a free, open-source program for Windows 10 and 11 and for Linux. It runs on your own computer, connects to your MCP servers, and gives Claude Code, Claude Desktop, Codex, Grok Build (formerly Cursor), VS Code, GitHub Copilot, Devin, Cline, OpenCode and other MCP clients one address for all of them. The npm package is `mcpier-gateway`; the command is `mcpier`. The current version is 2.7.0.
 
 - [Source code](https://github.com/Mrunal-Shah7/MCPier)
 - [npm package](https://www.npmjs.com/package/mcpier-gateway)
@@ -11,7 +11,7 @@ MCPier is a free, open-source program for Windows 10 and 11 and for Linux. It ru
 
 - [Introduction](https://mcpier.mrunal.tech/docs/): What MCPier is and how a request travels from an AI client through the local MCP gateway to your MCP servers.
 - [Installation](https://mcpier.mrunal.tech/docs/installation/): Install MCPier with npm on Windows or Linux, start the gateway, add a first MCP server and connect a client to it.
-- [Connect clients](https://mcpier.mrunal.tech/docs/clients/): Connect Claude Code, Claude Desktop, Codex, Cursor, VS Code, Devin, Cline and OpenCode to MCPier, import their servers and undo any edit.
+- [Connect clients](https://mcpier.mrunal.tech/docs/clients/): Connect Claude Code, Claude Desktop, Codex, Grok Build (Cursor), VS Code, Copilot, Devin, Cline and OpenCode to MCPier, import their servers and undo any edit.
 - [Servers and registry](https://mcpier.mrunal.tech/docs/servers/): Add local stdio servers, remote HTTP servers and entries of the MCP registry to MCPier, and check their health.
 - [Profiles](https://mcpier.mrunal.tech/docs/profiles/): Give each MCP client its own set of servers with a profile, connect a client to it and change the access later.
 - [Secrets and accounts](https://mcpier.mrunal.tech/docs/accounts/): Keep tokens out of config files, use several logins for one MCP server and limit a profile to one of them.
@@ -43,6 +43,7 @@ MCPier is a free, open-source program for Windows 10 and 11 and for Linux. It ru
 ## Changelog
 
 - [Changelog](https://mcpier.mrunal.tech/changelog/): Every version of MCPier on npm, newest first: what each one added, changed and fixed, and the day it came out.
+- [2.7.0](https://mcpier.mrunal.tech/changelog/2.7.0/): MCPier 2.7.0 updates itself from the dashboard, shows official servers first in the registry, and sets up GitHub Copilot.
 - [2.6.0](https://mcpier.mrunal.tech/changelog/2.6.0/): MCPier 2.6.0 runs on Linux, passes on skills, tells you when a server changes its tools, and closes a security hole on Windows.
 - [2.5.0](https://mcpier.mrunal.tech/changelog/2.5.0/): MCPier 2.5.0 fixes 59 bugs found in a search through the whole product, and gives each approval to one account only.
 - [2.4.0](https://mcpier.mrunal.tech/changelog/2.4.0/): MCPier 2.4.0 lets each account of a server use headers or OAuth, and signs in another browser from Settings with a one-time link.

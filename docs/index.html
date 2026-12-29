@@ -106,7 +106,7 @@ window.siteTheme = {
      <div><svg class="icon"><use href="#servers"></use></svg>MCP servers</div>
     </div>
     <h2 id="how-a-request-travels">How a request travels</h2>
-    <p>Suppose you want Claude Code and Cursor to read the same project files. Add a filesystem server in MCPier and point both clients at the gateway. When a client requests a file, MCPier routes the call to that server and returns its result.</p>
+    <p>Suppose you want Claude Code and Codex to read the same project files. Add a filesystem server in MCPier and point both clients at the gateway. When a client requests a file, MCPier routes the call to that server and returns its result.</p>
     <p>The gateway listens locally at <code>http://127.0.0.1:47800/mcp</code> by default. Clients that launch a command instead of connecting to a URL use the stdio bridge. Remote servers still receive the requests you send to them.</p>
     <h2 id="choose-a-starting-point">Choose a starting point</h2>
     <ul>

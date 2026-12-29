@@ -28,9 +28,10 @@ Run from the repository root, in Git Bash or PowerShell. Each exits non-zero on 
 | Lint | `pnpm lint` | no output after `eslint .` |
 | Format | `pnpm format:check` | `All matched files use Prettier code style!` |
 | Unit, integration and end-to-end tests | `pnpm test` (builds first; `pnpm test:only` skips the build) | `Tests  … passed` with no failures, about 5.5 min (sometimes fail under load: TR-003, TR-016) |
-| Tests on Linux, from Windows | `NODE_DIR=<folder of node> bash scripts/linux-try.sh <WSL distribution> suite` (`smoke` for the package) | as the tests; about 7 min |
+| Tests on Linux, from Windows | `NODE_DIR=<folder of node> bash scripts/linux-try.sh <WSL distribution> suite` (`smoke` for the package, `update` for updating it) | as the tests; about 7 min |
 | Run locally | `MCPIER_HOME=<temp> MCPIER_PORT=47801 node apps/cli/dist/mcpier.js start --no-open` | `MCPier started (pid …)` |
 | Package | `pnpm package:pack` | `dist/mcpier-gateway-<version>.tgz` |
+| Updating itself, with real npm | `pnpm package:build`, then `node scripts/smoke-update.mjs` | `The update works.`, about 3 min |
 | Docs check | `node scripts/check-docs.mjs` | `docs: no findings` |
 | Website: build, check, test | `pnpm site:build`, `pnpm site:check` (asks npm for the versions), `pnpm site:test` | `… page(s) built`, `0 problems`, `fail 0` |
 

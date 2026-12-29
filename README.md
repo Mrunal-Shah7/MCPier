@@ -43,7 +43,7 @@ Clients add MCPier once, at `http://127.0.0.1:47800/mcp` or through the stdio br
 ### Apply to client, Import and the MCP registry
 
 - **Apply to client and Import:** `mcpier apply <client>` (or **Apply** on the Clients page) adds MCPier to Claude Desktop, Grok Build (formerly Cursor), VS Code, GitHub Copilot, Codex, Claude Code, Devin, Cline or OpenCode after a preview and a backup, and Undo puts it back; `mcpier import-client <client>` brings a client's own servers into MCPier, secrets into the secret store.
-- **The MCP registry:** search the official MCP registry (or browse what was updated lately) and add a server from it (npm, PyPI or remote), pinned to its version, with a notice when a newer one is published. Results show each server's icon and which ones you already added; **More details** opens inside the row, the arrow keys move between results, and **Load more** brings the next page. The gateway fetches the icons, so the dashboard still loads nothing from other sites; a server's website favicon is fetched only when you open its details, and the icon carries over when you add it.
+- **The MCP registry:** search the official MCP registry (or browse what was updated lately) and add a server from it (npm, PyPI or remote), pinned to its version, with a notice when a newer one is published. The product maker's own server comes first with an **Official** badge, and each result says who published it. Results show each server's icon and which ones you already added; **More details** opens inside the row, the arrow keys move between results, and **Load more** brings the next page. The gateway fetches the icons, so the dashboard still loads nothing from other sites; a server's website favicon is fetched only when you open its details, and the icon carries over when you add it.
 
 ### Several accounts per server
 
@@ -216,6 +216,8 @@ npx mcpier-gateway start
 
 MCPier keeps its data in `%LOCALAPPDATA%\MCPier\` (on Linux `~/.local/share/mcpier`) whichever way it runs, so moving from `npx` to a global install keeps every server, secret, sign-in and profile. Commands work in Git Bash, PowerShell and Command Prompt.
 
+**To update:** press **Update now** when the dashboard shows a new version, or run `mcpier update`. The new version is installed while MCPier keeps working; then MCPier and its servers restart, and the old version comes back if the new one does not start. Before version 2.7.0, or when MCPier says that it cannot do it itself, run `mcpier stop`, `npm install -g mcpier-gateway@latest` and `mcpier start`.
+
 **From source** (for development): clone the repository, then run `pnpm install` and `pnpm build`. The CLI is `apps/cli/dist/mcpier.js` (run it with `node`), and `pnpm package:pack` builds the npm package into `dist/`.
 
 ### On Linux, or on a server you reach over SSH
@@ -302,6 +304,7 @@ Every command has `--help`, and most accept `--json`.
 | `mcpier open`             | Open the dashboard, signed in                                                     |
 | `mcpier autostart enable` | Start MCPier with your computer: hidden at sign-in on Windows, a service on Linux |
 | `mcpier doctor`           | Check the whole setup and say how to fix what's wrong                             |
+| `mcpier update`           | Install the newest version and restart (`--check` only looks, `--yes`)            |
 | `mcpier sessions list`    | Browsers signed in to the dashboard (`sessions revoke <id>`, `--all`)             |
 
 **Servers**

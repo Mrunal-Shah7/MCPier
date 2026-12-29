@@ -7,6 +7,7 @@ _2026-12-10. Made from the code, SPEC.md (2.0.0, sections 3, 6.4, 7.3 and 9) and
 
 | Change | Kind | What will change | Triage | State |
 |---|---|---|---|---|
+| [049](../changes/049-update-from-dashboard/spec.md) | full | Update now in the dashboard, `mcpier update` | TR-101 | merged (PR 53) |
 | [040](../changes/040-add-skill-dialog/build.md) | light | A dialog is never taller than the window; its buttons stay in sight | TR-093 | merged (PR 49) |
 | [031](../changes/031-linux/spec.md) | full | MCPier on Linux | TR-075 | merged (PR 44) |
 | [034](../changes/034-own-skills/spec.md) | full | A Skills page; `skills` in `config.json`; files in `<data>/skills/` | TR-079 | merged (PR 44) |
@@ -86,6 +87,12 @@ npm package.
 - **Update check:** once a day, `https://registry.npmjs.org/mcpier-gateway`, gateway only, off with
   `updateCheck: false`; never under the test guard (`packages/core/src/update.ts`); `GET /api/update`,
   `POST /api/update/{check|dismiss}` [code].
+- **Updating:** `POST /api/update/install` (Update now) and `mcpier update` install the version that the check found, with npm, into the
+  folder MCPier runs from, while it runs (`packages/core/src/self-update.ts`). The new version must answer `--version`; its hidden
+  `mcpier finish-update` then stops MCPier, starts it again and puts the old version back when it does not come up within a
+  minute (`apps/cli/src/commands/update.ts`). The result is in `update-result.json`. The helper is nobody's child, so that a forced stop
+  does not end it (`platform/orphan.ts`). Only for `npm install -g` in a folder the user may write to, not in the foreground; elsewhere the reason and the command are shown [tested: `self-update.test.ts`, `update.test.tsx`; walked:
+  `scripts/smoke-update.mjs`, TR-101].
 - **doctor:** install, environment, data directory, gateway, secrets and OAuth, servers and clients checks, each
   with a fix; works without a running gateway (`apps/cli/src/doctor/checks.ts`) [code].
 - **Package:** `pnpm package:pack` bundles CLI and gateway with rolldown into `dist/package` and packs
@@ -96,6 +103,7 @@ npm package.
 
 ## Rules it enforces
 
+- MCPier updates itself only by a click or a command, one at a time, and only to the version it found itself [tested: `self-update.test.ts`].
 - Host and Origin are checked on every request before any route logic; a test walks every registered route and
   fixes the list of public routes (`packages/core/test/security-review.test.ts`) [tested].
 - The admin token never appears in a URL, cookie, browser storage or log [code; SPEC.md 7.3].

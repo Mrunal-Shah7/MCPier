@@ -9,7 +9,11 @@ entry before anything else. This file keeps the latest five entries; older ones 
 _One line per open branch: `` `branch` `` (TR-nnn, change NNN): what is left. Added when the branch is cut,
 removed after it merges._
 
-- `fix/site-server-ubuntu` (TR-096, change 045): the merge. The new website is live.
+- `chore/release-2.7.0` (TR-102, change 050): prepared; the merge and `npm publish` are the owner's.
+
+Changes 046 to 049 (TR-098 to TR-101) are merged (PR 53).
+
+Change 045 (TR-096) is merged (PR 51).
 
 Changes 040 to 044 (TR-087, TR-088, TR-091, TR-093 to TR-095) are merged (PR 49), not on npm yet.
 
@@ -41,6 +45,18 @@ Changes 009 (TR-043) and 010 (TR-042) are merged (PR 28) and released in 2.2.0. 
 Change 007 (TR-040) is merged (PR 25); AC-7 against real GitHub is left for the owner after the release.
 
 2.1.1 is published (PR 24).
+
+## 2026-12-29 - Official servers first, sign-in window, pasted JSON, updating from the dashboard (TR-098 to TR-101, changes 046 to 049)
+
+- **Done:** the owner's four wishes before the next release, on `feature/update-and-registry`. A fresh reader's fourteen findings are fixed, most of them in the update.
+- **Left for the owner:** the merge of 2.7.0, `npm publish`, and updating their own gateway. Bing Webmaster Tools and the description on GitHub.
+- **Also done:** 2.7.0 packed and tried on Windows and Ubuntu, the upgrade from 2.6.0 and the way back walked (change 050).
+- **Next:** after the release, the website's text and pictures. The step from 2.6.0 to it is still done in the terminal.
+- **Still running:** nothing. `/var/tmp/mcpier-try` (Node 24 for the Linux tests) stays in the owner's Ubuntu.
+- **Settings changed and not put back:** none.
+- **Slowed down by:**
+  - The computer went off twice during full runs, which had to start again.
+  - The first walk with npm waited for itself: npm was started synchronously by the process that was also its registry.
 
 ## 2026-12-28 - Export, backup choice, Copilot, and a look at the server (TR-087, TR-088, TR-091, TR-093 to TR-095, changes 040 to 044)
 
@@ -101,19 +117,3 @@ Change 007 (TR-040) is merged (PR 25); AC-7 against real GitHub is left for the 
   - The picture comparison takes five minutes, and drew differently with the graphics card on.
   - The app cannot follow the pull request: `gh` is not installed on this machine.
   - `main`'s handover did not say that newer work is on `development`.
-
-## 2026-12-27 - MCPier runs on Linux (TR-075, change 031)
-
-- **Done:** `development` pushed. The plan of 031 written, reviewed with EGM (53 points, all fixed) and agreed; built on `feature/linux`, tested on
-  Ubuntu 24.04 in WSL and on Windows, walked, and checked by the reviewer and the verifier. Merged onto `development`. TR-076 fixed on the way.
-- **Left for the owner:** something to discuss before the next work starts (owner, 2026-12-27). Later, on a server: one restart with nobody
-  signed in, and the `ssh -L` tunnel.
-- **Next:** TR-082 and TR-083, two older bugs; the plan of 030 (more clients); the spec of 034 (own skills), whose questions the owner has answered.
-  014 (hosted gateway) and the laptop link are parked (owner, 2026-12-27: "drop the hosted MCPier option for now and finish all the
-  other features").
-- **Still running:** nothing. `/var/tmp/mcpier-try` (Node 24 for the Linux tests) stays in the owner's Ubuntu.
-- **Settings changed and not put back:** none.
-- **Slowed down by:**
-  - The usage limit stopped the verifier once.
-  - User services in WSL end with the last command: a walk needs one command held open.
-  - WSL adds the Windows `PATH`, so a script there finds the Windows pnpm first.

@@ -1,6 +1,6 @@
 # Build note: The website on the server is one folder (TR-096)
 
-Branch `fix/site-server-ubuntu`, from `development` at `3b905f2`. Built 2026-12-29.
+Branch `fix/site-server-ubuntu`, from `development` at `3b905f2`. Built 2026-12-29, merged (PR 51).
 
 ## Problem
 

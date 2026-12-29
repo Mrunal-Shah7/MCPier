@@ -694,6 +694,7 @@ function PasteJson() {
   const { notify } = useToast();
   // Servers saved so far, also when a later one was refused: Save then goes on with the rest.
   const saved = useRef<string[]>([]);
+  const navigate = useNavigate();
   const existingSecrets = new Set((useSecrets().data?.secrets ?? []).map((secret) => secret.name));
 
   const previewMutation = useMutation({
@@ -748,6 +749,8 @@ function PasteJson() {
       void client.invalidateQueries({ queryKey: queryKeys.servers });
       void client.invalidateQueries({ queryKey: queryKeys.secrets });
       notify('success', `Added ${names.join(', ')}.`);
+      // Back to where they are (TR-100), unless a part of the block was left out: its reason stands here.
+      if (preview?.response.errors.length === 0) void navigate('/servers');
     },
     onError: (error) => {
       const { message, problems } = describeError(error);

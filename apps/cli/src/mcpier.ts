@@ -42,6 +42,7 @@ import {
 } from './commands/clients.js';
 import { profileAdd, profileList, profileRemove, profileServer, profileShow } from './commands/profile.js';
 import { openCommand } from './commands/open.js';
+import { finishUpdate, updateCommand } from './commands/update.js';
 import { sessionsList, sessionsRevoke } from './commands/sessions.js';
 import { callsExport, type CallsExportOptions } from './commands/calls.js';
 import { changesList, changesSeen, changesShow } from './commands/changes.js';
@@ -660,6 +661,16 @@ machine. Client config files are only read, never changed.${examples('mcpier doc
   )
   .action((options: { json?: boolean }) => run(() => doctorCommand({ ...options, cliEntry: CLI_ENTRY })));
 
+// ---- update
+
+program
+  .command('update')
+  .description('install the newest MCPier with npm and restart it, after a question')
+  .option('--check', 'only look whether there is a newer version')
+  .option('--yes', 'confirm without a question (needed when not in a terminal)')
+  .addHelpText('after', examples('mcpier update --check', 'mcpier update'))
+  .action((options: { check?: boolean; yes?: boolean }) => run(() => updateCommand(options)));
+
 // ---- open
 
 program
@@ -1217,6 +1228,16 @@ go to standard error. "mcpier bridge" is the same command.`,
 program
   .command('run-gateway', { hidden: true })
   .action(() => run(() => runGatewayProcess({ foreground: false, cliEntry: CLI_ENTRY })));
+
+// Internal: a new version's part of an update, started by the gateway of the old one. Its name and options
+// are what an older MCPier calls: they may not change.
+program
+  .command('finish-update', { hidden: true })
+  .requiredOption('--from <version>')
+  .requiredOption('--to <version>')
+  .action((options: { from: string; to: string }) =>
+    run(() => finishUpdate({ ...options, cliEntry: CLI_ENTRY })),
+  );
 
 if (process.argv.length <= 2) program.help();
 // After `mcpier registry …`, `--version <v>` names a registry version, not MCPier's own: the

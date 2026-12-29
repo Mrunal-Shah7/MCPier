@@ -13,7 +13,10 @@ import { echoEntry, startRegistryHost, type RegistryHost } from '@mcpier/test-fi
 import {
   ConfigService,
   createGatewayLogger,
+  isOfficial,
   matchScore,
+  publisherName,
+  publisherOf,
   RegistryClient,
   RegistryService,
   RegistryUnavailableError,
@@ -358,6 +361,110 @@ describe('search ranking (TR-028)', () => {
     expect(score('io.github.someone/github-notes')).toBeGreaterThan(score('com.acme/mcp-for-github'));
     expect(score('com.acme/mcp-for-github')).toBeGreaterThan(score('com.acme/unrelated'));
     expect(score('com.acme/x', 'GitHub')).toBe(100 + 30);
+  });
+
+  it('knows who published an entry, and official ones by the list only (TR-098)', () => {
+    for (const [name, publisher, own, official] of [
+      ['io.github.getsentry/sentry-mcp', 'github.com/getsentry', 'getsentry', true],
+      ['com.notion/mcp', 'notion.com', 'notion', true],
+      ['com.figma.mcp/mcp', 'mcp.figma.com', 'figma', true],
+      ['io.github.PagerDuty/pagerduty-mcp', 'github.com/PagerDuty', 'pagerduty', true],
+      // Strangers with a fitting name.
+      ['al.square/fiskalizimi', 'square.al', 'square', false],
+      ['io.github.someone/github-mcp-server', 'github.com/someone', 'someone', false],
+      // Names that a host gives to anybody are not the host's.
+      ['app.vercel.shop/mcp', 'shop.vercel.app', 'shop', false],
+      ['app.netlify.kb-1/kb', 'kb-1.netlify.app', 'kb-1', false],
+      // A longer account that only begins like an official one.
+      ['io.github.github-official/x', 'github.com/github-official', 'github-official', false],
+      ['com.microsoft.evil/x', 'evil.microsoft.com', 'microsoft', false],
+      ['odd', 'odd', '', false],
+    ] as const) {
+      expect(publisherOf(name), name).toBe(publisher);
+      expect(publisherName(name), name).toBe(own);
+      expect(isOfficial(name), name).toBe(official);
+    }
+  });
+
+  it("the maker's server comes before servers named for it (TR-098)", () => {
+    const first = (text: string, ...names: string[]) =>
+      names
+        .map((name) => [matchScore(entry(name) as never, text), name] as const)
+        .sort((a, b) => b[0] - a[0])[0]![1];
+    expect(first('sentry', 'com.mcparmory/sentry', 'io.github.getsentry/sentry-mcp')).toBe(
+      'io.github.getsentry/sentry-mcp',
+    );
+    expect(first('jira', 'com.x/jira', 'com.atlassian/atlassian-mcp-server')).toBe(
+      'com.atlassian/atlassian-mcp-server',
+    );
+    expect(
+      first(
+        'playwright',
+        'com.pagespool/playwright',
+        'com.microsoft/playwright-cloud',
+        'io.github.microsoft/playwright-mcp',
+      ),
+    ).toBe('io.github.microsoft/playwright-mcp');
+    // Not on the list: the publisher of that name, before a stranger's server of that name.
+    expect(first('acme', 'io.github.x/acme', 'com.acme/tools')).toBe('com.acme/tools');
+    // Official, but the maker of something else.
+    expect(first('acme', 'com.microsoft/acme-connector', 'com.acme/tools')).toBe('com.acme/tools');
+  });
+
+  it("asks for the maker's own server when the first pages do not hold it, and lives without an answer (TR-098)", async () => {
+    const t = await setup();
+    const asked: string[] = [];
+    let failing = false;
+    const client = {
+      search: async (text: string, cursor?: string) => {
+        asked.push(text);
+        if (text === '.github/') {
+          if (failing) throw new RegistryUnavailableError();
+          return {
+            entries: [entry('io.github.github/github-mcp-server', 'GitHub'), entry('locker.github/catalog')],
+          };
+        }
+        // Every account's name holds the text, and there is always more.
+        const page = Number(cursor ?? 0);
+        return {
+          entries: Array.from({ length: 100 }, (_, i) => entry(`io.github.a${page}-${i}/github-mcp`)),
+          nextCursor: String(page + 1),
+        };
+      },
+      version: async (name: string) => {
+        asked.push(name);
+        if (failing) throw new RegistryUnavailableError();
+        return entry(name);
+      },
+    };
+    const service = new RegistryService({
+      client: client as unknown as RegistryClient,
+      config: t.config,
+      logger: createGatewayLogger({ file: join(t.dir, 'makers.log') }).logger,
+      stateFile: join(t.dir, 'makers.json'),
+      runtime: (command) => `C:\\bin\\${command}.cmd`,
+      enabled: () => false,
+    });
+    cleanups.push(() => service.close());
+    const { results, nextCursor } = await service.search('github');
+    expect(results[0]).toMatchObject({
+      name: 'io.github.github/github-mcp-server',
+      official: true,
+      publisher: 'github.com/github',
+    });
+    expect(results.filter((result) => result.official)).toHaveLength(1);
+    expect(nextCursor).toBe('ranked:30');
+    expect(asked).toEqual(['github', 'github', 'github', '.github/']);
+    // Several words, one of them the maker's.
+    expect((await service.search('github echoes')).results[0]?.name).toBe(
+      'io.github.github/github-mcp-server',
+    );
+    // Another word than the maker's name.
+    expect((await service.search('jira')).results[0]?.name).toBe('com.atlassian/atlassian-mcp-server');
+    failing = true;
+    const without = await service.search('github');
+    expect(without.results).toHaveLength(30);
+    expect((await service.search('jira')).results).toHaveLength(30);
   });
 
   it('reads the first registry pages and puts the best fit first, paging the rest here', async () => {

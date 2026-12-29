@@ -48,7 +48,7 @@ export function mcpierCommand(
     : { command: install.nodePath, args: [install.entry] };
 }
 
-/** How to update MCPier in each mode (the update notice; MCPier never updates itself). */
+/** How to update MCPier in a terminal in each mode (the update notice). */
 export function updateCommand(mode: InstallMode): string {
   switch (mode) {
     case 'global':

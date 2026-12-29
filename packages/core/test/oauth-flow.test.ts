@@ -86,7 +86,11 @@ describe('OAuth sign-in', () => {
     const page = await w.finish(started.authorizationUrl);
     expect(page.status).toBe(200);
     expect(page.html).toContain('Signed in to <span class="name">notion</span>');
-    expect(page.html).not.toContain('<script');
+    // One script, the gateway's own file, that closes the window (TR-099).
+    expect(page.html.match(/<script[^>]*>/g)).toEqual(['<script src="/oauth/callback.js" defer>']);
+    const script = await fetch(`http://127.0.0.1:${w.t.port}/oauth/callback.js`);
+    expect(script.headers.get('content-type')).toBe('text/javascript; charset=utf-8');
+    expect(await script.text()).toContain('window.close()');
     await waitForStatus(w.t.gateway, OAUTH_SERVER, 'ready');
 
     // The token request carried the PKCE verifier and the resource.
@@ -245,6 +249,8 @@ describe('the callback', () => {
     );
     expect(page.html).not.toContain('<b>');
     expect(page.html).toContain('mcpier auth login notion');
+    // A failed one stays open, to be read.
+    expect(page.html).not.toContain('<script');
   });
 
   it('a sign-in that cannot be saved (Credential Manager fails) shows the page, stores nothing', async () => {

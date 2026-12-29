@@ -6,6 +6,7 @@ _2026-12-10. Made from the code, SPEC.md (2.0.0) and README.md. Marks: see [READ
 
 | Change | Kind | What will change | Triage | State |
 |---|---|---|---|---|
+| [048](../changes/048-back-after-paste/build.md) | light | Paste JSON goes back to the Servers page once everything is saved | TR-100 | merged (PR 53) |
 | [038](../changes/038-release-2-6-0/build.md) | light | On Windows an argument for a `.cmd` launcher cannot run a command; one with a line break is refused | TR-089 | merged (PR 45) |
 | [031](../changes/031-linux/spec.md) | full | MCPier on Linux | TR-075 | merged (PR 44) |
 | [028](../changes/028-server-skills/spec.md) | full | Skills and instructions of servers are read and kept; a Skills tab; `offerSkills`, `skillSwitches`; `mcpier skills` | TR-071 | merged (PR 44) |
@@ -46,7 +47,8 @@ with several accounts per server and a logo for each.
 - **Add:** a form (stdio command and arguments, or URL; env or header rows; optional OAuth client; profiles), a
   pasted `mcpServers` block with a preview, or the registry (module 08). A connection test
   (`POST /api/connection-test`) connects with a throwaway connector, lists tools and disconnects, saving nothing
-  [code].
+  [code]. The form and the registry end on the new server's page, Paste JSON on the Servers page once all is saved; it
+  stays when a part of the block was not taken, with the reasons [tested: `add-server.test.tsx`, TR-100].
 - **Edit:** Form or JSON (`PUT /api/servers/:name` replaces the whole entry; unknown keys kept and listed as
   warnings; the name cannot change) [code].
 - **Run:** one connector per server and account. stdio servers start hidden through `cross-spawn`, are watched

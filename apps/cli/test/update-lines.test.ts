@@ -12,6 +12,8 @@ import {
 } from '@mcpier/shared';
 import { runDoctor } from '../src/doctor/checks.js';
 import { updateLine } from '../src/format.js';
+import { runCli } from '../../../test/helpers/cli.js';
+import { startTestGateway } from '../../../test/helpers/gateway.js';
 import { createTempHome, type TempHome } from '../../../test/helpers/temp-home.js';
 
 const homes: TempHome[] = [];
@@ -38,6 +40,12 @@ describe('the update line', () => {
     ['repo', 'Pull the latest changes in the MCPier repository, then run: pnpm install && pnpm build'],
   ] as const)('%s: the command for the mode', (mode, command) => {
     expect(updateLine(status(mode))).toBe(`MCPier 1.3.0 is available (this is 1.2.0). To update: ${command}`);
+  });
+
+  it('where MCPier can do it itself: its own command', () => {
+    expect(updateLine(status('global', { install: { possible: true } }))).toBe(
+      'MCPier 1.3.0 is available (this is 1.2.0). To update: mcpier update',
+    );
   });
 
   it('up to date, not checked, off, and unavailable', () => {
@@ -97,5 +105,29 @@ describe("doctor's update check (no gateway: the stored state)", () => {
       status: 'pass',
       message: 'MCPier has not checked for updates yet.',
     });
+  });
+});
+
+describe('mcpier update', () => {
+  it('--check only looks; without a way to do it the reason and the command are shown', async () => {
+    const t = await startTestGateway({
+      extra: {
+        updates: {
+          fetcher: async () => ({ status: 200, body: JSON.stringify({ versions: { '99.0.0': {} } }) }),
+        },
+        selfUpdate: { unavailable: 'Not here.' },
+      },
+    });
+    try {
+      const check = await runCli(['update', '--check'], t.home.env(t.port));
+      expect(check.code, check.stderr).toBe(0);
+      expect(check.stdout).toContain('MCPier 99.0.0 is available');
+      const refused = await runCli(['update', '--yes'], t.home.env(t.port));
+      expect(refused.code).toBe(1);
+      expect(refused.stderr).toContain('MCPier cannot update itself here. Not here.');
+      expect(refused.stderr).toContain('To update to 99.0.0:');
+    } finally {
+      await t.cleanup();
+    }
   });
 });

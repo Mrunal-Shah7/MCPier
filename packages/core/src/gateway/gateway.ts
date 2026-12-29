@@ -2,6 +2,7 @@ import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { createAdaptorServer } from '@hono/node-server';
 import {
+  PACKAGE_NAME,
   accountConnectionName,
   DEFAULT_ACCOUNT,
   accountAuth,
@@ -52,6 +53,7 @@ import {
   type UpdateCheckerOptions,
   type UpdateFetcher,
 } from '../update.js';
+import { NPM_REGISTRY_ENV, nodeRunner, SelfUpdate, type SelfUpdateOptions } from '../self-update.js';
 import { FORBIDDEN_HOME_ENV } from '../data-dir.js';
 import { fileURLToPath } from 'node:url';
 import { createApp } from './app.js';
@@ -121,6 +123,8 @@ export interface GatewayOptions {
    * check is ever made (in-process gateways).
    */
   updates?: boolean | Pick<UpdateCheckerOptions, 'fetcher' | 'registryUrl' | 'now' | 'timers'>;
+  /** Tests: a stand-in for npm and for the helper that restarts MCPier. */
+  selfUpdate?: Partial<SelfUpdateOptions>;
   /** The code-mode sandbox's limits (tests shorten the time limit and the queue). */
   codeMode?: SandboxOptions;
   /**
@@ -417,23 +421,47 @@ export async function startGateway(options: GatewayOptions): Promise<RunningGate
 
     // Opt-in: only the real process (`true`) or a test with a fixture registry ever asks npm.
     const updateTuning = typeof options.updates === 'object' ? options.updates : {};
+    const testRegistry = process.env[FORBIDDEN_HOME_ENV] ? process.env[NPM_REGISTRY_ENV] : undefined;
+    const selfUpdate = new SelfUpdate({
+      install,
+      resultFile: paths.updateResultFile,
+      logger,
+      run: nodeRunner(install.nodePath, paths.dir, process.env),
+      startHelper: (command, args) =>
+        options.platform.processes.startHelper({
+          command,
+          args,
+          cwd: paths.dir,
+          // The resolved folder: a relative one would be resolved again from `cwd`.
+          env: process.env.MCPIER_HOME?.trim() ? { ...process.env, MCPIER_HOME: paths.dir } : process.env,
+        }),
+      ...(options.cliEntry ? {} : { unavailable: 'This gateway was not started by the mcpier command.' }),
+      // The terminal, container or supervisor that runs it would lose it, or start it at the same time.
+      ...(options.consoleLog && !options.platform.processes.inService()
+        ? { unavailable: 'MCPier runs in the foreground: whatever started it has to restart it.' }
+        : {}),
+      ...options.selfUpdate,
+    });
     const updates = new UpdateChecker({
       file: paths.updateFile,
       version,
       mode: install.mode,
       enabled: () => configService.config.settings.updateCheck !== false,
       logger,
+      install: () => selfUpdate.status(),
+      ...(testRegistry ? { registryUrl: `${testRegistry.replace(/\/+$/, '')}/${PACKAGE_NAME}` } : {}),
       ...updateTuning,
       ...(options.updates === undefined || options.updates === false
         ? {
             unavailable:
               'This gateway does not check for updates (it was not started by the mcpier command).',
           }
-        : options.updates === true && process.env[FORBIDDEN_HOME_ENV]
+        : options.updates === true && process.env[FORBIDDEN_HOME_ENV] && !testRegistry
           ? { unavailable: 'Update checks are off under the test guard.' }
           : {}),
     });
     updates.on('changed', (update) => events.updateStatus(update));
+    selfUpdate.on('changed', () => events.updateStatus(updates.status()));
 
     // Apply to client (Sprint 10): MCPier's entries come from the snippet generator, with this
     // gateway's port and install. A stdio bridge entry needs the real paths, which only a gateway
@@ -578,6 +606,7 @@ export async function startGateway(options: GatewayOptions): Promise<RunningGate
         oauth,
         icons,
         updates,
+        selfUpdate,
         sessions,
         clients,
         registry,

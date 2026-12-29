@@ -21,18 +21,28 @@ const SEARCH: RegistrySearchResponse = {
     {
       name: 'ai.2kw/mcp-server',
       namespace: 'ai.2kw',
+      publisher: '2kw.ai',
+      official: true,
       title: '2kw.ai',
       description: 'EU-hosted AI platform.',
       version: '8.0.3',
       status: 'active',
       kinds: ['npm'],
     },
-    { name: 'ai.old/thing', namespace: 'ai.old', version: '1.0.0', status: 'deprecated', kinds: ['remote'] },
+    {
+      name: 'ai.old/thing',
+      namespace: 'ai.old',
+      publisher: 'old.ai',
+      version: '1.0.0',
+      status: 'deprecated',
+      kinds: ['remote'],
+    },
   ],
   hidden: [
     {
       name: 'ai.aliengiraffe/spotdb',
       namespace: 'ai.aliengiraffe',
+      publisher: 'aliengiraffe.ai',
       version: '0.1.0',
       status: 'active',
       kinds: [],
@@ -117,6 +127,10 @@ describe('Add server → From registry', () => {
     expect(within(results).getByText('2kw.ai')).toBeInTheDocument();
     expect(within(results).getByText('ai.2kw/')).toBeInTheDocument();
     expect(within(results).getByText('Deprecated')).toBeInTheDocument();
+    // The badge is only on the maker's own; the other names who published it (TR-098).
+    expect(within(results).getAllByText('Official')).toHaveLength(1);
+    expect(results.querySelector('[data-registry-result="ai.2kw/mcp-server"]')).toHaveTextContent('Official');
+    expect(within(results).getByText(/By old\.ai/)).toBeInTheDocument();
     expect(screen.getByText(/1 hidden: MCPier can't run it/)).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Show' }));
     const hidden = screen.getByRole('list', { name: 'Hidden results' });
@@ -155,6 +169,7 @@ describe('Add server → From registry', () => {
       results: names.map((name, index) => ({
         name: `io.example/${name}`,
         namespace: 'io.example',
+        publisher: 'example.io',
         title: name,
         version: '1.0.0',
         status: 'active',

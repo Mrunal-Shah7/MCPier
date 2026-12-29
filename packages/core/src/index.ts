@@ -6,6 +6,7 @@ export * from './autostart.js';
 export * from './version.js';
 export * from './install.js';
 export * from './update.js';
+export * from './self-update.js';
 export * from './platform/index.js';
 export {
   FakePlatform,
@@ -79,6 +80,7 @@ export * from './find-command.js';
 export * from './registry/client.js';
 export * from './registry/icons.js';
 export * from './registry/mapping.js';
+export { isOfficial, publisherName, publisherOf } from './registry/publishers.js';
 export * from './registry/service.js';
 export * from './backup/crypto.js';
 export * from './backup/service.js';

@@ -55,6 +55,25 @@ describe('mcpier registry', () => {
     expect(json.results.map((entry) => entry.name)).toEqual(['io.github.mcpier-fixture/echo']);
   });
 
+  it("says which one is the maker's own, and puts it first (TR-098)", async () => {
+    const names = ['io.github.someone/github', 'io.github.github/github-mcp-server'];
+    for (const name of names) {
+      const entry = echoEntry('1.0.0');
+      host.publish({ ...entry, server: { ...entry.server, name } });
+    }
+    try {
+      const { stdout } = await cli(['registry', 'search', 'github']);
+      const rows = stdout.split('\n').filter((line) => line.includes('io.github.'));
+      expect(rows[0]).toContain('io.github.github/github-mcp-server (official)');
+      expect(rows.join('\n')).not.toContain('io.github.someone/github (official)');
+      expect((await cli(['registry', 'show', names[1]!])).stdout).toContain(
+        '(published by github.com/github, the maker of the product)',
+      );
+    } finally {
+      for (const name of names) host.unpublish(name);
+    }
+  });
+
   it('show prints the ways to run it, the variables, links and versions; --version picks one', async () => {
     const result = await cli(['registry', 'show', 'ai.2kw/mcp-server']);
     expect(result.code, result.stderr).toBe(0);

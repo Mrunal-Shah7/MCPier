@@ -229,14 +229,14 @@ describe.runIf(edgeInstalled && built)('dashboard in Edge', () => {
     ]);
     await tab.waitForURL(/\/oauth\/callback\?/, { timeout: 20_000 });
     await tab.getByRole('heading', { name: 'Signed in to notion' }).waitFor();
-    expect(await tab.evaluate(() => document.scripts.length)).toBe(0);
     expect(await tab.evaluate(() => window.opener)).toBeNull();
+    // It closes by itself (TR-099).
+    if (!tab.isClosed()) await tab.waitForEvent('close', { timeout: 10_000 });
 
     // The dashboard tab follows by itself.
     await section.locator('[data-auth-state="signed_in"]').waitFor({ timeout: 20_000 });
     await page.locator('[data-status="ready"]').first().waitFor({ timeout: 20_000 });
     await expect.poll(() => section.textContent()).toContain('Dynamic registration');
-    await tab.close();
 
     await section.getByRole('button', { name: 'Sign out' }).click();
     await section.locator('[data-auth-state="sign_in_required"]').waitFor({ timeout: 10_000 });

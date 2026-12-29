@@ -6,7 +6,7 @@ _2026-12-10. Made from the code, SPEC.md (2.0.0, 7.1 and 7.2) and README.md. Mar
 
 | Change | Kind | What will change | Triage | State |
 |---|---|---|---|---|
-| [047](../changes/047-sign-in-tab-closes/build.md) | light | The window of a finished sign-in closes by itself | TR-099 | built (`feature/update-and-registry`) |
+| [047](../changes/047-sign-in-tab-closes/build.md) | light | The window of a finished sign-in closes by itself | TR-099 | merged (PR 53) |
 | [031](../changes/031-linux/spec.md) | full | MCPier on Linux | TR-075 | merged (PR 44) |
 | [032](../changes/032-mcp-sdk-2-6/build.md) | light | MCP SDK 2.6.0 replaces a repeated `prompt` itself; MCPier's own fix is gone | TR-077 | merged (PR 44) |
 | [025](../changes/025-debug-run-fixes/build.md) | light | The debug run's bugs | TR-059 to TR-066 | built (`fix/debug-run-59`) |

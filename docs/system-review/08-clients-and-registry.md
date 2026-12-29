@@ -6,7 +6,7 @@ _2026-12-10. Made from the code, SPEC.md (2.0.0, 2.1 and 6.6) and README.md. Mar
 
 | Change | Kind | What will change | Triage | State |
 |---|---|---|---|---|
-| [046](../changes/046-official-registry-servers/spec.md) | full | Official servers first in the registry search, with a badge; who published each | TR-098 | built (`feature/update-and-registry`) |
+| [046](../changes/046-official-registry-servers/spec.md) | full | Official servers first in the registry search, with a badge; who published each | TR-098 | merged (PR 53) |
 | [043](../changes/043-copilot-client/spec.md) | full | GitHub Copilot as a client; Cursor is shown as Grok Build (formerly Cursor) | TR-087, TR-088 | merged (PR 49) |
 | [030](../changes/030-more-clients/spec.md) | full | Devin, Cline and OpenCode | TR-074 | merged (PR 44) |
 | [031](../changes/031-linux/spec.md) | full | MCPier on Linux | TR-075 | merged (PR 44) |

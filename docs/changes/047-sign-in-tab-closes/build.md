@@ -1,6 +1,6 @@
 # Build note: The window of a finished sign-in closes by itself (TR-099)
 
-Branch `feature/update-and-registry`, from `development` at `524aca4`. Built 2026-12-29.
+Branch `feature/update-and-registry`, from `development` at `524aca4`. Built 2026-12-29, merged (PR 53).
 
 ## Problem
 

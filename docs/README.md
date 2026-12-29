@@ -42,10 +42,11 @@ _One line per change folder, newest first: number, title, triage IDs, path, stat
 created._
 
 - 037, Undo leaves nothing behind; a finished sign-in is not called unfinished, TR-082, TR-083, TR-086, light, [changes/037-undo-and-sign-in](changes/037-undo-and-sign-in/build.md): merged (PR 44).
-- 049, Update MCPier from the dashboard, TR-101, full, [changes/049-update-from-dashboard](changes/049-update-from-dashboard/spec.md): building.
-- 048, Back to Servers after pasting JSON, TR-100, light, [changes/048-back-after-paste](changes/048-back-after-paste/build.md): building.
-- 047, A finished sign-in closes its window, TR-099, light, [changes/047-sign-in-tab-closes](changes/047-sign-in-tab-closes/build.md): building.
-- 046, Official servers first in the registry, TR-098, full, [changes/046-official-registry-servers](changes/046-official-registry-servers/spec.md): building.
+- 050, Release 2.7.0, TR-102, light, [changes/050-release-2-7-0](changes/050-release-2-7-0/build.md): built.
+- 049, Update MCPier from the dashboard, TR-101, full, [changes/049-update-from-dashboard](changes/049-update-from-dashboard/spec.md): merged (PR 53).
+- 048, Back to Servers after pasting JSON, TR-100, light, [changes/048-back-after-paste](changes/048-back-after-paste/build.md): merged (PR 53).
+- 047, A finished sign-in closes its window, TR-099, light, [changes/047-sign-in-tab-closes](changes/047-sign-in-tab-closes/build.md): merged (PR 53).
+- 046, Official servers first in the registry, TR-098, full, [changes/046-official-registry-servers](changes/046-official-registry-servers/spec.md): merged (PR 53).
 - 045, The website on the server is one folder, TR-096, light, [changes/045-site-server-one-folder](changes/045-site-server-one-folder/build.md): merged (PR 51).
 - 044, pnpm and the website's build tools updated, TR-091, light, [changes/044-build-tools-update](changes/044-build-tools-update/build.md): merged (PR 49).
 - 043, Copilot as a client, and Grok Build's name, TR-087, TR-088, full, [changes/043-copilot-client](changes/043-copilot-client/build.md): merged (PR 49).

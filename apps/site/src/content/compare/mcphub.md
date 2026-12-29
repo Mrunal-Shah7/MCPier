@@ -12,7 +12,7 @@ They answer different needs. MCPHub is a server that you host, usually with Dock
 
 ## Side by side
 
-MCPier 2.6.0 and MCPHub 1.4.2. Each link leads to where the fact was read.
+MCPier 2.7.0 and MCPHub 1.4.2. Each link leads to where the fact was read.
 
 |                            | MCPier                                                                                                                                       | MCPHub                                                                                                                                                                                           |
 | -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |

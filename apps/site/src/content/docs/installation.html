@@ -19,10 +19,19 @@ mcpier server add files -- npx -y @modelcontextprotocol/server-filesystem "$HOME
 mcpier server list</pre>
     <p>Look for <strong>files</strong> in the output. Once it is ready, run <code>mcpier tools list --server files</code> to inspect its tools.</p>
     <h2>Connect your client</h2>
-    <p>This example uses Cursor. Review the preview, then run the second command and confirm the change. For another client, choose its command in <a href="#docs/clients">Connect clients</a>.</p>
+    <p>This example uses Grok Build, formerly Cursor. Review the preview, then run the second command and confirm the change. For another client, choose its command in <a href="#docs/clients">Connect clients</a>.</p>
     <pre>mcpier apply cursor --dry-run
 mcpier apply cursor</pre>
     <p>Follow the reload instructions printed by the CLI. In your client, ask “Which MCPier servers are connected?” Check the result for <strong>files</strong>. If it’s missing, follow the <a href="#docs/troubleshooting">troubleshooting guide</a>.</p>
+    <h2>Update MCPier</h2>
+    <p>When a newer version is out, the dashboard shows it in the notifications and under <strong>Settings → System</strong>. Press <strong>Update now</strong>, or run the command below. The first line only looks.</p>
+    <pre>mcpier update --check
+mcpier update</pre>
+    <p>npm installs the new version while MCPier keeps working. Then MCPier and its servers restart: calls that are running are cut off, and clients connect again by themselves. If the new version does not start, the old one comes back.</p>
+    <p>Versions before 2.7.0 don’t have this yet. It also needs an installation with <code>npm install -g</code> in a folder your user may write to; otherwise MCPier gives the reason. Update in the terminal then:</p>
+    <pre>mcpier stop
+npm install -g mcpier-gateway@latest
+mcpier start</pre>
     <h2>On Linux</h2>
     <p>MCPier is checked on Ubuntu 24.04 (x64). Other versions of Ubuntu and Debian should work but are not checked; Alpine is not supported. Install it as an ordinary user, not as root, because every MCP server runs with that user’s rights.</p>
     <pre>npm install -g mcpier-gateway

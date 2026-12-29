@@ -1,6 +1,7 @@
 # Build note: Release 2.7.0 (TR-102)
 
-Branch `chore/release-2.7.0`, from `development` at `9e38e43`. Built 2026-12-29.
+Branch `chore/release-2.7.0`, from `development` at `9e38e43`. Built 2026-12-29, merged (PR 54, PR 55) and published to npm
+by the owner the same day.
 
 ## Problem
 
@@ -29,6 +30,8 @@ first in the registry, GitHub Copilot as a client, exporting the call log, a bac
 - **Upgrade and way back, walked** in a temporary data folder with the published 2.6.0 and the packed 2.7.0: the server, the profile and
   its last call stayed, and the tool answered in each of the three.
 
+- After publishing: npm has 2.7.0 as `latest`, with the same integrity hash as the packed file.
+
 ## Found while building
 
 - Nothing.
@@ -36,7 +39,7 @@ first in the registry, GitHub Copilot as a client, exporting the call log, a bac
 ## Not checked
 
 - **Update now** against npm itself: 2.7.0 is the first version that has it, so the step after it is the first real one.
-- The owner's own update to 2.7.0.
+
 
 ## Way back
 

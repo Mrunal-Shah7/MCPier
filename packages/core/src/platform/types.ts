@@ -51,6 +51,13 @@ export interface ProcessControl {
    */
   startDetached(options: StartDetachedOptions): Promise<DetachedProcess>;
   /**
+   * As `startDetached`, for a process that must outlive MCPier however that is stopped: by force with
+   * everything it started (`stopTree`), or as a service.
+   */
+  startHelper(options: StartDetachedOptions): Promise<void>;
+  /** This process is the one that MCPier's own service runs (Linux). */
+  inService(): boolean;
+  /**
    * Starts a hidden child process with piped stdin, stdout and stderr, tied to this process:
    * it must not outlive the gateway. Throws if a command given as a path does not exist;
    * other start failures arrive as the child's `error` or `exit` events.

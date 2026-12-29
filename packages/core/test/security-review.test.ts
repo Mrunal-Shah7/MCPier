@@ -74,6 +74,7 @@ describe('security review: every registered route', () => {
         'GET /healthz',
         'GET /oauth/callback',
         'GET /oauth/callback.css',
+        'GET /oauth/callback.js',
         'GET /auth/handoff',
         'POST /auth/signout',
         // In-chat sign-in: a one-time link that starts one OAuth server's sign-in.
@@ -110,6 +111,7 @@ describe('security review: every registered route', () => {
       'GET /api/update',
       'POST /api/update/check',
       'POST /api/update/dismiss',
+      'POST /api/update/install',
       'POST /mcp/*',
     ]) {
       expect(all).toContain(route);

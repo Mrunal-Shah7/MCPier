@@ -56,7 +56,7 @@ export function updateLine(update: UpdateStatus): string {
     return update.note ?? 'Update checks are off (turn them on in Settings, or set "updateCheck": true).';
   }
   if (update.available && update.latest) {
-    return `MCPier ${update.latest} is available (this is ${update.current}). To update: ${update.command}`;
+    return `MCPier ${update.latest} is available (this is ${update.current}). To update: ${update.install?.possible ? 'mcpier update' : update.command}`;
   }
   if (update.checkedAt) {
     return `MCPier ${update.current} is up to date (checked ${new Date(update.checkedAt).toLocaleString()}).`;

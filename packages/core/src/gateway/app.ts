@@ -9,6 +9,7 @@ import {
   apiError,
   HEALTH_PATH,
   OAUTH_CALLBACK_PATH,
+  OAUTH_SCRIPT_PATH,
   OAUTH_STYLE_PATH,
   SERVICE_ID,
   SESSION_COOKIE_NAME,
@@ -36,10 +37,12 @@ import { errorToResponse, registerApiRoutes } from './routes.js';
 import { MCP_PATH, MCP_SUBPATHS } from './mcp-endpoint.js';
 import {
   CALLBACK_CSS,
+  CALLBACK_SCRIPT,
   callbackPage,
   LINK_INVALID_PAGE,
   OAUTH_PAGE_HEADERS,
   SIGN_IN_LINK_INVALID_PAGE,
+  SIGNED_IN_PAGE_HEADERS,
 } from './oauth-page.js';
 import { registerOAuthRoutes } from './oauth-routes.js';
 import { registerProfileRoutes } from './profile-routes.js';
@@ -51,6 +54,7 @@ import { registerSkillRoutes } from './skill-routes.js';
 import { registerMetaTextRoutes } from './meta-text-routes.js';
 import { serveWeb } from './web.js';
 import type { IconService } from '../icons/service.js';
+import type { SelfUpdate } from '../self-update.js';
 import type { UpdateChecker } from '../update.js';
 import { SESSION_MAX_AGE_SECONDS, type BrowserSessions } from '../sessions.js';
 import { registerSessionRoutes } from './session-routes.js';
@@ -103,6 +107,8 @@ export interface AppServices {
   icons: IconService;
   /** The daily update check (the update routes). */
   updates: UpdateChecker;
+  /** Installing a newer MCPier when the user asks for it (change 049). */
+  selfUpdate: SelfUpdate;
   /** Browser sign-in sessions (the session cookie, Settings → Signed-in browsers). */
   sessions: BrowserSessions;
   /** Apply to client, Import, Undo and Restore (Sprint 10). */
@@ -324,11 +330,20 @@ export function createApp(options: AppOptions): Hono {
         next: 'Start the sign-in again from the MCPier dashboard or with: mcpier auth login <server>',
       };
     }
-    return c.html(callbackPage(outcome), outcome.ok ? 200 : 400, OAUTH_PAGE_HEADERS);
+    return outcome.ok
+      ? c.html(callbackPage(outcome), 200, SIGNED_IN_PAGE_HEADERS)
+      : c.html(callbackPage(outcome), 400, OAUTH_PAGE_HEADERS);
   });
 
   app.get(OAUTH_STYLE_PATH, (c) =>
     c.body(CALLBACK_CSS, 200, { ...OAUTH_PAGE_HEADERS, 'content-type': 'text/css; charset=utf-8' }),
+  );
+
+  app.get(OAUTH_SCRIPT_PATH, (c) =>
+    c.body(CALLBACK_SCRIPT, 200, {
+      ...OAUTH_PAGE_HEADERS,
+      'content-type': 'text/javascript; charset=utf-8',
+    }),
   );
 
   // ---- Sign-in hand-off (public, outside /api; the Host/Origin checks still apply).

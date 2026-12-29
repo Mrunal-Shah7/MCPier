@@ -1,8 +1,10 @@
-import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
-import { existsSync } from 'node:fs';
+import { execFile, spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
+import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { promisify } from 'node:util';
 import { CommandNotFoundError } from '../errors.js';
+import { asOrphan } from '../orphan.js';
 import type {
   ChildGuard,
   DetachedProcess,
@@ -10,7 +12,10 @@ import type {
   StartAttachedOptions,
   StartDetachedOptions,
 } from '../types.js';
+import { serviceName } from './service.js';
 import { endTree, hasEnded, readStat, SENTINEL_FILE, type TreeRoot } from './sessions.js';
+
+const execFileAsync = promisify(execFile);
 
 /** How long a server's processes may take to end by themselves before they are killed. */
 const TERM_GRACE_MS = 1000;
@@ -48,6 +53,44 @@ export const linuxProcesses: ProcessControl = {
     child.on('error', () => {});
     child.unref();
     return { pid: child.pid! };
+  },
+
+  async startHelper(options: StartDetachedOptions): Promise<void> {
+    const env = options.env ?? process.env;
+    if (!linuxProcesses.inService()) {
+      await linuxProcesses.startDetached(asOrphan(options));
+      return;
+    }
+    // Everything the service started is killed at its end; a unit of its own is not.
+    const passed = Object.entries(env).filter(
+      ([name, value]) => value !== undefined && (name === 'PATH' || name.startsWith('MCPIER_')),
+    );
+    await execFileAsync(
+      'systemd-run',
+      [
+        '--user',
+        '--quiet',
+        '--collect',
+        ...(options.cwd ? [`--working-directory=${options.cwd}`] : []),
+        ...passed.map(([name, value]) => `--setenv=${name}=${value!}`),
+        '--',
+        options.command,
+        ...(options.args ?? []),
+      ],
+      { env, timeout: 20_000 },
+    );
+  },
+
+  /** By the control group, which every systemd has; its variables came later or go on to a terminal. */
+  inService(): boolean {
+    try {
+      const unit = `/${serviceName(process.env)}.service`;
+      return readFileSync('/proc/self/cgroup', 'utf8')
+        .split('\n')
+        .some((line) => line.endsWith(unit));
+    } catch {
+      return false;
+    }
   },
 
   startAttached(options: StartAttachedOptions): ChildProcessWithoutNullStreams {

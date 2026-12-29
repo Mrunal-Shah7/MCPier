@@ -263,6 +263,26 @@ export function registerDashboardRoutes(app: Hono, services: AppServices, logger
     return c.json(services.updates.dismiss(body.version) satisfies UpdateStatus);
   });
 
+  // Installs the version MCPier found, and no other, then restarts (change 049). Answers at once: how it
+  // goes is in the status and its event.
+  app.post(UPDATE_PATHS.install, async (c) => {
+    const body = (await readJson(c)) as { version?: unknown };
+    const current = services.updates.status();
+    if (typeof body?.version !== 'string' || body.version.length === 0) {
+      throw new InvalidRequestError('The body must be { "version": "<the version to install>" }.');
+    }
+    if (!current.available || body.version !== current.latest) {
+      throw new ConflictError(
+        current.available
+          ? `MCPier found version ${current.latest}. Look at it again before you update.`
+          : 'There is no newer version of MCPier.',
+        'conflict',
+      );
+    }
+    services.selfUpdate.start(body.version);
+    return c.json(services.updates.status() satisfies UpdateStatus, 202);
+  });
+
   // ---- Connect snippets
 
   app.get(DASHBOARD_API_PATHS.connect, (c) => {

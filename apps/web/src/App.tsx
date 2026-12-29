@@ -18,6 +18,7 @@ import { ErrorBoundary } from '@/components/error-boundary';
 import { Layout } from '@/components/layout';
 import { ApprovalPrompts } from '@/components/approval-prompts';
 import { ToastProvider } from '@/components/toaster';
+import { UpdateProvider } from '@/components/update';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { NotSignedIn } from '@/pages/not-signed-in';
 import { ServersPage } from '@/pages/servers';
@@ -141,7 +142,9 @@ export function Providers({
     <QueryClientProvider client={client}>
       <LiveEventsProvider events={events}>
         <TooltipProvider delayDuration={150}>
-          <ToastProvider>{children}</ToastProvider>
+          <ToastProvider>
+            <UpdateProvider>{children}</UpdateProvider>
+          </ToastProvider>
         </TooltipProvider>
       </LiveEventsProvider>
     </QueryClientProvider>

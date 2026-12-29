@@ -5,6 +5,10 @@
     <p>Start the gateway and choose a new filename. The optional <code>--settings</code> flag includes gateway preferences. Omit it to keep the backup focused on connections. <a href="/docs/skills/#add-your-own">Your own skills</a> are included; when you choose single servers with <code>--server</code>, add <code>--skills</code> to keep those that belong to no server.</p>
     <pre>mcpier backup mcpier-backup.json --settings</pre>
     <p>Enter the passphrase at the prompt. MCPier encrypts the secrets in the file. Keep the passphrase separately and protect the file because it contains configuration details.</p>
+    <h2>Leave the secrets out</h2>
+    <p>To share a setup, save it without the values of its secrets. The file then only names them, and needs no passphrase. In the dashboard, clear the box for secrets under <strong>Settings → Backups</strong>.</p>
+    <pre>mcpier backup shared.json --no-secrets</pre>
+    <p>A credential typed straight into a server’s entry is not a stored secret, so it stays in the file. MCPier names what looks like one after saving. Store it as a <a href="#docs/accounts">secret</a> first.</p>
     <h2>Preview the restore</h2>
     <p>Install and start MCPier on the destination computer. Open a terminal in the folder containing your backup and inspect the proposed changes.</p>
     <pre>mcpier restore mcpier-backup.json --settings --dry-run</pre>

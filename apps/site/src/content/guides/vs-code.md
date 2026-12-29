@@ -3,7 +3,7 @@ name: VS Code
 title: 'Connect VS Code and Copilot to all your MCP servers with MCPier'
 order: 6
 description: 'Add MCPier to the user mcp.json of VS Code, see it with MCP List Servers, limit a workspace to a profile and fix common failures.'
-updated: 2026-12-28
+updated: 2026-12-29
 ---
 
 # Connect VS Code to MCPier
@@ -33,7 +33,14 @@ This writes the entry into your user `mcp.json`. To see the file, open the Comma
 
 The list is called `servers` here, not `mcpServers` as in most other clients.
 
-Copilot has [a file of its own](https://code.visualstudio.com/docs/agents/reference/mcp-configuration) too: `.copilot\mcp-config.json` in your user folder, where the list is called `mcpServers`. VS Code can pass its entries on to Copilot’s sessions. If `mcpier` is missing in one, add the same entry there.
+## Set up Copilot too
+
+VS Code retires its own agent in February 2027. Copilot, which replaces it, reads [a file of its own](https://code.visualstudio.com/docs/agents/reference/mcp-configuration): `.copilot\mcp-config.json` in your user folder, where the list is called `mcpServers`. Copilot in the terminal reads the same one.
+
+```
+mcpier apply copilot --dry-run
+mcpier apply copilot
+```
 
 ## See that it works
 

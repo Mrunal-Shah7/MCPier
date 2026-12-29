@@ -17,6 +17,7 @@ import type {
 } from '../types.js';
 import { WindowsSecretStore } from './secret-store.js';
 import { windowsAutostart } from './task-scheduler.js';
+import { asOrphan } from '../orphan.js';
 import { CommandNotFoundError } from '../errors.js';
 import { replaceFile } from './replace-file.js';
 import { windowsRules } from './rules.js';
@@ -78,6 +79,12 @@ export const windowsProcesses: ProcessControl = {
       });
     });
   },
+
+  async startHelper(options: StartDetachedOptions): Promise<void> {
+    await windowsProcesses.startDetached(asOrphan(options));
+  },
+
+  inService: () => false,
 
   startAttached(options: StartAttachedOptions): ChildProcessWithoutNullStreams {
     if (!pathCommandExists(options.command, options.cwd)) {

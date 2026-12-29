@@ -1,10 +1,11 @@
-import { OAUTH_STYLE_PATH } from '@mcpier/shared';
+import { OAUTH_SCRIPT_PATH, OAUTH_STYLE_PATH } from '@mcpier/shared';
 import type { CallbackOutcome } from '../oauth/service.js';
 
 /**
  * Headers of the OAuth callback page and its stylesheet: never cached, no referrer (the URL
  * held a code), no framing, and a policy that allows the gateway's own stylesheet and images (the
- * logo and favicon) and nothing else: the page has no script at all.
+ * logo and favicon) and nothing else: the page has no script at all, but for the one of a finished
+ * sign-in ({@link SIGNED_IN_PAGE_HEADERS}).
  */
 export const OAUTH_PAGE_HEADERS: Readonly<Record<string, string>> = {
   'cache-control': 'no-store',
@@ -14,6 +15,19 @@ export const OAUTH_PAGE_HEADERS: Readonly<Record<string, string>> = {
   'content-security-policy':
     "default-src 'none'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
 };
+
+/** The same for the page of a finished sign-in, which may run the gateway's own script file. */
+export const SIGNED_IN_PAGE_HEADERS: Readonly<Record<string, string>> = {
+  ...OAUTH_PAGE_HEADERS,
+  'content-security-policy': `${OAUTH_PAGE_HEADERS['content-security-policy']}; script-src 'self'`,
+};
+
+/**
+ * Closes the window of a finished sign-in, once there was time to see that it worked (TR-099). Browsers
+ * allow it for a window that the dashboard opened, not for one that came from a link in a chat or from the
+ * terminal: that one stays, and the page says so.
+ */
+export const CALLBACK_SCRIPT = `setTimeout(() => window.close(), 1500);\n`;
 
 function escapeHtml(text: string): string {
   return text
@@ -34,9 +48,9 @@ const MARKS: Record<Mark, string> = {
 
 /**
  * One centred card: a mark (the logo, a check or a cross), then the body. Static HTML with the
- * gateway's own stylesheet, no script; served with {@link OAUTH_PAGE_HEADERS}.
+ * gateway's own stylesheet, and no script unless one is named; served with {@link OAUTH_PAGE_HEADERS}.
  */
-export function statusPage(title: string, mark: Mark, body: string): string {
+export function statusPage(title: string, mark: Mark, body: string, script = ''): string {
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -46,7 +60,7 @@ export function statusPage(title: string, mark: Mark, body: string): string {
 <title>${escapeHtml(title)} · MCPier</title>
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="icon" href="/favicon.png" type="image/png">
-<link rel="stylesheet" href="${OAUTH_STYLE_PATH}">
+<link rel="stylesheet" href="${OAUTH_STYLE_PATH}">${script}
 </head>
 <body>
 <main class="card">
@@ -71,7 +85,8 @@ export function callbackPage(outcome: CallbackOutcome): string {
       `<p class="badge ok">Signed in</p>
 <h1>Signed in to <span class="name">${escapeHtml(outcome.server)}</span></h1>
 <p class="next">MCPier now connects to this server with your sign-in. The dashboard updates on its own, and an assistant can use it right away.</p>
-<p class="close">You can close this tab.</p>`,
+<p class="close">This window closes by itself. If it stays open, you can close it.</p>`,
+      `\n<script src="${OAUTH_SCRIPT_PATH}" defer></script>`,
     );
   }
   const heading = outcome.server ? `Sign-in to ${outcome.server} failed` : 'Sign-in failed';

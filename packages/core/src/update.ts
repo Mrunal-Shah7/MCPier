@@ -4,7 +4,7 @@
 // `MCPier/<version>` user agent and `accept`: no cookies, no token, nothing that identifies the
 // machine or the user. The registry address is fixed (never read from .npmrc, which can hold a
 // token). A 404 (not published yet), a network error, a timeout or an unusable answer is silent:
-// no notice, one line in the gateway log. MCPier never updates itself.
+// no notice, one line in the gateway log. Installing one is `self-update.ts`, and only when asked.
 import { EventEmitter } from 'node:events';
 import { readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { request as httpRequest } from 'node:http';
@@ -165,6 +165,8 @@ export interface UpdateCheckerOptions {
   fetcher?: UpdateFetcher;
   registryUrl?: string;
   now?: () => number;
+  /** What else the status says: whether and how far MCPier updates itself (`SelfUpdate`). */
+  install?: () => Pick<UpdateStatus, 'install' | 'last'>;
   /** Why checks cannot run at all here (shown with the status; `enabled` is then false). */
   unavailable?: string;
   /** Timers (tests drive the schedule). */
@@ -232,11 +234,14 @@ export class UpdateChecker extends EventEmitter<{ changed: [UpdateStatus] }> {
   }
 
   status(): UpdateStatus {
-    const status = updateStatus(this.state, {
-      version: this.options.version,
-      mode: this.options.mode,
-      enabled: this.options.unavailable === undefined && this.options.enabled(),
-    });
+    const status = {
+      ...updateStatus(this.state, {
+        version: this.options.version,
+        mode: this.options.mode,
+        enabled: this.options.unavailable === undefined && this.options.enabled(),
+      }),
+      ...this.options.install?.(),
+    };
     return this.options.unavailable ? { ...status, note: this.options.unavailable } : status;
   }
 

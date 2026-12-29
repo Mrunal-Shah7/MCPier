@@ -3,6 +3,7 @@
 #
 #   bash scripts/linux-try.sh <distribution> suite [vitest arguments]   the `node` tests
 #   bash scripts/linux-try.sh <distribution> smoke                      packs MCPier and installs the package
+#   bash scripts/linux-try.sh <distribution> update                     updates an installed MCPier, also as a service
 #
 # It copies the working tree, uncommitted work included, into a new folder under /var/tmp there and
 # removes it at the end. KEEP=<name> uses /var/tmp/<name> and leaves it, so the next run is quicker.
@@ -11,7 +12,7 @@ set -euo pipefail
 distribution=$1
 what=$2
 shift 2
-[[ $what == suite || $what == smoke ]] || { echo "Unknown check: $what" >&2; exit 2; }
+[[ $what == suite || $what == smoke || $what == update ]] || { echo "Unknown check: $what" >&2; exit 2; }
 cd "$(git rev-parse --show-toplevel)"
 
 # A tree of the files as they are now, through an index of its own: the repository's stays as it is.
@@ -43,5 +44,6 @@ in_linux '
   pnpm install --frozen-lockfile --prefer-offline | tail -2
   pnpm build | grep -E "error|built in" || true
   if [ "$what" = suite ]; then npx vitest run --project node "$@"
+  elif [ "$what" = update ]; then pnpm package:build | tail -1; node scripts/smoke-update.mjs; node scripts/smoke-update.mjs --service
   else pnpm package:pack | tail -3; node scripts/smoke-install.mjs; fi' \
   "$dir" "$what" "${NODE_DIR:-}" "$@"

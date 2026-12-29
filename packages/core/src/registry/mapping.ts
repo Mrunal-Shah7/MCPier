@@ -15,6 +15,8 @@ import {
   type RegistryVariable,
 } from '@mcpier/shared';
 
+import { isOfficial, namespaceOf, publisherOf } from './publishers.js';
+
 const OFFICIAL = 'io.modelcontextprotocol.registry/official';
 
 export interface RegistryInput {
@@ -469,10 +471,11 @@ export function resultOf(
 ): RegistryResult {
   const meta = officialMeta(entry);
   const server = entry.server;
-  const slash = server.name.indexOf('/');
   return {
     name: server.name,
-    namespace: slash === -1 ? server.name : server.name.slice(0, slash),
+    namespace: namespaceOf(server.name),
+    publisher: publisherOf(server.name),
+    ...(isOfficial(server.name) ? { official: true } : {}),
     ...(server.title ? { title: server.title } : {}),
     ...(server.description ? { description: server.description } : {}),
     version: server.version,

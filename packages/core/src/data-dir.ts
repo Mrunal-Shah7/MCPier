@@ -25,6 +25,8 @@ export interface DataPaths {
   iconsDir: string;
   /** The last update check: newest version, when, and a dismissed version (no identifier). */
   updateFile: string;
+  /** How the last update from the dashboard or `mcpier update` ended (change 049). */
+  updateResultFile: string;
   /** The files of the owner's own skills, and when newer versions were looked for (change 034). */
   skillsDir: string;
   skillsCheckFile: string;
@@ -46,6 +48,7 @@ export function dataPaths(dir: string): DataPaths {
     db: join(dir, 'mcpier.db'),
     iconsDir: join(dir, 'icons'),
     updateFile: join(dir, 'update-check.json'),
+    updateResultFile: join(dir, 'update-result.json'),
     skillsDir: join(dir, 'skills'),
     skillsCheckFile: join(dir, 'skills-check.json'),
     sessionsFile: join(dir, 'sessions.json'),

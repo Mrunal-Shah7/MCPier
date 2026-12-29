@@ -54,6 +54,10 @@ export interface RegistryResult {
   name: string;
   /** The publisher's namespace (before the slash), shown set apart. */
   namespace: string;
+  /** Who published it, which the registry checks: `github.com/getsentry` or `notion.com`. */
+  publisher: string;
+  /** The publisher is known to be the product's maker (a list in MCPier). */
+  official?: boolean;
   title?: string;
   description?: string;
   version: string;

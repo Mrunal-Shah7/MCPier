@@ -59,7 +59,7 @@ export async function registrySearch(
       table(
         ['NAME', 'VERSION', 'RUNS AS', 'DESCRIPTION'],
         answer.results.map((result) => [
-          `${result.name}${result.status === 'deprecated' ? ' (deprecated)' : ''}`,
+          `${result.name}${result.official ? ' (official)' : ''}${result.status === 'deprecated' ? ' (deprecated)' : ''}`,
           result.version,
           result.kinds.join(', '),
           shorten(result.description, 50),
@@ -100,7 +100,9 @@ export async function registryShow(
   console.log(
     `${server.title ?? server.name}  ${server.version}${server.status === 'deprecated' ? '  (deprecated)' : ''}`,
   );
-  console.log(`${server.name}  (published by ${server.namespace})`);
+  console.log(
+    `${server.name}  (published by ${server.publisher}${server.official ? ', the maker of the product' : ''})`,
+  );
   if (server.statusMessage) console.log(server.statusMessage);
   if (server.description) gap(server.description);
   if (details.websiteUrl) console.log(`Website:    ${details.websiteUrl}`);

@@ -26,6 +26,7 @@ import {
 import { cn } from '@/lib/utils';
 import { api, describeError } from '@/lib/api';
 import { useUnsavedGuard } from '@/lib/unsaved-guard';
+import { UpdateButton } from '@/components/update';
 import { useCheckForUpdate, useUpdateStatus } from '@/lib/update';
 import { queryKeys, useApprovals, useServers, useSettings, useStatus } from '@/lib/queries';
 import { CheckIcon } from 'lucide-react';
@@ -1076,9 +1077,22 @@ function UpdateSection({ enabled, onToggle }: { enabled: boolean; onToggle: (on:
               !data.enabled ? (
                 <span className="text-faint">{data.note ?? 'Off: MCPier makes no request.'}</span>
               ) : data.available ? (
-                <span>
-                  <b>{data.latest}</b> is available.{' '}
-                  <code className="wrap-anywhere font-mono text-xs">{data.command}</code>
+                <span className="space-y-1.5">
+                  <span className="block">
+                    <b>{data.latest}</b> is available.
+                  </span>
+                  {data.install?.possible ? (
+                    <UpdateButton update={data} />
+                  ) : (
+                    <>
+                      {data.install?.reason ? (
+                        <span className="text-faint block text-xs">
+                          It cannot be installed from here: {data.install.reason} In a terminal:
+                        </span>
+                      ) : null}
+                      <code className="wrap-anywhere block font-mono text-xs">{data.command}</code>
+                    </>
+                  )}
                 </span>
               ) : data.checkedAt ? (
                 'Up to date'
@@ -1087,6 +1101,16 @@ function UpdateSection({ enabled, onToggle }: { enabled: boolean; onToggle: (on:
               ),
             ],
             ['Last checked', data.checkedAt ? formatTime(data.checkedAt) : '—'],
+            ...(data.last
+              ? [
+                  [
+                    'Last update',
+                    data.last.ok
+                      ? `From ${data.last.from} to ${data.last.to}, ${formatTime(data.last.at)}`
+                      : `To ${data.last.to} failed, ${formatTime(data.last.at)}: ${data.last.error ?? 'no reason was given'}`,
+                  ] as [string, string],
+                ]
+              : []),
           ]}
         />
       ) : null}

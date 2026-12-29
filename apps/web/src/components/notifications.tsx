@@ -13,6 +13,7 @@ import { useStreamState } from '@/lib/live';
 import { cn } from '@/lib/utils';
 import { ApprovalCard } from '@/components/approval-prompts';
 import { ServerTile } from '@/components/server-tile';
+import { UpdateButton, useUpdatedNotice } from '@/components/update';
 import { StatusBadge } from '@/components/status-badge';
 import { Button } from '@/components/ui/button';
 
@@ -87,6 +88,7 @@ export function Notifications({ status }: { status: StatusResponse }) {
   const [open, setOpen] = useState(false);
   const { approvals, signIn, failing, changed, update, waiting } = useNotifications(status);
   const dismiss = useDismissUpdate();
+  useUpdatedNotice();
   const stream = useStreamState();
   const close = () => setOpen(false);
   const ready = status.servers.byStatus.ready ?? 0;
@@ -191,10 +193,13 @@ export function Notifications({ status }: { status: StatusResponse }) {
                 <div className="flex items-start gap-3">
                   <div className="min-w-0 flex-1">
                     <p className="m-0 text-[13px] font-[590]">MCPier {update.latest} is available</p>
-                    <code className="text-muted-foreground mt-1 block font-mono text-xs break-all">
-                      {update.command}
-                    </code>
+                    {update.install?.possible ? null : (
+                      <code className="text-muted-foreground mt-1 block font-mono text-xs break-all">
+                        {update.command}
+                      </code>
+                    )}
                   </div>
+                  <UpdateButton update={update} />
                   <Button
                     type="button"
                     variant="outline"

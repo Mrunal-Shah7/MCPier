@@ -13,7 +13,7 @@ import {
 } from '@/lib/entry-form';
 import { parseImportBlock } from '@mcpier/shared';
 import { clashingName, freeName, renamePastedKey } from '@/pages/add-server';
-import { fakeApi, renderApp, server, status } from './helpers';
+import { currentLocation, fakeApi, renderApp, server, status } from './helpers';
 
 const TOKEN = 'ghp_formvalue_0123456789abcdef';
 
@@ -258,6 +258,47 @@ describe('Add server: paste JSON', () => {
       env: { GITHUB_PERSONAL_ACCESS_TOKEN: 'secret:github-github-personal-access-token' },
     });
     expect(JSON.stringify(calls[post]!.body)).not.toContain('ghp_pasted');
+    // One of the block was left out: the page stays, with the reason.
+    expect(await screen.findByText('Added github.')).toBeInTheDocument();
+    expect(currentLocation()).toContain('/servers/+new');
+    expect(screen.getByText('files: not imported')).toBeInTheDocument();
+  });
+
+  it('goes back to the Servers page once everything is saved (TR-100)', async () => {
+    let saves = 0;
+    fakeApi(
+      baseRoutes({
+        'POST /api/import': {
+          dryRun: true,
+          shape: 'mcpServers',
+          entries: ['one', 'two'].map((name) => ({
+            key: name,
+            name,
+            entry: { name, transport: 'stdio', command: 'npx', args: [] },
+            ignored: [],
+            sensitive: [],
+          })),
+          errors: [],
+          created: [],
+        },
+        // The second is refused at first.
+        'POST /api/servers': (call: { body: { name: string } }) =>
+          ++saves === 2
+            ? { status: 400, body: { error: { code: 'invalid_request', message: 'Not this time.' } } }
+            : { body: { server: server({ name: call.body.name }) } },
+      }),
+    );
+    const user = userEvent.setup();
+    renderApp('/servers/new');
+    await user.click(await screen.findByRole('tab', { name: 'Paste JSON' }));
+    await user.click(screen.getByLabelText('A mcpServers block'));
+    await user.paste('{ "mcpServers": { "one": { "command": "npx" }, "two": { "command": "npx" } } }');
+    await user.click(screen.getByRole('button', { name: 'Preview' }));
+    await user.click(await screen.findByRole('button', { name: 'Save 2 servers' }));
+    expect(await screen.findByText('Not every server was saved')).toBeInTheDocument();
+    expect(currentLocation()).toContain('/servers/+new');
+    await user.click(screen.getByRole('button', { name: 'Save 1 server' }));
+    await waitFor(() => expect(currentLocation()).toBe('/servers'));
   });
 });
 

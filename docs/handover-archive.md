@@ -2,6 +2,22 @@
 
 _Entries moved from [handover.md](handover.md) once it holds more than five, newest first, unchanged._
 
+## 2026-12-27 - MCPier runs on Linux (TR-075, change 031)
+
+- **Done:** `development` pushed. The plan of 031 written, reviewed with EGM (53 points, all fixed) and agreed; built on `feature/linux`, tested on
+  Ubuntu 24.04 in WSL and on Windows, walked, and checked by the reviewer and the verifier. Merged onto `development`. TR-076 fixed on the way.
+- **Left for the owner:** something to discuss before the next work starts (owner, 2026-12-27). Later, on a server: one restart with nobody
+  signed in, and the `ssh -L` tunnel.
+- **Next:** TR-082 and TR-083, two older bugs; the plan of 030 (more clients); the spec of 034 (own skills), whose questions the owner has answered.
+  014 (hosted gateway) and the laptop link are parked (owner, 2026-12-27: "drop the hosted MCPier option for now and finish all the
+  other features").
+- **Still running:** nothing. `/var/tmp/mcpier-try` (Node 24 for the Linux tests) stays in the owner's Ubuntu.
+- **Settings changed and not put back:** none.
+- **Slowed down by:**
+  - The usage limit stopped the verifier once.
+  - User services in WSL end with the last command: a walk needs one command held open.
+  - WSL adds the Windows `PATH`, so a script there finds the Windows pnpm first.
+
 ## 2026-12-27 - The owner can edit what MCPier's own tools tell the model (TR-071, TR-078, TR-080, TR-081, changes 028, 033 and 035)
 
 - **Done:** change 033 finished: tests, CLI, dashboard panel, documents. Walked, with a real Claude Code quoting both edited

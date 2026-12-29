@@ -6,6 +6,7 @@ _2026-12-10. Made from the code, SPEC.md (2.0.0, 2.1 and 6.6) and README.md. Mar
 
 | Change | Kind | What will change | Triage | State |
 |---|---|---|---|---|
+| [046](../changes/046-official-registry-servers/spec.md) | full | Official servers first in the registry search, with a badge; who published each | TR-098 | built (`feature/update-and-registry`) |
 | [043](../changes/043-copilot-client/spec.md) | full | GitHub Copilot as a client; Cursor is shown as Grok Build (formerly Cursor) | TR-087, TR-088 | merged (PR 49) |
 | [030](../changes/030-more-clients/spec.md) | full | Devin, Cline and OpenCode | TR-074 | merged (PR 44) |
 | [031](../changes/031-linux/spec.md) | full | MCPier on Linux | TR-075 | merged (PR 44) |
@@ -70,8 +71,11 @@ updates.
 
 ## Since change 005
 
-- A registry search reads the first 300 matches and ranks them: the name or title that is the text, then its
-  publisher, then a name that starts with it [tested: `registry.test.ts`, TR-028].
+- A registry search reads the first 300 matches and, when there are more, asks for the makers of what was typed too. First the
+  server of the maker (`registry/publishers.ts`: a list of namespaces kept by hand, by which alone an entry is official), then
+  the name or title that is the text, then its publisher, then a name that starts with it [tested: `registry.test.ts`, TR-028, TR-098].
+- An official one has a badge, and every result names who published it: the GitHub account or the domain that the registry
+  checked [tested: `registry.test.ts`, `registry.test.tsx`, `registry-commands.test.ts`, TR-098].
 - A registry icon request waits at most 2.5 s (then 503 with `Retry-After: 3` while the fetch goes on); the
   dashboard loads two icons at a time [tested: `registry-api.test.ts`, TR-019; the dashboard side walked].
 - A gateway started with `MCPIER_HOME` or `MCPIER_PORT` puts `--home` and `--port` in every stdio snippet

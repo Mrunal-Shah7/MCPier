@@ -20,6 +20,10 @@ const execFileAsync = promisify(execFile);
 /** Under the test guard, the name of the service the CLI and the gateway use. */
 export const TEST_SERVICE_ENV = 'MCPIER_TEST_SERVICE';
 
+/** The service the CLI and the gateway use. */
+export const serviceName = (env: NodeJS.ProcessEnv): string =>
+  (env[FORBIDDEN_HOME_ENV] && env[TEST_SERVICE_ENV]) || AUTOSTART_SERVICE_NAME;
+
 const isTestName = (name: string) => name.startsWith(AUTOSTART_TEST_TASK_PREFIX);
 
 /** Under tests only `MCPierTest-…` names are allowed, so no test can change or read the real service. */
@@ -109,8 +113,7 @@ export class SystemdService implements AutostartControl, ServiceControl {
   }
 
   get defaultName(): string {
-    const { env } = this.host;
-    return (env[FORBIDDEN_HOME_ENV] && env[TEST_SERVICE_ENV]) || AUTOSTART_SERVICE_NAME;
+    return serviceName(this.host.env);
   }
 
   private unitFile(name: string): string {

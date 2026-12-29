@@ -38,6 +38,14 @@ export class FakeProcesses implements ProcessControl {
     return { pid };
   }
 
+  async startHelper(options: StartDetachedOptions): Promise<void> {
+    await this.startDetached(options);
+  }
+
+  inService(): boolean {
+    return false;
+  }
+
   startAttached(): ChildProcessWithoutNullStreams {
     throw new Error(
       'FakeProcesses cannot start attached processes; use the real platform with a fake secret store.',

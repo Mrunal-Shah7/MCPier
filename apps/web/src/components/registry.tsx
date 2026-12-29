@@ -6,7 +6,13 @@
 // included.
 import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { ArrowUpCircleIcon, ChevronDownIcon, ExternalLinkIcon, SearchIcon } from 'lucide-react';
+import {
+  ArrowUpCircleIcon,
+  BadgeCheckIcon,
+  ChevronDownIcon,
+  ExternalLinkIcon,
+  SearchIcon,
+} from 'lucide-react';
 import {
   API_PATHS,
   proposedSecretName,
@@ -63,6 +69,18 @@ export function RegistryName({ name, className }: { name: string; className?: st
           {name.slice(slash + 1)}
         </>
       )}
+    </span>
+  );
+}
+
+/** The publisher is known to be the product's maker (change 046). */
+function OfficialBadge() {
+  return (
+    <span title="Published by the maker of the product">
+      <ToneBadge tone="info" dot={false}>
+        <BadgeCheckIcon aria-hidden="true" className="size-3.5" />
+        Official
+      </ToneBadge>
     </span>
   );
 }
@@ -213,6 +231,7 @@ function ResultRow({
           <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
             <span className="font-semibold">{resultLabel(result)}</span>
             <span className="text-faint font-mono text-xs">{result.version}</span>
+            {result.official ? <OfficialBadge /> : null}
             {added ? (
               <ToneBadge tone="ok" data-added="true">
                 Added
@@ -223,7 +242,9 @@ function ResultRow({
               <Chip key={kind}>{KIND_LABELS[kind]}</Chip>
             ))}
           </div>
-          <RegistryName name={result.name} className="wrap-anywhere block text-xs" />
+          <p className="text-muted-foreground wrap-anywhere m-0 text-xs">
+            By {result.publisher} <span aria-hidden="true">·</span> <RegistryName name={result.name} />
+          </p>
           {result.description ? (
             <p className={cn('text-muted-foreground m-0 text-xs', !open && 'line-clamp-2')}>
               {result.description}
@@ -298,7 +319,10 @@ function Details({
     options[0];
   return (
     <div className="space-y-3 text-[13px]">
-      <p className="text-faint m-0 text-xs">Published by {server.namespace}</p>
+      <p className="text-faint m-0 text-xs">
+        Published by {server.publisher}, checked by the registry
+        {server.official ? '. It is the maker of the product.' : ''}
+      </p>
       {server.status === 'deprecated' ? (
         <p className="text-tone-warn-text m-0">
           Deprecated{server.statusMessage ? `: ${server.statusMessage}` : ''}

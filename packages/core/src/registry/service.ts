@@ -49,6 +49,7 @@ import {
   type RegistryEntry,
   type RuntimeFinder,
 } from './mapping.js';
+import { isOfficial, officialFor, plainWord, publisherName } from './publishers.js';
 
 export const REGISTRY_CHECK_INTERVAL_MS = 24 * 60 * 60_000;
 /** After a check that reached nothing (offline), the next one comes this soon. */
@@ -69,6 +70,8 @@ const RECENT_CURSOR = /^recent:(\d+)$/;
  * by name, so the official server can sit far down the list); past them, the registry's order.
  */
 export const RANKED_MAX_PAGES = 3;
+/** So many searched words are looked up among the makers. */
+const MAKER_WORDS = 4;
 const RANKED_CURSOR = /^ranked:(\d+)$/;
 /** Most registry entries remembered for their icons (from searches), so an icon needs no lookup. */
 const SEEN_LIMIT = 1000;
@@ -76,20 +79,23 @@ const SEEN_LIMIT = 1000;
 /**
  * How well a registry entry fits a search, higher first: its own name or title is the text
  * (`github`, `github-mcp-server`), its publisher is the text (`io.github.github/…`), its name
- * starts with or contains it. Entries that score the same keep the registry's order.
+ * starts with or contains it. Before all of these come the servers of the product's own maker, by the list
+ * in `publishers.ts`. Entries that score the same keep the registry's order.
  */
 export function matchScore(entry: RegistryEntry, text: string): number {
   const query = text.toLowerCase();
   const name = entry.server.name.toLowerCase();
   const slash = name.indexOf('/');
-  const namespace = slash >= 0 ? name.slice(0, slash) : '';
   const base = slash >= 0 ? name.slice(slash + 1) : name;
   const title = (entry.server.title ?? '').toLowerCase();
-  const publisher = namespace.split('.').at(-1) ?? '';
+  const publisher = plainWord(publisherName(name));
+  const plain = plainWord(text);
   const exactNames = [query, `${query}-mcp`, `${query}-mcp-server`, `mcp-server-${query}`, `${query}-server`];
   let score = 0;
   if (exactNames.includes(base) || title === query || title === `${query} mcp server`) score += 100;
-  if (publisher === query) score += 60;
+  if (officialFor(plain).includes(entry.server.name)) score += 1050;
+  else if (isOfficial(name)) score += plain.length >= 3 && publisher.includes(plain) ? 1000 : 150;
+  else if (plain && publisher === plain) score += 200;
   if (base.startsWith(query) || title.startsWith(query)) score += 30;
   else if (base.includes(query) || title.includes(query)) score += 10;
   return score;
@@ -194,6 +200,7 @@ export class RegistryService extends EventEmitter<{ changed: [string[]] }> {
       next = answer.nextCursor;
       if (!next) break;
     }
+    entries.push(...(await this.makers([text], entries, next !== undefined)));
     const order = new Map(entries.map((entry, index) => [entry, index]));
     const ordered = [...entries].sort(
       (a, b) => matchScore(b, text) - matchScore(a, text) || order.get(a)! - order.get(b)!,
@@ -217,6 +224,7 @@ export class RegistryService extends EventEmitter<{ changed: [string[]] }> {
     const joined = words.join('-');
     const longest = [...words].sort((a, b) => b.length - a.length)[0]!;
     const found = new Map<string, RegistryEntry>();
+    let more = false;
     for (const text of longest.length >= 3 ? [joined, longest] : [joined]) {
       let next: string | undefined;
       for (let page = 0; page < RANKED_MAX_PAGES; page++) {
@@ -225,13 +233,21 @@ export class RegistryService extends EventEmitter<{ changed: [string[]] }> {
         next = answer.nextCursor;
         if (!next) break;
       }
+      more ||= next !== undefined;
     }
+    for (const entry of await this.makers(words, [...found.values()], more))
+      found.set(entry.server.name, entry);
     const matching = [...found.values()].filter(({ server }) => {
       const text = `${server.name} ${server.title ?? ''} ${server.description ?? ''}`.toLowerCase();
       return words.every((word) => text.includes(word));
     });
     const score = (entry: RegistryEntry) =>
-      Math.max(matchScore(entry, joined), matchScore(entry, words.join(' ')));
+      Math.max(
+        matchScore(entry, joined),
+        matchScore(entry, words.join(' ')),
+        // "brave search": the maker is one of the words.
+        ...(isOfficial(entry.server.name) ? words.map((word) => matchScore(entry, word)) : []),
+      );
     const { results, hidden } = this.sorted(matching.sort((a, b) => score(b) - score(a)));
     const end = offset + REGISTRY_PAGE_SIZE;
     return {
@@ -239,6 +255,33 @@ export class RegistryService extends EventEmitter<{ changed: [string[]] }> {
       hidden: offset === 0 ? hidden : [],
       ...(end < results.length ? { nextCursor: `ranked:${end}` } : {}),
     };
+  }
+
+  /**
+   * The servers of a searched product's own maker that the first pages did not bring: the registry lists by
+   * name, and "github" is in the name of everything published with a GitHub account. A question that fails
+   * only leaves its answer out.
+   */
+  private async makers(words: string[], have: RegistryEntry[], more: boolean): Promise<RegistryEntry[]> {
+    const known = new Set(have.map(({ server }) => server.name));
+    const { client } = this.options;
+    // A few words name a product; a pasted sentence does not get a request for each of its words.
+    const asked = words.slice(0, MAKER_WORDS).flatMap((word) => [
+      // `.github/` is in `io.github.github/…` and `.notion/` in `com.notion/…`: the end of a publisher.
+      ...(more && /^[a-z0-9-]{3,}$/i.test(word)
+        ? [client.search(`.${word.toLowerCase()}/`, undefined, 100).then(({ entries }) => entries)]
+        : []),
+      ...officialFor(plainWord(word))
+        .filter((name) => !known.has(name))
+        .map((name) => client.version(name).then((entry) => [entry])),
+    ]);
+    const found = new Map<string, RegistryEntry>();
+    for (const answer of await Promise.allSettled(asked)) {
+      if (answer.status === 'rejected') continue;
+      for (const entry of answer.value)
+        if (!known.has(entry.server.name)) found.set(entry.server.name, entry);
+    }
+    return [...found.values()];
   }
 
   private sorted(entries: RegistryEntry[]): Pick<RegistrySearchResponse, 'results' | 'hidden'> {

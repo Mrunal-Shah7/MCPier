@@ -1,6 +1,6 @@
 # Build note: The website and the README for 2.7.0 (TR-103)
 
-Branch `chore/website-2.7.0`, from `development` at `1bed7e5`. Built 2026-12-29.
+Branch `chore/website-2.7.0`, from `development` at `1bed7e5`. Built 2026-12-29, merged (PR 56, PR 57). Live the same day.
 
 ## Problem
 

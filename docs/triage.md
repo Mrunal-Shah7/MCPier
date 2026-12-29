@@ -14,7 +14,8 @@ A cell that needs a `|` writes it as `\|`.
 
 | ID | Date | Source | Raised by | In short | Module | Verdict | Why | Path | Change | State |
 |---|---|---|---|---|---|---|---|---|---|---|
-| TR-103 | 2026-12-29 | Owner | Owner | Update the website and the README for 2.7.0 | 11-website | change | The website describes 2.6.0; the pictures show 2.5.0 | light | [051](changes/051-website-2-7-0/build.md) | built (`chore/website-2.7.0`) |
+| TR-104 | 2026-12-29 | Owner | Owner | The README names three meta-tools and hides what came later | 11-website | bug | `execute` stood below the table and `load_skill` only under skills; there was no list of all features (`README.md`, Features) | tiny | — | built (`chore/readme-features`) |
+| TR-103 | 2026-12-29 | Owner | Owner | Update the website and the README for 2.7.0 | 11-website | change | The website describes 2.6.0; the pictures show 2.5.0 | light | [051](changes/051-website-2-7-0/build.md) | merged (PR 56) |
 | TR-102 | 2026-12-29 | Owner | Owner | Release 2.7.0 to npm: changes 040 to 049 | 10-platform | change | npm has 2.6.0; `development` is ten changes ahead | light | [050](changes/050-release-2-7-0/build.md) | merged (PR 54) |
 | TR-101 | 2026-12-29 | Owner | Owner | Update MCPier from the dashboard when a new version is there | 10-platform | change | It shows a command to copy (`UpdateSection`, `apps/web/src/pages/settings.tsx`) | full | [049](changes/049-update-from-dashboard/spec.md) | merged (PR 53) |
 | TR-100 | 2026-12-29 | Owner | Owner | After saving servers from pasted JSON, go back to the Servers page | 01-servers | change | `PasteJson` (`apps/web/src/pages/add-server.tsx`) stays on the preview; the form goes on | light | [048](changes/048-back-after-paste/build.md) | merged (PR 53) |

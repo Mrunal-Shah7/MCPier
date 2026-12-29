@@ -42,7 +42,7 @@ _One line per change folder, newest first: number, title, triage IDs, path, stat
 created._
 
 - 037, Undo leaves nothing behind; a finished sign-in is not called unfinished, TR-082, TR-083, TR-086, light, [changes/037-undo-and-sign-in](changes/037-undo-and-sign-in/build.md): merged (PR 44).
-- 051, The website and the README for 2.7.0, TR-103, light, [changes/051-website-2-7-0](changes/051-website-2-7-0/build.md): built.
+- 051, The website and the README for 2.7.0, TR-103, light, [changes/051-website-2-7-0](changes/051-website-2-7-0/build.md): merged (PR 56).
 - 050, Release 2.7.0, TR-102, light, [changes/050-release-2-7-0](changes/050-release-2-7-0/build.md): merged (PR 54, PR 55).
 - 049, Update MCPier from the dashboard, TR-101, full, [changes/049-update-from-dashboard](changes/049-update-from-dashboard/spec.md): merged (PR 53).
 - 048, Back to Servers after pasting JSON, TR-100, light, [changes/048-back-after-paste](changes/048-back-after-paste/build.md): merged (PR 53).

@@ -9,7 +9,9 @@ entry before anything else. This file keeps the latest five entries; older ones 
 _One line per open branch: `` `branch` `` (TR-nnn, change NNN): what is left. Added when the branch is cut,
 removed after it merges._
 
-- `chore/website-2.7.0` (TR-103, change 051): built; after the merge the owner pulls it on the server.
+- `chore/readme-features` (TR-104): the README's features, waits for the merge.
+
+Change 051 (TR-103) is merged (PR 56) and live.
 
 Change 050 (TR-102) is merged (PR 54, PR 55) and 2.7.0 is published.
 
@@ -51,7 +53,7 @@ Change 007 (TR-040) is merged (PR 25); AC-7 against real GitHub is left for the 
 ## 2026-12-29 - Official servers first, sign-in window, pasted JSON, updating from the dashboard (TR-098 to TR-101, changes 046 to 049)
 
 - **Done:** the owner's four wishes before the next release, on `feature/update-and-registry`. A fresh reader's fourteen findings are fixed, most of them in the update.
-- **Left for the owner:** pulling the website on the server. Bing Webmaster Tools and the description on GitHub.
+- **Left for the owner:** Bing Webmaster Tools and the description on GitHub.
 - **Also done:** 2.7.0 packed and tried on Windows and Ubuntu, the upgrade from 2.6.0 and the way back walked (change 050).
 - **Then:** 2.7.0 published by the owner, whose own gateway runs it; the website and the README for it built (change 051).
 - **Next:** nothing open. The step from 2.6.0 to it is still done in the terminal.

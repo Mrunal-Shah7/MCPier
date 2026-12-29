@@ -68,7 +68,7 @@ Clients add MCPier once, at `http://127.0.0.1:47800/mcp` or through the stdio br
 
 ### 🔐 OAuth and header-based auth
 
-- **OAuth:** MCPier handles the whole sign-in: discovery, dynamic client registration or your own client ID, the browser flow, scopes, step-up and automatic token refresh. Tested with Notion, Atlassian and Canva.
+- **OAuth:** MCPier handles the whole sign-in: discovery, dynamic client registration or your own client ID, the browser flow (its window closes by itself), scopes, step-up and automatic token refresh. Tested with Notion, Atlassian and Canva.
 - **Headers and environment variables:** `Authorization: Bearer secret:github-token`. The `secret:` reference is resolved from the secret store (Windows Credential Manager, or an encrypted file on Linux) at run time, so the value never sits in a config file.
 
 <p align="center"><img alt="A server's page with its Authorization card: client registration, issuer, granted scopes, token expiry and the sign-in actions" src="https://raw.githubusercontent.com/Mrunal-Shah7/mcpier/main/assets/screenshots/server-auth.png" width="85%"></p>
@@ -168,13 +168,17 @@ Some servers send interactive cards with their results (MCP Apps), such as Asana
 
 Turn it off in Settings → Cards in the chat, or with `mcpier settings set apps.enabled false`. Off also tells servers that MCPier cannot show cards, so a server that would otherwise answer with a form to fill in (GitHub's pull request and issue tools) acts directly; turn it off if your chat app does not show cards. Servers on older connections restart when you change it, and clients may need to reconnect.
 
-If a card doesn't appear, check three things. The server's page should show a **Cards** badge, which means its tools declare a card. Restart the gateway after updating MCPier, because a running gateway keeps its old code. The gateway log has a `MCP client listed tools` line for each client, which says whether that client can show cards (`showsCards`) and how many card tools it got.
+If a card doesn't appear, check three things. The server's page should show a **Cards** badge, which means its tools declare a card. Restart the gateway after updating MCPier with npm by hand, because a running gateway keeps its old code. The gateway log has a `MCP client listed tools` line for each client, which says whether that client can show cards (`showsCards`) and how many card tools it got.
 
 ### Dashboard and CLI
 
 Everything works both ways. The **web dashboard** has servers with their real logos and live status, a tool catalog with per-tool toggles, a tool tester, a JSON editor for server entries, a secrets page, Apply to client and copy-paste setup, and the MCP registry. Servers show as a table or a grid with a search box, a notifications drawer gathers everything that needs you (approvals, sign-ins, servers that stopped, changed tools, an update), and Settings and Clients are split into tabs. The **`mcpier` CLI** does the same from a terminal, and is scriptable with `--json`.
 
 <p align="center"><img alt="Editing a server entry as JSON, with a connection test beside it" src="https://raw.githubusercontent.com/Mrunal-Shah7/mcpier/main/assets/screenshots/server-edit.png" width="85%"></p>
+
+### Update from the dashboard
+
+When a newer version is out, a notice shows it. **Update now** (or `mcpier update`) installs it with npm while MCPier keeps working, then restarts MCPier and its servers. If the new version does not start, the old one comes back. MCPier never updates itself without your click.
 
 ### Works with all the clients
 

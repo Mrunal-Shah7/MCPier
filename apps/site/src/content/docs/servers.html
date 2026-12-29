@@ -13,6 +13,7 @@ mcpier auth status</pre>
     <p>For a bearer token instead, follow <a href="#docs/accounts">Secrets and accounts</a>.</p>
     <h2>Browse the MCP registry</h2>
     <pre>mcpier registry search filesystem</pre>
+    <p>A product’s own server comes first and is marked <strong>Official</strong>. MCPier keeps a list of these makers, so a server without the badge can still be a good one. Every result says who published it.</p>
     <p>Copy a full name from the results. Run <code>mcpier registry show &lt;name&gt;</code> to inspect the publisher, package, and required variables. Review the source before running a third-party package.</p>
     <p>Use <code>mcpier registry add &lt;name&gt;</code> to add the selected version. MCPier pins that version. Review the update plan with <code>mcpier server update &lt;name&gt;</code> when an update is available.</p>
     <h2>Check server health</h2>

@@ -8,6 +8,7 @@ _2026-12-27. Made with [change 036](../changes/036-website/spec.md), from the co
 |---|---|---|---|---|
 | [045](../changes/045-site-server-one-folder/build.md) | light | The site on the server is one folder, pulled by hand; no program there | TR-096 | merged (PR 51) |
 | [036](../changes/036-website/plan.md) | feature | Second pull request: guides and comparisons, with their links in the footer | TR-085 | merged (PR 44) |
+| [051](../changes/051-website-2-7-0/build.md) | light | 2.7.0: its changelog page, updating, exporting calls, Copilot; new pictures | TR-103 | built (`chore/website-2.7.0`) |
 | [039](../changes/039-website-2-6-0/build.md) | light | 2.6.0: its changelog page, a Skills page, Linux | TR-092 | merged (PR 47) |
 
 ## What it is for

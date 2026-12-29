@@ -12,7 +12,7 @@ Both put one local program in front of many servers. 1MCP recommends that coding
 
 ## Side by side
 
-MCPier 2.6.0 and 1MCP 0.42.0. Each link leads to where the fact was read.
+MCPier 2.7.0 and 1MCP 0.42.0. Each link leads to where the fact was read.
 
 |                               | MCPier                                                                                                                                                  | 1MCP                                                                                                                         |
 | ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
@@ -26,7 +26,7 @@ MCPier 2.6.0 and 1MCP 0.42.0. Each link leads to where the fact was read.
 | Servers for each project      | No: the same for all                                                                                                                                    | [Templates](https://docs.1mcp.app/guide/mcp-server-templates) filled in for each project or session                          |
 | Before a call                 | [MCPier can ask you](/docs/approvals/)                                                                                                                  | [Access by tags](https://docs.1mcp.app/guide/advanced/authentication), when sign-in is turned on                             |
 | Sign-ins to servers           | [Encrypted](https://github.com/Mrunal-Shah7/MCPier#security), the key in Windows Credential Manager, or an encrypted file on Linux                      | [Files only you can open, or the system’s store](https://docs.1mcp.app/guide/essentials/configuration) with a helper program |
-| Taking over clients’ servers  | [From eight clients](/docs/clients/#import-existing-servers)                                                                                            | [From eight applications](https://docs.1mcp.app/guide/integrations/app-consolidation)                                        |
+| Taking over clients’ servers  | [From nine clients](/docs/clients/#import-existing-servers)                                                                                             | [From eight applications](https://docs.1mcp.app/guide/integrations/app-consolidation)                                        |
 | Dashboard                     | Servers, calls, usage and approvals                                                                                                                     | [Admin Console](https://docs.1mcp.app/guide/essentials/server-management) for servers, sign-ins and server logs              |
 | Data sent to the makers       | None. Once a day MCPier asks npm for its newest version, the MCP registry about servers you added from it, and GitHub about skills you added from there | [Usage statistics, on by default](https://docs.1mcp.app/guide/privacy), which you can turn off                               |
 

@@ -1,6 +1,6 @@
 # Plan: Update MCPier from the dashboard
 
-**Status:** Built
+**Status:** Merged (PR 49)
 **Triage:** [TR-101](../../triage.md) · **Spec:** [spec.md](spec.md) · **Branch:** `feature/update-and-registry` from `development`
 **EGM review:** skipped (Claude, 2026-12-29): the owner asked for the fixes before the next release and left the details to Claude; a fresh reviewer reads the finished change instead
 

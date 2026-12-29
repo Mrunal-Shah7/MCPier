@@ -1,6 +1,6 @@
 # Build note: Official servers first in the registry (TR-098)
 
-Branch `feature/update-and-registry`, from `development` at `524aca4`. Built 2026-12-29.
+Branch `feature/update-and-registry`, from `development` at `524aca4`. Built 2026-12-29, merged (PR 53).
 
 ## Problem
 

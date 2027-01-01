@@ -72,6 +72,8 @@ function checkLinks() {
 
 // ---------------------------------------------------------------- triage
 
+const PATHS = ['tiny', 'light', 'standard', 'full', 'release'];
+const NO_FOLDER = ['tiny', 'release']; // the pull request is the record
 const VERDICTS = ['bug', 'change', 'question', 'not a bug', 'duplicate'];
 const STATE = /^(open|building|built \(.+\)|merged \(PR \d+\)|closed \(.+\))$/;
 
@@ -97,14 +99,15 @@ function readTriage() {
     seen.add(id);
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) err(file, `${id}: the date must be YYYY-MM-DD`);
     if (!VERDICTS.some((v) => verdict.startsWith(v))) err(file, `${id}: verdict "${verdict}" is not one of ${VERDICTS.join(', ')}`);
-    if (!/^(tiny|light|full|—|-)$/.test(pathCol)) err(file, `${id}: path "${pathCol}" must be tiny, light, full or —`);
+    if (![...PATHS, '—', '-'].includes(pathCol)) err(file, `${id}: path "${pathCol}" must be ${PATHS.join(', ')} or —`);
     if (pathCol === 'tiny' && /changes\//.test(change)) err(file, `${id}: a tiny task has no change folder; if it needed one, change its path to light`);
+    if (pathCol === 'release' && /changes\//.test(change)) err(file, `${id}: a release has no change folder; work that needs one gets its own triage line`);
     if (!STATE.test(state)) err(file, `${id}: state "${state}" must be open, building, built (branch), merged (PR n) or closed (reason)`);
     const folder = (change.match(/changes\/(\d{3}-[a-z0-9-]+)/) || [])[1] || null;
-    if (/^(building|built|merged)/.test(state) && pathCol === 'full' && !folder) {
-      err(file, `${id}: is "${state}" on the full path but links no change folder`);
+    if (state === 'building' && ['standard', 'full'].includes(pathCol) && !folder) {
+      err(file, `${id}: is "${state}" on the ${pathCol} path but links no change folder`);
     }
-    if (/^(built|merged)/.test(state) && !folder && pathCol !== 'tiny') {
+    if (/^(built|merged)/.test(state) && !folder && !NO_FOLDER.includes(pathCol)) {
       err(file, `${id}: is "${state}" but links no change folder (build.md is required on the ${pathCol} path)`);
     }
     rows.push({ id, path: pathCol, state, folder, pr: (state.match(/^merged \(PR (\d+)\)/) || [])[1] || null });
@@ -115,6 +118,7 @@ function readTriage() {
 // ---------------------------------------------------------------- change folders
 
 const STATUS = {
+  'change.md': ['Draft', 'Approved', 'Building', 'Built', 'Merged', 'Rejected', 'Dropped', 'Superseded'],
   'intent.md': ['Draft', 'Accepted', 'Rejected', 'Superseded'],
   'spec.md': ['Draft', 'Accepted', 'Superseded'],
   'plan.md': ['Draft', 'Agreed', 'Building', 'Built', 'Merged', 'Dropped'],
@@ -138,7 +142,15 @@ function checkChanges(triage) {
   if (!exists(dir)) return;
   const index = read(path.join(docs, 'README.md'));
   const numbers = new Set();
-  const folders = fs.readdirSync(dir, { withFileTypes: true }).filter((e) => e.isDirectory() && !e.name.startsWith('_'));
+  // A folder holding nothing but `egm/` is what git leaves behind after switching away from the branch that has the
+  // change: the review reports are git-ignored, so it is not a change of this branch.
+  const onlyReports = (name) => {
+    const entries = fs.readdirSync(path.join(dir, name));
+    return entries.length > 0 && entries.every((e) => e === 'egm');
+  };
+  const folders = fs
+    .readdirSync(dir, { withFileTypes: true })
+    .filter((e) => e.isDirectory() && !e.name.startsWith('_') && !onlyReports(e.name));
 
   for (const row of triage) {
     if (row.folder && !folders.some((f) => f.name === row.folder)) {
@@ -164,16 +176,22 @@ function checkChanges(triage) {
       continue;
     }
     const full = rows.some((r) => r.path === 'full');
+    const standard = !full && rows.some((r) => r.path === 'standard');
     const has = (f) => exists(path.join(folder, f));
     const intent = statusOf(path.join(folder, 'intent.md'));
     const spec = statusOf(path.join(folder, 'spec.md'));
     const plan = statusOf(path.join(folder, 'plan.md'));
+    const change = statusOf(path.join(folder, 'change.md'));
 
     // EGM gate (SDLC-GUIDE.md, 6.7): a spec is not accepted, and a plan not agreed, while its review is "not run".
     if (spec && spec !== 'Draft') checkEgm(path.join(folder, 'spec.md'), `spec.md is ${spec}`);
     if (plan && !['Draft', 'Dropped'].includes(plan)) checkEgm(path.join(folder, 'plan.md'), `plan.md is ${plan}`);
+    if (['Approved', 'Building', 'Built', 'Merged'].includes(change)) checkEgm(path.join(folder, 'change.md'), `change.md is ${change}`);
 
     // Gates in order: each document waits for the one before it.
+    if (has('change.md') && ['intent.md', 'spec.md', 'plan.md'].some(has)) {
+      err(folder, 'change.md beside intent.md, spec.md or plan.md: the standard path has one, the full path the other three');
+    }
     if (has('spec.md') && !has('intent.md')) err(folder, 'spec.md without intent.md');
     if (has('plan.md') && full && !has('spec.md')) err(folder, 'plan.md without spec.md on the full path');
     if (spec && spec !== 'Draft' && intent === 'Draft') err(folder, `spec.md is ${spec} while intent.md is still Draft`);
@@ -185,6 +203,10 @@ function checkChanges(triage) {
       for (const f of ['intent.md', 'spec.md', 'plan.md']) if (!has(f)) err(folder, `${f} is missing (full path, work has started)`);
       if (plan === 'Draft') err(folder, 'work has started but plan.md is still Draft');
     }
+    if (standard && building) {
+      if (!has('change.md')) err(folder, 'change.md is missing (standard path, work has started)');
+      if (change === 'Draft') err(folder, 'work has started but change.md is still Draft');
+    }
     if (built && !has('build.md')) err(folder, 'build.md is missing (the triage line says built or merged)');
 
     const build = read(path.join(folder, 'build.md'));
@@ -193,8 +215,10 @@ function checkChanges(triage) {
         err(path.join(folder, 'build.md'), `${r.id} is merged (PR ${r.pr}) but the build note does not name PR ${r.pr}`);
       }
     }
-    if (rows.every((r) => r.pr) && plan && !['Merged', 'Dropped'].includes(plan)) {
-      warn(path.join(folder, 'plan.md'), `every triage line is merged but the plan's status is ${plan}`);
+    for (const [file, status] of [['plan.md', plan], ['change.md', change]]) {
+      if (rows.every((r) => r.pr) && status && !['Merged', 'Dropped', 'Superseded'].includes(status)) {
+        warn(path.join(folder, file), `every triage line is merged but its status is ${status}`);
+      }
     }
   }
 }
@@ -252,13 +276,13 @@ function checkEgm(file, why) {
   const value = m ? m[1].trim() : null;
   if (value === null) return err(file, `${why} but has no "**EGM review:** …" line`);
   if (/^not run\b/i.test(value)) return err(file, `${why} but its EGM review is "not run": run it or record the skip (egm-gate skill)`);
-  const result = /^(spec|plan) \d{4}-\d{2}-\d{2}:/.test(value);
+  const result = /^(spec|plan|change) \d{4}-\d{2}-\d{2}:/.test(value);
   const skipped = /^skipped \(.+, \d{4}-\d{2}-\d{2}\): \S/.test(value);
   if (!result && !skipped) err(file, `EGM review "${value}" must be a result ("spec YYYY-MM-DD: …") or "skipped (role, YYYY-MM-DD): reason"`);
 }
 
 // A drift check is due once a month while there are system reviews to check (SDLC-GUIDE.md, 6.6). A new project
-// has reviews before it has code: the first check is due once a light or full change has been merged.
+// has reviews before it has code: the first check is due once a change with a build note has been merged.
 function checkDrift(triage) {
   const reviews = path.join(docs, 'system-review');
   const modules = exists(reviews) ? fs.readdirSync(reviews).filter((n) => /^\d{2}-.+\.md$/.test(n)) : [];
@@ -267,7 +291,7 @@ function checkDrift(triage) {
   const section = (index.split(/^(?=## )/m).find((s) => /^## Drift checks/.test(s)) || '');
   const dates = [...section.matchAll(/^\|\s*(\d{4}-\d{2}-\d{2})\s*\|/gm)].map((m) => m[1]).sort();
   const file = path.join(docs, 'README.md');
-  const built = triage.some((r) => r.pr && r.path !== 'tiny');
+  const built = triage.some((r) => r.pr && !NO_FOLDER.includes(r.path));
   if (!dates.length) {
     if (built) warn(file, 'no drift check yet, and code has been merged: run the drift-check skill (/drift-check)');
     return;
@@ -339,7 +363,7 @@ if (mode === 'hook') {
   try {
     command = JSON.parse(fs.readFileSync(0, 'utf8'))?.tool_input?.command || '';
   } catch {}
-  if (!/\bgit\b[^|;&]*\bpush\b/.test(command)) process.exit(0);
+  if (!/\bgit\b(?:(?!\bstash\b)[^|;&])*\bpush\b/.test(command)) process.exit(0);
   runAll();
   if (!errors.length) process.exit(0);
   console.error('git push is blocked: the docs have errors. Fix the docs (SDLC-GUIDE.md, section 7), then push again.');

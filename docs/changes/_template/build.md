@@ -1,13 +1,13 @@
 # Build note: <title> (TR-nnn)
 
-Branch `<type/name>`, from `<base>`. Built YYYY-MM-DD. <After the merge: Merged as PR n (merge `<sha>`).>
+Branch `<type/name>`, from `<base>`. Built YYYY-MM-DD. <In the pull request's last commit: Merged as PR n.>
 
-<!-- Required for every change, light or full, in the same pull request as the code.
-     After the merge only the PR number and merge commit are added. -->
+<!-- Required for every light, standard and full change, in the same pull request as the code.
+     Nothing is added after the merge. -->
 
 ## Problem
 
-<As people saw it. For a full change, one line and a link to spec.md.>
+<As people saw it. For a standard or full change, one line and a link to change.md or spec.md.>
 
 ## Cause
 
@@ -21,8 +21,9 @@ Branch `<type/name>`, from `<base>`. Built YYYY-MM-DD. <After the merge: Merged 
 
 ## How it was checked
 
-- **Commands:** <type check: clean. Unit tests: n passed. End-to-end: n passed. New tests: names.>
-- **Hands-on** (<build, device or browser, backend, account>):
+- **Full check** (commit `<sha>`, <local or CI>, <n> minutes): <type check: clean. Unit tests: n passed. End-to-end: n
+  passed. New tests: names.>
+- **Hands-on** (<by the verifier or the builder; build, device or browser, backend, account>):
   - **<Journey>:** <what was done and what was seen.>
   - **The way back:** <delete, cancel, undo.>
   - **Awkward data:** <long, accented, empty.>

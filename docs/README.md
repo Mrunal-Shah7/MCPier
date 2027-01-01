@@ -12,7 +12,7 @@ How the cycle works and every format: [../SDLC-GUIDE.md](../SDLC-GUIDE.md)._
 | [../REVIEW.md](../REVIEW.md) | How pull requests are reviewed | Monthly tuning |
 | [system-map.md](system-map.md) | Profile, parts, data, running, testing, deploying | Any of those changes |
 | [triage.md](triage.md) | Every incoming task, sorted | Before any work |
-| [changes/](changes/) | One folder per change: intent, spec, plan, build note | As the change moves through the cycle |
+| [changes/](changes/) | One folder per change: `change.md`, or intent, spec and plan; the build note | As the change moves through the cycle |
 | [system-review/](system-review/README.md) | How each module behaves: the source of truth | Before and with every change to the module |
 | [system-review/checklists/](system-review/checklists/README.md) | Hands-on test scripts | With the review; when a row is missing |
 | [testing.md](testing.md) | How hands-on checks are done | The tools or setup change |
@@ -23,6 +23,7 @@ How the cycle works and every format: [../SDLC-GUIDE.md](../SDLC-GUIDE.md)._
 | [research/](research/2026-12-26-gateways-skills-hosting.md) | Dated notes on other products and standards; not decisions | The owner asks for research |
 | `reference/` | Longer background: architecture, data model, API summary | They drift from the code |
 | `../scripts/check-docs.mjs` | Checks the docs against each other and git | A check is wrong or missing |
+| `../scripts/check.mjs`, `check.config.json` | Runs the product's checks: the changed modules, or all | A module or a check is added |
 
 ## Product documents
 
@@ -40,6 +41,8 @@ review says what is true. They are the owner's: changed only on the owner's word
 
 _One line per change folder, newest first: number, title, triage IDs, path, status. Added when the folder is
 created._
+
+- 052, The faster development cycle, TR-105, light, [changes/052-faster-cycle](changes/052-faster-cycle/build.md): built (`chore/faster-cycle`).
 
 - 037, Undo leaves nothing behind; a finished sign-in is not called unfinished, TR-082, TR-083, TR-086, light, [changes/037-undo-and-sign-in](changes/037-undo-and-sign-in/build.md): merged (PR 44).
 - 051, The website and the README for 2.7.0, TR-103, light, [changes/051-website-2-7-0](changes/051-website-2-7-0/build.md): merged (PR 56).

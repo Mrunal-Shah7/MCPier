@@ -1,0 +1,71 @@
+{
+  "base": "origin/development",
+  "timeLimitMinutes": 20,
+  "modules": [
+    {
+      "name": "shared",
+      "paths": ["packages/shared", "packages/test-fixtures"],
+      "run": [
+        "pnpm exec tsc -b",
+        "pnpm exec eslint packages/shared packages/test-fixtures",
+        "pnpm exec vitest run --project node packages/shared packages/test-fixtures"
+      ]
+    },
+    {
+      "name": "core",
+      "paths": [
+        "packages/core",
+        "packages/shared",
+        "packages/test-fixtures",
+        "patches",
+        "test/helpers",
+        "test/setup.ts"
+      ],
+      "run": [
+        "pnpm exec tsc -b",
+        "pnpm exec tsc -p tsconfig.test.json",
+        "pnpm exec eslint packages/core",
+        "pnpm exec vitest run --project node packages/core"
+      ]
+    },
+    {
+      "name": "cli",
+      "paths": ["apps/cli"],
+      "run": [
+        "pnpm exec tsc -b",
+        "pnpm exec tsc -p tsconfig.test.json",
+        "pnpm exec eslint apps/cli",
+        "pnpm exec vitest run --project node apps/cli"
+      ]
+    },
+    {
+      "name": "web",
+      "paths": ["apps/web", "packages/shared"],
+      "run": [
+        "pnpm exec tsc -b",
+        "pnpm --filter @mcpier/web typecheck",
+        "pnpm exec eslint apps/web",
+        "pnpm exec vitest run --project web"
+      ]
+    },
+    {
+      "name": "site",
+      "paths": ["apps/site"],
+      "run": ["pnpm exec eslint apps/site", "pnpm site:build", "pnpm site:check", "pnpm site:test"]
+    },
+    {
+      "name": "repository",
+      "paths": ["scripts", "test", "eslint.config.js"],
+      "run": ["pnpm lint", "pnpm format:check"]
+    }
+  ],
+  "full": [
+    "pnpm typecheck",
+    "pnpm lint",
+    "pnpm format:check",
+    "pnpm test",
+    "pnpm site:build",
+    "pnpm site:check",
+    "pnpm site:test"
+  ]
+}

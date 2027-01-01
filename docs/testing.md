@@ -1,6 +1,7 @@
 # Hands-on testing
 
-_How a change is checked in the running product, by Claude or a person. Checklists are in
+_How a change is checked in the running product, by Claude or a person. Each journey is walked once: by the verifier
+for a standard or full change, by the builder for a light one. Checklists are in
 [system-review/checklists/](system-review/checklists/README.md); each run is logged in [runs/](runs/README.md)._
 
 ## What it is

@@ -51,6 +51,7 @@ decide. "None" if none.>
 ## Questions for the owner
 
 1. <Question.>
+   **Recommended:** <the answer this draft is written on, and why.>
    **Answer (role, date):**
 
 ## Revisions

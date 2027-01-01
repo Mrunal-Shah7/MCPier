@@ -44,6 +44,8 @@ export default tseslint.config(
       // The development cycle kit's scripts keep the kit's own style.
       'scripts/check-docs.mjs',
       'scripts/egm-root.mjs',
+      'scripts/check.mjs',
+      'scripts/guard-wait.mjs',
     ],
   },
   js.configs.recommended,

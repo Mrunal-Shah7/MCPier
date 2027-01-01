@@ -58,7 +58,14 @@ Rules for the whole setup:
    seed, a test environment, branch protection) goes under "What is missing".
 6. **`CLAUDE.md`:** the project description, the commands table (with the healthy output you saw), the
    conventions with one example file each, the safety rules, the branch names. Keep it short: detail belongs in
-   the system map. Leave the three rules sections at "None yet". No `<…>` placeholder may remain.
+   the system map. Leave the three rules sections at "None yet". No `<…>` placeholder may remain. Read the "Standing
+   go-ahead" to the owner and keep, narrow or remove it on their word.
+   **`scripts/check.config.json`:** the base branch; one entry per app or package with the folders it covers and its
+   own type check, lint and test commands; under `full`, every check in the commands table except the docs check; a
+   time limit of about twice the slowest command. A command that covers several packages must not stop at the first
+   that fails (`pnpm -r --no-bail`, `gradlew --continue`): the rest would go unchecked without a word. Tests that write
+   to a database named in a config file get a check in front that refuses any but a local one. Run `node scripts/check.mjs --full` once, in the background, and
+   write down how long it took. If CI runs the product's checks on pull requests, say whether it runs all of them.
 7. **Modules.** Propose a split of the product into modules (usually 4 to 10, by what a user does, plus one for
    the platform: sessions, permissions, jobs). Show the list and get the owner's agreement before writing.
 8. **`docs/system-review/NN-module.md`:** one per module from `_template.md`, written from the code, every
@@ -112,11 +119,12 @@ intended; the system reviews say only what each module is for and that it is not
     - "Planned changes": the build-order items for this module;
     - "How it works", "Rules it enforces", "Problems found", "How to test it": "Not built yet."
     Nothing is marked `[code]`, `[observed]` or `[tested]`: none of it exists yet.
-23. **Build order** (`docs/README.md`, "Build order"): split the PRD into features a full-path change can
+23. **Build order** (`docs/README.md`, "Build order"): split the PRD into features one standard or full change can
     deliver, each small enough to spec in one sitting, and order them by what the TRD says depends on what.
     - **Item 1 is always the scaffold:** the repository layout, the stack the TRD names, the build, type check,
       lint and test commands, and an empty test that passes. Give it a triage line now (light path, state
-      `open`); when it is built, its build note puts the real commands into `CLAUDE.md`.
+      `open`); when it is built, its build note puts the real commands into `CLAUDE.md` and
+      `scripts/check.config.json`.
     - Every other item: its PRD and design sections, the modules it touches, what it depends on. It gets its
       triage line and change folder when work on it starts, not now.
     - Show the order to the owner and change it until they agree.

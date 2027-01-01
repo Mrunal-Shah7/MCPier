@@ -12,11 +12,15 @@
     ],
     "PreToolUse": [
       {
-        "matcher": "Bash",
+        "matcher": "Bash|PowerShell",
         "hooks": [
           {
             "type": "command",
             "command": "node \"$CLAUDE_PROJECT_DIR/scripts/check-docs.mjs\" --hook"
+          },
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/scripts/guard-wait.mjs\""
           }
         ]
       }
@@ -40,7 +44,9 @@
       "Read(~/.claude/plugins/cache/egm/egm/*/resources/**)",
       "Read(~/.claude/plugins/cache/egm/egm/*/skills/**)",
       "Bash(node scripts/egm-root.mjs)",
-      "Bash(node scripts/check-docs.mjs)"
+      "Bash(node scripts/check-docs.mjs)",
+      "Bash(node scripts/check.mjs)",
+      "Bash(node scripts/check.mjs --full)"
     ]
   }
 }

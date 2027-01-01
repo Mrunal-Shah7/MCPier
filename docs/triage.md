@@ -6,15 +6,17 @@ and emails of real users stay out of this file. Format and rules: [SDLC-GUIDE.md
 
 **Columns.** _Source_: where it came from. _Raised by_: role. _Module_: the system review it belongs to.
 _Verdict_: bug, change, question, not a bug, duplicate. _Why_: what the code or a run shows, with file and line.
-_Path_: **tiny** (looks or wording only; the pull request is the record), **light** (a fix with a build note) or
-**full** (intent, spec and plan first, because it changes what the product does); — when no work follows. _Change_: link to the change folder. _State_: open, building,
+_Path_: **tiny** (looks or wording only; the pull request is the record), **light** (a fix with a build note),
+**standard** (it changes what the product does: one `change.md` first), **full** (intent, spec and plan first, because
+it is risky or big) or **release** (the pull request is the record); — when no work follows. _Change_: link to the change folder. _State_: open, building,
 built (branch), merged (PR n), closed (reason).
 
 A cell that needs a `|` writes it as `\|`.
 
 | ID | Date | Source | Raised by | In short | Module | Verdict | Why | Path | Change | State |
 |---|---|---|---|---|---|---|---|---|---|---|
-| TR-104 | 2026-12-29 | Owner | Owner | The README names three meta-tools and hides what came later | 11-website | bug | `execute` stood below the table and `load_skill` only under skills; there was no list of all features (`README.md`, Features) | tiny | — | built (`chore/readme-features`) |
+| TR-105 | 2027-01-01 | Owner | Owner | Bring the kit's faster cycle into this repository | 10-platform | change | Checks were repeated by several readers, sessions sat waiting, and a full change stopped for the owner up to ten times (measured on session logs, 2026-12-30). No product code changes | light | [052](changes/052-faster-cycle/build.md) | built (`chore/faster-cycle`) |
+| TR-104 | 2026-12-29 | Owner | Owner | The README names three meta-tools and hides what came later | 11-website | bug | `execute` stood below the table and `load_skill` only under skills; there was no list of all features (`README.md`, Features) | tiny | — | merged (PR 58) |
 | TR-103 | 2026-12-29 | Owner | Owner | Update the website and the README for 2.7.0 | 11-website | change | The website describes 2.6.0; the pictures show 2.5.0 | light | [051](changes/051-website-2-7-0/build.md) | merged (PR 56) |
 | TR-102 | 2026-12-29 | Owner | Owner | Release 2.7.0 to npm: changes 040 to 049 | 10-platform | change | npm has 2.6.0; `development` is ten changes ahead | light | [050](changes/050-release-2-7-0/build.md) | merged (PR 54) |
 | TR-101 | 2026-12-29 | Owner | Owner | Update MCPier from the dashboard when a new version is there | 10-platform | change | It shows a command to copy (`UpdateSection`, `apps/web/src/pages/settings.tsx`) | full | [049](changes/049-update-from-dashboard/spec.md) | merged (PR 53) |

@@ -21,7 +21,7 @@ Migrations: <name and what it does, or "none">.
 
 ### Order of work
 
-1. <Step. Each leaves the code building and the checks passing.>
+1. <Step. Each leaves the code building and the quick check passing.>
 
 ### Risks
 

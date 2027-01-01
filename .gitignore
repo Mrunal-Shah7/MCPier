@@ -30,3 +30,6 @@ apps/site/shots/
 docs/changes/*/egm/
 docs/drift/
 docs/egm/
+
+# Output of the last quick and full check (scripts/check.mjs).
+.checks/

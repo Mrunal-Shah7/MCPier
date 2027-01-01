@@ -7,9 +7,11 @@ entry before anything else. This file keeps the latest five entries; older ones 
 ## In progress
 
 _One line per open branch: `` `branch` `` (TR-nnn, change NNN): what is left. Added when the branch is cut,
-removed after it merges._
+removed in its pull request's last commit._
 
-- `chore/readme-features` (TR-104): the README's features, waits for the merge.
+Change 052 (TR-105) is merged (PR 60).
+
+TR-104 is merged (PR 58, PR 59).
 
 Change 051 (TR-103) is merged (PR 56) and live.
 

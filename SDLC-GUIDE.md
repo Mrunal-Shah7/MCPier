@@ -14,7 +14,7 @@ pull request; do not let them drift.
 2. [The cycle at a glance](#2-the-cycle-at-a-glance)
 3. [Who does what](#3-who-does-what)
 4. [Where everything lives](#4-where-everything-lives)
-5. [Three paths: tiny, light and full](#5-three-paths-tiny-light-and-full)
+5. [The paths: tiny, light, standard, full](#5-the-paths-tiny-light-standard-full)
 6. [The stages](#6-the-stages)
 7. [The documents: format and rules](#7-the-documents-format-and-rules)
 8. [The learning loop](#8-the-learning-loop)
@@ -32,9 +32,9 @@ remembering what was learned. So the cycle is built on five ideas:
 - **Every stage ends in a committed document, and the next stage starts by reading it.** Nothing important lives
   only in a chat. The chain of commits is the audit trail: who asked, what was produced, who approved.
 - **People spend their attention at gates, not on keystrokes.** Claude drafts; a person accepts, corrects or
-  rejects. An agent never approves its own work.
+  rejects. An agent never approves its own work. A gate is one stop: every question comes with the approval.
 - **Claude checks its own work before a person sees it.** Tests, a build, a hands-on run. Output is shown, not
-  described.
+  described. Each check runs once on the finished code, not once per reader.
 - **It is a loop.** What production, a test run or a session teaches comes back as a rule, a check or a new
   intent.
 - **Advice is backed by a check.** A skill or a line in `CLAUDE.md` is advice. Anything that must always hold
@@ -50,16 +50,19 @@ remembering what was learned. So the cycle is built on five ideas:
   triage line     spec.md          plan.md         run logs       pull request     lessons.md
   intent.md       (review.md)      code + tests    evidence in    review findings  new triage line
                                    build.md        build.md       release          new rule / check
-     gate            gate            gate            gate            gate             gate
-   owner accepts   owner accepts   engineer agrees  checks pass    code owner       owner triages
-   the intent      the spec        the plan         and are shown  approves, merges the finding
+     gate ─────────── gate            gate            gate            gate             gate
+   owner accepts the intent and    engineer agrees  checks pass    code owner       owner triages
+   the spec together               the plan         and are shown  approves, merges the finding
 ```
+
+This is the full path, with three stops for a person before release: the intent and spec, the plan, the merge. The
+standard path has two: its one document (`change.md`), and the merge (section 5).
 
 | Stage | Question it answers | Document it ends with | Gate (who approves) |
 |---|---|---|---|
-| 1. Plan | What is the problem and is it worth doing? | A line in `docs/triage.md`; `intent.md` | Owner accepts or rejects the intent |
-| 2. Design | What exactly will the product do? | `spec.md` (and `review.md` when today's behaviour must be described first) | Owner accepts the spec, after an EGM review is offered (6.7) |
-| 3. Build | How will it be built, and what was built? | `plan.md`, the diff and its tests, `build.md` | Engineer agrees the plan before any edit, after an EGM review is offered (6.7) |
+| 1. Plan | What is the problem and is it worth doing? | A line in `docs/triage.md`; `intent.md` | Owner accepts or rejects the intent, together with the spec |
+| 2. Design | What exactly will the product do? | `spec.md` (and `review.md` when today's behaviour must be described first) | Owner accepts the spec, after its EGM review (6.7) |
+| 3. Build | How will it be built, and what was built? | `plan.md`, the diff and its tests, `build.md` | Engineer agrees the plan before any edit, after its EGM review (6.7) |
 | 4. Test | Does it work, and how do we know? | Evidence in `build.md`; a run log in `docs/runs/` | The checks pass and their output is shown |
 | 5. Deploy | Is it safe to merge and release? | The pull request with review findings; the release | Code owner approves; release needs a named person |
 | 6. Maintain | What did real use teach? | An entry in `docs/lessons.md`; a rule; a check; a new triage line | Owner triages: fix now, schedule, dismiss |
@@ -90,6 +93,9 @@ REVIEW.md                     how pull requests are reviewed
 .claude/skills/               one skill per step of the cycle
 .claude/agents/               verifier and reviewer: fresh-context checks
 scripts/check-docs.mjs        checks that the docs agree with each other and with git
+scripts/check.mjs             runs the product's checks: the changed modules, or all (6.4)
+scripts/check.config.json     the project's modules and their commands, for check.mjs
+scripts/guard-wait.mjs        hook: blocks waiting that holds the session up (6.8)
 scripts/egm-root.mjs          finds where EGM is installed, for the skills that run it
 evals/                        replayable tasks that test the agent setup (optional, see 6.4)
 docs/
@@ -105,12 +111,13 @@ docs/
   egm/                        EGM reviews of product documents, git-ignored
   changes/
     NNN-short-name/           one folder per change
+      change.md               intent, spec and plan in one             (standard path)
       intent.md               the problem and the outcome wanted        (full path)
       review.md               what is true today                        (optional)
       spec.md                 what the product will do                  (full path)
       plan.md                 how it will be built                      (full path)
-      build.md                what was built and how it was checked     (light and full)
-      egm/                    EGM review reports, git-ignored           (full path)
+      build.md                what was built and how it was checked     (light, standard and full)
+      egm/                    EGM review reports, git-ignored           (standard and full)
   system-review/
     NN-module.md              how each module behaves: the source of truth
     checklists/NN-module.md   hands-on test scripts
@@ -124,25 +131,38 @@ docs/
 link to it. If the team keeps a tracker (Jira, Linear, GitHub Issues) as the system of record for tasks, say so in
 `CLAUDE.md`, put the tracker's ID in the triage line, and put the change folder's path in the ticket.
 
-## 5. Three paths: tiny, light and full
+## 5. The paths: tiny, light, standard, full
 
 Every task gets a triage line first. The line names its path, so the work costs what the change is worth.
 
-| | **Tiny** | **Light** | **Full** |
-|---|---|---|---|
-| Use when | Only how something looks or reads: copy, colour, spacing, an icon, a typo | The product should already behave this way: a bug, a refactor with no visible change, a dependency bump | The change alters what the product does, adds or removes data, touches money, sign-in, permissions or personal data, or cannot be undone with a revert |
-| Entry rules | No logic, data, API or permission change; 3 files or fewer; nothing a system review states changes | — | — |
-| Documents | triage line; the pull request body is the record | triage line → `build.md` | triage line → `intent.md` → (`review.md`) → `spec.md` → `plan.md` → `build.md` |
-| Checks | Type check, lint, a before and after screenshot | All checks, the journey walked | All checks, the journey walked, the verifier |
-| Independent review | Pull request review | Pull request review | EGM on the spec and the plan (offered each time), then pull request review |
-| Gates | Pull request review | Engineer agrees the approach in chat; pull request review | Every gate in section 2 |
+| | **Tiny** | **Light** | **Standard** | **Full** |
+|---|---|---|---|---|
+| Use when | Only how something looks or reads: copy, colour, spacing, an icon, a typo | The product should already behave this way: a bug, a refactor with no visible change, a dependency bump | The change alters what the product does, and nothing on the full list applies | The change alters what the product does, and anything on the full list applies |
+| Entry rules | No logic, data, API or permission change; 3 files or fewer; nothing a system review states changes | — | Fits a `change.md` of about 1,000 words | — |
+| Documents | triage line; the pull request body is the record | triage line → `build.md` | triage line → `change.md` → `build.md` | triage line → `intent.md` → (`review.md`) → `spec.md` → `plan.md` → `build.md` |
+| Checks | Type check, lint, a before and after screenshot | The full check, the journey walked | The full check, the journey walked by the verifier | The full check, the journey walked by the verifier |
+| Independent review | Pull request review | Pull request review | EGM on `change.md`, then pull request review | EGM on the spec and on the plan, then pull request review |
+| Stops for a person | The merge | The approach, in chat; the merge | `change.md`; the merge | Intent and spec together; the plan; the merge |
+
+**The full list.** A change that alters what the product does is full when any of these holds:
+
+- it touches money, sign-in, permissions or personal data;
+- it deletes or migrates existing data;
+- it adds an outside integration;
+- it cannot be undone with a revert;
+- it will not fit a `change.md`.
 
 When unsure between two paths, take the bigger one. A task that turns out bigger than its path stops and moves up:
 change the triage line's Path, then write the documents of the new path. A tiny task that needs a fourth file or
-touches logic becomes light; a light task that changes behaviour becomes full.
+touches logic becomes light; a light task that changes behaviour becomes standard or full. When a standard change
+becomes full, `change.md` is split into the three files and deleted, and what it adds is approved again.
 
-Small full changes may put intent and spec in one sitting, but they stay two files with two approvals: the intent
-says *why* and the spec says *what*, and they are wrong in different ways.
+On the full path the intent and the spec stay two files, because the intent says *why* and the spec says *what*, and
+they are wrong in different ways. The owner reads both at one stop.
+
+**Releases** have a path of their own, `release`: a triage line, and a pull request whose body lists the version, the
+changes in it by triage ID, how it was checked and the way back. No change folder. Only version and release files
+change; anything else is work with its own triage line. The full check runs, and a named person still says go.
 
 ## 6. The stages
 
@@ -156,49 +176,61 @@ new project's build order.
 
 1. Add a line to `docs/triage.md` **before any work**, with the next `TR-nnn` ID.
 2. Look at the code or reproduce it, and fill in Verdict, Why (with file and line) and Path.
-3. Light path: stop here; go to Build.
-4. Full path: create `docs/changes/NNN-short-name/` and talk the problem through until it is concrete. Claude
-   asks questions; the originator answers. Then Claude writes `intent.md` from the template.
-5. The owner reads it, corrects it and sets `**Status:** Accepted` (or `Rejected`, with the reason; the triage
-   line is then `closed (rejected)`).
+3. Light path: agree the approach in chat; go to Build.
+4. Standard and full path: create `docs/changes/NNN-short-name/`, cut the branch (section 10) and add its line under
+   "In progress" in `docs/handover.md`. Standard: go to Build, where `change.md` is written.
+5. Full path: write `intent.md` from the template. What is not known goes under "Open questions" with a recommended
+   answer, and the draft is written on it. Claude stops to ask now, everything in one message, only when the problem
+   cannot be stated without the answer.
+6. Go straight on to Design: the owner accepts the intent and the spec together. If they reject it, its status is
+   `Rejected`, with the reason, and the triage line is `closed (rejected)`.
 
-**Out:** triage line; accepted `intent.md`. **Gate:** owner.
+**Out:** triage line; draft `intent.md`. **Gate:** owner, with the spec.
 
 ### 6.2 Design (`/spec`)
 
-**In:** an accepted `intent.md`.
+**In:** an `intent.md`. Full path only.
 
 1. Read the intent, the system review of every module it touches, and `docs/lessons.md`.
 2. If today's behaviour is unclear or disputed, write `review.md` first: what the product does now, with
    evidence, and the problems found.
 3. Write `spec.md`: what will change, what will not, every rule and edge case, and acceptance criteria a test can
    check. Flag anything that contradicts a rule, a policy or another module under "Concerns".
-4. Questions for the owner go in the spec and in the index (`docs/README.md`, "Questions"). Do not guess a
-   product decision; ask, or record the assumption as an assumption.
-5. **Offer the EGM review** of `spec.md` (6.7) and resolve its findings in the same session. The result, or the
+4. Questions for the owner go in the spec, each with the recommended answer the draft is written on, and in the index
+   (`docs/README.md`, "Questions"). Do not guess a product decision; ask, or record the assumption as an assumption.
+5. **Run the EGM review** of `spec.md` (6.7) and resolve its findings in the same session. The result, or the
    reason it was skipped, goes in the spec's "EGM review" line.
-6. The owner answers the questions, resolves the concerns and sets `**Status:** Accepted`.
+6. **One stop.** The owner gets the intent and the spec in one message, with every question, concern and escalated
+   finding, answers them, and both become `**Status:** Accepted`. A spec corrected in a way that changes what it is
+   about is shown again.
 7. Add the change to "Planned changes" in each affected system review.
 
-**Out:** accepted `spec.md`. **Gate:** owner (and whoever owns a policy the spec touches).
+**Out:** accepted `intent.md` and `spec.md`. **Gate:** owner (and whoever owns a policy the spec touches).
 
 ### 6.3 Build (`/plan-change`, then `/build-note`)
 
-**In:** an accepted `spec.md` (full), or a triage line (light).
+**In:** an accepted `spec.md` (full), or a triage line (light, standard).
 
-1. **Plan before editing.** Start in plan mode. Claude reads the code without changing it and writes `plan.md`:
-   files that change, order of work, risks, proof. Ask it: what could break, which step is riskiest, what was
-   rejected and why. The plan is ready when someone else could build from it alone.
-2. **Offer the EGM review** of `plan.md` (6.7) and resolve its findings. Then the engineer sets
-   `**Status:** Agreed`. Only then does any file change.
-3. Cut a branch (section 10) and add a line under "In progress" in `docs/handover.md`.
-4. Build in the plan's order. For a bug: write the failing test first, see it fail for the right reason, then
-   fix the code without touching the test.
+1. **Plan before editing.** Claude reads the code without changing it and writes `plan.md` (full): files that change,
+   order of work, risks, proof. It says what could break, which step is riskiest, what was rejected and why. The plan
+   is ready when someone else could build from it alone. On the standard path it writes `change.md`, which holds the
+   intent, the behaviour and the plan (7.19).
+2. **Run the EGM review** of `plan.md` or `change.md` (6.7) and resolve its findings.
+3. **One stop.** The approver gets the document with every question and escalated finding in one message. The plan
+   becomes `Agreed` (engineer), `change.md` becomes `Approved` (owner). Only then does any product file change.
+4. Build in the plan's order. After each step run the quick check (6.4). For a bug: write the failing test first, see
+   it fail for the right reason, then fix the code without touching the test.
 5. When the build departs from the plan, update `plan.md` ("Decided while building") **in the same commit**. If
    it departs from the spec, stop and ask the owner; an accepted spec changes only with the owner's word.
 6. Write `build.md` and update the system review of each module touched, in the same pull request.
 
-**Out:** `plan.md`, the diff with tests, `build.md`, updated system review. **Gate:** engineer agrees the plan.
+**Out:** `plan.md` or `change.md`, the diff with tests, `build.md`, updated system review. **Gate:** engineer agrees
+the plan; owner approves `change.md`.
+
+**Writing ahead.** While one change is built, a second session may write the next change's intent and spec, and no
+later one's. It writes documents only, and every gate still applies. A plan is written, reviewed and agreed just
+before it is built: one written earlier is out of date by its turn. Anything written ahead is checked against the
+integration branch first, and corrected.
 
 **Working in parallel.** Split work by files, one git worktree per task, and start with two or three sessions; add
 more only while review keeps up. Two sessions never write the same files.
@@ -212,15 +244,31 @@ not assumed.
 **In:** the diff.
 
 1. **One command per check.** Type check, lint, unit tests, end-to-end tests: each is one command that exits
-   non-zero on failure, listed in `CLAUDE.md`.
-2. **Targets are stated up front** in the spec's acceptance criteria and the plan's "Proof": tests pass, the
-   endpoint answers 200 with the new field, the screen matches the mock.
-3. **Claude runs the checks and shows the output** before saying it is done. "Fix the code, not the test."
-4. **Hands-on run.** Walk the changed journey in the real product as `docs/testing.md` describes: the journey,
+   non-zero on failure, listed in `CLAUDE.md`. `scripts/check.mjs` runs them, in two sizes:
+
+   | | Command | When |
+   |---|---|---|
+   | **Quick check** | `node scripts/check.mjs` | While building, after each step. Only the modules the branch changed |
+   | **Full check** | `node scripts/check.mjs --full` | Once, in the background, when the code is finished |
+
+   Each command has a time limit, and every command runs even after one fails, so one run shows every failure.
+2. **Targets are stated up front** in the acceptance criteria and the plan's "Proof": tests pass, the endpoint answers
+   200 with the new field, the screen matches the mock.
+3. **Claude runs the checks and shows the output** before saying it is done. "Fix the code, not the test." The full
+   check's output is kept in `.checks/full.txt`, headed by its commit. The verifier, the reviewer and `build.md` read
+   that run; nobody repeats it on code that has not changed.
+4. **The code that merges has passed a full check.** When product files change after the run, the quick check covers
+   the fix, and one more full check covers the result: CI's run on the pull request if it runs every check, otherwise
+   a local one.
+5. **Hands-on run.** The changed journey is walked in the real product as `docs/testing.md` describes: the journey,
    the way back (delete, cancel, undo, sign out), ordinary data and awkward data (long names, accents, empty
-   lists). Use the module's checklist; add rows for new behaviour. Log the run in `docs/runs/`.
-5. **Say what was not checked.** Every `build.md` has a "Not checked" section. An empty one is a claim.
-6. A failed row that is not already a known problem gets a triage line.
+   lists). Use the module's checklist; add rows for new behaviour. Log the run in `docs/runs/`. It is walked once: by
+   the `verifier` on the standard and full paths, by the builder on the light path. After fixes, only the criteria
+   they touch are walked again.
+6. **At the same time, not one after another:** `build.md` and the system review are written while the full check
+   runs; the walk and the review of the diff run together.
+7. **Say what was not checked.** Every `build.md` has a "Not checked" section. An empty one is a claim.
+8. A failed row that is not already a known problem gets a triage line.
 
 **Out:** evidence in `build.md`; run log. **Gate:** all checks pass with output shown; nothing skipped silently.
 
@@ -233,7 +281,8 @@ production incident becomes an eval. Format: `evals/README.md`.
 **In:** a branch whose checks pass.
 
 1. Run `node scripts/check-docs.mjs`. The pre-push hook runs it too and blocks on errors.
-2. Open a pull request (section 10). Its body links the triage line and the change folder.
+2. Push the branch and open **one pull request for the whole change** (section 10). Its body links the triage line and
+   the change folder. Claude does this without asking, under the standing go-ahead in `CLAUDE.md`.
 3. **Review in three passes**, as `REVIEW.md` says: bugs and logic; security; agreement with `spec.md`,
    `plan.md` and the system review. Claude may run the review; a person approves. The author never approves.
 4. A mistake that review catches for the second time becomes a rule in `CLAUDE.md` (section 8).
@@ -241,9 +290,11 @@ production incident becomes an eval. Format: `evals/README.md`.
 6. **Release** as `docs/system-map.md`, "How it deploys" says. Production needs a named person's go-ahead, every
    time; Claude prepares the release and stops at that gate. Know the way back before going forward: each
    `build.md` has a "Way back", and the rollback is practised, not assumed.
-7. **After the merge**, in the next commit on any branch: set the triage State to `merged (PR n)`, add the pull
-   request number and merge commit to `build.md`, set the plan's status to `Merged`, remove the branch from "In
-   progress" in the handover, move the change in the index.
+7. **The records go in the same pull request**, as its last commit, written as they will be once it merges: triage
+   State `merged (PR n)`, the pull request number in `build.md`, the status of the plan or `change.md` `Merged (PR n)`,
+   the branch removed from "In progress" in the handover, the index updated. They reach the main branch only with the
+   merge, so they are true there; a pull request that is closed takes them with it. Where CI is slow, let it skip the
+   product's checks for a commit that changes only documents.
 
 **Out:** merged pull request with its findings; release. **Gate:** code owner; named person for production.
 
@@ -276,8 +327,9 @@ anything. They find what the writer took for granted. The cycle uses three of it
 
 | Part | Used for | When |
 |---|---|---|
-| Review, "feature spec" stages (zoom out, comprehension, critic, zoom out again) | `spec.md` | Every full-path change, before the owner accepts the spec |
-| Review, "implementation readiness" stage | `plan.md` | Every full-path change, before the engineer agrees the plan |
+| Review, "feature spec" stages (zoom out, comprehension, critic, zoom out again) | `spec.md` | Every full change, before the owner accepts the spec |
+| Review, "implementation readiness" stage | `plan.md` | Every full change, before the engineer agrees the plan |
+| Review, all of these stages in one run | `change.md` | Every standard change, before the owner approves it |
 | Drift report | `docs/system-review/` against the code | Monthly, and once at the end of `/setup-cycle` |
 
 Its other parts (brainstorm, draft, lite, bootstrap) are not used: they write their own documents in their own
@@ -285,14 +337,18 @@ places, which would give a change two specs.
 
 How a review runs (the `egm-gate` skill, called by `/spec` and `/plan-change`):
 
-1. **The agent asks first, every time,** saying what it will run. The user runs it or skips it; a skip is recorded
-   with its reason.
+1. **It runs by rule, without asking.** The owner may say to skip it, for one change or in `CLAUDE.md`; the skip is
+   recorded with its reason. Claude never skips it on its own judgement. (A review of a product document is still
+   offered first: 7.18.)
 2. The agent finds EGM with `node scripts/egm-root.mjs` and follows EGM's own review steps in the session,
    starting EGM's registered reviewers. No command needs typing. (EGM's skills cannot be started by the model, so
    the skill reads them and follows them, as EGM's own guide describes for chaining its skills.)
 3. The stages run without stopping and end in **one combined report**.
 4. In the same session the writer sorts each finding: fix, contest with evidence, escalate to the owner, or
-   decline a nit. **This is the one point where the user decides.** Only approved fixes are applied.
+   decline a nit. The writer applies the fixes. A finding that needs the owner's knowledge, or that would change
+   something the owner has said or approved, is escalated and never fixed silently. **There is no separate stop:** the
+   approver sees the escalated findings, and every blocker with what was done about it, at the document's own gate,
+   and can overrule any of it.
 5. The outcome is written in one line at the top of the document:
    `**EGM review:** spec 2026-11-20: 1 blocker, 4 major, 6 nit; 5 fixed, 2 contested, 1 escalated, 3 declined`,
    or `**EGM review:** skipped (owner, 2026-11-20): <reason>`.
@@ -300,15 +356,30 @@ How a review runs (the `egm-gate` skill, called by `/spec` and `/plan-change`):
 Rules:
 
 - **EGM informs; people approve.** Its findings never accept a spec or agree a plan.
-- **A spec cannot be accepted, and a plan cannot be agreed, while its line says `not run`.** The docs check
+- **A spec cannot be accepted, a plan agreed or a `change.md` approved while its line says `not run`.** The docs check
   enforces this.
 - **Reports are git-ignored** (`docs/changes/*/egm/`, `docs/drift/`). The committed record is the result line and
   the drift row in the index. Escalated findings the owner has not answered become questions in the spec, or risks
   in the plan.
-- **Cost:** a spec review starts about six reviewers and a plan review three, each on the session's model. Tiny
-  and light changes never use EGM.
+- **Cost:** a spec review starts about six reviewers, a plan review three and a `change.md` review about nine, each on
+  the session's model. Tiny and light changes and releases never use EGM.
 - **Without EGM installed** the cycle still works: the skills say so, the review is skipped with that reason, and
   drift checks wait. Install it from the repository with `claude plugin install egm@egm --scope project`.
+
+### 6.8 Waiting
+
+Measured on three projects, sessions spent more time waiting for builds, CI and agents than working. So:
+
+- **Anything likely to take over two minutes runs in the background:** the full check, a build, an agent. Its end wakes
+  the session. It is never polled, and nobody sleeps for it.
+- **The next step that does not need it is done meanwhile.** What usually fits: `build.md` and the system review during
+  the full check; reading the code during a spec's EGM review; the pull request's text during the walk.
+- **Every wait has a limit.** When it is reached, read the output and find out why; do not start the same wait again.
+- **When only waiting is left** (CI, an approval), end the turn and say what is awaited. Where the app can watch a pull
+  request's CI, let it.
+
+`scripts/guard-wait.mjs` enforces the part a script can see: it blocks a shell command that sleeps for more than a
+minute in the foreground, and a sleeping loop with no limit anywhere. Short waits, such as for a server to start, pass.
 
 ## 7. The documents: format and rules
 
@@ -340,7 +411,7 @@ One line per incoming task, newest first.
 | Module | The system review it belongs to |
 | Verdict | `bug`, `change`, `question`, `not a bug`, `duplicate` |
 | Why | What the code or a run shows, with file and line |
-| Path | `tiny`, `light` or `full` (`—` when no work follows) |
+| Path | `tiny`, `light`, `standard`, `full` or `release` (`—` when no work follows) |
 | Change | Link to the change folder, once there is one |
 | State | `open`, `building`, `built (branch)`, `merged (PR n)`, `closed (reason)` |
 
@@ -349,7 +420,7 @@ Rules:
 - Rows are never deleted or reordered. Only Verdict, Why, Path, Change and State change after the first write.
 - `duplicate` names the ID it duplicates. `closed` always carries a reason.
 - A `tiny` line has no change folder; its pull request is the record, so its state reaches `merged (PR n)` without
-  one. A tiny task that grows changes its Path first (section 5).
+  one. A tiny task that grows changes its Path first (section 5). A `release` line has no change folder either.
 - Several triage lines may point at one change folder; a change folder always has at least one triage line.
 
 ### 7.2 `intent.md`: the problem and the outcome wanted
@@ -358,7 +429,8 @@ Template: `docs/changes/_template/intent.md`. Sections: **Problem**, **Proposed 
 systems**, **Constraints**, **Open questions**.
 
 - Status: `Draft` → `Accepted` | `Rejected`; later `Superseded` (by which change).
-- Written by Claude with the originator; accepted by the owner.
+- Written by Claude with the originator; accepted by the owner together with the spec.
+- Each open question carries a recommended answer, and the draft is written on it.
 - Says *why* and *for whom*. No solution design, no file names.
 - After `Accepted`: do not rewrite. A change of mind is a dated line under "Revisions" at the end, with who
   decided. If the problem itself changed, mark it `Superseded` and write a new one.
@@ -389,7 +461,8 @@ affected system reviews), **EGM review**. Sections: **Summary**, **What will cha
   go wrong for people or data). EGM's spec standard fails a spec without them.
 - The "EGM review" line is `not run` until the review runs or is skipped (6.7). It must be one of those before the
   status becomes `Accepted`.
-- A question is closed by writing the answer under it, with role and date. No open question may remain when the
+- Each question carries a recommended answer, and the draft is written on it. A question is closed by writing the
+  owner's answer under it, with role and date. No open question may remain when the
   status becomes `Accepted`.
 - After `Accepted`: changes need the owner's word, are made in the same commit as the plan or code that needs
   them, and are listed under "Revisions" at the end.
@@ -401,7 +474,7 @@ all under one `## Detailed Implementation Plan` heading (EGM finds the plan by i
 **Order of work**, **Risks**, **Proof**, **Rejected alternatives**. Then **Decided while building**.
 
 - Status: `Draft` → `Agreed` → `Building` → `Built` → `Merged`; or `Dropped` (with the reason).
-- Written by Claude in plan mode; agreed by the engineer (a tech lead for anything risky: data migrations,
+- Written by Claude just before the change is built (6.3); agreed by the engineer (a tech lead for anything risky: data migrations,
   sign-in, money, deletion).
 - "Proof" maps each acceptance criterion to the test or checklist row that will show it.
 - No choice is left to whoever builds it: a schema, an API path, a dependency, how an edge case is handled.
@@ -416,14 +489,14 @@ all under one `## Detailed Implementation Plan` heading (EGM finds the plan by i
 Template: `docs/changes/_template/build.md`. Sections: **Problem**, **Cause**, **Change**, **How it was
 checked**, **Found while building**, **Not checked**, **Way back**.
 
-- Required for every change, light or full, in the same pull request as the code.
-- First lines: branch, base, then the pull request number and merge commit once merged.
+- Required for every light, standard and full change, in the same pull request as the code.
+- First lines: branch, base, and the pull request number, added in that pull request's last commit. The merge commit
+  is in git.
 - "Cause" for a bug has file and line. For a feature it says what was missing.
-- "How it was checked" lists commands with their results (counts, not "passed"), the journey walked with what was
-  seen, the way back, awkward data, and each platform. Test data created is removed, and the note says so.
+- "How it was checked" gives the full check's commit and results (counts, not "passed"), the journey walked, by whom
+  and what was seen, the way back, awkward data, and each platform. Test data created is removed, and the note says so.
 - "Not checked" is honest and specific. "Way back" says how to undo it: revert, migration down, rollback.
-- After merge: only the pull request number and merge commit are added. A later discovery gets a new triage line
-  and links back.
+- Nothing is added after the merge. A later discovery gets a new triage line and links back.
 
 ### 7.7 `docs/system-review/NN-module.md`: how a module behaves
 
@@ -492,7 +565,7 @@ test, checklist row, eval or hook that now catches it).
 Template: the file itself. An **In progress** section, then dated entries, newest first.
 
 - **In progress:** one line per open branch: branch, triage ID, what is left. Added when the branch is cut,
-  updated when the plan changes, removed after the merge.
+  updated when the plan changes, removed in its pull request's last commit.
 - **An entry per session**, written at the end: what was done and where it is written, what is left for the
   owner, what is still running, what settings were changed and not put back, and **"Slowed down by:"**.
 - The file keeps the latest five entries. Older ones move to the top of `handover-archive.md`, unchanged.
@@ -531,8 +604,8 @@ and their state), **Questions** (every open question, grouped, each pointing at 
 
 ### 7.15 `CLAUDE.md`: the rules every session follows
 
-Template: `CLAUDE.md`. Sections: **What this is**, **Commands**, **Conventions**, **The cycle**, **Done means**,
-**Safety**, **Rules learned from production**, **Rules from bugs already found**, **Things Claude gets wrong**.
+Template: `CLAUDE.md`. Sections: **What this is**, **Commands**, **Conventions**, **The cycle**, **Waiting**,
+**Done means**, **Safety**, **Rules learned from production**, **Rules from bugs already found**, **Things Claude gets wrong**.
 
 - Short. It is read at the start of every session, so every line costs attention. Day-one essentials only;
   detail lives in the docs it points to.
@@ -577,7 +650,27 @@ builds from them.
   planned. Fixes go in only with the owner's approval.
 - **Build order:** setup splits the PRD into features and orders them by what the TRD says depends on what. The
   first item is the scaffold (layout, stack, commands, one passing test), on the light path; each later item
-  becomes a full-path change when work on it starts. The order is the owner's and changes on their word.
+  becomes a standard or full change (section 5) when work on it starts. The order is the owner's and changes on their
+  word.
+
+### 7.19 `change.md`: intent, spec and plan in one
+
+Template: `docs/changes/_template/change.md`. Standard path only. Header lines: status, triage, **From**, **Modules**,
+**EGM review**. Sections: **Problem and outcome**, **What will change**, **What will not change**, **Rules and edge
+cases**, **Alternatives considered**, **Risks and limits**, **Acceptance criteria**, **Concerns and questions for the
+owner**; then the plan under one `## Detailed Implementation Plan` heading (EGM splits the document there): **Files
+that change**, **Order of work**, **Risks**, **Proof**, **Rejected alternatives**. Then **Decided while building** and
+**Revisions**.
+
+- Status: `Draft` → `Approved` → `Building` → `Built` → `Merged`; or `Rejected`, `Dropped` (with the reason),
+  `Superseded`.
+- Written by Claude; approved once, by the owner. Where the engineer is someone else, they agree the plan part at the
+  same stop.
+- About 1,000 words. One that keeps growing belongs on the full path.
+- The rules of the documents it stands in for hold for its parts: the behaviour part changes only with the owner's word
+  (7.4); a departure from the plan part is written under "Decided while building" in the same commit (7.5).
+- The "EGM review" line must be the result or a skip before the status becomes `Approved`.
+- It never sits beside `intent.md`, `spec.md` or `plan.md` in one folder.
 
 ## 8. The learning loop
 
@@ -608,9 +701,10 @@ Three habits keep the loop from clogging:
 |---|---|---|---|
 | `CLAUDE.md` | Rules read every session | Advice | `CLAUDE.md` |
 | Skills | Step-by-step instructions loaded when a step starts | Advice, consistent | `.claude/skills/`: `setup-cycle` (once), then `intake`, `spec`, `plan-change`, `egm-gate`, `build-note`, `drift-check`, `lesson`, `handover` |
-| Agents | Helpers with a fresh context and limited tools, so the author of a change is not its only judge | Advice, independent | `.claude/agents/`: `verifier` (runs the checks and walks the journey, reports without fixing), `reviewer` (the three passes of `REVIEW.md`, read-only) |
+| Agents | Helpers with a fresh context and limited tools, so the author of a change is not its only judge | Advice, independent | `.claude/agents/`: `verifier` (walks the journey and reads the full check's output, reports without fixing), `reviewer` (the three passes of `REVIEW.md`, read-only) |
 | EGM plugin | Fresh-context reviewers for specs and plans, and the drift report (6.7) | Advice, independent | Named in `.claude/settings.json`; run by `egm-gate` and `drift-check` |
-| Hooks | Scripts the harness runs; they can block | Deterministic | `.claude/settings.json`: session start prints the handover and findings; `git push` is blocked while the docs have errors |
+| Hooks | Scripts the harness runs; they can block | Deterministic | `.claude/settings.json`: session start prints the handover and findings; `git push` is blocked while the docs have errors; long or endless waits are blocked (6.8) |
+| Product checks | `node scripts/check.mjs`, set up in `scripts/check.config.json` | Deterministic | The changed modules' checks, or all of them with `--full`, each with a time limit (6.4) |
 | Docs check | `node scripts/check-docs.mjs` | Deterministic | Links, triage states, change folders against their triage lines, gates in order, EGM result lines, the index, the handover, lessons against rules, when a drift check is due |
 | CI and branch protection | Tests on every pull request; no direct push to main; code owner approval | Deterministic | Set up per project (section 12) |
 
@@ -633,7 +727,7 @@ Rules for the layers:
 
   | Agent | Model | Effort | Why |
   |---|---|---|---|
-  | `verifier` | `sonnet` | `medium` | Mostly running commands and driving the product step by step: many tool calls, little deep reasoning. Fast and cheap matters more; enough thought to notice when what it sees does not match the spec |
+  | `verifier` | `sonnet` | `medium` | Mostly driving the product step by step and reading output: many tool calls, little deep reasoning. Fast and cheap matters more; enough thought to notice when what it sees does not match the spec |
   | `reviewer` | `opus` | `high` | Finding a subtle bug or a security hole in someone else's diff is the hardest reasoning in the cycle, and it runs once per pull request |
 
   Change `model:` to `inherit` to use whatever model the session is on. Raise the verifier (to `high`, then to
@@ -644,9 +738,15 @@ Rules for the layers:
 
 - Branches: `feature/…`, `fix/…`, `hotfix/…`, `chore/…`, cut from the integration branch. Commit messages follow
   Conventional Commits and name the triage ID: `fix(chat): keep the composer above the keyboard (TR-045)`.
-- **Each gate is a commit**: the accepted intent, the accepted spec, the agreed plan. Then code, with `build.md`
-  and the system-review update in the same pull request.
-- Nothing reaches the main branch without a pull request. Do not commit or push unless the owner asks.
+- The branch of a standard or full change is cut when its folder is created, so its documents are committed on it.
+- **Each gate is a commit**: the accepted intent and spec, the agreed plan (or the approved `change.md`). Then code,
+  with `build.md` and the system-review update in the same pull request.
+- **One pull request per change**, its records included (6.5). A change built in steps is several commits on one
+  branch, not several pull requests.
+- Nothing reaches the main branch without a pull request. Under the **standing go-ahead** in `CLAUDE.md`, Claude commits
+  and pushes a task's own branch and opens its pull request without asking. Merging, releasing, tagging, force-pushing
+  and pushing to a shared branch need the owner's word each time. A project that does not want the go-ahead removes it
+  from `CLAUDE.md`, and Claude asks before each commit and push.
 - Database changes are migrations in the same pull request as the code that needs them. After running one
   locally, query the database to check it did what it says.
 - A pull request body has: what and why in two lines, the triage ID, a link to the change folder, how it was
@@ -658,6 +758,9 @@ Read from git and the docs once a month; no tooling needed. Watch the direction,
 
 | Stage | Measure | Wanted |
 |---|---|---|
+| Whole | Hours from triage line to merge, by path | Falling, with "Problems found after release" not rising |
+| Whole | Times a change stopped for a person before its merge | 1 standard, 2 full; more means questions came one at a time |
+| Test | Full checks run per change | 1, or 2 when the walk or the review led to a fix |
 | Plan | Days from triage line to accepted intent | Hours, not weeks |
 | Plan | Intents revised after their spec was accepted | Falling |
 | Design | Spec revisions after the plan was agreed | Falling |
@@ -696,7 +799,7 @@ Day one, by hand:
    Install EGM for the project: `claude plugin install egm@egm --scope project` (the settings already name its
    marketplace; Claude Code may offer it when the folder is trusted).
 2. Fill in `CLAUDE.md`: the commands (run each one first), the conventions, the safety rules. Delete what does
-   not apply. Run `/init` in Claude Code if the repository has code already and merge what it finds.
+   not apply. Fill in `scripts/check.config.json` with the same commands, per module and in full. Run `/init` in Claude Code if the repository has code already and merge what it finds.
 3. Fill in `docs/system-map.md` from the code. Mark what was not run as `[code]`.
 4. Split the product into modules and write a system review for each from the code, all marked `[code]`. Write
    `00-smoke.md` and run it once.
@@ -709,7 +812,7 @@ Then, in this order, as each earns its keep:
 | Level | Add | When |
 |---|---|---|
 | 1 | The documents and gates, prompted by hand | Day one |
-| 2 | The skills and the two hooks | After two or three changes by hand |
+| 2 | The skills and the hooks | After two or three changes by hand |
 | 3 | CI on pull requests, branch protection, Claude reviewing pull requests with `REVIEW.md` | When there is a second contributor, or a production |
 | 4 | Project-specific hooks (protected paths, the production gate), parallel worktrees | When a written rule gets broken; when review keeps up |
 | 5 | Evals; scheduled scans; monitoring that writes intents | When the agent setup or production is big enough to regress unnoticed |

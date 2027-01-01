@@ -23,6 +23,8 @@ Run from the repository root, in Git Bash or PowerShell. Each exits non-zero on 
 | Check | Command | Healthy output |
 |---|---|---|
 | Install | `pnpm install --frozen-lockfile` | `Done in …` |
+| **Quick check** (changed modules; while building) | `node scripts/check.mjs` | `PASSED (quick)` |
+| **Full check** (everything on this system; once, in the background, when the code is finished) | `node scripts/check.mjs --full` | `PASSED (full)`, about 10 minutes |
 | Build | `pnpm build` | no errors |
 | Type check | `pnpm typecheck` | only the script lines, no errors |
 | Lint | `pnpm lint` | no output after `eslint .` |
@@ -58,28 +60,51 @@ Run from the repository root, in Git Bash or PowerShell. Each exits non-zero on 
 - **`development` first, then `main`** (owner, 2026-12-28). Every change is merged into `development` and tested there,
   together with what is already on it. Only when it looks good there does it go to `main`, by a pull request: from
   `development`, or from that one branch. Nothing reaches `main` without both.
-- Do not commit or push unless the owner asks.
+- **Standing go-ahead:** commit and push a task's own branch, and open its pull request into `development`, without
+  asking. Ask before every merge, every pull request to `main` and every release. Never push to `development` or
+  `main`, force-push, or tag without the owner's word.
+- One pull request into `development` per change, its records included. No separate pull request for a part or for the
+  records. Its number is the one the triage line names.
 
 ## The cycle
 
-1. Every task gets a line in `docs/triage.md` **before any work**, with its path: tiny, light or full.
+1. Every task gets a line in `docs/triage.md` **before any work**, with its path: tiny, light, standard, full or
+   release.
 2. **Tiny** (only looks or wording; no logic, data or permission change; 3 files or fewer): fix it, check it,
    and the pull request body is the record.
 3. **Light** (the product should already behave this way): fix it, write `build.md`.
-4. **Full** (what the product does changes): `intent.md` → `spec.md` → `plan.md` → code → `build.md`, in
-   `docs/changes/NNN-short-name/`. Each is approved before the next starts. No file changes before the plan is
-   agreed. Before the spec and the plan are approved, offer an EGM review of each (egm-gate skill).
-5. Read the module's system review (`docs/system-review/`) before changing the module; update it in the same pull
+4. **Standard** (what the product does changes, and nothing in step 5 applies): one `change.md`, approved once, then
+   code and `build.md`, in `docs/changes/NNN-short-name/`.
+5. **Full** (it touches money, sign-in, permissions or personal data, deletes or migrates data, adds an integration,
+   cannot be reverted, or is too big for a `change.md`): `intent.md` and `spec.md`, approved together → `plan.md`,
+   approved → code → `build.md`. In MCPier the first group is sign-in, secrets, approvals, the firewall, and backup
+   and restore.
+6. No product file changes before the plan or `change.md` is approved. Each of `spec.md`, `plan.md` and `change.md`
+   gets an EGM review before its approval, without asking (egm-gate skill).
+7. **One stop per gate:** every question, with the answer you recommend, comes in the same message as the approval.
+8. Read the module's system review (`docs/system-review/`) before changing the module; update it in the same pull
    request.
-6. When the build departs from the plan, update `plan.md` in the same commit. If it departs from the spec, stop
+9. When the build departs from the plan, update the plan in the same commit. If it departs from the spec, stop
    and ask the owner.
-7. When a branch is cut, add it under "In progress" in `docs/handover.md`. At the end of a session, write the
+10. Plan a change just before building it. Only the next change's intent and spec may be written ahead.
+11. When a branch is cut, add it under "In progress" in `docs/handover.md`. At the end of a session, write the
    handover entry, ending with "Slowed down by".
-8. Never guess a product decision. Ask, or write the assumption down as an assumption.
+12. Never guess a product decision. Ask, or write the assumption down as an assumption.
+
+## Waiting
+
+- Run anything likely to take over two minutes in the background, and do the next step that does not need it. Its end
+  wakes the session: never poll it or sleep for it.
+- Every wait has a limit. When it is reached, read the output and find out why; do not start the same wait again.
+- When nothing is left but waiting (CI, the owner), end the turn and say what is awaited.
 
 ## Done means
 
-- Type check, lint and tests pass, and their output is shown. Fix the code, not the test.
+- The code that merges has passed the full check once, and its output is shown. Fix the code, not the test. Do not
+  repeat a full check on code that has not changed. No CI runs the gateway's checks (T-001), so that run is local.
+- A test that only ran out of time in the full check (TR-003, TR-016) is run again alone, its file only; `build.md`
+  names it and both results. Any other failure is fixed.
+- A change to what differs between Windows and Linux also passes the Linux run (`scripts/linux-try.sh … suite`), once.
 - For a bug: a test that failed before the fix and passes after it.
 - The changed journey was walked in the running product, including the way back (delete, cancel, undo, sign out),
   with ordinary and awkward data. See [docs/testing.md](docs/testing.md).

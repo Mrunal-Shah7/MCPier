@@ -6,7 +6,7 @@
 **Build order:** <item number, or "none">
 
 <!-- Status becomes: Accepted (owner, YYYY-MM-DD) | Rejected (owner, date): reason | Superseded by change NNN.
-     Why and for whom. No solution design, no file names. -->
+     Accepted together with spec.md, in one approval. Why and for whom. No solution design, no file names. -->
 
 ## Problem
 
@@ -29,7 +29,7 @@ code shows, how often.>
 
 ## Open questions
 
-1. <What is not known yet. Answered in the spec.>
+1. <What is not known yet.> **Recommended:** <the answer this draft is written on. The owner answers it with the spec.>
 
 ## Revisions
 

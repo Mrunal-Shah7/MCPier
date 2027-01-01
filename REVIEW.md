@@ -5,9 +5,11 @@ of a change does not approve it. Tuned monthly (see the end)._
 
 ## Before reading the diff
 
-Read the pull request body, the triage line, and the change folder it links (`intent.md`, `spec.md`, `plan.md`,
-`build.md`). A pull request with no triage line, or with no `build.md` on the light or full path, is reported as
-Important and reviewed anyway. A tiny pull request has no `build.md`: check instead that its body says what changed
+Read the pull request body, the triage line, and the change folder it links (`change.md` on the standard path;
+`intent.md`, `spec.md` and `plan.md` on the full path; `build.md`). A pull request with no triage line, or with no
+`build.md` on the light, standard or full path, is reported as Important and reviewed anyway. A standard change that
+touches anything on the full path's list (`SDLC-GUIDE.md`, section 5) is Important: it needs the full path. A release
+pull request has no `build.md`: its body is the record, and a change to product code in it is Important. A tiny pull request has no `build.md`: check instead that its body says what changed
 and how it was checked, and that the diff keeps the tiny rules (no logic, data, API or permission change; 3 files
 or fewer). A diff that breaks them is Important: it needs the light path.
 
@@ -19,8 +21,9 @@ or fewer). A diff that breaks them is Important: it needs the light path.
    HTML; secrets or personal data in code, logs or third-party requests; migrations that lose data or cannot be
    undone.
 3. **Agreement with the documents.**
-   - Does the diff do what `spec.md` says, all of it and nothing more? Name each acceptance criterion not met.
-   - Does it match `plan.md`? A departure not written under "Decided while building" is a finding.
+   - Does the diff do what `spec.md` (or `change.md`) says, all of it and nothing more? Name each acceptance criterion
+     not met.
+   - Does it match the plan? A departure not written under "Decided while building" is a finding.
    - Does `build.md` describe this diff, and is "How it was checked" believable for it?
    - Is the system review of each touched module updated?
    - Does it break a rule in `CLAUDE.md`? A rule broken for the second time: say so, the rule needs a hook.

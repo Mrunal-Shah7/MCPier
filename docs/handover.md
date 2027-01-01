@@ -9,7 +9,7 @@ entry before anything else. This file keeps the latest five entries; older ones 
 _One line per open branch: `` `branch` `` (TR-nnn, change NNN): what is left. Added when the branch is cut,
 removed in its pull request's last commit._
 
-- `chore/faster-cycle` (TR-105, change 052): the faster development cycle, waits for its pull request.
+Change 052 (TR-105) is merged (PR 60).
 
 TR-104 is merged (PR 58, PR 59).
 

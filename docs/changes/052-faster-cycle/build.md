@@ -1,6 +1,7 @@
 # Build note: the faster development cycle (TR-105)
 
-Branch `chore/faster-cycle`, from `development` at `c7725ab`. Built 2027-01-01.
+Branch `chore/faster-cycle`, from `development` at `c7725ab`. Built 2027-01-01. Merged as PR 60, straight into `main` on the owner's word;
+`development` gets it from there.
 
 ## Problem
 

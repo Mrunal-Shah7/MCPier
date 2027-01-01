@@ -42,7 +42,7 @@ review says what is true. They are the owner's: changed only on the owner's word
 _One line per change folder, newest first: number, title, triage IDs, path, status. Added when the folder is
 created._
 
-- 052, The faster development cycle, TR-105, light, [changes/052-faster-cycle](changes/052-faster-cycle/build.md): built (`chore/faster-cycle`).
+- 052, The faster development cycle, TR-105, light, [changes/052-faster-cycle](changes/052-faster-cycle/build.md): merged (PR 60).
 
 - 037, Undo leaves nothing behind; a finished sign-in is not called unfinished, TR-082, TR-083, TR-086, light, [changes/037-undo-and-sign-in](changes/037-undo-and-sign-in/build.md): merged (PR 44).
 - 051, The website and the README for 2.7.0, TR-103, light, [changes/051-website-2-7-0](changes/051-website-2-7-0/build.md): merged (PR 56).

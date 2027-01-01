@@ -15,7 +15,7 @@ A cell that needs a `|` writes it as `\|`.
 
 | ID | Date | Source | Raised by | In short | Module | Verdict | Why | Path | Change | State |
 |---|---|---|---|---|---|---|---|---|---|---|
-| TR-105 | 2027-01-01 | Owner | Owner | Bring the kit's faster cycle into this repository | 10-platform | change | Checks were repeated by several readers, sessions sat waiting, and a full change stopped for the owner up to ten times (measured on session logs, 2026-12-30). No product code changes | light | [052](changes/052-faster-cycle/build.md) | built (`chore/faster-cycle`) |
+| TR-105 | 2027-01-01 | Owner | Owner | Bring the kit's faster cycle into this repository | 10-platform | change | Checks were repeated by several readers, sessions sat waiting, and a full change stopped for the owner up to ten times (measured on session logs, 2026-12-30). No product code changes | light | [052](changes/052-faster-cycle/build.md) | merged (PR 60) |
 | TR-104 | 2026-12-29 | Owner | Owner | The README names three meta-tools and hides what came later | 11-website | bug | `execute` stood below the table and `load_skill` only under skills; there was no list of all features (`README.md`, Features) | tiny | — | merged (PR 58) |
 | TR-103 | 2026-12-29 | Owner | Owner | Update the website and the README for 2.7.0 | 11-website | change | The website describes 2.6.0; the pictures show 2.5.0 | light | [051](changes/051-website-2-7-0/build.md) | merged (PR 56) |
 | TR-102 | 2026-12-29 | Owner | Owner | Release 2.7.0 to npm: changes 040 to 049 | 10-platform | change | npm has 2.6.0; `development` is ten changes ahead | light | [050](changes/050-release-2-7-0/build.md) | merged (PR 54) |
